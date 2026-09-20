@@ -1,0 +1,4 @@
+INSERT INTO bank_account_type (name) VALUES
+('CUENTA CORRIENTE'),
+('CUENTA VISTA'),
+('CUENTA DE AHORRO')

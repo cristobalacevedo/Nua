@@ -1,0 +1,53 @@
+from django.contrib import admin
+from django.urls import path, include
+from django.conf import settings
+from django.conf.urls.static import static
+from rest_framework.routers import DefaultRouter
+
+from accounts.views import UserViewSet, CustomTokenObtainPairView
+from core.views import CountryViewSet, RegionViewSet, TownViewSet, BankViewSet, BankAccountTypeViewSet, NotificationViewSet
+from people.views import PersonViewSet, LandlordViewSet, TenantViewSet
+from properties.views import PropertyViewSet, PropertyTypeViewSet, RentalViewSet, PropertyImageViewSet, PaymentViewSet, DashboardViewSet, ExpenseViewSet
+
+router = DefaultRouter()
+
+# Accounts
+router.register(r'users', UserViewSet, basename='user')
+
+# Core
+router.register(r'countries', CountryViewSet, basename='country')
+router.register(r'regions', RegionViewSet, basename='region')
+router.register(r'towns', TownViewSet, basename='town')
+router.register(r'banks', BankViewSet, basename='bank')
+router.register(r'bank-account-types', BankAccountTypeViewSet, basename='bankaccounttype')
+router.register(r'notifications', NotificationViewSet, basename='notification')
+
+# People
+router.register(r'people', PersonViewSet, basename='person')
+router.register(r'landlords', LandlordViewSet, basename='landlord')
+router.register(r'tenants', TenantViewSet, basename='tenant')
+
+# Properties
+router.register(r'properties', PropertyViewSet, basename='property')
+router.register(r'property-types', PropertyTypeViewSet, basename='propertytype')
+router.register(r'property-images', PropertyImageViewSet, basename='propertyimage')
+router.register(r'rentals', RentalViewSet, basename='rental')
+router.register(r'payments', PaymentViewSet, basename='payment')
+router.register(r'expenses', ExpenseViewSet, basename='expense')
+router.register(r'dashboard-stats', DashboardViewSet, basename='dashboard-stats')
+
+from rest_framework_simplejwt.views import TokenRefreshView
+from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path('api/auth/login/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('api/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/', include(router.urls)),
+    path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
+    path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
+    path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
+]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

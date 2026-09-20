@@ -1,0 +1,238 @@
+from rest_framework import viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.filters import SearchFilter
+from django_filters.rest_framework import DjangoFilterBackend
+from core.models import Region, Town, Notification
+from people.models import Person
+from .models import Property, PropertyType, Rental, PropertyImage, Payment, Expense
+from .serializers import (
+    PropertySerializer, PropertyTypeSerializer, RentalSerializer, PropertyImageSerializer,
+    PaymentSerializer, ExpenseSerializer
+)
+from django.db import transaction
+from datetime import date, timedelta
+import calendar
+from dateutil.relativedelta import relativedelta
+
+from .utils import generate_payment_receipt
+
+class ExpenseViewSet(viewsets.ModelViewSet):
+    queryset = Expense.objects.all().select_related('property')
+    serializer_class = ExpenseSerializer
+    filterset_fields = ['property', 'category']
+
+class DashboardViewSet(viewsets.ViewSet):
+    """
+    ViewSet for dashboard statistics.
+    """
+    pagination_class = None
+
+    def list(self, request):
+        from django.db.models import Sum, Count
+        from datetime import date
+        from people.models import Person
+        from .models import Property, Payment
+        
+        today = date.today()
+        
+        # 1. Total KPI Cards
+        total_properties = Property.objects.count()
+        rented_properties = Property.objects.filter(available=False).count()
+        total_tenants = Person.objects.filter(type='tenant').count()
+        
+        # 2. Financial KPIs (Current Month)
+        expected_this_month = Payment.objects.filter(due_date__month=today.month, due_date__year=today.year)
+        total_expected = expected_this_month.aggregate(Sum('amount'))['amount__sum'] or 0
+        total_collected = Payment.objects.filter(payment_date__month=today.month, payment_date__year=today.year).aggregate(Sum('amount'))['amount__sum'] or 0
+        
+        # 3. Chart Data: Monthly Cashflow (Last 6 months)
+        cashflow_data = []
+        for i in range(5, -1, -1):
+            target_date = today - relativedelta(months=i)
+            expected_qs = Payment.objects.filter(due_date__month=target_date.month, due_date__year=target_date.year)
+            expected = expected_qs.aggregate(Sum('amount'))['amount__sum'] or 0
+            collected_qs = Payment.objects.filter(payment_date__month=target_date.month, payment_date__year=target_date.year)
+            collected = collected_qs.aggregate(Sum('amount'))['amount__sum'] or 0
+            cashflow_data.append({
+                'month': target_date.strftime("%b"),
+                'expected': expected,
+                'collected': collected
+            })
+            
+        # 4. Occupancy Pie Chart
+        occupancy_data = [
+            {'name': 'Arrendadas', 'value': rented_properties},
+            {'name': 'Disponibles', 'value': total_properties - rented_properties}
+        ]
+        
+        # 5. Payment Status (Current Month)
+        pending = expected_this_month.filter(payment_date__isnull=True, due_date__gte=today).count()
+        overdue = expected_this_month.filter(payment_date__isnull=True, due_date__lt=today).count()
+        paid = expected_this_month.filter(payment_date__isnull=False).count()
+        
+        payment_status_data = [
+            {'name': 'Pagados', 'value': paid},
+            {'name': 'Pendientes', 'value': pending},
+            {'name': 'Vencidos', 'value': overdue}
+        ]
+
+        # Trigger Notification Scan on dashboard load
+        # self.scan_for_notifications(request.user) # Moved to background task (Phase 2)
+
+        # from core.uf_utils import get_uf_value
+        # uf_now = get_uf_value() # Moved to background task (Phase 2)
+        uf_now = 0 # Placeholder
+
+        return Response({
+            'kpis': {
+                'total_properties': total_properties,
+                'occupancy_rate': round((rented_properties / total_properties * 100), 1) if total_properties > 0 else 0,
+                'total_tenants': total_tenants,
+                'monthly_collection_rate': round((total_collected / total_expected * 100), 1) if total_expected > 0 else 0,
+                'total_collected': total_collected,
+                'total_expected': total_expected,
+                'uf_value': uf_now
+            },
+            'cashflow_chart': cashflow_data,
+            'occupancy_chart': occupancy_data,
+            'payment_status_chart': payment_status_data
+        })
+
+    def scan_for_notifications(self, user):
+        """
+        Scans for upcoming payments and rental expirations to create notifications.
+        """
+        today = date.today()
+        three_days_from_now = today + timedelta(days=3)
+        next_month = today + timedelta(days=30)
+
+        # 1. Check for payments due in 3 days
+        upcoming_payments = Payment.objects.filter(
+            payment_date__isnull=True,
+            due_date__lte=three_days_from_now,
+            due_date__gte=today
+        ).select_related('rental__tenant', 'rental__property')
+
+        for pay in upcoming_payments:
+            title = "Próximo Vencimiento de Pago"
+            msg = f"El pago de {pay.rental.tenant.name} por la propiedad {pay.rental.property.street_name} vence el {pay.due_date.strftime('%d/%m/%Y')}."
+            link = f"/dashboard/arriendos/{pay.rental.id}/pagos"
+            
+            if not Notification.objects.filter(user=user, link=link, is_read=False).exists():
+                Notification.objects.create(user=user, title=title, message=msg, type='payment_due', link=link)
+
+        # 2. Check for rentals expiring in the next month
+        expiring_rentals = Rental.objects.filter(active=True, expiration_notified=False).select_related('tenant', 'property')
+        for rental in expiring_rentals:
+            end_date = rental.start_date + relativedelta(months=rental.duration_months)
+            if today <= end_date <= next_month:
+                title = "Arriendo por Vencer"
+                msg = f"El contrato de {rental.tenant.name} para {rental.property.street_name} vence el {end_date.strftime('%d/%m/%Y')}."
+                link = "/dashboard/arriendos"
+                
+                Notification.objects.create(user=user, title=title, message=msg, type='rental_expiring', link=link)
+                rental.expiration_notified = True
+                rental.save()
+
+class PaymentViewSet(viewsets.ModelViewSet):
+    queryset = Payment.objects.all().select_related('rental', 'rental__tenant', 'rental__property')
+    serializer_class = PaymentSerializer
+    filterset_fields = ['rental', 'due_date', 'payment_date']
+
+    def perform_update(self, serializer):
+        instance = serializer.save()
+        if instance.payment_date and not instance.receipt_pdf:
+            pass # TODO: generate_payment_receipt(instance) moved to Celery background task
+
+class PropertyImageViewSet(viewsets.ModelViewSet):
+    queryset = PropertyImage.objects.all()
+    serializer_class = PropertyImageSerializer
+
+class PropertyTypeViewSet(viewsets.ModelViewSet):
+    queryset = PropertyType.objects.all()
+    serializer_class = PropertyTypeSerializer
+    pagination_class = None
+
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework import filters
+
+class PropertyViewSet(viewsets.ModelViewSet):
+    queryset = Property.objects.all().select_related('town', 'property_type', 'landlord', 'town__region').prefetch_related('rentals', 'rentals__tenant')
+    serializer_class = PropertySerializer
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filterset_fields = {
+        'town': ['exact'],
+        'town__region': ['exact'],
+        'property_type': ['exact'],
+        'landlord': ['exact'],
+        'available': ['exact'],
+        'active': ['exact'],
+    }
+    search_fields = ['street_name', 'town__name', 'landlord__name', 'landlord__surname', 'rol_sii']
+    ordering_fields = ['price_clp', 'size', 'created_at']
+
+
+    @action(detail=False, methods=['get'])
+    def filters(self, request):
+        prop_qs = Property.objects.filter(active=True)
+        town_ids = prop_qs.values_list('town_id', flat=True).distinct()
+        type_ids = prop_qs.values_list('property_type_id', flat=True).distinct()
+        landlord_ids = prop_qs.values_list('landlord_id', flat=True).distinct()
+        regions_qs = Region.objects.filter(towns__id__in=town_ids).distinct()
+        regions = [{'id': r.id, 'name': r.name} for r in regions_qs]
+        towns_qs = Town.objects.filter(id__in=town_ids).select_related('region')
+        towns = []
+        for t in towns_qs:
+            town_data = {'id': t.id, 'name': t.name}
+            if t.region:
+                town_data['region'] = {'id': t.region.id, 'name': t.region.name}
+            towns.append(town_data)
+        types_qs = PropertyType.objects.filter(id__in=type_ids)
+        types = [{'id': t.id, 'name': t.name} for t in types_qs]
+        landlords_qs = Person.objects.filter(id__in=landlord_ids)
+        landlords = [{'id': l.id, 'full_name': f"{l.name} {l.surname}".strip() or l.name} for l in landlords_qs]
+        return Response({'regions': regions, 'towns': towns, 'property_types': types, 'landlords': landlords})
+
+
+
+class RentalViewSet(viewsets.ModelViewSet):
+    queryset = Rental.objects.all().select_related('property', 'tenant', 'property__town')
+    serializer_class = RentalSerializer
+    filter_backends = [DjangoFilterBackend, SearchFilter]
+    search_fields = ['property__street_name', 'property__town__name', 'tenant__name', 'tenant__surname']
+
+    def perform_create(self, serializer):
+        with transaction.atomic():
+            rental = serializer.save()
+            start_date = rental.start_date
+            
+            payments_to_create = []
+            for i in range(rental.duration_months):
+                due_date = start_date + relativedelta(months=i)
+                
+                # Use prorated_amount for the first payment if applicable
+                payment_amount = rental.price_clp
+                if i == 0 and rental.is_prorated and rental.prorated_amount:
+                    payment_amount = rental.prorated_amount
+                
+                payments_to_create.append(
+                    Payment(
+                        rental=rental, 
+                        due_date=due_date, 
+                        amount=payment_amount
+                    )
+                )
+            Payment.objects.bulk_create(payments_to_create)
+            property_obj = rental.property
+            property_obj.available = False
+            property_obj.save()
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            rental = serializer.save()
+            if not rental.active:
+                property_obj = rental.property
+                if property_obj:
+                    property_obj.available = True
+                    property_obj.save()
