@@ -6,6 +6,7 @@ django-cors-headers==4.9.0
 django-filter==25.2
 django-simple-history==3.11.0
 drf-spectacular==0.29.0
+python-dateutil>=2.9.0
 pillow==12.2.0
 openpyxl==3.1.5
 python-docx==1.2.0
@@ -14,3 +15,4 @@ requests==2.34.2
 python-dotenv==1.2.2
 PyYAML==6.0.3
 gunicorn==23.0.0
+tzdata==2026.2
