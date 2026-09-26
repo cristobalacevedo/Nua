@@ -29,7 +29,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import BuildIcon from "@mui/icons-material/Build";
 import DarkModeIcon from '@mui/icons-material/DarkMode';
-import LightModeIcon from '@mui/icons-material/LightMode';
+import PsychologyIcon from '@mui/icons-material/Psychology';
 import { useAuthStore } from "../store/useAuthStore";
 import { useUIStore } from "../store/useUIStore";
 import { useAppTheme } from "../theme/AppThemeProvider";
@@ -45,6 +45,7 @@ const menuItems = [
   { text: 'Lista Propiedades', icon: <BusinessIcon />, path: '/dashboard/propiedades/lista' },
   { text: 'Nueva Propiedad', icon: <BusinessIcon />, path: '/dashboard/propiedades/nuevo' },
   { text: 'Arriendos', icon: <ReceiptIcon />, path: '/dashboard/arriendos' },
+  { text: 'Scoring de Riesgo IA', icon: <PsychologyIcon />, path: '/dashboard/scoring-ia' },
   { text: 'Gastos/Reparaciones', icon: <BuildIcon />, path: '/dashboard/gastos' },
   { text: 'Configuración', icon: <SettingsIcon />, path: '/dashboard/configuracion' },
 ];

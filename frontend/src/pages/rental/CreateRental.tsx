@@ -26,6 +26,8 @@ import {
 } from "@mui/material";
 import { Link, useNavigate } from "react-router-dom";
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
+import PsychologyIcon from '@mui/icons-material/Psychology';
+import { scoringService, ScoringResult } from "../../services/scoringService";
 
 const steps = ["Configuración del Contrato", "Revisión y Confirmación"];
 
@@ -64,6 +66,33 @@ const CreateRental: React.FC = () => {
     message: "",
     severity: "success" as "success" | "error" | "warning" | "info",
   });
+
+  // Estado para evaluación con IA
+  const [aiScore, setAiScore] = useState<ScoringResult | null>(null);
+  const [loadingAi, setLoadingAi] = useState(false);
+
+  const handleEvaluateAi = async () => {
+    setLoadingAi(true);
+    try {
+      const res = await scoringService.predict({
+        comuna: selectedProperty?.town_name || "Santiago Centro",
+        tipo_propiedad: selectedProperty?.property_type_name === "Casa" ? "Casa" : "Departamento",
+        monto_arriendo_clp: formData.priceClp || 450000,
+        sueldo_liquido_clp: Math.round((formData.priceClp || 450000) * 3.3),
+        duracion_meses: formData.durationMonths || 12,
+        edad_arrendatario: 35,
+        antiguedad_laboral_meses: 24,
+        morosidad_previa_dicom: 0,
+        atrasos_ultimos_6m: 0,
+        dias_atraso_promedio: 0.0,
+      });
+      setAiScore(res);
+    } catch (err) {
+      console.error("Error evaluando scoring IA", err);
+    } finally {
+      setLoadingAi(false);
+    }
+  };
 
   // Calculate suggested prorated amount
   useEffect(() => {
@@ -350,6 +379,38 @@ const CreateRental: React.FC = () => {
                    </Alert>
                 </Grid>
               )}
+
+              {/* Evaluación con IA */}
+              <Grid size={{ xs: 12 }}>
+                <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: 'action.hover' }}>
+                  <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+                    <Box display="flex" alignItems="center" gap={1}>
+                      <PsychologyIcon color="primary" />
+                      <Typography variant="subtitle2" fontWeight="bold">
+                        Evaluación Predictiva de Riesgo IA (LightGBM)
+                      </Typography>
+                    </Box>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={handleEvaluateAi}
+                      disabled={loadingAi}
+                      startIcon={loadingAi ? <CircularProgress size={16} /> : <PsychologyIcon />}
+                    >
+                      {aiScore ? "Reevaluar con IA" : "Evaluar Riesgo con IA"}
+                    </Button>
+                  </Box>
+                  {aiScore && (
+                    <Box sx={{ mt: 2 }}>
+                      <Alert severity={aiScore.risk_color} variant="outlined" sx={{ bgcolor: 'background.paper' }}>
+                        <strong>Score: {aiScore.risk_score}/100 (Riesgo {aiScore.risk_level})</strong> — Probabilidad estimada de mora: {aiScore.delinquency_percentage}%
+                        <br />
+                        {aiScore.recommendation}
+                      </Alert>
+                    </Box>
+                  )}
+                </Paper>
+              </Grid>
             </Grid>
           </Paper>
         )}

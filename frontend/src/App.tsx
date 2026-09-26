@@ -20,6 +20,7 @@ const CreateRental = lazy(() => import("./pages/rental/CreateRental.tsx"));
 const RentalList = lazy(() => import("./pages/rental/RentalList.tsx"));
 const PaymentList = lazy(() => import("./pages/rental/PaymentList.tsx"));
 const Settings = lazy(() => import("./pages/Settings.tsx"));
+const ScoringSimulator = lazy(() => import("./pages/scoring/ScoringSimulator.tsx"));
 
 interface PrivateRouteProps {
   children: React.ReactNode;
@@ -139,6 +140,14 @@ export default function App(): React.ReactElement {
               element={
                 <Suspense fallback={<PageLoader />}>
                   <CreateRental />
+                </Suspense>
+              }
+            />
+            <Route
+              path="scoring-ia"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <ScoringSimulator />
                 </Suspense>
               }
             />

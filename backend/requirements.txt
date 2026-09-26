@@ -16,3 +16,7 @@ python-dotenv==1.2.2
 PyYAML==6.0.3
 gunicorn==23.0.0
 tzdata==2026.2
+lightgbm==4.7.0
+scikit-learn==1.9.1
+pandas==3.0.6
+joblib==1.6.0
