@@ -32,36 +32,91 @@ export const AppThemeProvider: React.FC<{ children: ReactNode }> = ({ children }
         palette: {
           mode,
           primary: {
-            main: mode === "light" ? "#1976d2" : "#90caf9",
+            main: mode === "light" ? "#2563eb" : "#3b82f6",
+            light: mode === "light" ? "#60a5fa" : "#93c5fd",
+            dark: mode === "light" ? "#1d4ed8" : "#1e40af",
+            contrastText: "#ffffff",
           },
           secondary: {
-            main: mode === "light" ? "#9c27b0" : "#ce93d8",
+            main: mode === "light" ? "#6366f1" : "#818cf8",
           },
           background: {
-            default: mode === "light" ? "#f5f5f5" : "#121212",
-            paper: mode === "light" ? "#ffffff" : "#1e1e12",
+            default: mode === "light" ? "#f8fafc" : "#0b0f19",
+            paper: mode === "light" ? "#ffffff" : "#111827",
           },
+          text: {
+            primary: mode === "light" ? "#0f172a" : "#f8fafc",
+            secondary: mode === "light" ? "#64748b" : "#94a3b8",
+          },
+          divider: mode === "light" ? "#e2e8f0" : "rgba(255, 255, 255, 0.08)",
         },
         typography: {
-          fontFamily: "'Roboto', 'Helvetica', 'Arial', sans-serif",
+          fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+          button: {
+            textTransform: 'none',
+            fontWeight: 600,
+          },
+        },
+        shape: {
+          borderRadius: 10,
         },
         components: {
-            MuiButton: {
-                styleOverrides: {
-                    root: {
-                        textTransform: 'none',
-                        borderRadius: 8
-                    }
-                }
+          MuiAppBar: {
+            defaultProps: {
+              elevation: 0,
+              square: true,
             },
-            MuiPaper: {
-                styleOverrides: {
-                    root: {
-                        borderRadius: 8
-                    }
-                }
-            }
-        }
+            styleOverrides: {
+              root: {
+                borderRadius: 0,
+                boxShadow: "none",
+                backgroundColor: mode === "light" ? "#ffffff" : "#0f172a",
+                color: mode === "light" ? "#0f172a" : "#f8fafc",
+                borderBottom: `1px solid ${mode === "light" ? "#e2e8f0" : "rgba(255, 255, 255, 0.08)"}`,
+              },
+            },
+          },
+          MuiPaper: {
+            styleOverrides: {
+              root: {
+                backgroundImage: "none",
+              },
+              rounded: {
+                borderRadius: 12,
+              },
+            },
+          },
+          MuiCard: {
+            styleOverrides: {
+              root: {
+                borderRadius: 14,
+                border: `1px solid ${mode === "light" ? "#e2e8f0" : "rgba(255, 255, 255, 0.08)"}`,
+                boxShadow: mode === "light" ? "0 1px 3px 0 rgba(0, 0, 0, 0.04)" : "none",
+              },
+            },
+          },
+          MuiButton: {
+            styleOverrides: {
+              root: {
+                textTransform: "none",
+                borderRadius: 8,
+                fontWeight: 600,
+                boxShadow: "none",
+                "&:hover": {
+                  boxShadow: "none",
+                },
+              },
+            },
+          },
+          MuiDrawer: {
+            styleOverrides: {
+              paper: {
+                backgroundColor: mode === "light" ? "#ffffff" : "#0f172a",
+                borderRight: `1px solid ${mode === "light" ? "#e2e8f0" : "rgba(255, 255, 255, 0.08)"}`,
+              },
+            },
+          },
+        },
       }),
     [mode]
   );

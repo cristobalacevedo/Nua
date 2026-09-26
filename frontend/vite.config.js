@@ -15,6 +15,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/setupTests.ts',
     globals: true,
+    include: ['src/**/*.test.{ts,tsx}'],
+    pool: 'threads',
   },
   build: {
     rollupOptions: {
