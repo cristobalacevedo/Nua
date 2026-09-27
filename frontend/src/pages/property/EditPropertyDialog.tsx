@@ -19,6 +19,7 @@ import {
 } from "@mui/material";
 import { api } from "../../utils/api";
 import { useLandlords, usePropertyTypes, useRegions, useTowns } from "../../hooks/useCoreData";
+import { formatCLP, formatUF, parseCLP, parseUF } from "../../utils/formatters";
 
 interface EditPropertyDialogProps {
   open: boolean;
@@ -35,18 +36,6 @@ const EditPropertyDialog: React.FC<EditPropertyDialogProps> = ({ open, onClose, 
   const [ufValue, setUfValue] = useState<number | null>(null);
   const [isUfPrimary, setIsUfPrimary] = useState(false);
   const [ufInputVal, setUfInputVal] = useState("");
-
-  const formatUF = (val: number | string | undefined | null) => {
-    if (!val || val === "0" || val === 0) return "";
-    const str = String(val);
-    const parts = str.split('.');
-    const integerPart = parts[0].replace(/\D/g, '');
-    const formattedInt = integerPart ? Number(integerPart).toLocaleString('es-CL') : '0';
-    if (parts.length > 1) {
-      return `${formattedInt},${parts[1].substring(0, 2)}`;
-    }
-    return formattedInt;
-  };
 
   const { data: landlords = [] } = useLandlords();
   const { data: propertyTypes = [] } = usePropertyTypes();
@@ -80,9 +69,7 @@ const EditPropertyDialog: React.FC<EditPropertyDialogProps> = ({ open, onClose, 
   const fetchPropertyDetails = async () => {
     setLoading(true);
     try {
-      let endpoint = `api/properties/${propertyId}/`;
-      if (propertyTypeId === 1) endpoint = `api/houses/${propertyId}/`;
-      else if (propertyTypeId === 2) endpoint = `api/flats/${propertyId}/`;
+      const endpoint = `api/properties/${propertyId}/`;
 
       const res = await api.get(endpoint);
       const data = res.data;
@@ -125,9 +112,7 @@ const EditPropertyDialog: React.FC<EditPropertyDialogProps> = ({ open, onClose, 
   const handleSave = async () => {
     setSaving(true);
     try {
-      let endpoint = `api/properties/${propertyId}/`;
-      if (propertyTypeId === 1) endpoint = `api/houses/${propertyId}/`;
-      else if (propertyTypeId === 2) endpoint = `api/flats/${propertyId}/`;
+      const endpoint = `api/properties/${propertyId}/`;
 
       const payload: any = {
         ...formData,
@@ -221,10 +206,10 @@ const EditPropertyDialog: React.FC<EditPropertyDialogProps> = ({ open, onClose, 
                                 fullWidth
                                 label="Valor Propiedad (CLP)"
                                 disabled={isUfPrimary}
-                                value={formData.price_clp ? Number(formData.price_clp).toLocaleString("es-CL") : ""}
+                                value={formatCLP(formData.price_clp)}
                                 onChange={(e) => {
-                                  const clean = e.target.value.replace(/\D/g, '');
-                                  handlePriceChange(clean ? Number(clean) : 0, "clp");
+                                  const num = parseCLP(e.target.value);
+                                  handlePriceChange(num, "clp");
                                 }}
                                 helperText={!isUfPrimary ? "Escriba aquí para calcular UF" : "Calculado automáticamente"}
                             />
@@ -234,24 +219,10 @@ const EditPropertyDialog: React.FC<EditPropertyDialogProps> = ({ open, onClose, 
                                 fullWidth
                                 label="Valor Propiedad (UF)"
                                 disabled={!isUfPrimary}
-                                value={ufInputVal}
+                                value={isUfPrimary ? ufInputVal : formatUF(formData.price_uf)}
                                 onChange={(e) => {
-                                  let clean = e.target.value;
-                                  if (clean.endsWith('.') && !clean.includes(',')) {
-                                    clean = clean.slice(0, -1) + ',';
-                                  }
-                                  const parts = clean.split(',');
-                                  const integerPart = parts[0].replace(/\D/g, '');
-                                  const formattedInt = integerPart ? Number(integerPart).toLocaleString('es-CL') : '';
-                                  
-                                  let displayVal = formattedInt;
-                                  if (parts.length > 1) {
-                                    displayVal += ',' + parts[1].replace(/\D/g, '').substring(0, 2);
-                                  }
+                                  const { displayVal, num } = parseUF(e.target.value);
                                   setUfInputVal(displayVal);
-                                  
-                                  const parsedNum = displayVal.replace(/\./g, '').replace(/,/g, '.');
-                                  const num = parsedNum ? Number(parsedNum) : 0;
                                   handlePriceChange(num, "uf");
                                 }}
                                 helperText={isUfPrimary ? "Escriba aquí para calcular CLP" : "Calculado automáticamente"}

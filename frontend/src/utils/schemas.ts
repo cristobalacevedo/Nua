@@ -11,15 +11,27 @@ export const personSchema = z.object({
   surname: z.string().min(1, "El apellido es obligatorio").max(40, "Máximo 40 caracteres"),
   email: z.string().email("Email inválido").min(1, "El email es obligatorio"),
   phone: z.string().min(1, "El teléfono es obligatorio"),
-  bankId: z.string().refine(val => val !== "" && val !== "0", "El banco es obligatorio"),
-  bankAccountTypeId: z.string().refine(val => val !== "" && val !== "0", "El tipo de cuenta es obligatorio"),
+  bankId: z
+    .union([z.string(), z.number()])
+    .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0" && String(val).trim() !== "", {
+      message: "El banco es obligatorio",
+    }),
+  bankAccountTypeId: z
+    .union([z.string(), z.number()])
+    .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0" && String(val).trim() !== "", {
+      message: "El tipo de cuenta es obligatorio",
+    }),
   accountNum: z.string().min(1, "El número de cuenta es obligatorio").max(25, "Máximo 25 caracteres"),
 });
 
 export type PersonFormData = z.infer<typeof personSchema>;
 
 export const propertySchema = z.object({
-  landlordId: z.string().min(1, "El propietario es obligatorio"),
+  landlordId: z
+    .union([z.string(), z.number()])
+    .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
+      message: "El propietario es obligatorio",
+    }),
   propertyTypeId: z.number().min(1, "El tipo de propiedad es obligatorio"),
   price: z.number().min(1, "El precio debe ser mayor a 0"),
   price_uf: z.number().optional(),
@@ -29,7 +41,11 @@ export const propertySchema = z.object({
   bathQty: z.number().min(0),
   floorQty: z.number().optional(),
   floor: z.number().optional(),
-  regionId: z.string().min(1, "La región es obligatoria"),
+  regionId: z
+    .union([z.string(), z.number()])
+    .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
+      message: "La región es obligatoria",
+    }),
   townId: z.number().min(1, "La comuna es obligatoria"),
   streetName: z.string().min(1, "La dirección es obligatoria"),
   num1: z.string().min(1, "El número es obligatorio"),
@@ -42,8 +58,16 @@ export const propertySchema = z.object({
 export type PropertyFormData = z.infer<typeof propertySchema>;
 
 export const rentalSchema = z.object({
-  propertyId: z.string().min(1, "Debe seleccionar una propiedad"),
-  tenantId: z.string().min(1, "Debe seleccionar un arrendatario"),
+  propertyId: z
+    .union([z.string(), z.number()])
+    .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
+      message: "Debe seleccionar una propiedad",
+    }),
+  tenantId: z
+    .union([z.string(), z.number()])
+    .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
+      message: "Debe seleccionar un arrendatario",
+    }),
   priceClp: z.number().min(1, "El valor debe ser mayor a 0"),
   durationMonths: z.number().min(1, "Mínimo 1 mes"),
   startDate: z.string().min(1, "Fecha de inicio obligatoria"),

@@ -236,3 +236,11 @@ class RentalViewSet(viewsets.ModelViewSet):
                 if property_obj:
                     property_obj.available = True
                     property_obj.save()
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            property_obj = instance.property
+            if property_obj and instance.active:
+                property_obj.available = True
+                property_obj.save()
+            instance.delete()

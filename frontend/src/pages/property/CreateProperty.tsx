@@ -29,6 +29,7 @@ import AssignLandlordStep from "./components/AssignLandlordStep";
 import AddressAndTypeStep from "./components/AddressAndTypeStep";
 import FeaturesStep from "./components/FeaturesStep";
 import ReviewStep from "./components/ReviewStep";
+import { formatCLP, formatUF, parseCLP, parseUF } from "../../utils/formatters.ts";
 
 const steps = ["Asignar Propietario", "Dirección y Tipo", "Características", "Revisión y Confirmación"];
 
@@ -39,18 +40,6 @@ const CreateProperty: React.FC = () => {
   const [ufValue, setUfValue] = useState<number | null>(null);
   const [isUfPrimary, setIsUfPrimary] = useState(false);
   const [ufInputVal, setUfInputVal] = useState("");
-
-  const formatUF = (val: number | string | undefined | null) => {
-    if (!val || val === "0" || val === 0) return "";
-    const str = String(val);
-    const parts = str.split('.');
-    const integerPart = parts[0].replace(/\D/g, '');
-    const formattedInt = integerPart ? Number(integerPart).toLocaleString('es-CL') : '0';
-    if (parts.length > 1) {
-      return `${formattedInt},${parts[1].substring(0, 2)}`;
-    }
-    return formattedInt;
-  };
   
   // Synchronous submit flag to prevent rapid double-clicks
   const isSubmitTriggered = useRef(false);
@@ -130,29 +119,14 @@ const CreateProperty: React.FC = () => {
   };
 
   const handleClpChange = (valStr: string, onChange: (val: number) => void) => {
-    const clean = valStr.replace(/\D/g, '');
-    const num = clean ? Number(clean) : 0;
+    const num = parseCLP(valStr);
     onChange(num);
     handlePriceChange(num, "clp");
   };
 
   const handleUfChange = (valStr: string, onChange: (val: number) => void) => {
-    let clean = valStr;
-    if (clean.endsWith('.') && !clean.includes(',')) {
-      clean = clean.slice(0, -1) + ',';
-    }
-    const parts = clean.split(',');
-    const integerPart = parts[0].replace(/\D/g, '');
-    const formattedInt = integerPart ? Number(integerPart).toLocaleString('es-CL') : '';
-    
-    let displayVal = formattedInt;
-    if (parts.length > 1) {
-      displayVal += ',' + parts[1].replace(/\D/g, '').substring(0, 2);
-    }
+    const { displayVal, num } = parseUF(valStr);
     setUfInputVal(displayVal);
-    
-    const parsedNum = displayVal.replace(/\./g, '').replace(/,/g, '.');
-    const num = parsedNum ? Number(parsedNum) : 0;
     onChange(num);
     handlePriceChange(num, "uf");
   };
@@ -196,13 +170,25 @@ const CreateProperty: React.FC = () => {
     }
   }, [formData.propertyTypeId, setValue]);
 
-  const handleNext = async () => {
+  const handleNext = async (e?: React.MouseEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     let fields: (keyof PropertyFormData)[] = [];
     if (activeStep === 0) fields = ["landlordId"];
     else if (activeStep === 1) fields = ["propertyTypeId", "price", "size", "regionId", "townId", "streetName", "num1"];
     
     const isValid = await trigger(fields);
-    if (isValid) setActiveStep(prev => prev + 1);
+    if (!isValid) {
+      setSnackbar({
+        open: true,
+        message: "Por favor complete todos los campos requeridos correctamente.",
+        severity: "warning",
+      });
+      return;
+    }
+    setActiveStep(prev => prev + 1);
   };
 
   const onSubmit = async (data: any) => {
@@ -210,48 +196,75 @@ const CreateProperty: React.FC = () => {
     isSubmitTriggered.current = true;
     setIsSubmitting(true);
     try {
-      let endpoint = "api/properties/";
-      if (data.propertyTypeId === 1) endpoint = "api/houses/";
-      else if (data.propertyTypeId === 2) endpoint = "api/flats/";
+      const endpoint = "api/properties/";
 
       const payload: any = {
         street_name: data.streetName,
         num1: data.num1,
         num2: data.num2,
-        town: data.townId,
-        landlord: data.landlordId,
-        property_type: data.propertyTypeId,
-        size: data.size,
-        available: 1,
-        price_clp: data.price,
-        price_uf: data.price_uf,
-        is_uf: isUfPrimary,
-        rol_sii: data.rol_sii,
+        town: Number(data.townId),
+        landlord: Number(data.landlordId),
+        property_type: Number(data.propertyTypeId),
+        size: Number(data.size),
+        available: true,
+        price_clp: Number(data.price),
+        price_uf: data.price_uf ? Number(data.price_uf) : 0,
+        is_uf: Boolean(isUfPrimary),
+        rol_sii: data.rol_sii || null,
         description: data.description || `Propiedad en ${data.streetName}`,
         active: true,
       };
 
       if (data.propertyTypeId === 1 || data.propertyTypeId === 2) {
-        payload.room_qty = data.roomQty;
-        payload.bath_qty = data.bathQty;
-        if (data.propertyTypeId === 1) payload.floor_qty = data.floorQty;
-        else payload.floor = data.floor;
+        payload.room_qty = Number(data.roomQty) || 0;
+        payload.bath_qty = Number(data.bathQty) || 0;
+        if (data.propertyTypeId === 1) payload.floor_qty = Number(data.floorQty) || 1;
+        else payload.floor = Number(data.floor) || 1;
 
-        Object.entries(data.attributes).forEach(([key, value]) => {
-          const snakeKey = key.replace(/[A-Z]/g, l => `_${l.toLowerCase()}`);
-          payload[snakeKey] = value;
-        });
+        if (data.attributes) {
+          Object.entries(data.attributes).forEach(([key, value]) => {
+            const snakeKey = key.replace(/[A-Z]/g, l => `_${l.toLowerCase()}`);
+            payload[snakeKey] = value;
+          });
+        }
       }
 
-      await api.post(endpoint, payload);
+      console.log("Submitting property payload to", endpoint, payload);
+      const res = await api.post(endpoint, payload);
+      console.log("Property created successfully:", res.data);
       setSnackbar({ open: true, message: "¡Propiedad creada con éxito!", severity: "success" });
-      setTimeout(() => navigate("/dashboard/propiedades/lista"), 2000);
-    } catch (err) {
-      setSnackbar({ open: true, message: "Error al crear la propiedad", severity: "error" });
+      setTimeout(() => navigate("/dashboard/propiedades/lista"), 1000);
+    } catch (err: any) {
+      console.error("❌ Error al crear propiedad:", err);
       isSubmitTriggered.current = false; // Allow retry on failure
-    } finally {
       setIsSubmitting(false);
+      const errorMsg = 
+        err.response?.data?.detail || 
+        err.response?.data?.message || 
+        (typeof err.response?.data === 'object' ? Object.entries(err.response.data).map(([k, v]) => `${k}: ${v}`).join(', ') : null) ||
+        "Error al crear la propiedad";
+      setSnackbar({ open: true, message: errorMsg, severity: "error" });
     }
+  };
+
+  const handleConfirmSubmit = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (isSubmitting || isSubmitTriggered.current) return;
+    handleSubmit(
+      onSubmit,
+      (formErrors) => {
+        console.error("❌ Errores de validación al crear propiedad:", formErrors);
+        isSubmitTriggered.current = false;
+        setIsSubmitting(false);
+        const firstErrorKey = Object.keys(formErrors)[0];
+        const firstErrorMessage = formErrors[firstErrorKey as keyof typeof formErrors]?.message || "Verifica los datos del formulario";
+        setSnackbar({
+          open: true,
+          message: `Error de validación: ${firstErrorMessage}`,
+          severity: "error",
+        });
+      }
+    )(e);
   };
 
   const currentType = propertyTypes.find((t: any) => Number(t.id) === Number(formData.propertyTypeId));
@@ -269,7 +282,7 @@ const CreateProperty: React.FC = () => {
         {steps.map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
       </Stepper>
 
-      <Box component="form" noValidate>
+      <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); }}>
         {activeStep === 0 && (
           <AssignLandlordStep control={control} errors={errors} landlords={landlords} />
         )}
@@ -286,6 +299,9 @@ const CreateProperty: React.FC = () => {
             handlePriceChange={handlePriceChange}
             formData={formData}
             setValue={setValue}
+            ufInputVal={ufInputVal}
+            handleClpChange={handleClpChange}
+            handleUfChange={handleUfChange}
           />
         )}
 
@@ -298,12 +314,38 @@ const CreateProperty: React.FC = () => {
         )}
 
         <Box sx={{ mt: 4, display: 'flex', justifyContent: 'space-between' }}>
-          <Button type="button" disabled={activeStep === 0} onClick={() => setActiveStep(prev => prev - 1)}>Atrás</Button>
+          <Button 
+            key="btn-back"
+            type="button" 
+            disabled={activeStep === 0} 
+            onClick={() => setActiveStep(prev => prev - 1)}
+          >
+            Atrás
+          </Button>
           {activeStep < 3 ? (
-            <Button type="button" variant="contained" onClick={handleNext}>Siguiente</Button>
+            <Button 
+              key="btn-next"
+              type="button" 
+              variant="contained" 
+              onClick={handleNext}
+            >
+              Siguiente
+            </Button>
           ) : (
-            <Button type="button" variant="contained" color="success" onClick={handleSubmit(onSubmit)} disabled={isSubmitting}>
-              {isSubmitting ? <CircularProgress size={24} /> : "Crear Propiedad"}
+            <Button 
+              key="btn-confirm"
+              type="button" 
+              variant="contained" 
+              color="success" 
+              onClick={handleConfirmSubmit} 
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <CircularProgress size={20} color="inherit" />
+                  <span>Guardando...</span>
+                </Box>
+              ) : "Crear Propiedad"}
             </Button>
           )}
         </Box>

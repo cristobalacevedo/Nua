@@ -27,7 +27,9 @@ import {
 import { Link, useNavigate } from "react-router-dom";
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import PsychologyIcon from '@mui/icons-material/Psychology';
+import PersonAddRoundedIcon from '@mui/icons-material/PersonAddRounded';
 import { scoringService, ScoringResult } from "../../services/scoringService";
+import { QuickCreateTenantDialog } from "./components/QuickCreateTenantDialog.tsx";
 
 const steps = ["Configuración del Contrato", "Revisión y Confirmación"];
 
@@ -35,6 +37,7 @@ const CreateRental: React.FC = () => {
   const navigate = useNavigate();
   const [activeStep, setActiveStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [quickTenantModalOpen, setQuickTenantModalOpen] = useState(false);
   
   // Synchronous submit flag to prevent rapid double-clicks
   const isSubmitTriggered = useRef(false);
@@ -42,7 +45,7 @@ const CreateRental: React.FC = () => {
   const { data: properties = [], isLoading: loadingProps } = useProperties();
   const { data: tenants = [], isLoading: loadingTenants } = useTenants();
 
-  const availableProperties = properties.filter((p: any) => p.available === 1);
+  const availableProperties = properties.filter((p: any) => Boolean(p.available));
 
   const { control, handleSubmit, watch, setValue, trigger, formState: { errors } } = useForm<RentalFormData>({
     resolver: zodResolver(rentalSchema),
@@ -106,16 +109,31 @@ const CreateRental: React.FC = () => {
     }
   }, [formData.isProrated, formData.startDate, formData.priceClp, setValue]);
 
-  useEffect(() => {
-    if (selectedProperty) {
-      setValue("priceClp", selectedProperty.price_clp || 0);
-    }
-  }, [selectedProperty, setValue]);
+  const handleTenantCreated = (newTenant: any) => {
+    setValue("tenantId", String(newTenant.id), { shouldValidate: true });
+    setSnackbar({
+      open: true,
+      message: `Arrendatario ${newTenant.name} ${newTenant.surname} registrado y asignado exitosamente`,
+      severity: "success",
+    });
+  };
 
-  const handleNext = async () => {
+  const handleNext = async (e?: React.MouseEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     if (activeStep === 0) {
       const isValid = await trigger(["propertyId", "tenantId", "priceClp", "durationMonths", "startDate"]);
-      if (isValid) setActiveStep(1);
+      if (!isValid) {
+        setSnackbar({
+          open: true,
+          message: "Por favor complete todos los campos requeridos correctamente.",
+          severity: "warning",
+        });
+        return;
+      }
+      setActiveStep(1);
     }
   };
 
@@ -142,17 +160,30 @@ const CreateRental: React.FC = () => {
         message: "Arriendo creado con éxito",
         severity: "success",
       });
-      setTimeout(() => navigate("/dashboard/arriendos"), 2000);
-    } catch (error) {
+      setTimeout(() => navigate("/dashboard/arriendos"), 1000);
+    } catch (error: any) {
+      isSubmitTriggered.current = false;
+      setIsSubmitting(false);
+      const errorMsg = error.response?.data?.detail || error.response?.data?.message || "Error al crear el arriendo";
       setSnackbar({
         open: true,
-        message: "Error al crear el arriendo",
+        message: errorMsg,
         severity: "error",
       });
-      isSubmitTriggered.current = false;
-    } finally {
-      setIsSubmitting(false);
     }
+  };
+
+  const handleConfirmSubmit = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    handleSubmit(
+      onSubmit,
+      (errors) => {
+        console.warn("Validation failed on confirm:", errors);
+        isSubmitTriggered.current = false;
+        setIsSubmitting(false);
+      }
+    )(e);
   };
 
   return (
@@ -172,7 +203,7 @@ const CreateRental: React.FC = () => {
         {steps.map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
       </Stepper>
 
-      <Box component="form" noValidate>
+      <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); }}>
         {activeStep === 0 && (
           <Paper variant="outlined" sx={{ p: 4, borderRadius: 2 }}>
             <Grid container spacing={3}>
@@ -218,6 +249,20 @@ const CreateRental: React.FC = () => {
               </Grid>
 
               <Grid size={{ xs: 12 }}>
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: "text.primary" }}>
+                    Arrendatario *
+                  </Typography>
+                  <Button
+                    size="small"
+                    variant="text"
+                    startIcon={<PersonAddRoundedIcon fontSize="small" />}
+                    onClick={() => setQuickTenantModalOpen(true)}
+                    sx={{ textTransform: "none", fontWeight: 600 }}
+                  >
+                    + Nuevo Arrendatario
+                  </Button>
+                </Box>
                 <Controller
                   name="tenantId"
                   control={control}
@@ -233,13 +278,28 @@ const CreateRental: React.FC = () => {
                       renderInput={(params) => (
                         <TextField
                           {...params}
-                          label="Arrendatario"
+                          placeholder="Buscar por nombre o RUT..."
                           error={!!errors.tenantId}
                           helperText={errors.tenantId?.message}
                           fullWidth
                         />
                       )}
-                      noOptionsText="No hay arrendatarios registrados"
+                      noOptionsText={
+                        <Box sx={{ py: 1.5, textAlign: "center" }}>
+                          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                            No hay arrendatarios registrados
+                          </Typography>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            startIcon={<PersonAddRoundedIcon />}
+                            onClick={() => setQuickTenantModalOpen(true)}
+                            sx={{ textTransform: "none" }}
+                          >
+                            Crear nuevo arrendatario
+                          </Button>
+                        </Box>
+                      }
                     />
                   )}
                 />
@@ -253,9 +313,10 @@ const CreateRental: React.FC = () => {
                     <TextField
                       {...field}
                       fullWidth
-                      label="Valor Mensual (CLP)"
+                      label="Valor Mensual Arriendo (CLP) *"
+                      placeholder="Ej: 450.000"
                       error={!!errors.priceClp}
-                      helperText={errors.priceClp?.message}
+                      helperText={errors.priceClp?.message || "Canon de arriendo mensual acordado"}
                       value={field.value ? Number(field.value).toLocaleString("es-CL") : ""}
                       onChange={(e) => {
                         const clean = e.target.value.replace(/\D/g, '');
@@ -416,18 +477,38 @@ const CreateRental: React.FC = () => {
         )}
 
         <Box sx={{ mt: 4, display: 'flex', justifyContent: 'space-between' }}>
-          <Button type="button" disabled={activeStep === 0} onClick={() => setActiveStep(prev => prev - 1)}>Atrás</Button>
+          <Button 
+            key="btn-back"
+            type="button" 
+            disabled={activeStep === 0} 
+            onClick={() => setActiveStep(prev => prev - 1)}
+          >
+            Atrás
+          </Button>
           {activeStep < 1 ? (
-            <Button type="button" variant="contained" onClick={handleNext}>Siguiente</Button>
+            <Button 
+              key="btn-next"
+              type="button" 
+              variant="contained" 
+              onClick={handleNext}
+            >
+              Siguiente
+            </Button>
           ) : (
             <Button 
-              type="submit"
+              key="btn-confirm"
+              type="button" 
               variant="contained" 
               color="success" 
-              onClick={handleSubmit(onSubmit)}
+              onClick={handleConfirmSubmit}
               disabled={isSubmitting}
             >
-              {isSubmitting ? <CircularProgress size={24} /> : "Confirmar y Activar Arriendo"}
+              {isSubmitting ? (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <CircularProgress size={20} color="inherit" />
+                  <span>Guardando...</span>
+                </Box>
+              ) : "Confirmar y Activar Arriendo"}
             </Button>
           )}
         </Box>
@@ -441,6 +522,12 @@ const CreateRental: React.FC = () => {
       >
         <Alert severity={snackbar.severity} variant="filled">{snackbar.message}</Alert>
       </Snackbar>
+
+      <QuickCreateTenantDialog
+        open={quickTenantModalOpen}
+        onClose={() => setQuickTenantModalOpen(false)}
+        onTenantCreated={handleTenantCreated}
+      />
     </Box>
   );
 };

@@ -31,3 +31,16 @@ class PersonSerializer(serializers.ModelSerializer):
             return next_unpaid.due_date.strftime("%Y-%m-%d")
             
         return None
+
+    def validate(self, attrs):
+        rut = attrs.get('rut')
+        person_type = attrs.get('type')
+        if rut and person_type:
+            instance = getattr(self, 'instance', None)
+            query = Person.objects.filter(rut=rut, type=person_type)
+            if instance:
+                query = query.exclude(pk=instance.pk)
+            if query.exists():
+                type_label = "propietario" if person_type == "landlord" else "arrendatario" if person_type == "tenant" else "persona"
+                raise serializers.ValidationError({"rut": f"Ya existe un {type_label} registrado con este RUT."})
+        return attrs

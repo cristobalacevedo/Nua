@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Alert,
   Box,
@@ -23,7 +23,13 @@ import {
   TablePagination,
   Grid,
 } from "@mui/material";
-import { MoreHoriz, Search as SearchIcon, ArrowBackRounded as ArrowBackRoundedIcon } from "@mui/icons-material";
+import { 
+  MoreHoriz, 
+  Search as SearchIcon, 
+  ArrowBackRounded as ArrowBackRoundedIcon,
+  DeleteOutlineRounded as DeleteOutlineRoundedIcon,
+  WarningAmberRounded as WarningAmberRoundedIcon,
+} from "@mui/icons-material";
 import { api, PaginatedResponse } from "../../utils/api.ts";
 import { Link } from "react-router-dom";
 import BankComboBox from "../../components/BankSelect.tsx";
@@ -82,6 +88,10 @@ const Renter: React.FC = () => {
   const [isEditable, setIsEditable] = useState(false);
   const [dialogOpen, setDialogOpen] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const deleteLockRef = useRef(false);
 
   const fetchTenants = async (currentPage: number) => {
     setLoading(true);
@@ -158,6 +168,57 @@ const Renter: React.FC = () => {
       setSnackbar({ open: true, message: "Error al guardar arrendatario", severity: "error" });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleCloseDeleteDialog = () => {
+    if (isDeleting) return;
+    setDeleteDialogOpen(false);
+    setDeleteConfirmText("");
+    deleteLockRef.current = false;
+    setIsDeleting(false);
+  };
+
+  const handleDeleteTenant = async () => {
+    if (deleteConfirmText.trim().toLowerCase() !== "eliminar") return;
+    if (isDeleting || deleteLockRef.current) return;
+    deleteLockRef.current = true;
+    setIsDeleting(true);
+    try {
+      await api.delete(`api/tenants/${current.id}/`);
+      setSnackbar({
+        open: true,
+        message: "Arrendatario eliminado exitosamente",
+        severity: "success",
+      });
+      setDeleteDialogOpen(false);
+      setDialogOpen(false);
+      setDeleteConfirmText("");
+      deleteLockRef.current = false;
+      setIsDeleting(false);
+      if (tenants.length === 1 && page > 0) {
+        setPage((prev) => prev - 1);
+      } else {
+        fetchTenants(page);
+      }
+    } catch (err: any) {
+      deleteLockRef.current = false;
+      setIsDeleting(false);
+      let errorMsg = "Error al eliminar arrendatario";
+      if (typeof err.response?.data === 'string') {
+        errorMsg = err.response.data;
+      } else if (err.response?.data?.detail) {
+        errorMsg = err.response.data.detail;
+      } else if (err.response?.data?.message) {
+        errorMsg = err.response.data.message;
+      } else if (err.response?.data?.error) {
+        errorMsg = err.response.data.error;
+      }
+      setSnackbar({
+        open: true,
+        message: errorMsg,
+        severity: "error",
+      });
     }
   };
 
@@ -274,6 +335,10 @@ const Renter: React.FC = () => {
                     setCurrent(t);
                     setOriginalData(JSON.stringify(t));
                     setIsEditable(false);
+                    setDeleteConfirmText("");
+                    deleteLockRef.current = false;
+                    setIsDeleting(false);
+                    setDeleteDialogOpen(false);
                     setDialogOpen(true);
                   }}>
                     <MoreHoriz />
@@ -366,10 +431,57 @@ const Renter: React.FC = () => {
                 disabled={!isEditable && !!current.id}
               />
             </Grid>
+
+            {current.id && (
+              <Grid size={{ xs: 12 }}>
+                <Box 
+                  sx={{ 
+                    mt: 2, 
+                    p: 2.5, 
+                    borderRadius: 2, 
+                    border: '1px solid',
+                    borderColor: 'error.main',
+                    bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(211, 47, 47, 0.12)' : '#fff8f8',
+                  }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+                    <WarningAmberRoundedIcon color="error" />
+                    <Typography variant="subtitle1" fontWeight="bold" color="error.main">
+                      Zona de Peligro (Danger Zone)
+                    </Typography>
+                  </Box>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                    Eliminar este arrendatario de forma permanente. Esta acción no se puede deshacer y desvinculará sus registros del sistema.
+                  </Typography>
+                  <Button 
+                    variant="outlined" 
+                    color="error" 
+                    startIcon={<DeleteOutlineRoundedIcon />}
+                    onClick={() => {
+                      setDeleteConfirmText("");
+                      deleteLockRef.current = false;
+                      setIsDeleting(false);
+                      setDeleteDialogOpen(true);
+                    }}
+                  >
+                    Eliminar Arrendatario
+                  </Button>
+                </Box>
+              </Grid>
+            )}
           </Grid>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setDialogOpen(false)} color="inherit">Cerrar</Button>
+          <Button 
+            onClick={() => {
+              if (isDeleting) return;
+              setDialogOpen(false);
+              handleCloseDeleteDialog();
+            }} 
+            color="inherit"
+          >
+            Cerrar
+          </Button>
           {!isEditable && current.id ? (
             <Button variant="contained" color="primary" onClick={() => setIsEditable(true)}>Editar</Button>
           ) : (
@@ -382,6 +494,67 @@ const Renter: React.FC = () => {
               {isSubmitting ? <CircularProgress size={24} color="inherit" /> : "Guardar Cambios"}
             </Button>
           )}
+        </DialogActions>
+      </Dialog>
+
+      {/* Danger Zone Delete Confirmation Dialog */}
+      <Dialog 
+        open={deleteDialogOpen} 
+        onClose={handleCloseDeleteDialog}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'error.main', fontWeight: 'bold' }}>
+          <WarningAmberRoundedIcon color="error" />
+          Confirmar eliminación
+        </DialogTitle>
+        <DialogContent>
+          <Alert severity="error" sx={{ mb: 2, '& .MuiAlert-message': { fontSize: '0.875rem' } }}>
+            Esta acción es irreversible y eliminará permanentemente al arrendatario.
+          </Alert>
+          <Typography variant="body2" sx={{ mb: 1.5 }}>
+            Estás a punto de eliminar a: <strong>{current.name} {current.surname}</strong> (RUT: <strong>{current.rut}</strong>).
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+            Para confirmar al 100%, escribe <strong>Eliminar</strong> en el campo a continuación:
+          </Typography>
+          <TextField
+            fullWidth
+            size="small"
+            placeholder='Escribe "Eliminar"'
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            autoFocus
+            disabled={isDeleting}
+            error={deleteConfirmText.length > 0 && deleteConfirmText.trim().toLowerCase() !== "eliminar"}
+            helperText={
+              deleteConfirmText.length > 0 && deleteConfirmText.trim().toLowerCase() !== "eliminar"
+                ? 'Debes escribir exactamente "Eliminar"'
+                : ""
+            }
+          />
+        </DialogContent>
+        <DialogActions sx={{ p: 2, pt: 0 }}>
+          <Button 
+            onClick={handleCloseDeleteDialog} 
+            disabled={isDeleting}
+            color="inherit"
+          >
+            Cancelar
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            disabled={deleteConfirmText.trim().toLowerCase() !== "eliminar" || isDeleting}
+            onClick={handleDeleteTenant}
+          >
+            {isDeleting ? (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <CircularProgress size={18} color="inherit" />
+                <span>Eliminando...</span>
+              </Box>
+            ) : "Eliminar Definitivamente"}
+          </Button>
         </DialogActions>
       </Dialog>
 

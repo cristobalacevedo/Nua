@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
 
-interface User {
+export interface User {
   id: number;
   username: string;
   email: string;
@@ -10,30 +10,81 @@ interface User {
   role?: string;
 }
 
-interface AuthState {
+export interface AuthState {
   token: string | null;
   user: User | null;
+  rememberMe: boolean;
   setToken: (token: string | null) => void;
   setUser: (user: User | null) => void;
+  setRememberMe: (rememberMe: boolean) => void;
+  setSession: (token: string, user: User, rememberMe?: boolean) => void;
   logout: () => void;
   isAuthenticated: () => boolean;
 }
+
+// Storage híbrido: si rememberMe es true guarda en localStorage; si no, en sessionStorage
+const hybridStorage: StateStorage = {
+  getItem: (name: string): string | null => {
+    // Si existe en localStorage (recordar sesión activo), se prioriza
+    const local = localStorage.getItem(name);
+    if (local) return local;
+    // Si no, se revisa sessionStorage (sesión temporal de pestaña)
+    return sessionStorage.getItem(name);
+  },
+  setItem: (name: string, value: string): void => {
+    try {
+      const parsed = JSON.parse(value);
+      if (parsed?.state?.rememberMe) {
+        localStorage.setItem(name, value);
+        sessionStorage.removeItem(name);
+        if (parsed.state.token) {
+          localStorage.setItem('token', parsed.state.token);
+          sessionStorage.removeItem('token');
+        }
+      } else {
+        sessionStorage.setItem(name, value);
+        localStorage.removeItem(name);
+        if (parsed?.state?.token) {
+          sessionStorage.setItem('token', parsed.state.token);
+          localStorage.removeItem('token');
+        }
+      }
+    } catch {
+      localStorage.setItem(name, value);
+    }
+  },
+  removeItem: (name: string): void => {
+    localStorage.removeItem(name);
+    sessionStorage.removeItem(name);
+    localStorage.removeItem('token');
+    sessionStorage.removeItem('token');
+  },
+};
 
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
       token: null,
       user: null,
+      rememberMe: false,
       setToken: (token) => set({ token }),
       setUser: (user) => set({ user }),
+      setRememberMe: (rememberMe) => set({ rememberMe }),
+      setSession: (token, user, rememberMe = false) => {
+        set({ token, user, rememberMe });
+      },
       logout: () => {
-        set({ token: null, user: null });
+        set({ token: null, user: null, rememberMe: false });
+        sessionStorage.removeItem('auth-storage');
+        localStorage.removeItem('auth-storage');
+        sessionStorage.removeItem('token');
+        localStorage.removeItem('token');
       },
       isAuthenticated: () => !!get().token,
     }),
     {
       name: 'auth-storage',
-      storage: createJSONStorage(() => sessionStorage), // Using sessionStorage as requested/already used
+      storage: createJSONStorage(() => hybridStorage),
     }
   )
 );

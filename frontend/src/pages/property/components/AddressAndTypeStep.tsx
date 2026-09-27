@@ -4,6 +4,7 @@ import { Controller } from "react-hook-form";
 import PropertyTypeComboBox from "../../../components/PropertyTypeAutocomplete.tsx";
 import RegionSelect from "../../../components/RegionSelect.tsx";
 import TownAutocomplete from "../../../components/TownAutocomplete.tsx";
+import { formatCLP, formatUF, parseCLP, parseUF } from "../../../utils/formatters.ts";
 
 interface Props {
   control: any;
@@ -16,6 +17,9 @@ interface Props {
   handlePriceChange: (val: number, type: "clp" | "uf") => void;
   formData: any;
   setValue: any;
+  ufInputVal?: string;
+  handleClpChange?: (valStr: string, onChange: (val: number) => void) => void;
+  handleUfChange?: (valStr: string, onChange: (val: number) => void) => void;
 }
 
 const AddressAndTypeStep: React.FC<Props> = ({
@@ -29,6 +33,9 @@ const AddressAndTypeStep: React.FC<Props> = ({
   handlePriceChange,
   formData,
   setValue,
+  ufInputVal,
+  handleClpChange,
+  handleUfChange,
 }) => {
   return (
     <Grid container spacing={3}>
@@ -70,13 +77,19 @@ const AddressAndTypeStep: React.FC<Props> = ({
                 control={control}
                 render={({ field }) => (
                   <TextField
-                    {...field}
                     fullWidth
                     label="Valor Propiedad (CLP)"
-                    type="number"
                     disabled={isUfPrimary}
-                    value={field.value || 0}
-                    onChange={(e) => handlePriceChange(Number(e.target.value), "clp")}
+                    value={formatCLP(field.value)}
+                    onChange={(e) => {
+                      if (handleClpChange) {
+                        handleClpChange(e.target.value, field.onChange);
+                      } else {
+                        const num = parseCLP(e.target.value);
+                        field.onChange(num);
+                        handlePriceChange(num, "clp");
+                      }
+                    }}
                     helperText={!isUfPrimary ? "Escriba aquí para calcular UF" : "Calculado automáticamente"}
                   />
                 )}
@@ -88,13 +101,19 @@ const AddressAndTypeStep: React.FC<Props> = ({
                 control={control}
                 render={({ field }) => (
                   <TextField
-                    {...field}
                     fullWidth
                     label="Valor Propiedad (UF)"
-                    type="number"
                     disabled={!isUfPrimary}
-                    value={(formData as any).price_uf || 0}
-                    onChange={(e) => handlePriceChange(Number(e.target.value), "uf")}
+                    value={isUfPrimary ? (ufInputVal !== undefined ? ufInputVal : formatUF(field.value)) : formatUF(field.value)}
+                    onChange={(e) => {
+                      if (handleUfChange) {
+                        handleUfChange(e.target.value, field.onChange);
+                      } else {
+                        const { displayVal, num } = parseUF(e.target.value);
+                        field.onChange(num);
+                        handlePriceChange(num, "uf");
+                      }
+                    }}
                     helperText={isUfPrimary ? "Escriba aquí para calcular CLP" : "Calculado automáticamente"}
                   />
                 )}

@@ -52,6 +52,7 @@ const RentalList: React.FC = () => {
   const [selectedRental, setSelectedRental] = useState<Rental | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [rowsPerPage] = useState(10);
 
@@ -85,6 +86,7 @@ const RentalList: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['rentals'] });
       queryClient.invalidateQueries({ queryKey: ['available-properties'] });
       queryClient.invalidateQueries({ queryKey: ['properties'] });
+      queryClient.invalidateQueries({ queryKey: ['properties-all'] });
 
       if (selectedRental) {
         setSelectedRental({ ...selectedRental, active: variables.active });
@@ -115,6 +117,40 @@ const RentalList: React.FC = () => {
   const confirmToggle = () => {
     if (selectedRental) {
       toggleActiveMutation.mutate({ id: selectedRental.id, active: false });
+    }
+  };
+
+  const deleteRentalMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await api.delete(`api/rentals/${id}/`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['rentals'] });
+      queryClient.invalidateQueries({ queryKey: ['available-properties'] });
+      queryClient.invalidateQueries({ queryKey: ['properties'] });
+      queryClient.invalidateQueries({ queryKey: ['properties-all'] });
+      setSnackbar({
+        open: true,
+        message: "Arriendo eliminado exitosamente. La propiedad vuelve a estar disponible.",
+        severity: "success"
+      });
+      setDeleteConfirmOpen(false);
+      setDialogOpen(false);
+      setSelectedRental(null);
+    },
+    onError: (err: any) => {
+      setSnackbar({
+        open: true,
+        message: err.response?.data?.detail || "Error al eliminar el arriendo",
+        severity: "error"
+      });
+      setDeleteConfirmOpen(false);
+    }
+  });
+
+  const confirmDelete = () => {
+    if (selectedRental) {
+      deleteRentalMutation.mutate(selectedRental.id);
     }
   };
 
@@ -245,16 +281,25 @@ const RentalList: React.FC = () => {
                                 sx={{ mt: 1 }}
                             />
                         </Box>
-                        {selectedRental.active && (
+                        <Box sx={{ display: 'flex', gap: 1 }}>
+                            {selectedRental.active && (
+                                <Button 
+                                    variant="outlined" 
+                                    color="warning" 
+                                    onClick={handleToggleClick}
+                                >
+                                    Finalizar Arriendo
+                                </Button>
+                            )}
                             <Button 
                                 variant="outlined" 
                                 color="error" 
                                 startIcon={<DeleteIcon />}
-                                onClick={handleToggleClick}
+                                onClick={() => setDeleteConfirmOpen(true)}
                             >
-                                Finalizar Arriendo
+                                Eliminar
                             </Button>
-                        )}
+                        </Box>
                     </Box>
                 </Box>
             )}
@@ -264,7 +309,7 @@ const RentalList: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      {/* Confirmation Dialog */}
+      {/* Confirmation Dialog for Toggle Active */}
       <Dialog open={confirmDialogOpen} onClose={() => setConfirmDialogOpen(false)}>
         <DialogTitle>¿Confirmar finalización de arriendo?</DialogTitle>
         <DialogContent>
@@ -275,7 +320,28 @@ const RentalList: React.FC = () => {
         </DialogContent>
         <DialogActions>
             <Button onClick={() => setConfirmDialogOpen(false)}>Cancelar</Button>
-            <Button onClick={confirmToggle} color="error" variant="contained">Confirmar</Button>
+            <Button onClick={confirmToggle} color="warning" variant="contained">Confirmar</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Delete Rental Confirmation Dialog */}
+      <Dialog open={deleteConfirmOpen} onClose={() => !deleteRentalMutation.isPending && setDeleteConfirmOpen(false)}>
+        <DialogTitle>¿Eliminar contrato de arriendo?</DialogTitle>
+        <DialogContent>
+            <Typography variant="body2">
+                Esta acción eliminará el contrato de arriendo #{selectedRental?.id} permanentemente, junto con todos los registros de pago asociados a él. La propiedad quedará disponible para un nuevo arriendo.
+            </Typography>
+        </DialogContent>
+        <DialogActions>
+            <Button onClick={() => setDeleteConfirmOpen(false)} disabled={deleteRentalMutation.isPending}>Cancelar</Button>
+            <Button 
+                onClick={confirmDelete} 
+                color="error" 
+                variant="contained"
+                disabled={deleteRentalMutation.isPending}
+            >
+                {deleteRentalMutation.isPending ? "Eliminando..." : "Eliminar Definitivamente"}
+            </Button>
         </DialogActions>
       </Dialog>
 

@@ -58,14 +58,14 @@ def seed_all():
 
     # 4. Property Types
     types = [
-        (1, "House"),
-        (2, "Flat"),
-        (3, "Storage"),
-        (4, "Parking"),
-        (5, "Office"),
+        (1, "Casa"),
+        (2, "Departamento"),
+        (3, "Bodega"),
+        (4, "Estacionamiento"),
+        (5, "Oficina"),
         (6, "Industrial"),
-        (7, "Commercial"),
-        (8, "Land")
+        (7, "Comercial"),
+        (8, "Parcela/Terreno")
     ]
     for pt_id, pt_name in types:
         PropertyType.objects.update_or_create(id=pt_id, defaults={'name': pt_name})

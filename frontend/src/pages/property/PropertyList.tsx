@@ -45,7 +45,7 @@ interface Property {
   price_clp: number;
   price_uf?: number;
   is_uf?: boolean;
-  available: number;
+  available: boolean | number;
   size: number;
   rol_sii: string;
   landlord_name: string;
@@ -256,8 +256,8 @@ const PropertyList: React.FC = () => {
                   </TableCell>
                   <TableCell align="center">
                     <Chip 
-                      label={p.available === 1 ? "DISPONIBLE" : "ARRENDADA"} 
-                      color={p.available === 1 ? "success" : "warning"}
+                      label={Boolean(p.available) ? "DISPONIBLE" : "ARRENDADA"} 
+                      color={Boolean(p.available) ? "success" : "warning"}
                       size="small"
                       variant="outlined"
                     />
@@ -381,8 +381,8 @@ const PropertyList: React.FC = () => {
                         <Divider sx={{ mb: 1 }} />
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                             <Chip 
-                                label={selectedProperty.available === 1 ? "DISPONIBLE" : "ARRENDADA"} 
-                                color={selectedProperty.available === 1 ? "success" : "warning"}
+                                label={Boolean(selectedProperty.available) ? "DISPONIBLE" : "ARRENDADA"} 
+                                color={Boolean(selectedProperty.available) ? "success" : "warning"}
                             />
                             {selectedProperty.is_rented && (
                                 <Typography variant="body2"><strong>Arrendatario:</strong> {selectedProperty.current_tenant_name}</Typography>

@@ -23,6 +23,7 @@ import {
   TableContainer,
 } from "@mui/material";
 import { api, PaginatedResponse } from "../../utils/api.ts";
+import { formatCLP, parseCLP } from "../../utils/formatters.ts";
 import BuildIcon from '@mui/icons-material/Build';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -217,9 +218,8 @@ const ExpenseList: React.FC = () => {
               <TextField
                 fullWidth
                 label="Monto"
-                type="number"
-                value={formData.amount}
-                onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                value={formatCLP(formData.amount)}
+                onChange={(e) => setFormData({ ...formData, amount: parseCLP(e.target.value) })}
               />
             </Grid>
             <Grid size={{ xs: 12 }}>

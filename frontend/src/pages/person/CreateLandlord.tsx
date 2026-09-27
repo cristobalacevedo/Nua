@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { personSchema, PersonFormData } from "../../utils/schemas.ts";
@@ -36,6 +36,7 @@ const CreateLandlord: React.FC = () => {
   const [isCheckingRut, setIsCheckingRut] = useState(false);
   const [rutExistsError, setRutExistsError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmitTriggered = useRef(false);
 
   const { data: banks = [], isLoading: loadingBanks } = useBanks();
   const { data: accountTypes = [], isLoading: loadingTypes } = useBankAccountTypes();
@@ -67,7 +68,9 @@ const CreateLandlord: React.FC = () => {
     setIsCheckingRut(true);
     try {
       const response = await api.get(`api/landlords/?rut=${encodeURIComponent(rut)}`);
-      if (response.data.length > 0) {
+      const results = response.data?.results || response.data;
+      const count = typeof response.data?.count === 'number' ? response.data.count : results?.length;
+      if (count > 0 || (Array.isArray(results) && results.length > 0)) {
         setRutExistsError("Ya existe un propietario con este RUT");
       } else {
         setRutExistsError("");
@@ -79,17 +82,34 @@ const CreateLandlord: React.FC = () => {
     }
   };
 
-  const handleNext = async () => {
+  const handleNext = async (e?: React.MouseEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     if (activeStep === 0) {
       const isValid = await trigger(["rut", "name", "surname", "email", "phone", "bankId", "bankAccountTypeId", "accountNum"]);
-      if (isValid && !rutExistsError) {
-        setActiveStep(1);
+      if (!isValid) {
+        setSnackbar({
+          open: true,
+          message: "Por favor complete todos los campos requeridos correctamente.",
+          severity: "warning",
+        });
+        return;
       }
+      if (rutExistsError) {
+        setSnackbar({
+          open: true,
+          message: rutExistsError,
+          severity: "error",
+        });
+        return;
+      }
+      setActiveStep(1);
     }
   };
 
   const onSubmit = async (data: any) => {
-    setIsSubmitting(true);
     try {
       const payload = {
         rut: data.rut,
@@ -110,16 +130,36 @@ const CreateLandlord: React.FC = () => {
         message: "Propietario creado con éxito",
         severity: "success",
       });
-      setTimeout(() => navigate("/dashboard/personas/propietarios"), 2000);
-    } catch (error) {
+      // Mantener isSubmitting bloqueado durante la transición para evitar envíos dobles
+      setTimeout(() => navigate("/dashboard/personas/propietarios"), 1000);
+    } catch (error: any) {
+      isSubmitTriggered.current = false;
+      setIsSubmitting(false);
+      const errorMsg = 
+        error.response?.data?.rut?.[0] || 
+        error.response?.data?.detail || 
+        error.response?.data?.message || 
+        "Error al crear propietario";
       setSnackbar({
         open: true,
-        message: "Error al crear propietario",
+        message: errorMsg,
         severity: "error",
       });
-    } finally {
-      setIsSubmitting(false);
     }
+  };
+
+  const handleConfirmSubmit = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (isSubmitting || isSubmitTriggered.current) return;
+    isSubmitTriggered.current = true;
+    setIsSubmitting(true);
+    handleSubmit(
+      onSubmit,
+      () => {
+        isSubmitTriggered.current = false;
+        setIsSubmitting(false);
+      }
+    )(e);
   };
 
   return (
@@ -139,7 +179,7 @@ const CreateLandlord: React.FC = () => {
         {steps.map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
       </Stepper>
 
-      <Box component="form" noValidate>
+      <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); }}>
         {activeStep === 0 && (
           <Box sx={{ width: '100%' }}>
             {/* Sección Datos Personales */}
@@ -237,7 +277,12 @@ const CreateLandlord: React.FC = () => {
 
         {activeStep === 1 && (
           <Paper elevation={3} sx={{ p: 4, borderRadius: 2 }}>
-            <Typography variant="h6" color="primary" gutterBottom align="center">Resumen del Propietario</Typography>
+            <Typography variant="h6" color="primary" gutterBottom align="center" fontWeight="bold">
+              ¿Son correctos estos datos?
+            </Typography>
+            <Typography variant="body2" color="textSecondary" align="center" sx={{ mb: 2 }}>
+              Por favor revisa la información antes de guardar el propietario.
+            </Typography>
             <Divider sx={{ my: 2 }} />
             <Grid container spacing={3}>
               <Grid size={{ xs: 12, sm: 6 }}>
@@ -249,26 +294,53 @@ const CreateLandlord: React.FC = () => {
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Typography variant="overline" color="textSecondary">Datos Bancarios</Typography>
-                <Typography variant="body1"><strong>Banco:</strong> {banks.find((b: any) => String(b.id) === String(formData.bankId))?.name}</Typography>
-                <Typography variant="body1"><strong>N° Cuenta:</strong> {formData.accountNum}</Typography>
+                <Typography variant="body1">
+                  <strong>Banco:</strong> {banks.find((b: any) => String(b.id) === String(formData.bankId))?.name || "No seleccionado"}
+                </Typography>
+                <Typography variant="body1">
+                  <strong>Tipo de Cuenta:</strong> {accountTypes.find((t: any) => String(t.id) === String(formData.bankAccountTypeId))?.name || "No seleccionado"}
+                </Typography>
+                <Typography variant="body1">
+                  <strong>N° Cuenta:</strong> {formData.accountNum}
+                </Typography>
               </Grid>
             </Grid>
           </Paper>
         )}
 
         <Box sx={{ mt: 4, display: 'flex', justifyContent: 'space-between' }}>
-          <Button type="button" disabled={activeStep === 0} onClick={() => setActiveStep(prev => prev - 1)}>Atrás</Button>
+          <Button 
+            key="btn-back"
+            type="button" 
+            disabled={activeStep === 0} 
+            onClick={() => setActiveStep(prev => prev - 1)}
+          >
+            Atrás
+          </Button>
           {activeStep < 1 ? (
-            <Button type="button" variant="contained" onClick={handleNext}>Siguiente</Button>
+            <Button 
+              key="btn-next"
+              type="button" 
+              variant="contained" 
+              onClick={handleNext}
+            >
+              Siguiente
+            </Button>
           ) : (
             <Button 
-              type="submit"
+              key="btn-confirm"
+              type="button" 
               variant="contained" 
               color="success" 
-              onClick={handleSubmit(onSubmit)}
+              onClick={handleConfirmSubmit}
               disabled={isSubmitting}
             >
-              {isSubmitting ? <CircularProgress size={24} /> : "Confirmar y Guardar"}
+              {isSubmitting ? (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <CircularProgress size={20} color="inherit" />
+                  <span>Guardando...</span>
+                </Box>
+              ) : "Confirmar y Guardar"}
             </Button>
           )}
         </Box>
