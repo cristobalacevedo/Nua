@@ -52,6 +52,13 @@ class AccountsAPITests(TestCase):
         )
         self.client.force_authenticate(user=self.user)
 
+    def test_unauthenticated_cannot_access_users(self):
+        unauth_client = APIClient()
+        response = unauth_client.get(reverse('user-list'))
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        response_create = unauth_client.post(reverse('user-list'), self.user_data)
+        self.assertEqual(response_create.status_code, status.HTTP_401_UNAUTHORIZED)
+
     def test_list_users(self):
         response = self.client.get(reverse('user-list'))
         self.assertEqual(response.status_code, status.HTTP_200_OK)

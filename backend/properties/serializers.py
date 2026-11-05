@@ -51,8 +51,6 @@ class PropertySerializer(serializers.ModelSerializer):
                 return f"{rental.tenant.name} {rental.tenant.surname}".strip()
         return "N/A"
 
-
-
 class RentalSerializer(serializers.ModelSerializer):
     tenant_detail = serializers.SerializerMethodField()
     property_detail = serializers.SerializerMethodField()
@@ -80,6 +78,40 @@ class RentalSerializer(serializers.ModelSerializer):
                 'town_name': obj.property.town.name if obj.property.town else "N/A"
             }
         return None
+
+    def validate(self, attrs):
+        prop = attrs.get('property')
+        # If creating a new rental, ensure the property is available and active
+        if not self.instance and prop:
+            if not prop.available:
+                raise serializers.ValidationError({
+                    'property': 'Esta propiedad ya se encuentra arrendada y no está disponible.'
+                })
+            if not prop.active:
+                raise serializers.ValidationError({
+                    'property': 'Esta propiedad se encuentra inactiva.'
+                })
+
+        price = attrs.get('price_clp')
+        if price is not None and price <= 0:
+            raise serializers.ValidationError({
+                'price_clp': 'El valor del arriendo debe ser mayor a 0 CLP.'
+            })
+
+        duration = attrs.get('duration_months')
+        if duration is not None and duration < 1:
+            raise serializers.ValidationError({
+                'duration_months': 'La duración del contrato debe ser de al menos 1 mes.'
+            })
+
+        is_prorated = attrs.get('is_prorated', False)
+        prorated_amount = attrs.get('prorated_amount')
+        if is_prorated and (prorated_amount is None or prorated_amount <= 0):
+            raise serializers.ValidationError({
+                'prorated_amount': 'Si el contrato es prorrateado, debe indicar un monto proporcional mayor a 0.'
+            })
+
+        return attrs
 
 class PaymentSerializer(serializers.ModelSerializer):
     class Meta:

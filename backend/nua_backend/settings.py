@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Load environment variables from .env file
-load_dotenv(os.path.join(BASE_DIR, '.env'), override=True)
+load_dotenv(os.path.join(BASE_DIR, '.env'), override=False)
 
 
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-default-key-change-me')

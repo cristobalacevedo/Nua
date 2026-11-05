@@ -77,11 +77,63 @@ class DashboardViewSet(viewsets.ViewSet):
             {'name': 'Vencidos', 'value': overdue}
         ]
 
+        # 6. Real Collection Alert Data
+        unpaid_qs = Payment.objects.filter(payment_date__isnull=True).select_related('rental__tenant', 'rental__property').order_by('due_date')
+        overdue_qs = unpaid_qs.filter(due_date__lt=today)
+        overdue_count = overdue_qs.count()
+        overdue_sum = overdue_qs.aggregate(Sum('amount'))['amount__sum'] or 0
+
+        due_soon_qs = unpaid_qs.filter(due_date__gte=today, due_date__lte=today + relativedelta(days=30))
+        due_soon_count = due_soon_qs.count()
+        due_soon_sum = due_soon_qs.aggregate(Sum('amount'))['amount__sum'] or 0
+
+        next_unpaid = unpaid_qs.first()
+
+        if overdue_count > 0:
+            collection_alert = {
+                'type': 'warning',
+                'title': 'Recordatorio de Cobranza',
+                'count': overdue_count,
+                'amount': overdue_sum,
+                'message': f"Existen {overdue_count} {'cuota vencida' if overdue_count == 1 else 'cuotas vencidas'}. Total por regularizar: ${overdue_sum:,.0f} CLP.".replace(',', '.'),
+                'next_due_date': next_unpaid.due_date.strftime('%d/%m/%Y') if next_unpaid else None,
+                'has_issues': True,
+            }
+        elif due_soon_count > 0:
+            collection_alert = {
+                'type': 'warning',
+                'title': 'Recordatorio de Cobranza',
+                'count': due_soon_count,
+                'amount': due_soon_sum,
+                'message': f"Existen {due_soon_count} {'cuota con vencimiento este mes' if due_soon_count == 1 else 'cuotas con vencimiento este mes'}. Total por recaudar: ${due_soon_sum:,.0f} CLP.".replace(',', '.'),
+                'next_due_date': next_unpaid.due_date.strftime('%d/%m/%Y') if next_unpaid else None,
+                'has_issues': True,
+            }
+        elif next_unpaid:
+            tenant_name = getattr(next_unpaid.rental.tenant, 'name', str(next_unpaid.rental.tenant))
+            collection_alert = {
+                'type': 'info',
+                'title': 'Cobranza al Día',
+                'count': 1,
+                'amount': next_unpaid.amount,
+                'message': f"Cobranzas al día para el periodo actual. Próxima cuota de {tenant_name} vence el {next_unpaid.due_date.strftime('%d/%m/%Y')} por ${next_unpaid.amount:,.0f} CLP.".replace(',', '.'),
+                'next_due_date': next_unpaid.due_date.strftime('%d/%m/%Y'),
+                'has_issues': False,
+            }
+        else:
+            collection_alert = {
+                'type': 'success',
+                'title': 'Cobranzas al Día',
+                'count': 0,
+                'amount': 0,
+                'message': 'No existen cuotas pendientes ni vencidas en la cartera.',
+                'next_due_date': None,
+                'has_issues': False,
+            }
+
         # Trigger Notification Scan on dashboard load
         # self.scan_for_notifications(request.user) # Moved to background task (Phase 2)
 
-        # from core.uf_utils import get_uf_value
-        # uf_now = get_uf_value() # Moved to background task (Phase 2)
         uf_now = 0 # Placeholder
 
         return Response({
@@ -96,7 +148,8 @@ class DashboardViewSet(viewsets.ViewSet):
             },
             'cashflow_chart': cashflow_data,
             'occupancy_chart': occupancy_data,
-            'payment_status_chart': payment_status_data
+            'payment_status_chart': payment_status_data,
+            'collection_alert': collection_alert
         })
 
     def scan_for_notifications(self, user):

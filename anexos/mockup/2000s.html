@@ -1,0 +1,1062 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<html lang="es">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  <title>Nua Inmobiliaria - Panel de Control v1.2 (Edición 2000s Web Portal)</title>
+  <style type="text/css">
+    /* ==========================================================================
+       NUA REAL ESTATE MANAGEMENT SYSTEM - RETRO 2000s STYLESHEET
+       Aesthetic: Early 2000s (Y2K / 2001-2004) Portal Era, Windows XP Luna,
+       PHP-Nuke / phpBB / Yahoo! / Webalizer HTML Table Bar Charts,
+       Verdana 10-11px, 3D Inset/Outset Borders, Classic Web Badges.
+       ========================================================================== */
+
+    body {
+      background-color: #5a7b9c;
+      background-image: repeating-linear-gradient(0deg, #506f8e, #506f8e 1px, #5a7b9c 1px, #5a7b9c 2px);
+      font-family: Verdana, Arial, Helvetica, sans-serif;
+      font-size: 11px;
+      color: #000000;
+      margin: 10px 0 20px 0;
+      padding: 0;
+    }
+
+    a {
+      color: #003399;
+      text-decoration: underline;
+    }
+    a:hover {
+      color: #cc0000;
+      text-decoration: underline;
+    }
+    a:visited {
+      color: #4b0082;
+    }
+
+    /* Outer Portal Frame (Fixed 990px Table Layout) */
+    .master-table {
+      width: 980px;
+      margin: 0 auto;
+      background-color: #ffffff;
+      border: 3px double #002244;
+      box-shadow: 4px 4px 10px rgba(0,0,0,0.5);
+    }
+
+    /* Windows XP Luna / Early 2000s Header */
+    .portal-header {
+      background: linear-gradient(to right, #002b66 0%, #0055bb 50%, #003388 100%);
+      color: #ffffff;
+      padding: 8px 12px;
+      border-bottom: 2px solid #ffcc00;
+    }
+
+    .brand-logo-text {
+      font-family: "Trebuchet MS", Arial, sans-serif;
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #ffffff;
+      text-shadow: 2px 2px 0px #001133;
+    }
+    .brand-subtitle {
+      font-size: 10px;
+      color: #ffea75;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+    }
+
+    /* Classic Marquee Ticker Bar */
+    .marquee-bar {
+      background-color: #ffffcc;
+      border-top: 1px solid #e6db55;
+      border-bottom: 1px solid #e6db55;
+      color: #990000;
+      font-size: 10px;
+      font-weight: bold;
+      padding: 2px 6px;
+    }
+
+    /* Top Horizontal Menu Bar */
+    .top-menu-bar {
+      background-color: #d4d0c8;
+      border-bottom: 1px solid #808080;
+      padding: 3px 8px;
+      font-size: 11px;
+    }
+    .top-menu-bar a {
+      color: #000000;
+      text-decoration: none;
+      padding: 2px 6px;
+      border: 1px solid transparent;
+    }
+    .top-menu-bar a:hover {
+      border: 1px outset #ffffff;
+      background-color: #ece9d8;
+      color: #003399;
+    }
+    .top-menu-bar a.active-link {
+      border: 1px inset #808080;
+      background-color: #ffffff;
+      font-weight: bold;
+    }
+
+    /* 2000s Sidebar Boxes (PHP-Nuke style blocks) */
+    .block-box {
+      border: 1px solid #7f9db9;
+      background-color: #f7f9fc;
+      margin-bottom: 8px;
+    }
+    .block-title {
+      background: linear-gradient(to right, #245d9b 0%, #4682b4 100%);
+      color: #ffffff;
+      font-weight: bold;
+      font-size: 11px;
+      padding: 3px 6px;
+      border-bottom: 1px solid #103b66;
+    }
+    .block-content {
+      padding: 6px;
+      font-size: 10px;
+    }
+
+    .side-nav-list {
+      list-style-type: none;
+      margin: 0;
+      padding: 0;
+    }
+    .side-nav-list li {
+      padding: 3px 2px;
+      border-bottom: 1px dotted #d0d7de;
+    }
+    .side-nav-list li:last-child {
+      border-bottom: none;
+    }
+    .side-nav-list a {
+      text-decoration: none;
+      color: #003366;
+      display: block;
+    }
+    .side-nav-list a:hover {
+      background-color: #e6effa;
+      color: #cc0000;
+      font-weight: bold;
+    }
+    .side-nav-list a.active {
+      font-weight: bold;
+      color: #0055bb;
+      background-color: #e2edf8;
+      padding-left: 2px;
+    }
+
+    /* Windows 98 / 2000 3D Bevel Buttons */
+    .btn-win3d {
+      font-family: Tahoma, Verdana, sans-serif;
+      font-size: 11px;
+      font-weight: bold;
+      background-color: #ece9d8;
+      border: 2px outset #ffffff;
+      padding: 3px 10px;
+      color: #000000;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    .btn-win3d:active {
+      border: 2px inset #ffffff;
+      padding: 4px 9px 2px 11px;
+    }
+    .btn-win3d:hover {
+      background-color: #f2efe2;
+    }
+
+    .btn-win-primary {
+      background: linear-gradient(to bottom, #3980d2 0%, #1f5ca3 100%);
+      color: #ffffff;
+      border: 2px outset #60a0f0;
+      text-shadow: 1px 1px 0 #0f3560;
+    }
+    .btn-win-primary:hover {
+      background: linear-gradient(to bottom, #4992e8 0%, #256ab5 100%);
+    }
+
+    /* Windows Sunken Inset Frame */
+    .inset-frame {
+      border: 2px inset #d4d0c8;
+      background-color: #ffffff;
+      padding: 6px;
+    }
+
+    /* 4 KPI Metric Boxes (Classic 2x2 or 4x1 Table layout) */
+    .kpi-table-box {
+      border: 1px solid #7f9db9;
+      background-color: #ffffff;
+      height: 100%;
+    }
+    .kpi-header {
+      background-color: #e2ecf7;
+      border-bottom: 1px solid #b0c7dc;
+      padding: 3px 6px;
+      font-size: 10px;
+      font-weight: bold;
+      color: #003366;
+    }
+    .kpi-body {
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .kpi-big-num {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 22px;
+      font-weight: bold;
+      color: #003399;
+    }
+    .kpi-footer-note {
+      font-size: 9px;
+      color: #555555;
+      background-color: #f0f4f8;
+      border-top: 1px solid #e0e8f0;
+      padding: 2px 4px;
+    }
+
+    /* 2000s HTML Table Bar Chart (Webalizer / AWStats style) */
+    .chart-container-table {
+      border: 1px solid #7f9db9;
+      background-color: #f8fafc;
+      width: 100%;
+    }
+    .chart-title-bar {
+      background: linear-gradient(to right, #004488 0%, #3377bb 100%);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 4px 8px;
+    }
+
+    .bar-table-column {
+      width: 14%;
+      text-align: center;
+      vertical-align: bottom;
+      padding: 4px;
+    }
+    .bar-rendered {
+      width: 18px;
+      margin: 0 auto;
+      border: 1px solid #002244;
+      border-bottom: none;
+    }
+    .bar-rendered-collected {
+      background-color: #0055bb;
+      background-image: linear-gradient(to right, #003388, #3388ee, #003388);
+    }
+    .bar-rendered-expected {
+      background-color: #99aacc;
+      background-image: linear-gradient(to right, #7788aa, #bbccdd, #7788aa);
+    }
+
+    /* Segmented Bar for Payment / Occupancy */
+    .segmented-meter {
+      border: 1px solid #444444;
+      background-color: #dddddd;
+      height: 16px;
+      width: 100%;
+    }
+
+    /* Classic Data Grid Table */
+    .grid-table {
+      width: 100%;
+      border: 1px solid #7f9db9;
+      background-color: #ffffff;
+      font-size: 10px;
+    }
+    .grid-table th {
+      background-color: #d6e3f2;
+      border-bottom: 2px solid #7f9db9;
+      border-right: 1px solid #b0c5dc;
+      padding: 4px 6px;
+      text-align: left;
+      color: #002b66;
+    }
+    .grid-table td {
+      padding: 4px 6px;
+      border-bottom: 1px solid #e1e7ec;
+      border-right: 1px solid #eef2f6;
+    }
+    .row-even {
+      background-color: #ffffff;
+    }
+    .row-odd {
+      background-color: #f2f7fc;
+    }
+    .row-hover:hover {
+      background-color: #ffffcc !important;
+    }
+
+    /* Status Tags 2000s style */
+    .status-2000 {
+      font-family: "Courier New", Courier, monospace;
+      font-weight: bold;
+      font-size: 10px;
+      padding: 1px 4px;
+      border: 1px solid;
+    }
+    .status-2000-paid {
+      background-color: #ccffcc;
+      color: #006600;
+      border-color: #009900;
+    }
+    .status-2000-pending {
+      background-color: #ffffcc;
+      color: #996600;
+      border-color: #cc9900;
+    }
+    .status-2000-overdue {
+      background-color: #ffcccc;
+      color: #990000;
+      border-color: #cc0000;
+    }
+
+    /* Hit Counter (Retro Odometer) */
+    .hit-counter {
+      background-color: #000000;
+      border: 2px inset #ffffff;
+      display: inline-block;
+      padding: 2px 4px;
+      margin-top: 4px;
+    }
+    .counter-digit {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 12px;
+      font-weight: bold;
+      color: #00ff00;
+      background-color: #111111;
+      border: 1px solid #333333;
+      padding: 1px 3px;
+      margin: 0 1px;
+    }
+
+    /* Windows XP Dialog Box Modal */
+    #xp-dialog {
+      display: none;
+      position: fixed;
+      top: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 440px;
+      background-color: #ece9d8;
+      border: 3px outset #ffffff;
+      box-shadow: 5px 5px 15px rgba(0,0,0,0.6);
+      z-index: 1000;
+    }
+    .xp-titlebar {
+      background: linear-gradient(to right, #0058ee 0%, #3593ff 50%, #0055ea 100%);
+      color: #ffffff;
+      font-family: Tahoma, sans-serif;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 3px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .xp-close-button {
+      background-color: #d13d29;
+      color: #ffffff;
+      border: 1px outset #ff7766;
+      font-weight: bold;
+      font-size: 9px;
+      padding: 0 4px;
+      cursor: pointer;
+    }
+    .xp-dialog-body {
+      padding: 12px;
+      font-size: 11px;
+    }
+
+    /* 88x31 Badges in Footer */
+    .web-badge-88x31 {
+      display: inline-block;
+      width: 88px;
+      height: 31px;
+      border: 1px solid #000000;
+      font-family: Arial, sans-serif;
+      font-size: 8px;
+      font-weight: bold;
+      text-align: center;
+      line-height: 10px;
+      text-decoration: none;
+      vertical-align: middle;
+      margin: 2px 4px;
+      box-shadow: 1px 1px 2px #333333;
+    }
+
+    /* Era Switcher Float */
+    .era-switcher-dock {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #7f9db9;
+      border-radius: 20px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+      z-index: 9999;
+      font-family: Verdana, sans-serif;
+    }
+    .era-btn {
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 10px;
+      font-weight: bold;
+      color: #cbd5e1;
+      text-decoration: none;
+      border: 1px solid transparent;
+    }
+    .era-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.2);
+    }
+    .era-btn.current {
+      background: #0055bb;
+      color: #ffffff;
+      border: 1px solid #60a0f0;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= MASTER PORTAL TABLE (980px) ================= -->
+  <table class="master-table" cellpadding="0" cellspacing="0" border="0">
+
+    <!-- PORTAL BANNER HEADER -->
+    <tr>
+      <td colspan="2" class="portal-header">
+        <table width="100%" border="0" cellpadding="0" cellspacing="0">
+          <tr>
+            <td valign="middle">
+              <span class="brand-logo-text">NUA INMOBILIARIA</span>
+              <span style="background-color: #ffcc00; color: #000000; font-size: 9px; font-weight: bold; padding: 1px 4px; margin-left: 6px; border: 1px solid #996600;">
+                VERSIÓN 1.2 BETA
+              </span>
+              <div class="brand-subtitle">
+                &raquo; Sistema Integral de Gestión de Arriendos, Cobranzas y Propiedades en Intranet / Web
+              </div>
+            </td>
+            <td align="right" valign="middle" style="font-size: 10px;">
+              Usuario Conectado: <strong>admin</strong> [Nivel: Superusuario]<br>
+              Fecha: <strong>Martes, 29 de Septiembre de 2004</strong><br>
+              IP del Terminal: <code>192.168.1.104</code> | <a href="#logout" onclick="alert('Sesión finalizada con éxito.')" style="color:#ffffff;">[Cerrar Sesión]</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <!-- CLASSIC 2000s MARQUEE BAR -->
+    <tr>
+      <td colspan="2">
+        <div class="marquee-bar">
+          <marquee scrollamount="4" behavior="scroll" direction="left">
+            *** BOLETÍN INMOBILIARIO OCTUBRE 2004: Se registran 38 contratos vigentes en el sistema -- 3 cuotas pendientes de pago con vencimiento próximo viernes -- Recordar el respaldo semanal en cinta DAT a las 23:00 hrs -- Servidor Apache 2.0.48 y PostgreSQL 7.3 operativos ***
+          </marquee>
+        </div>
+      </td>
+    </tr>
+
+    <!-- TOP NAVIGATION MENU -->
+    <tr>
+      <td colspan="2" class="top-menu-bar">
+        <table width="100%" border="0" cellpadding="0" cellspacing="0">
+          <tr>
+            <td>
+              <a href="#dashboard" class="active-link">&#128197; [Panel de Control]</a> |
+              <a href="#propiedades">&#127970; [Cartera de Inmuebles]</a> |
+              <a href="#contratos">&#128196; [Contratos y Arriendos]</a> |
+              <a href="#directorio">&#128101; [Directorio Personas]</a> |
+              <a href="#scoring" onclick="openXpDialog()">&#129504; [Scoring IA (Nuevo!)]</a> |
+              <a href="#reportes">&#128202; [Reportes Contables]</a> |
+              <a href="#config">&#128295; [Configuración]</a>
+            </td>
+            <td align="right">
+              <form style="margin: 0;" onsubmit="alert('Buscando en la base de datos...'); return false;">
+                <input type="text" size="14" value="Buscar RUT..." style="font-size: 10px; height: 16px;">
+                <input type="submit" value="Ir" class="btn-win3d" style="padding: 1px 4px; font-size: 9px;">
+              </form>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <!-- MAIN TWO-COLUMN BODY -->
+    <tr>
+      
+      <!-- ================= LEFT COLUMN / SIDEBAR (210px) ================= -->
+      <td width="210" valign="top" style="background-color: #e9eff5; border-right: 1px solid #7f9db9; padding: 8px;">
+
+        <!-- Block 1: Navegación Rápida -->
+        <div class="block-box">
+          <div class="block-title">&raquo; Menú Principal</div>
+          <div class="block-content">
+            <ul class="side-nav-list">
+              <li><a href="#panel" class="active">&bull; Resumen Dashboard</a></li>
+              <li><a href="#prop-list">&bull; Ver Inmuebles (48)</a></li>
+              <li><a href="#prop-new">&bull; + Ingresar Propiedad</a></li>
+              <li><a href="#arr-list">&bull; Contratos Activos (38)</a></li>
+              <li><a href="#arr-new">&bull; + Nuevo Contrato Arriendo</a></li>
+              <li><a href="#pagos-pend">&bull; Cuotas por Cobrar</a></li>
+              <li><a href="#propietarios">&bull; Fichas Propietarios</a></li>
+              <li><a href="#arrendatarios">&bull; Fichas Arrendatarios</a></li>
+              <li><a href="#scoring" onclick="openXpDialog()">&bull; Simulador Scoring IA <span style="color:red; font-weight:bold;">[HOT!]</span></a></li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Block 2: Estado del Servidor Linux / Apache / Postgres -->
+        <div class="block-box">
+          <div class="block-title">&raquo; Estado del Servidor</div>
+          <div class="block-content" style="font-size: 9px; line-height: 1.4;">
+            <strong>OS:</strong> Red Hat Enterprise Linux 3.0<br>
+            <strong>Kernel:</strong> 2.4.21-4.ELsmp<br>
+            <strong>Motor Web:</strong> Apache/2.0.48 (Unix)<br>
+            <strong>Base de Datos:</strong> PostgreSQL 7.3.4<br>
+            <strong>Carga Media:</strong> 0.12, 0.08, 0.04<br>
+            <strong>Memoria RAM:</strong> 418 MB / 1024 MB<br>
+            <div style="background-color: #dddddd; border: 1px solid #888888; height: 10px; margin: 3px 0;">
+              <div style="background-color: #0055bb; height: 100%; width: 41%;"></div>
+            </div>
+            <strong>Uptime:</strong> 148 días, 06:14 hrs.<br>
+            <span style="color: green; font-weight: bold;">● Todos los demonios OK</span>
+          </div>
+        </div>
+
+        <!-- Block 3: Asistente Rápido / Contacto Webmaster -->
+        <div class="block-box">
+          <div class="block-title">&raquo; Mesa de Ayuda</div>
+          <div class="block-content" style="text-align: center;">
+            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23003399' stroke-width='2'%3E%3Cpath d='M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z'%3E%3C/path%3E%3Cpolyline points='22,6 12,13 2,6'%3E%3C/polyline%3E%3C/svg%3E" alt="mail" align="absmiddle">
+            <a href="mailto:soporte@nua.cl">soporte@nua.cl</a><br>
+            <span style="font-size: 9px; color: #555555;">
+              ICQ UIN: <strong>149-208-412</strong><br>
+              MSN: <code>nua_soporte@hotmail.com</code>
+            </span>
+          </div>
+        </div>
+
+        <!-- Block 4: Hit Counter (Classic Odometer) -->
+        <div class="block-box" style="text-align: center;">
+          <div class="block-title">&raquo; Contador de Visitas</div>
+          <div class="block-content">
+            <span style="font-size: 9px; color: #666666;">Accesos al sistema:</span><br>
+            <div class="hit-counter">
+              <span class="counter-digit">0</span><span class="counter-digit">0</span><span class="counter-digit">4</span><span class="counter-digit">8</span><span class="counter-digit">2</span><span class="counter-digit">9</span>
+            </div>
+            <div style="font-size: 8px; color: #888888; margin-top: 3px;">Desde: 01/Ene/2004</div>
+          </div>
+        </div>
+
+      </td>
+
+      <!-- ================= RIGHT COLUMN / MAIN DASHBOARD ================= -->
+      <td valign="top" style="padding: 10px; background-color: #ffffff;">
+
+        <!-- Breadcrumb location bar -->
+        <div style="background-color: #f0f4f8; border: 1px solid #c0d0e0; padding: 4px 8px; margin-bottom: 8px; font-size: 10px;">
+          Usted está en: <a href="#home">Inicio</a> &raquo; <a href="#modulos">Módulos Administrativos</a> &raquo; <strong>Panel de Control Principal (Dashboard)</strong>
+        </div>
+
+        <!-- Page Header & Action Buttons -->
+        <table width="100%" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 10px;">
+          <tr>
+            <td valign="middle">
+              <h2 style="margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 18px; color: #002b66;">
+                &#128200; Panel de Control Gerencial (MIS v1.2)
+              </h2>
+              <span style="font-size: 10px; color: #555555;">
+                Resumen estadístico de propiedades en cartera, cobro de mensualidades y métricas financieras.
+              </span>
+            </td>
+            <td align="right" valign="middle">
+              <button class="btn-win3d btn-win-primary" onclick="openXpDialog()">
+                &#129504; Simular Scoring IA
+              </button>
+              <button class="btn-win3d" onclick="alert('Abriendo formulario de nueva propiedad en ventana emergente...');">
+                + Nueva Propiedad
+              </button>
+              <button class="btn-win3d" onclick="alert('Abriendo asistente de contrato...');">
+                + Nuevo Arriendo
+              </button>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Notice Alert Box (Early 2000s Yellow Box) -->
+        <table width="100%" border="0" cellpadding="6" cellspacing="0" style="background-color: #ffffdd; border: 1px solid #cc9900; margin-bottom: 12px;">
+          <tr>
+            <td width="24" valign="top">
+              <span style="font-size: 18px; color: #cc6600;">&#9888;</span>
+            </td>
+            <td style="font-size: 11px; color: #664400;">
+              <strong>ALERTA DE COBRANZAS:</strong> Existen <strong>3 cuotas vencidas</strong> que suman un saldo pendiente de <strong>$1.530.000 CLP</strong>. Se recomienda emitir las cartas de aviso vía correo certificado o contactar a los avales.
+            </td>
+            <td width="50" align="right" valign="middle">
+              <a href="#cerrar" onclick="this.closest('table').style.display='none'" style="font-size: 9px; color: #990000;">[Ocultar]</a>
+            </td>
+          </tr>
+        </table>
+
+        <!-- 4 KPI INDICATORS (Table 4 columns) -->
+        <table width="100%" border="0" cellpadding="4" cellspacing="0" style="margin-bottom: 12px;">
+          <tr>
+            
+            <!-- KPI 1 -->
+            <td width="25%" valign="top">
+              <div class="kpi-table-box">
+                <div class="kpi-header">&#127970; TOTAL INMUEBLES</div>
+                <div class="kpi-body">
+                  <div class="kpi-big-num">48</div>
+                  <div style="font-size: 10px; color: #006600; font-weight: bold;">En Cartera Activa</div>
+                </div>
+                <div class="kpi-footer-note">
+                  38 Arrendadas / 10 Libres
+                </div>
+              </div>
+            </td>
+
+            <!-- KPI 2 -->
+            <td width="25%" valign="top">
+              <div class="kpi-table-box">
+                <div class="kpi-header">&#128200; TASA DE OCUPACIÓN</div>
+                <div class="kpi-body">
+                  <div class="kpi-big-num" style="color: #008800;">79.2%</div>
+                  <div style="font-size: 10px; color: #006600; font-weight: bold;">[ESTADO: ÓPTIMO]</div>
+                </div>
+                <div class="kpi-footer-note">
+                  Meta del año: 75.0%
+                </div>
+              </div>
+            </td>
+
+            <!-- KPI 3 -->
+            <td width="25%" valign="top">
+              <div class="kpi-table-box">
+                <div class="kpi-header">&#128101; ARRENDATARIOS</div>
+                <div class="kpi-body">
+                  <div class="kpi-big-num" style="color: #660099;">38</div>
+                  <div style="font-size: 10px; color: #333333; font-weight: bold;">Contratos Vigentes</div>
+                </div>
+                <div class="kpi-footer-note">
+                  100% Verificados con RUT
+                </div>
+              </div>
+            </td>
+
+            <!-- KPI 4 -->
+            <td width="25%" valign="top">
+              <div class="kpi-table-box">
+                <div class="kpi-header">&#128176; RECAUDACIÓN MES</div>
+                <div class="kpi-body">
+                  <div class="kpi-big-num" style="font-size: 17px; color: #006600;">$18.450.000</div>
+                  <div style="font-size: 10px; color: #cc6600; font-weight: bold;">92.4% Cobrado</div>
+                </div>
+                <div class="kpi-footer-note">
+                  Pendiente: $1.530.000 CLP
+                </div>
+              </div>
+            </td>
+
+          </tr>
+        </table>
+
+        <!-- CHARTS SECTION (2000s Pure HTML Table Column Graph) -->
+        <table width="100%" border="0" cellpadding="0" cellspacing="6" style="margin-bottom: 12px;">
+          <tr>
+            
+            <!-- Left Chart: Cashflow History 6 Months (Pure HTML Table Graph) -->
+            <td width="65%" valign="top">
+              <table class="chart-container-table" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td class="chart-title-bar">
+                    &#128202; Historial de Flujo de Caja Semestral (Mayo - Octubre 2004)
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px;">
+                    <div style="font-size: 10px; color: #555555; margin-bottom: 8px;">
+                      Gráfico comparativo de montos pactados en contratos (Esperado) vs. depósitos bancarios registrados (Recaudado):
+                    </div>
+
+                    <!-- Authentic 2000s Table-based Bar Graph -->
+                    <table width="100%" border="0" cellpadding="0" cellspacing="0" style="border-left: 2px solid #002244; border-bottom: 2px solid #002244; height: 160px; background-color: #ffffff;">
+                      <tr valign="bottom">
+                        
+                        <!-- Mayo -->
+                        <td class="bar-table-column">
+                          <span style="font-size: 8px; color: #0055bb; font-weight: bold;">$16.5M</span>
+                          <table width="100%" border="0" cellpadding="0" cellspacing="1">
+                            <tr valign="bottom">
+                              <td align="right"><div class="bar-rendered bar-rendered-expected" style="height: 110px;" title="Mayo Esperado: $17.0M"></div></td>
+                              <td align="left"><div class="bar-rendered bar-rendered-collected" style="height: 104px;" title="Mayo Recaudado: $16.5M"></div></td>
+                            </tr>
+                          </table>
+                          <strong style="font-size: 9px;">May</strong>
+                        </td>
+
+                        <!-- Junio -->
+                        <td class="bar-table-column">
+                          <span style="font-size: 8px; color: #0055bb; font-weight: bold;">$17.1M</span>
+                          <table width="100%" border="0" cellpadding="0" cellspacing="1">
+                            <tr valign="bottom">
+                              <td align="right"><div class="bar-rendered bar-rendered-expected" style="height: 115px;" title="Junio Esperado: $17.2M"></div></td>
+                              <td align="left"><div class="bar-rendered bar-rendered-collected" style="height: 112px;" title="Junio Recaudado: $17.1M"></div></td>
+                            </tr>
+                          </table>
+                          <strong style="font-size: 9px;">Jun</strong>
+                        </td>
+
+                        <!-- Julio -->
+                        <td class="bar-table-column">
+                          <span style="font-size: 8px; color: #0055bb; font-weight: bold;">$18.0M</span>
+                          <table width="100%" border="0" cellpadding="0" cellspacing="1">
+                            <tr valign="bottom">
+                              <td align="right"><div class="bar-rendered bar-rendered-expected" style="height: 122px;" title="Julio Esperado: $18.0M"></div></td>
+                              <td align="left"><div class="bar-rendered bar-rendered-collected" style="height: 122px;" title="Julio Recaudado: $18.0M"></div></td>
+                            </tr>
+                          </table>
+                          <strong style="font-size: 9px;">Jul</strong>
+                        </td>
+
+                        <!-- Agosto -->
+                        <td class="bar-table-column">
+                          <span style="font-size: 8px; color: #0055bb; font-weight: bold;">$17.8M</span>
+                          <table width="100%" border="0" cellpadding="0" cellspacing="1">
+                            <tr valign="bottom">
+                              <td align="right"><div class="bar-rendered bar-rendered-expected" style="height: 126px;" title="Agosto Esperado: $18.5M"></div></td>
+                              <td align="left"><div class="bar-rendered bar-rendered-collected" style="height: 119px;" title="Agosto Recaudado: $17.8M"></div></td>
+                            </tr>
+                          </table>
+                          <strong style="font-size: 9px;">Ago</strong>
+                        </td>
+
+                        <!-- Septiembre -->
+                        <td class="bar-table-column">
+                          <span style="font-size: 8px; color: #0055bb; font-weight: bold;">$19.2M</span>
+                          <table width="100%" border="0" cellpadding="0" cellspacing="1">
+                            <tr valign="bottom">
+                              <td align="right"><div class="bar-rendered bar-rendered-expected" style="height: 135px;" title="Septiembre Esperado: $19.5M"></div></td>
+                              <td align="left"><div class="bar-rendered bar-rendered-collected" style="height: 131px;" title="Septiembre Recaudado: $19.2M"></div></td>
+                            </tr>
+                          </table>
+                          <strong style="font-size: 9px;">Sep</strong>
+                        </td>
+
+                        <!-- Octubre -->
+                        <td class="bar-table-column">
+                          <span style="font-size: 8px; color: #0055bb; font-weight: bold;">$18.4M</span>
+                          <table width="100%" border="0" cellpadding="0" cellspacing="1">
+                            <tr valign="bottom">
+                              <td align="right"><div class="bar-rendered bar-rendered-expected" style="height: 140px;" title="Octubre Esperado: $19.98M"></div></td>
+                              <td align="left"><div class="bar-rendered bar-rendered-collected" style="height: 126px;" title="Octubre Recaudado: $18.45M"></div></td>
+                            </tr>
+                          </table>
+                          <strong style="font-size: 9px; color: #cc0000;">Oct (Act.)</strong>
+                        </td>
+
+                      </tr>
+                    </table>
+
+                    <!-- Graph Legend -->
+                    <table width="100%" border="0" cellpadding="2" cellspacing="0" style="margin-top: 6px; font-size: 10px;">
+                      <tr>
+                        <td align="center">
+                          <span style="background-color: #99aacc; border: 1px solid #667799; display: inline-block; width: 10px; height: 10px; vertical-align: middle;"></span>
+                          Monto Esperado &nbsp;&nbsp;&nbsp;
+                          <span style="background-color: #0055bb; border: 1px solid #002244; display: inline-block; width: 10px; height: 10px; vertical-align: middle;"></span>
+                          <strong>Monto Recaudado Efectivo</strong>
+                        </td>
+                      </tr>
+                    </table>
+
+                  </td>
+                </tr>
+              </table>
+            </td>
+
+            <!-- Right Chart: Occupancy Breakdown (HTML Bar Meters) -->
+            <td width="35%" valign="top">
+              <table class="chart-container-table" cellpadding="0" cellspacing="0" style="height: 100%;">
+                <tr>
+                  <td class="chart-title-bar">
+                    &#128065; Distribución de Inmuebles
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px;" valign="top">
+                    
+                    <div style="font-size: 10px; font-weight: bold; margin-bottom: 2px;">
+                      Ocupación Total: 79.2%
+                    </div>
+                    
+                    <!-- HTML Segmented Horizontal Meter -->
+                    <table width="100%" border="0" cellpadding="0" cellspacing="0" class="segmented-meter" style="margin-bottom: 8px;">
+                      <tr>
+                        <td width="79%" bgcolor="#0055bb" align="center" style="color: #ffffff; font-size: 9px; font-weight: bold;">
+                          79% (38)
+                        </td>
+                        <td width="21%" bgcolor="#d0d7de" align="center" style="color: #333333; font-size: 9px;">
+                          21% (10)
+                        </td>
+                      </tr>
+                    </table>
+
+                    <ul style="margin: 0; padding-left: 16px; font-size: 10px; line-height: 1.5;">
+                      <li><strong style="color: #0055bb;">38 Inmuebles Arrendados</strong> (Generando renta)</li>
+                      <li><strong style="color: #555555;">10 Inmuebles Libres</strong> (En cartelera de arriendo)</li>
+                    </ul>
+
+                    <hr size="1" color="#c0d0e0" style="margin: 10px 0;">
+
+                    <div style="font-size: 10px; font-weight: bold; margin-bottom: 2px;">
+                      Estado Cuotas del Mes:
+                    </div>
+                    <!-- Status Progress Bar -->
+                    <table width="100%" border="0" cellpadding="0" cellspacing="0" class="segmented-meter" style="margin-bottom: 6px;">
+                      <tr>
+                        <td width="82%" bgcolor="#009900" align="center" style="color:#fff; font-size:8px; font-weight:bold;">82% Pagadas</td>
+                        <td width="12%" bgcolor="#ff9900" align="center" style="color:#000; font-size:8px; font-weight:bold;">12%</td>
+                        <td width="6%" bgcolor="#cc0000" align="center" style="color:#fff; font-size:8px; font-weight:bold;">6%</td>
+                      </tr>
+                    </table>
+
+                    <div style="font-size: 9px; line-height: 1.3;">
+                      <span style="color: #008800;">■ 31 Pagadas</span> |
+                      <span style="color: #bb7700;">■ 4 Pendientes</span> |
+                      <span style="color: #cc0000;">■ 3 Vencidas</span>
+                    </div>
+
+                  </td>
+                </tr>
+              </table>
+            </td>
+
+          </tr>
+        </table>
+
+        <!-- RECENT ACTIVITY TABLE (Classic 2000s Web Grid) -->
+        <table class="grid-table" cellpadding="0" cellspacing="0">
+          <thead>
+            <tr>
+              <th colspan="7" style="background-color: #003366; color: #ffffff; font-weight: bold; padding: 4px 8px;">
+                &#128196; Registro de Contratos y Estado de Pago Reciente (Mes en Curso)
+              </th>
+            </tr>
+            <tr>
+              <th>Folio #</th>
+              <th>Inmueble / Comuna</th>
+              <th>Arrendatario Titular</th>
+              <th>Canon Arriendo</th>
+              <th>Vencimiento</th>
+              <th>Estado Actual</th>
+              <th align="center">Operaciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-even row-hover">
+              <td><strong>#001092</strong></td>
+              <td>Depto 402 - Av. Providencia 1450</td>
+              <td>Carlos Muñoz Valenzuela</td>
+              <td><strong>$540.000 CLP</strong></td>
+              <td>05/10/2004</td>
+              <td><span class="status-2000 status-2000-paid">[ PAGADO ]</span></td>
+              <td align="center">
+                <input type="button" value="Recibo" class="btn-win3d" style="font-size: 9px; padding: 1px 4px;" onclick="alert('Imprimiendo recibo oficial folio #001092');">
+              </td>
+            </tr>
+            <tr class="row-odd row-hover">
+              <td><strong>#001088</strong></td>
+              <td>Casa Condominio Los Dominicos 22</td>
+              <td>María Elena Lagos</td>
+              <td><strong>$950.000 CLP</strong></td>
+              <td>05/10/2004</td>
+              <td><span class="status-2000 status-2000-paid">[ PAGADO ]</span></td>
+              <td align="center">
+                <input type="button" value="Recibo" class="btn-win3d" style="font-size: 9px; padding: 1px 4px;" onclick="alert('Imprimiendo recibo oficial folio #001088');">
+              </td>
+            </tr>
+            <tr class="row-even row-hover">
+              <td><strong>#001075</strong></td>
+              <td>Oficina 801 - Huérfanos 835, Stgo Centro</td>
+              <td>Inversiones BioBio Ltda.</td>
+              <td><strong>$720.000 CLP</strong></td>
+              <td>10/10/2004</td>
+              <td><span class="status-2000 status-2000-pending">[ PENDIENTE ]</span></td>
+              <td align="center">
+                <input type="button" value="Aviso" class="btn-win3d" style="font-size: 9px; padding: 1px 4px;" onclick="alert('Enviando notificación por correo electrónico...');">
+              </td>
+            </tr>
+            <tr class="row-odd row-hover">
+              <td><strong>#001064</strong></td>
+              <td>Depto 12B - Walker Martínez 120, La Florida</td>
+              <td>Ignacio Soto Riquelme</td>
+              <td><strong>$390.000 CLP</strong></td>
+              <td>01/10/2004</td>
+              <td><span class="status-2000 status-2000-overdue">[ VENCIDO (3 DÍAS) ]</span></td>
+              <td align="center">
+                <input type="button" value="Cobranza" class="btn-win3d" style="font-size: 9px; padding: 1px 4px; color: #990000;" onclick="alert('Generando carta de cobranza prejudicial para notificar al codeudor.');">
+              </td>
+            </tr>
+            <tr class="row-even row-hover">
+              <td><strong>#001052</strong></td>
+              <td>Depto 304 - San Diego 2050</td>
+              <td>Daniela Paz Morales</td>
+              <td><strong>$450.000 CLP</strong></td>
+              <td>05/10/2004</td>
+              <td><span class="status-2000 status-2000-paid">[ PAGADO ]</span></td>
+              <td align="center">
+                <input type="button" value="Recibo" class="btn-win3d" style="font-size: 9px; padding: 1px 4px;" onclick="alert('Imprimiendo recibo oficial folio #001052');">
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+      </td>
+
+    </tr>
+
+    <!-- ================= FOOTER WITH 88x31 BADGES ================= -->
+    <tr>
+      <td colspan="2" style="background-color: #d4d0c8; border-top: 2px solid #808080; padding: 10px; text-align: center; font-size: 10px; color: #333333;">
+        <div>
+          <strong>Nua Real Estate Management Information System</strong> &bull; Versión 1.2 (Release 2004)<br>
+          Copyright &copy; 2000-2004 Nua Inmobiliaria S.A. Todos los derechos reservados.<br>
+          Mejor visualizado en <strong>Microsoft Internet Explorer 6.0</strong> o <strong>Netscape 7.0</strong> a 800x600 o 1024x768 píxeles.
+        </div>
+
+        <!-- 88x31 Classic Web Buttons -->
+        <div style="margin-top: 8px;">
+          
+          <div class="web-badge-88x31" style="background-color: #003366; color: #ffffff;">
+            <div style="background-color: #0055bb; padding: 1px;">MSIE 6.0</div>
+            <div style="padding-top: 3px;">OPTIMIZED</div>
+          </div>
+
+          <div class="web-badge-88x31" style="background-color: #336699; color: #ffffff;">
+            <div style="background-color: #224466; padding: 1px;">PHP 4.3</div>
+            <div style="padding-top: 3px;">POWERED</div>
+          </div>
+
+          <div class="web-badge-88x31" style="background-color: #336633; color: #ffffff;">
+            <div style="background-color: #224422; padding: 1px;">PostgreSQL</div>
+            <div style="padding-top: 3px;">DATABASE</div>
+          </div>
+
+          <div class="web-badge-88x31" style="background-color: #ffffff; color: #000000; border-color: #666666;">
+            <div style="background-color: #005a9c; color: #ffffff; padding: 1px;">W3C</div>
+            <div style="padding-top: 3px; font-size: 7px;">HTML 4.01 Valid</div>
+          </div>
+
+          <div class="web-badge-88x31" style="background-color: #ff9900; color: #000000;">
+            <div style="background-color: #cc6600; color: #fff; padding: 1px;">FLASH 6</div>
+            <div style="padding-top: 3px; font-size: 7px;">ENABLED</div>
+          </div>
+
+        </div>
+      </td>
+    </tr>
+
+  </table>
+
+  <!-- ================= WINDOWS XP DIALOG MODAL (SCORING IA 2000) ================= -->
+  <div id="xp-dialog">
+    <div class="xp-titlebar">
+      <span>&#129504; Evaluación de Riesgo Crediticio (Scoring IA v0.9)</span>
+      <span class="xp-close-button" onclick="closeXpDialog()">X</span>
+    </div>
+    <div class="xp-dialog-body">
+      <table width="100%" border="0" cellpadding="4" cellspacing="0">
+        <tr>
+          <td width="48" valign="top">
+            <span style="font-size: 32px;">&#128187;</span>
+          </td>
+          <td valign="top">
+            <strong>Módulo de Red Neuronal Artificial (Algoritmo Backpropagation)</strong><br>
+            <span style="font-size: 10px; color: #555555;">
+              Ingrese los antecedentes del postulante para calcular el índice predictivo de cumplimiento.
+            </span>
+          </td>
+        </tr>
+      </table>
+
+      <fieldset style="border: 1px solid #7f9db9; padding: 8px; margin-top: 8px; background-color: #ffffff;">
+        <legend style="font-weight: bold; color: #003366; font-size: 10px;">Parámetros de Evaluación:</legend>
+        <table width="100%" border="0" cellpadding="3" cellspacing="0" style="font-size: 10px;">
+          <tr>
+            <td width="40%">Renta Líquida Declarada:</td>
+            <td><input type="text" value="$1.850.000" size="16" style="border: 1px solid #7f9db9;"></td>
+          </tr>
+          <tr>
+            <td>Valor Arriendo Solicitado:</td>
+            <td><input type="text" value="$480.000" size="16" style="border: 1px solid #7f9db9;"></td>
+          </tr>
+          <tr>
+            <td>Antecedentes Comerciales:</td>
+            <td>
+              <select style="font-size: 10px; border: 1px solid #7f9db9;">
+                <option>Sin protestos ni morosidades (A1)</option>
+                <option>1 morosidad aclarada</option>
+                <option>Protesto bancario vigente</option>
+              </select>
+            </td>
+          </tr>
+        </table>
+      </fieldset>
+
+      <div id="xp-calc-bar" style="display: none; margin-top: 10px;">
+        <div style="font-size: 10px; color: #0055bb; font-weight: bold; margin-bottom: 2px;">
+          Procesando matriz estocástica...
+        </div>
+        <div style="background-color: #ffffff; border: 1px solid #7f9db9; height: 14px; padding: 1px;">
+          <div style="background: repeating-linear-gradient(90deg, #0055bb, #0055bb 8px, #ffffff 8px, #ffffff 10px); height: 100%; width: 85%;"></div>
+        </div>
+      </div>
+
+      <div style="text-align: right; margin-top: 12px;">
+        <button class="btn-win3d" onclick="closeXpDialog()">Cancelar</button>
+        <button class="btn-win3d btn-win-primary" onclick="simularScoring2000()">Calcular Scoring</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPTING (EARLY JS COMPATIBLE) -->
+  <script type="text/javascript">
+    function openXpDialog() {
+      document.getElementById('xp-dialog').style.display = 'block';
+    }
+    function closeXpDialog() {
+      document.getElementById('xp-dialog').style.display = 'none';
+      document.getElementById('xp-calc-bar').style.display = 'none';
+    }
+    function simularScoring2000() {
+      document.getElementById('xp-calc-bar').style.display = 'block';
+      setTimeout(function() {
+        alert("PROCESO FINALIZADO CON ÉXITO\n\nResultado del Análisis Predictivo:\nScore Crediticio: 840 puntos (Nivel de Riesgo: MÍNIMO)\nEvaluación: Postulante CALIFICADO para suscribir contrato de arriendo.");
+        closeXpDialog();
+      }, 600);
+    }
+  </script>
+
+  <!-- ================= FLOATING ERA SWITCHER DOCK ================= -->
+  <div class="era-switcher-dock">
+    <span style="font-size: 10px; font-weight: bold; color: #94a3b8; padding: 0 4px;">ERA:</span>
+    <a href="2000s.html" class="era-btn current">2000s</a>
+    <a href="2010s.html" class="era-btn">2010s</a>
+    <a href="2020s.html" class="era-btn">2020s (CSS)</a>
+    <a href="2020sTailwind.html" class="era-btn">2020s (Tailwind)</a>
+  </div>
+
+</body>
+</html>

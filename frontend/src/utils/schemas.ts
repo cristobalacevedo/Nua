@@ -57,22 +57,30 @@ export const propertySchema = z.object({
 
 export type PropertyFormData = z.infer<typeof propertySchema>;
 
-export const rentalSchema = z.object({
-  propertyId: z
-    .union([z.string(), z.number()])
-    .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
-      message: "Debe seleccionar una propiedad",
-    }),
-  tenantId: z
-    .union([z.string(), z.number()])
-    .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
-      message: "Debe seleccionar un arrendatario",
-    }),
-  priceClp: z.number().min(1, "El valor debe ser mayor a 0"),
-  durationMonths: z.number().min(1, "Mínimo 1 mes"),
-  startDate: z.string().min(1, "Fecha de inicio obligatoria"),
-  isProrated: z.boolean(),
-  proratedAmount: z.number().optional(),
-});
+export const rentalSchema = z
+  .object({
+    propertyId: z
+      .union([z.string(), z.number()])
+      .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
+        message: "Debe seleccionar una propiedad",
+      }),
+    tenantId: z
+      .union([z.string(), z.number()])
+      .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
+        message: "Debe seleccionar un arrendatario",
+      }),
+    priceClp: z.number().min(1, "El valor debe ser mayor a 0"),
+    durationMonths: z.number().min(1, "Mínimo 1 mes"),
+    startDate: z.string().min(1, "Fecha de inicio obligatoria"),
+    isProrated: z.boolean(),
+    proratedAmount: z.number().optional(),
+  })
+  .refine(
+    (data) => !data.isProrated || (data.proratedAmount !== undefined && data.proratedAmount > 0),
+    {
+      message: "Si el arriendo es prorrateado, el monto proporcional debe ser mayor a 0",
+      path: ["proratedAmount"],
+    }
+  );
 
 export type RentalFormData = z.infer<typeof rentalSchema>;

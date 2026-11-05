@@ -1,45 +1,27 @@
 import React, { useState, useEffect } from "react";
-import { 
-  Box, 
-  Drawer, 
-  List, 
-  ListItem, 
-  ListItemButton, 
-  ListItemIcon, 
-  ListItemText, 
-  AppBar, 
-  Toolbar, 
-  Typography, 
-  IconButton, 
-  Divider, 
-  Badge, 
-  Menu, 
-  MenuItem, 
-  Tooltip, 
-  Chip,
-  Avatar
-} from "@mui/material";
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
-import DashboardRoundedIcon from '@mui/icons-material/DashboardRounded';
-import ApartmentRoundedIcon from '@mui/icons-material/ApartmentRounded';
-import AddHomeWorkRoundedIcon from '@mui/icons-material/AddHomeWorkRounded';
-import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
-import BuildCircleRoundedIcon from '@mui/icons-material/BuildCircleRounded';
-import BadgeRoundedIcon from '@mui/icons-material/BadgeRounded';
-import GroupRoundedIcon from '@mui/icons-material/GroupRounded';
-import PsychologyRoundedIcon from '@mui/icons-material/PsychologyRounded';
-import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
-import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
-import NotificationsNoneRoundedIcon from '@mui/icons-material/NotificationsNoneRounded';
-import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded';
-import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded';
-import DomainAddRoundedIcon from '@mui/icons-material/DomainAddRounded';
+import {
+  Menu,
+  MenuItem,
+  IconButton,
+  Tooltip,
+} from "@mui/material";
+import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
+import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
+import AddHomeWorkRoundedIcon from "@mui/icons-material/AddHomeWorkRounded";
+import ReceiptLongRoundedIcon from "@mui/icons-material/ReceiptLongRounded";
+import BuildCircleRoundedIcon from "@mui/icons-material/BuildCircleRounded";
+import BadgeRoundedIcon from "@mui/icons-material/BadgeRounded";
+import GroupRoundedIcon from "@mui/icons-material/GroupRounded";
+import PsychologyRoundedIcon from "@mui/icons-material/PsychologyRounded";
+import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
+import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
+import NotificationsNoneRoundedIcon from "@mui/icons-material/NotificationsNoneRounded";
+import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
 import { useAuthStore } from "../store/useAuthStore";
 import { useUIStore } from "../store/useUIStore";
 import { useAppTheme } from "../theme/AppThemeProvider";
 import { api } from "../utils/api";
-
-const drawerWidth = 250;
 
 interface NavItem {
   text: string;
@@ -57,35 +39,35 @@ const navSections: NavSection[] = [
   {
     title: "GENERAL",
     items: [
-      { text: "Dashboard", icon: <DashboardRoundedIcon fontSize="small" />, path: "/dashboard" },
+      { text: "Dashboard", icon: <DashboardRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard" },
     ],
   },
   {
     title: "GESTIÓN",
     items: [
-      { text: "Propiedades", icon: <ApartmentRoundedIcon fontSize="small" />, path: "/dashboard/propiedades/lista" },
-      { text: "Nueva Propiedad", icon: <AddHomeWorkRoundedIcon fontSize="small" />, path: "/dashboard/propiedades/nuevo" },
-      { text: "Arriendos", icon: <ReceiptLongRoundedIcon fontSize="small" />, path: "/dashboard/arriendos" },
-      { text: "Gastos y Reparaciones", icon: <BuildCircleRoundedIcon fontSize="small" />, path: "/dashboard/gastos" },
+      { text: "Propiedades", icon: <ApartmentRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/propiedades/lista" },
+      { text: "Nueva Propiedad", icon: <AddHomeWorkRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/propiedades/nuevo" },
+      { text: "Arriendos", icon: <ReceiptLongRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/arriendos" },
+      { text: "Reparaciones", icon: <BuildCircleRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/gastos" },
     ],
   },
   {
     title: "DIRECTORIO",
     items: [
-      { text: "Propietarios", icon: <BadgeRoundedIcon fontSize="small" />, path: "/dashboard/personas/propietarios" },
-      { text: "Arrendatarios", icon: <GroupRoundedIcon fontSize="small" />, path: "/dashboard/personas/arrendatarios" },
+      { text: "Propietarios", icon: <BadgeRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/personas/propietarios" },
+      { text: "Arrendatarios", icon: <GroupRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/personas/arrendatarios" },
     ],
   },
   {
     title: "INTELIGENCIA",
     items: [
-      { text: "Scoring de Riesgo", icon: <PsychologyRoundedIcon fontSize="small" />, path: "/dashboard/scoring-ia", badge: "IA" },
+      { text: "Scoring de Riesgo", icon: <PsychologyRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/scoring-ia", badge: "IA" },
     ],
   },
   {
     title: "SISTEMA",
     items: [
-      { text: "Configuración", icon: <SettingsRoundedIcon fontSize="small" />, path: "/dashboard/configuracion" },
+      { text: "Configuración", icon: <SettingsRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/configuracion" },
     ],
   },
 ];
@@ -97,8 +79,7 @@ const MainLayout: React.FC = () => {
   const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
   const { notifications, setNotifications, unreadCount } = useUIStore();
-  
-  // Notifications state
+
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
 
   const fetchNotifications = async () => {
@@ -146,288 +127,237 @@ const MainLayout: React.FC = () => {
   const userInitial = (user?.username?.[0] || "A").toUpperCase();
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
-      {/* Top Navbar */}
-      <AppBar 
-        position="fixed" 
-        elevation={0}
-        sx={{ 
-          zIndex: (theme) => theme.zIndex.drawer + 1,
-          borderRadius: 0,
-        }}
-      >
-        <Toolbar sx={{ px: { xs: 2, sm: 3 }, height: 64, display: 'flex', justifyContent: 'space-between' }}>
-          {/* Logo & Brand */}
-          <Box display="flex" alignItems="center" gap={1.5}>
-            <Box 
-              sx={{ 
-                width: 34, 
-                height: 34, 
-                borderRadius: 2, 
-                bgcolor: 'primary.main', 
-                color: 'white', 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'center',
-                fontWeight: 800,
-                fontSize: '1.1rem',
-                boxShadow: '0 2px 8px rgba(37, 99, 235, 0.3)'
-              }}
-            >
+    <div className="flex min-h-screen bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200">
+      
+      {/* ================= LEFT MODERN SIDEBAR ================= */}
+      <aside className="w-64 bg-white dark:bg-slate-900/90 border-r border-slate-200 dark:border-slate-800/80 flex flex-col h-screen sticky top-0 z-40 backdrop-blur-xl shrink-0">
+        
+        {/* Brand Header */}
+        <div className="p-5 flex items-center border-b border-slate-100 dark:border-slate-800/60">
+          <Link to="/dashboard" className="flex items-center gap-3 no-underline">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-extrabold text-sm shadow-lg shadow-blue-500/25">
               N
-            </Box>
-            <Typography variant="h6" fontWeight="800" sx={{ letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: 1 }}>
-              NUA
-              <Chip 
-                label="PRO" 
-                size="small" 
-                sx={{ 
-                  height: 20, 
-                  fontSize: '0.65rem', 
-                  fontWeight: 700, 
-                  bgcolor: mode === 'light' ? 'rgba(37, 99, 235, 0.1)' : 'rgba(59, 130, 246, 0.2)',
-                  color: 'primary.main',
-                  borderRadius: 1
-                }} 
-              />
-            </Typography>
-          </Box>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-extrabold text-base tracking-tight text-slate-900 dark:text-white">NUA</span>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">PRO</span>
+            </div>
+          </Link>
+        </div>
+
+        {/* Navigation Items */}
+        <div className="flex-1 px-3 py-4 overflow-y-auto flex flex-col gap-5">
+          {navSections.map((section) => (
+            <div key={section.title}>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3 mb-1.5">
+                {section.title}
+              </div>
+              <ul className="flex flex-col gap-1 list-none p-0 m-0">
+                {section.items.map((item) => {
+                  const isSelected =
+                    item.path === "/dashboard"
+                      ? location.pathname === "/dashboard"
+                      : location.pathname.startsWith(item.path);
+
+                  return (
+                    <li key={item.text}>
+                      <Link
+                        to={item.path}
+                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all no-underline ${
+                          isSelected
+                            ? "font-semibold bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-500/20"
+                            : "font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className={`opacity-80 ${isSelected ? "text-blue-600 dark:text-blue-400" : ""}`}>
+                            {item.icon}
+                          </span>
+                          <span>{item.text}</span>
+                        </div>
+                        {item.badge ? (
+                          <span
+                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                              isSelected
+                                ? "bg-blue-600 text-white"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        ) : isSelected ? (
+                          <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
+                        ) : null}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+
+          {/* Copilot IA Banner at bottom of sidebar */}
+          <div className="mt-auto p-4 rounded-2xl bg-gradient-to-br from-indigo-500/10 via-purple-500/10 to-pink-500/10 border border-purple-500/20 relative overflow-hidden">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-bold text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
+                <AutoAwesomeRoundedIcon sx={{ fontSize: 14 }} />
+                <span>Copilot IA</span>
+              </span>
+              <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-600 dark:text-purple-300">
+                v4.5
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed mb-3">
+              Scoring predictivo de arriendos con machine learning.
+            </p>
+            <Link
+              to="/dashboard/scoring-ia"
+              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-semibold shadow-md shadow-purple-500/20 transition-all flex items-center justify-center gap-1.5 no-underline"
+            >
+              <span>Simular Scoring</span>
+              <span>&rarr;</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* User Profile & Theme Toggle Footer */}
+        <div className="p-3.5 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-xs font-bold ring-2 ring-blue-500/20">
+              {userInitial}
+            </div>
+            <div className="flex flex-col leading-tight">
+              <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                {user?.username || "Admin"}
+              </span>
+              <span className="text-[10px] text-slate-400">admin@nua.cl</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              onClick={toggleTheme}
+              className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-all text-xs cursor-pointer"
+              title={mode === "dark" ? "Modo Claro" : "Modo Oscuro"}
+            >
+              <span>{mode === "dark" ? "☀️" : "🌙"}</span>
+            </button>
+            <button
+              onClick={handleLogout}
+              className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-500 hover:border-red-300 transition-all text-xs cursor-pointer"
+              title="Cerrar Sesión"
+            >
+              <LogoutRoundedIcon sx={{ fontSize: 16 }} />
+            </button>
+          </div>
+        </div>
+
+      </aside>
+
+      {/* ================= MAIN VIEWPORT CONTAINER ================= */}
+      <div className="flex-1 flex flex-col min-w-0 relative">
+        
+        {/* Sticky Modern Glass Header */}
+        <header className="h-16 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl px-7 flex items-center justify-between sticky top-0 z-30">
           
-          {/* Right Header Actions */}
-          <Box display="flex" alignItems="center" gap={1}>
-            <Tooltip title={mode === 'dark' ? "Modo Claro" : "Modo Oscuro"}>
-              <IconButton 
-                onClick={toggleTheme} 
-                size="small"
-                sx={{ 
-                  p: 1, 
-                  borderRadius: 2,
-                  color: 'text.secondary',
-                  border: '1px solid',
-                  borderColor: 'divider',
-                  '&:hover': { bgcolor: mode === 'light' ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.06)' }
-                }}
-              >
-                {mode === 'dark' ? <LightModeRoundedIcon fontSize="small" /> : <DarkModeRoundedIcon fontSize="small" />}
-              </IconButton>
-            </Tooltip>
+          {/* Quick Search Command Bar */}
+          <Link
+            to="/dashboard/propiedades/lista"
+            className="flex items-center gap-2.5 bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-xl px-3.5 py-2 text-xs text-slate-500 dark:text-slate-400 w-72 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer transition-all no-underline"
+          >
+            <span>🔍</span>
+            <span className="truncate">Buscar propiedad, arrendatario o RUT...</span>
+            <kbd className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-400">Ctrl K</kbd>
+          </Link>
 
+          {/* Header Actions */}
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <span>API Conectada</span>
+            </div>
+
+            {/* Notifications Button */}
             <Tooltip title="Notificaciones">
-              <IconButton 
-                onClick={handleNotificationClick} 
-                size="small"
-                sx={{ 
-                  p: 1, 
-                  borderRadius: 2,
-                  color: 'text.secondary',
-                  border: '1px solid',
-                  borderColor: 'divider',
-                  '&:hover': { bgcolor: mode === 'light' ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.06)' }
-                }}
+              <button
+                onClick={handleNotificationClick}
+                className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all text-sm relative cursor-pointer"
               >
-                <Badge badgeContent={count} color="error" variant={count > 0 ? "standard" : "dot"}>
-                  <NotificationsNoneRoundedIcon fontSize="small" />
-                </Badge>
-              </IconButton>
+                <NotificationsNoneRoundedIcon sx={{ fontSize: 18 }} />
+                {count > 0 && (
+                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">
+                    {count}
+                  </span>
+                )}
+              </button>
             </Tooltip>
 
-            {/* Notifications Menu */}
+            {/* Notifications Dropdown */}
             <Menu
               anchorEl={anchorEl}
               open={Boolean(anchorEl)}
               onClose={handleNotificationClose}
-              PaperProps={{ 
-                sx: { 
-                  width: 360, 
+              PaperProps={{
+                sx: {
+                  width: 360,
                   maxHeight: 440,
                   borderRadius: 3,
-                  boxShadow: '0 10px 40px -10px rgba(0,0,0,0.15)',
-                  border: '1px solid',
-                  borderColor: 'divider'
-                } 
+                  boxShadow: "0 10px 40px -10px rgba(0,0,0,0.25)",
+                  border: "1px solid",
+                  borderColor: "divider",
+                },
               }}
             >
-              <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Typography variant="subtitle2" fontWeight="700">Notificaciones</Typography>
-                {count > 0 && <Chip label={`${count} nuevas`} size="small" color="primary" sx={{ height: 20, fontSize: '0.7rem' }} />}
-              </Box>
+              <div className="p-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <span className="text-xs font-bold">Notificaciones</span>
+                {count > 0 && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600">
+                    {count} nuevas
+                  </span>
+                )}
+              </div>
               {notifications.length === 0 ? (
-                <Box sx={{ p: 4, textAlign: 'center' }}>
-                  <Typography variant="body2" color="text.secondary">No tienes notificaciones pendientes</Typography>
-                </Box>
+                <div className="p-6 text-center text-xs text-slate-400">
+                  No tienes notificaciones pendientes
+                </div>
               ) : (
                 notifications.map((n) => (
-                  <MenuItem 
-                    key={n.id} 
+                  <MenuItem
+                    key={n.id}
                     onClick={() => markAsRead(n.id, n.link)}
-                    sx={{ 
-                      whiteSpace: 'normal', 
-                      py: 1.5,
-                      px: 2,
-                      bgcolor: n.is_read ? 'transparent' : (mode === 'light' ? 'rgba(37, 99, 235, 0.04)' : 'rgba(59, 130, 246, 0.08)'),
-                      borderBottom: '1px solid',
-                      borderColor: 'divider',
-                      '&:hover': { bgcolor: mode === 'light' ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.04)' }
-                    }}
+                    sx={{ py: 1.5, px: 2, whiteSpace: "normal" }}
                   >
-                    <Box>
-                      <Typography variant="body2" fontWeight={n.is_read ? 500 : 700}>{n.title}</Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>{n.message}</Typography>
-                      <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.65rem' }}>
+                    <div>
+                      <p className="text-xs font-semibold m-0">{n.title}</p>
+                      <p className="text-[11px] text-slate-500 m-0 mt-0.5">{n.message}</p>
+                      <span className="text-[9px] text-slate-400">
                         {new Date(n.created_at).toLocaleDateString("es-CL")}
-                      </Typography>
-                    </Box>
+                      </span>
+                    </div>
                   </MenuItem>
                 ))
               )}
             </Menu>
+          </div>
+        </header>
 
-            {/* User Profile Chip */}
-            <Box display="flex" alignItems="center" gap={1} sx={{ ml: 1, pl: 1, borderLeft: '1px solid', borderColor: 'divider' }}>
-              <Avatar 
-                sx={{ 
-                  width: 32, 
-                  height: 32, 
-                  fontSize: '0.85rem', 
-                  fontWeight: 700, 
-                  bgcolor: 'primary.main',
-                  color: 'white'
-                }}
-              >
-                {userInitial}
-              </Avatar>
-              <Typography variant="body2" fontWeight="600" sx={{ display: { xs: 'none', md: 'block' } }}>
-                {user?.username || "Admin"}
-              </Typography>
-              <Tooltip title="Cerrar sesión">
-                <IconButton 
-                  onClick={handleLogout} 
-                  size="small" 
-                  sx={{ 
-                    color: 'text.secondary',
-                    '&:hover': { color: 'error.main' }
-                  }}
-                >
-                  <LogoutRoundedIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            </Box>
-          </Box>
-        </Toolbar>
-      </AppBar>
+        {/* ================= MAIN CONTENT OUTLET ================= */}
+        <div className="relative flex-1 p-7 max-w-7xl w-full mx-auto">
+          {/* Ambient Glows */}
+          <div className="fixed -top-40 -right-40 w-96 h-96 bg-blue-500/10 dark:bg-blue-500/15 rounded-full blur-[100px] pointer-events-none z-0" />
+          <div className="fixed top-1/2 -left-40 w-96 h-96 bg-purple-500/10 dark:bg-purple-500/15 rounded-full blur-[100px] pointer-events-none z-0" />
+          
+          <div className="relative z-10">
+            <Outlet />
+          </div>
+        </div>
 
-      {/* Sidebar Drawer */}
-      <Drawer
-        variant="permanent"
-        sx={{
-          width: drawerWidth,
-          flexShrink: 0,
-          [`& .MuiDrawer-paper`]: { 
-            width: drawerWidth, 
-            boxSizing: 'border-box',
-            borderRight: '1px solid',
-            borderColor: 'divider',
-            pt: '64px',
-          },
-        }}
-      >
-        <Box sx={{ overflowY: 'auto', p: 1.5 }}>
-          {navSections.map((section, idx) => (
-            <Box key={section.title} sx={{ mb: 2 }}>
-              <Typography 
-                variant="caption" 
-                sx={{ 
-                  px: 1.5, 
-                  py: 0.5, 
-                  display: 'block', 
-                  color: 'text.secondary', 
-                  fontWeight: 700, 
-                  fontSize: '0.65rem',
-                  letterSpacing: '0.08em',
-                }}
-              >
-                {section.title}
-              </Typography>
-              <List disablePadding>
-                {section.items.map((item) => {
-                  const isSelected = location.pathname === item.path;
-                  return (
-                    <ListItem key={item.text} disablePadding sx={{ mb: 0.3 }}>
-                      <ListItemButton 
-                        component={Link} 
-                        to={item.path}
-                        selected={isSelected}
-                        sx={{
-                          py: 1,
-                          px: 1.5,
-                          borderRadius: 2,
-                          transition: 'all 0.15s ease-in-out',
-                          color: isSelected ? 'primary.main' : 'text.primary',
-                          bgcolor: isSelected 
-                            ? (mode === 'light' ? 'rgba(37, 99, 235, 0.08)' : 'rgba(59, 130, 246, 0.15)') 
-                            : 'transparent',
-                          fontWeight: isSelected ? 700 : 500,
-                          '&:hover': {
-                            bgcolor: isSelected 
-                              ? (mode === 'light' ? 'rgba(37, 99, 235, 0.12)' : 'rgba(59, 130, 246, 0.22)')
-                              : (mode === 'light' ? 'rgba(0, 0, 0, 0.03)' : 'rgba(255, 255, 255, 0.05)'),
-                          },
-                        }}
-                      >
-                        <ListItemIcon 
-                          sx={{ 
-                            minWidth: 32, 
-                            color: isSelected ? 'primary.main' : 'text.secondary' 
-                          }}
-                        >
-                          {item.icon}
-                        </ListItemIcon>
-                        <ListItemText 
-                          primary={item.text} 
-                          primaryTypographyProps={{ 
-                            fontSize: '0.85rem', 
-                            fontWeight: isSelected ? 700 : 500,
-                          }} 
-                        />
-                        {item.badge && (
-                          <Chip 
-                            label={item.badge} 
-                            size="small" 
-                            color="primary"
-                            sx={{ 
-                              height: 18, 
-                              fontSize: '0.6rem', 
-                              fontWeight: 800,
-                              px: 0.5,
-                              borderRadius: 1
-                            }} 
-                          />
-                        )}
-                      </ListItemButton>
-                    </ListItem>
-                  );
-                })}
-              </List>
-              {idx < navSections.length - 1 && <Divider sx={{ my: 1.5, opacity: 0.6 }} />}
-            </Box>
-          ))}
-        </Box>
-      </Drawer>
+      </div>
 
-      {/* Main Content Area */}
-      <Box 
-        component="main" 
-        sx={{ 
-          flexGrow: 1, 
-          p: { xs: 2, sm: 3, md: 4 }, 
-          width: { sm: `calc(100% - ${drawerWidth}px)` },
-          mt: '64px',
-          bgcolor: 'background.default',
-        }}
-      >
-        <Outlet />
-      </Box>
-    </Box>
+    </div>
   );
 };
 

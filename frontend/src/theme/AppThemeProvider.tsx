@@ -26,6 +26,14 @@ export const AppThemeProvider: React.FC<{ children: ReactNode }> = ({ children }
     });
   };
 
+  useEffect(() => {
+    if (mode === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  }, [mode]);
+
   const theme = useMemo(
     () =>
       createTheme({

@@ -9,6 +9,7 @@ import { useAuthStore } from "./store/useAuthStore.ts";
 
 // Lazy-loaded components for subpages
 const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
+const DashboardV1 = lazy(() => import("./pages/DashboardV1.tsx"));
 const Landlord = lazy(() => import("./pages/person/Landlord.tsx"));
 const CreateLandlord = lazy(() => import("./pages/person/CreateLandlord.tsx"));
 const Renter = lazy(() => import("./pages/person/Renter.tsx"));
@@ -60,6 +61,14 @@ export default function App(): React.ReactElement {
               element={
                 <Suspense fallback={<PageLoader />}>
                   <Dashboard />
+                </Suspense>
+              }
+            />
+            <Route
+              path="v1"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <DashboardV1 />
                 </Suspense>
               }
             />

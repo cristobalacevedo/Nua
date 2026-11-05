@@ -27,18 +27,18 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig): InternalAxios
   return config;
 });
 
-// Función para verificar si la API responde
+// Función para verificar si la API responde usando el endpoint público de salud
 const apiStatus = async (): Promise<boolean> => {
   try {
-    const res = await api.get("api/users/");
+    const res = await api.get("api/health/");
     return res.status === 200;
   } catch (error: any) {
     if (error.response && [401, 403].includes(error.response.status)) {
-      // API is available, but user is unauthorized (expected if not logged in)
       return true;
     }
     console.error("Error checking API status:", error);
     return false;
   }
 };
+
 export { api, apiStatus };

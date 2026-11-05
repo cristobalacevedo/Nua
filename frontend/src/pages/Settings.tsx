@@ -14,11 +14,15 @@ import {
   Avatar,
   Divider,
   Skeleton,
+  Switch,
+  FormControlLabel,
 } from "@mui/material";
 import PersonIcon from "@mui/icons-material/Person";
 import LockIcon from "@mui/icons-material/Lock";
+import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
 import { api } from "../utils/api";
 import { useAuthStore } from "../store/useAuthStore";
+import { useUIStore } from "../store/useUIStore";
 
 interface TabPanelProps {
   children?: React.ReactNode;
@@ -52,6 +56,20 @@ const Settings: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" as "success" | "error" });
+
+  // UI Preferences from useUIStore
+  const { showCollectionAlert, setShowCollectionAlert } = useUIStore();
+
+  const handleToggleAlert = (checked: boolean) => {
+    setShowCollectionAlert(checked);
+    setSnackbar({
+      open: true,
+      message: checked
+        ? "Recordatorio de cobranza activado en el Dashboard"
+        : "Recordatorio de cobranza ocultado del Dashboard",
+      severity: "success",
+    });
+  };
 
   // Profile Form State
   const [profileForm, setProfileForm] = useState({
@@ -169,6 +187,7 @@ const Settings: React.FC = () => {
           >
             <Tab icon={<PersonIcon />} iconPosition="start" label="Mi Cuenta" sx={{ justifyContent: 'flex-start', px: 3 }} />
             <Tab icon={<LockIcon />} iconPosition="start" label="Seguridad" sx={{ justifyContent: 'flex-start', px: 3 }} />
+            <Tab icon={<TuneRoundedIcon />} iconPosition="start" label="Preferencias" sx={{ justifyContent: 'flex-start', px: 3 }} />
           </Tabs>
         </Box>
 
@@ -285,6 +304,63 @@ const Settings: React.FC = () => {
                 </Grid>
               </Grid>
             </Box>
+          </TabPanel>
+
+          <TabPanel value={tabValue} index={2}>
+            <Typography variant="h5" gutterBottom>Preferencias del Sistema</Typography>
+            <Typography variant="body2" color="textSecondary" sx={{ mb: 4 }}>
+              Personaliza la visualización de avisos, alertas operativas y componentes del Dashboard.
+            </Typography>
+
+            <Paper
+              variant="outlined"
+              sx={{
+                p: 3,
+                borderRadius: 2,
+                display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
+                justifyContent: "space-between",
+                alignItems: { xs: "flex-start", sm: "center" },
+                gap: 2,
+                bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.02)' : 'grey.50',
+              }}
+            >
+              <Box sx={{ pr: { sm: 2 } }}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 0.75 }}>
+                  <Typography variant="subtitle1" fontWeight={600}>
+                    Recordatorio de cobranza en el Dashboard
+                  </Typography>
+                  <Box
+                    component="span"
+                    sx={{
+                      px: 1,
+                      py: 0.25,
+                      borderRadius: 1,
+                      fontWeight: 700,
+                      fontSize: "0.68rem",
+                      bgcolor: showCollectionAlert ? "primary.main" : "text.disabled",
+                      color: "#ffffff",
+                    }}
+                  >
+                    {showCollectionAlert ? "VISIBLE" : "OCULTO"}
+                  </Box>
+                </Box>
+                <Typography variant="body2" color="textSecondary">
+                  Muestra la barra superior interactiva en el Dashboard informando sobre cuotas vencidas, cuotas próximas a vencer o cobranzas al día.
+                </Typography>
+              </Box>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={showCollectionAlert}
+                    onChange={(e) => handleToggleAlert(e.target.checked)}
+                    color="primary"
+                  />
+                }
+                label=""
+                sx={{ m: 0 }}
+              />
+            </Paper>
           </TabPanel>
         </Box>
       </Paper>

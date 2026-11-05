@@ -46,7 +46,6 @@ class PropertiesModelTests(TestCase):
             street_name='Main St', num1='123', town=self.town,
             landlord=self.landlord, property_type=self.property_type, size=100, available=True
         )
-        # Testing logic from the view might not be in the model, but we test the model strings
         rental = Rental.objects.create(
             property=prop, tenant=self.tenant, price_clp=500000,
             duration_months=12, start_date=date.today()
@@ -107,3 +106,44 @@ class PropertiesAPITests(TestCase):
         # Verify property availability was updated
         self.property.refresh_from_db()
         self.assertEqual(self.property.available, False)
+
+    def test_create_rental_on_unavailable_property_fails(self):
+        """
+        TDD Test: Creating a rental on a property that is already rented (available=False)
+        must return 400 Bad Request and reject the duplicate booking.
+        """
+        rental_data = {
+            'property': self.property.id,
+            'tenant': self.tenant.id,
+            'price_clp': 150000,
+            'duration_months': 6,
+            'start_date': str(date.today()),
+            'payment_method': 'Transferencia'
+        }
+        # First rental succeeds and marks property unavailable
+        first_res = self.client.post(reverse('rental-list'), rental_data)
+        self.assertEqual(first_res.status_code, status.HTTP_201_CREATED)
+        self.property.refresh_from_db()
+        self.assertEqual(self.property.available, False)
+
+        # Second rental on the same property must be rejected
+        second_res = self.client.post(reverse('rental-list'), rental_data)
+        self.assertEqual(second_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('property', second_res.data)
+
+    def test_create_rental_with_invalid_prorated_fails(self):
+        """
+        TDD Test: When is_prorated is True, prorated_amount must be provided and > 0.
+        """
+        invalid_rental_data = {
+            'property': self.property.id,
+            'tenant': self.tenant.id,
+            'price_clp': 200000,
+            'duration_months': 12,
+            'start_date': str(date.today()),
+            'is_prorated': True,
+            'prorated_amount': 0  # Invalid
+        }
+        res = self.client.post(reverse('rental-list'), invalid_rental_data)
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('prorated_amount', res.data)

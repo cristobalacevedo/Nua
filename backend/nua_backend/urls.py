@@ -5,9 +5,15 @@ from django.conf.urls.static import static
 from rest_framework.routers import DefaultRouter
 
 from accounts.views import UserViewSet, CustomTokenObtainPairView
-from core.views import CountryViewSet, RegionViewSet, TownViewSet, BankViewSet, BankAccountTypeViewSet, NotificationViewSet
+from core.views import (
+    CountryViewSet, RegionViewSet, TownViewSet, BankViewSet, 
+    BankAccountTypeViewSet, NotificationViewSet, health_check
+)
 from people.views import PersonViewSet, LandlordViewSet, TenantViewSet
-from properties.views import PropertyViewSet, PropertyTypeViewSet, RentalViewSet, PropertyImageViewSet, PaymentViewSet, DashboardViewSet, ExpenseViewSet
+from properties.views import (
+    PropertyViewSet, PropertyTypeViewSet, RentalViewSet, 
+    PropertyImageViewSet, PaymentViewSet, DashboardViewSet, ExpenseViewSet
+)
 
 router = DefaultRouter()
 
@@ -41,6 +47,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, Spec
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/health/', health_check, name='health_check'),
     path('api/auth/login/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('api/scoring/', include('ml.urls')),

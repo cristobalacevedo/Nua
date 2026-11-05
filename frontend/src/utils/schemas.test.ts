@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { personSchema } from "./schemas";
+import { personSchema, rentalSchema } from "./schemas";
 
 describe("personSchema Validation", () => {
   const validBase = {
@@ -53,6 +53,55 @@ describe("personSchema Validation", () => {
       bankAccountTypeId: 0,
     };
     const result = personSchema.safeParse(data);
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("rentalSchema Validation", () => {
+  const validRental = {
+    propertyId: 1,
+    tenantId: 2,
+    priceClp: 450000,
+    durationMonths: 12,
+    startDate: "2026-11-01",
+    isProrated: false,
+  };
+
+  it("validates successfully for standard non-prorated rental", () => {
+    const result = rentalSchema.safeParse(validRental);
+    expect(result.success).toBe(true);
+  });
+
+  it("validates successfully when isProrated is true and proratedAmount > 0", () => {
+    const data = {
+      ...validRental,
+      isProrated: true,
+      proratedAmount: 225000,
+    };
+    const result = rentalSchema.safeParse(data);
+    expect(result.success).toBe(true);
+  });
+
+  it("fails validation when isProrated is true but proratedAmount is missing or 0", () => {
+    const dataWithoutAmount = {
+      ...validRental,
+      isProrated: true,
+      proratedAmount: 0,
+    };
+    const result = rentalSchema.safeParse(dataWithoutAmount);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const fieldErrors = result.error.flatten().fieldErrors;
+      expect(fieldErrors.proratedAmount).toContain("Si el arriendo es prorrateado, el monto proporcional debe ser mayor a 0");
+    }
+  });
+
+  it("fails validation when priceClp is zero or negative", () => {
+    const invalidPrice = {
+      ...validRental,
+      priceClp: 0,
+    };
+    const result = rentalSchema.safeParse(invalidPrice);
     expect(result.success).toBe(false);
   });
 });
