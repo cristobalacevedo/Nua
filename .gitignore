@@ -65,3 +65,6 @@ test-results/
 *~
 .DS_Store
 Thumbs.db
+
+# Graphify (grafo de conocimiento generado localmente)
+graphify-out/
