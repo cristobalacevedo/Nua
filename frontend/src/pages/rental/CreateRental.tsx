@@ -78,7 +78,7 @@ const CreateRental: React.FC = () => {
     setLoadingAi(true);
     try {
       const res = await scoringService.predict({
-        comuna: selectedProperty?.town_name || "Santiago Centro",
+        comuna: selectedProperty?.town_name || "Santiago",
         tipo_propiedad: selectedProperty?.property_type_name === "Casa" ? "Casa" : "Departamento",
         monto_arriendo_clp: formData.priceClp || 450000,
         sueldo_liquido_clp: Math.round((formData.priceClp || 450000) * 3.3),

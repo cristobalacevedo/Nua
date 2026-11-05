@@ -6,6 +6,9 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
+# Comuna usada cuando el request no la envía. Debe existir en los datos de entrenamiento.
+DEFAULT_COMUNA = "Santiago"
+
 class ScoringService:
     _instance = None
     _model = None
@@ -63,6 +66,18 @@ class ScoringService:
 
         logger.info(f"Modelo LightGBM cargado exitosamente desde: {model_path}")
 
+    def get_known_categories(self) -> dict:
+        """
+        Valores categóricos con que se entrenó el modelo, leídos de modelo_metadata.joblib.
+        Un conjunto vacío significa que no hay metadata disponible para validar ese campo.
+        """
+        meta = self._metadata or {}
+        return {
+            "comuna": set(meta.get("comunas", [])),
+            "region": set(meta.get("regiones", [])),
+            "tipo_propiedad": set(meta.get("tipos_propiedad", [])),
+        }
+
     def predict(self, data: dict) -> dict:
         """
         Ejecuta la inferencia sobre un diccionario de datos del contrato y postulante.
@@ -70,7 +85,7 @@ class ScoringService:
         if self._model is None:
             self._load_model()
 
-        comuna = data.get("comuna", "Santiago Centro")
+        comuna = data.get("comuna", DEFAULT_COMUNA)
         region = data.get("region")
         if not region:
             comuna_map = self.get_comuna_region_map()

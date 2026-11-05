@@ -75,7 +75,7 @@ export default function ScoringSimulator(): React.ReactElement {
 
   const availableComunas = selectedRegionObj
     ? selectedRegionObj.comunas
-    : options?.comunas || ["Providencia", "Santiago Centro"];
+    : options?.comunas || ["Providencia", "Santiago"];
 
   const handleRegionChange = (newRegion: string) => {
     setFormData((prev) => {

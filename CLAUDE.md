@@ -14,7 +14,7 @@ docker compose exec backend python seed_core_data.py        # regiones/comunas/b
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 38 tests, deben pasar
+docker compose exec backend python manage.py test --noinput # 42 tests, deben pasar
 ```
 
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
@@ -66,7 +66,7 @@ cd frontend && npx playwright test     # e2e, requiere el stack levantado
 
 ## Convenciones
 
-- UI y mensajes al usuario en español de Chile. Identificadores de modelos y código en inglés. Las features del modelo ML están en español (`monto_arriendo_clp`, `sueldo_liquido_clp`, …) y deben coincidir entre `ml/serializers.py`, `ml/services.py` y `frontend/src/services/scoringService.ts`.
+- UI y mensajes al usuario en español de Chile. Identificadores de modelos y código en inglés. Las features del modelo ML están en español (`monto_arriendo_clp`, `sueldo_liquido_clp`, …) y deben coincidir entre `ml/serializers.py`, `ml/services.py` y `frontend/src/services/scoringService.ts`. Los valores de `comuna` y `region` se validan contra `ml/models/modelo_metadata.joblib`, que se regenera al reentrenar.
 - Commits estilo conventional en español: `feat(ui): ...`, `fix(auth): ...`.
 - Secretos: `.env` no se lee ni se commitea; usa `.env.example`.
 

@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 from rest_framework import status
-from .services import ScoringService
+from .services import DEFAULT_COMUNA, ScoringService
 
 class ScoringServiceTestCase(TestCase):
     def setUp(self):
@@ -17,7 +17,7 @@ class ScoringServiceTestCase(TestCase):
     def test_predict_solvent_profile(self):
         data = {
             "comuna": "Providencia",
-            "region": "Región Metropolitana",
+            "region": "Región Metropolitana de Santiago",
             "tipo_propiedad": "Departamento",
             "monto_arriendo_clp": 650000,
             "sueldo_liquido_clp": 2600000,
@@ -39,7 +39,7 @@ class ScoringServiceTestCase(TestCase):
     def test_predict_risky_profile(self):
         data = {
             "comuna": "Estación Central",
-            "region": "Región Metropolitana",
+            "region": "Región Metropolitana de Santiago",
             "tipo_propiedad": "Departamento",
             "monto_arriendo_clp": 400000,
             "sueldo_liquido_clp": 750000,  # Ratio > 50%
@@ -55,6 +55,10 @@ class ScoringServiceTestCase(TestCase):
         self.assertEqual(res["risk_level"], "Alto")
         self.assertTrue(res["is_high_risk"])
         self.assertTrue(len(res["risk_factors"]) >= 2)
+
+    def test_default_comuna_is_known_by_model(self):
+        known = self.service.get_known_categories()
+        self.assertIn(DEFAULT_COMUNA, known["comuna"])
 
 class ScoringAPITestCase(TestCase):
     def setUp(self):
@@ -95,3 +99,22 @@ class ScoringAPITestCase(TestCase):
         }
         res = self.client.post(url, payload, format='json')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_predict_endpoint_unknown_comuna(self):
+        url = reverse('ml:scoring-predict')
+        res = self.client.post(url, {"comuna": "Comuna Inventada"}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("comuna", res.data)
+
+    def test_predict_endpoint_unknown_region(self):
+        url = reverse('ml:scoring-predict')
+        payload = {"comuna": "Providencia", "region": "Región Metropolitana"}
+        res = self.client.post(url, payload, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("region", res.data)
+
+    def test_predict_endpoint_default_comuna(self):
+        url = reverse('ml:scoring-predict')
+        res = self.client.post(url, {}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["evaluated_features"]["comuna"], DEFAULT_COMUNA)
