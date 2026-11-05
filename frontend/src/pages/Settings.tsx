@@ -24,6 +24,16 @@ import { api } from "../utils/api";
 import { useAuthStore } from "../store/useAuthStore";
 import { useUIStore } from "../store/useUIStore";
 
+// Respuesta de GET/PATCH api/users/me/ (ProfileSerializer del backend)
+interface ProfileResponse {
+  id: number;
+  username: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  role: string;
+}
+
 interface TabPanelProps {
   children?: React.ReactNode;
   index: number;
@@ -90,14 +100,22 @@ const Settings: React.FC = () => {
   }, []);
 
   const fetchProfile = async () => {
-    if (!user?.id) return;
+    if (!user) return;
     setLoading(true);
     try {
-      const res = await api.get(`api/users/${user.id}/`);
-      setUser({ ...user, ...res.data });
+      const res = await api.get<ProfileResponse>("api/users/me/");
+      setUser({
+        ...user,
+        id: res.data.id,
+        username: res.data.username,
+        email: res.data.email,
+        firstname: res.data.first_name,
+        lastname: res.data.last_name,
+        role: res.data.role,
+      });
       setProfileForm({
-        firstname: res.data.firstname || "",
-        lastname: res.data.lastname || "",
+        firstname: res.data.first_name || "",
+        lastname: res.data.last_name || "",
         email: res.data.email || "",
       });
     } catch (err) {
@@ -126,7 +144,11 @@ const Settings: React.FC = () => {
     
     setSaving(true);
     try {
-      await api.patch(`api/users/${user.id}/`, profileForm);
+      await api.patch("api/users/me/", {
+        first_name: profileForm.firstname,
+        last_name: profileForm.lastname,
+        email: profileForm.email,
+      });
       setUser({ ...user, ...profileForm });
       setSnackbar({ open: true, message: "Perfil actualizado con éxito", severity: "success" });
     } catch (err) {
@@ -146,12 +168,21 @@ const Settings: React.FC = () => {
 
     setSaving(true);
     try {
-      await api.patch(`api/users/${user?.id}/`, { password: passwordForm.newPassword });
+      await api.post("api/users/change-password/", {
+        current_password: passwordForm.currentPassword,
+        new_password: passwordForm.newPassword,
+      });
       setSnackbar({ open: true, message: "Contraseña actualizada con éxito", severity: "success" });
       setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error changing password:", err);
-      setSnackbar({ open: true, message: "Error al cambiar la contraseña", severity: "error" });
+      const data = err?.response?.data;
+      const detail = [data?.current_password, data?.new_password].flat().filter(Boolean).join(" ");
+      setSnackbar({
+        open: true,
+        message: detail ? `No se pudo cambiar la contraseña: ${detail}` : "Error al cambiar la contraseña",
+        severity: "error",
+      });
     } finally {
       setSaving(false);
     }
