@@ -98,10 +98,11 @@ const RentalList: React.FC = () => {
       });
       setConfirmDialogOpen(false);
     },
-    onError: () => {
+    onError: (err: any) => {
+      const data = err.response?.data;
       setSnackbar({
         open: true,
-        message: "Error al actualizar el estado del arriendo",
+        message: [data?.detail, data?.active].flat().filter(Boolean).join(" ") || "Error al actualizar el estado del arriendo",
         severity: "error"
       });
       setConfirmDialogOpen(false);
@@ -329,7 +330,7 @@ const RentalList: React.FC = () => {
         <DialogTitle>¿Eliminar contrato de arriendo?</DialogTitle>
         <DialogContent>
             <Typography variant="body2">
-                Esta acción eliminará el contrato de arriendo #{selectedRental?.id} permanentemente, junto con todos los registros de pago asociados a él. La propiedad quedará disponible para un nuevo arriendo.
+                Esta acción eliminará el contrato de arriendo #{selectedRental?.id} permanentemente, junto con sus cuotas pendientes. La propiedad quedará disponible para un nuevo arriendo. Si el contrato ya tiene pagos registrados no se podrá eliminar: en ese caso, finalízalo para conservar el historial de pagos.
             </Typography>
         </DialogContent>
         <DialogActions>

@@ -4,8 +4,9 @@ from rest_framework.response import Response
 from rest_framework.filters import SearchFilter
 from django_filters.rest_framework import DjangoFilterBackend
 from core.models import Region, Town, Notification
-from core.viewsets import CatalogViewSet
+from core.viewsets import CatalogViewSet, ProtectedDestroyMixin
 from people.models import Person
+from rest_framework.exceptions import ValidationError
 from .models import Property, PropertyType, Rental, PropertyImage, Payment, Expense
 from .serializers import (
     PropertySerializer, PropertyTypeSerializer, RentalSerializer, PropertyImageSerializer,
@@ -189,10 +190,11 @@ class DashboardViewSet(viewsets.ViewSet):
                 rental.expiration_notified = True
                 rental.save()
 
-class PaymentViewSet(viewsets.ModelViewSet):
+class PaymentViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
     queryset = Payment.objects.all().select_related('rental', 'rental__tenant', 'rental__property')
     serializer_class = PaymentSerializer
     filterset_fields = ['rental', 'due_date', 'payment_date']
+    protected_error_message = "No se puede eliminar un pago que ya fue registrado como cobrado."
 
     def perform_update(self, serializer):
         instance = serializer.save()
@@ -250,51 +252,92 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
 
 
-class RentalViewSet(viewsets.ModelViewSet):
+class RentalViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
     queryset = Rental.objects.all().select_related('property', 'tenant', 'property__town')
     serializer_class = RentalSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter]
     search_fields = ['property__street_name', 'property__town__name', 'tenant__name', 'tenant__surname']
+    protected_error_message = (
+        "No se puede eliminar el contrato porque tiene pagos registrados. "
+        "Finalízalo en vez de eliminarlo para conservar el historial de pagos."
+    )
+
+    @staticmethod
+    def _lock_property(property_id):
+        # Bloquea la fila de la propiedad hasta el fin de la transacción: dos solicitudes
+        # simultáneas sobre la misma propiedad se ejecutan una después de la otra.
+        return Property.objects.select_for_update().get(pk=property_id)
+
+    @staticmethod
+    def _other_active_rentals(property_obj, exclude_pk=None):
+        return Rental.objects.filter(property=property_obj, active=True).exclude(pk=exclude_pk)
 
     def perform_create(self, serializer):
         with transaction.atomic():
-            rental = serializer.save()
+            property_obj = self._lock_property(serializer.validated_data['property'].pk)
+            # La validación del serializer corrió sin el bloqueo; se repite con la fila bloqueada.
+            if (not property_obj.active or not property_obj.available
+                    or self._other_active_rentals(property_obj).exists()):
+                raise ValidationError({
+                    'property': 'Esta propiedad ya se encuentra arrendada y no está disponible.'
+                })
+
+            # Un contrato nuevo siempre parte activo (con form-data, DRF lee un booleano
+            # ausente como False y el contrato quedaba inactivo con la propiedad bloqueada).
+            rental = serializer.save(active=True)
             start_date = rental.start_date
-            
+
             payments_to_create = []
             for i in range(rental.duration_months):
                 due_date = start_date + relativedelta(months=i)
-                
+
                 # Use prorated_amount for the first payment if applicable
                 payment_amount = rental.price_clp
                 if i == 0 and rental.is_prorated and rental.prorated_amount:
                     payment_amount = rental.prorated_amount
-                
+
                 payments_to_create.append(
                     Payment(
-                        rental=rental, 
-                        due_date=due_date, 
+                        rental=rental,
+                        due_date=due_date,
                         amount=payment_amount
                     )
                 )
             Payment.objects.bulk_create(payments_to_create)
-            property_obj = rental.property
             property_obj.available = False
             property_obj.save()
 
     def perform_update(self, serializer):
+        # Las condiciones del contrato son inmutables (ver RentalSerializer); aquí solo
+        # se gestiona el cambio de estado activo/finalizado y la disponibilidad de la propiedad.
         with transaction.atomic():
+            property_obj = self._lock_property(serializer.instance.property_id)
+            was_active = Rental.objects.select_for_update().get(pk=serializer.instance.pk).active
+            will_be_active = serializer.validated_data.get('active', was_active)
+
+            if will_be_active and not was_active and (
+                not property_obj.active
+                or self._other_active_rentals(property_obj, exclude_pk=serializer.instance.pk).exists()
+            ):
+                raise ValidationError({
+                    'active': 'No se puede reactivar el contrato: la propiedad ya tiene otro contrato activo o está inactiva.'
+                })
+
             rental = serializer.save()
-            if not rental.active:
-                property_obj = rental.property
-                if property_obj:
+            if rental.active != was_active:
+                if rental.active:
+                    property_obj.available = False
+                elif not self._other_active_rentals(property_obj, exclude_pk=rental.pk).exists():
                     property_obj.available = True
-                    property_obj.save()
+                property_obj.save()
 
     def perform_destroy(self, instance):
         with transaction.atomic():
-            property_obj = instance.property
-            if property_obj and instance.active:
+            property_obj = self._lock_property(instance.property_id)
+            was_active = instance.active
+            # Si el contrato tiene pagos cobrados, el borrado lanza ProtectedError
+            # (properties/signals.py), la transacción se revierte y la API responde 400.
+            instance.delete()
+            if was_active and not self._other_active_rentals(property_obj).exists():
                 property_obj.available = True
                 property_obj.save()
-            instance.delete()

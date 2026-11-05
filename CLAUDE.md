@@ -14,7 +14,7 @@ docker compose exec backend python seed_core_data.py        # regiones/comunas/b
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 71 tests, deben pasar
+docker compose exec backend python manage.py test --noinput # 82 tests, deben pasar
 ```
 
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
@@ -42,6 +42,9 @@ cd frontend && npx playwright test     # e2e, requiere el stack levantado
 
 - Todos los modelos heredan `core.models_base.TimeStampedModel`: `created_at`, `updated_at` y auditoría con `django-simple-history`.
 - Crear un `Rental` genera, en una transacción atómica, un `Payment` por mes (el primero puede ir prorrateado) y marca la propiedad como `available=False` (`properties/views.py`). Desactivar o borrar el arriendo la libera.
+  - Crear, reactivar y borrar bloquean la fila de la propiedad (`select_for_update`); un contrato nuevo siempre parte activo y no se reactiva si la propiedad tiene otro contrato activo.
+  - Las condiciones (propiedad, arrendatario, precio, duración, inicio, prorrateo) son inmutables tras crear el contrato: para cambiarlas se finaliza y se crea uno nuevo.
+  - Un `Payment` con `payment_date` no se puede borrar, ni en cascada (`properties/signals.py` lanza `ProtectedError`; la API responde 400).
 - Al borrar landlords o tenants se valida que no tengan propiedades o contratos activos; las FK usan `PROTECT`.
 - Montos en CLP como `IntegerField`; UF como `DecimalField(10,2)`.
 - DRF por defecto: JWT + `IsAuthenticated`, `DjangoFilterBackend`, paginación de 10. Los catálogos (regiones, bancos…) desactivan la paginación.

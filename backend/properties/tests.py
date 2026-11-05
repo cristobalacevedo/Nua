@@ -147,3 +147,167 @@ class PropertiesAPITests(TestCase):
         res = self.client.post(reverse('rental-list'), invalid_rental_data)
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('prorated_amount', res.data)
+
+
+class RentalIntegrityTests(TestCase):
+    """Regresión del hallazgo A1 (auditoría QA 2026-11-05): ciclo de vida del contrato y sus pagos."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(username='broker', password='Br0ker!pass')
+        self.client.force_authenticate(user=self.user)
+        bank = Bank.objects.create(name='Banco')
+        account_type = BankAccountType.objects.create(name='Vista')
+        town = Town.objects.create(name='Santiago')
+        person = dict(email='p@ex.com', bank=bank, bank_account_type=account_type, account_num='1')
+        landlord = Person.objects.create(rut='11111111-1', name='LL', surname='A', type='landlord', **person)
+        self.tenant = Person.objects.create(rut='12345678-5', name='TT', surname='B', type='tenant', **person)
+        self.tenant2 = Person.objects.create(rut='22222222-2', name='UU', surname='C', type='tenant', **person)
+        self.property = Property.objects.create(
+            street_name='Calle', num1='1', town=town, landlord=landlord,
+            property_type=PropertyType.objects.create(name='Casa'), size=50,
+        )
+
+    def create_rental(self, tenant=None, **kw):
+        data = {'property': self.property.id, 'tenant': (tenant or self.tenant).id, 'price_clp': 500000,
+                'duration_months': 3, 'start_date': str(date.today())}
+        data.update(kw)
+        response = self.client.post(reverse('rental-list'), data, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        return Rental.objects.get(pk=response.data['id'])
+
+    def patch(self, rental, data):
+        return self.client.patch(reverse('rental-detail', args=[rental.pk]), data, format='json')
+
+    def property_available(self):
+        self.property.refresh_from_db()
+        return self.property.available
+
+    def test_new_rental_is_always_active(self):
+        # Con form-data, DRF interpreta un booleano ausente como False.
+        response = self.client.post(reverse('rental-list'), {
+            'property': self.property.id, 'tenant': self.tenant.id, 'price_clp': 500000,
+            'duration_months': 3, 'start_date': str(date.today()), 'active': 'false',
+        })
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(Rental.objects.get(pk=response.data['id']).active)
+        self.assertFalse(self.property_available())
+
+    # --- Reactivación (B01) ---
+
+    def test_reactivation_rejected_when_property_was_rented_again(self):
+        first = self.create_rental()
+        self.patch(first, {'active': False})
+        self.create_rental(tenant=self.tenant2)
+
+        response = self.patch(first, {'active': True})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('active', response.data)
+        self.assertEqual(Rental.objects.filter(property=self.property, active=True).count(), 1)
+        self.assertFalse(self.property_available())
+
+    def test_reactivation_allowed_when_property_is_free(self):
+        rental = self.create_rental()
+        self.patch(rental, {'active': False})
+        self.assertTrue(self.property_available())
+
+        response = self.patch(rental, {'active': True})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(self.property_available())
+
+    def test_editing_finished_rental_does_not_free_property_rented_by_another(self):
+        first = self.create_rental()
+        self.patch(first, {'active': False})
+        self.create_rental(tenant=self.tenant2)
+
+        response = self.patch(first, {'payment_method': 'Efectivo'})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(self.property_available())
+
+    # --- Condiciones inmutables (B03) ---
+
+    def test_contract_terms_cannot_change_after_creation(self):
+        rental = self.create_rental()
+        changes = {'price_clp': 900000, 'duration_months': 24, 'start_date': '2030-01-01',
+                   'tenant': self.tenant2.id, 'is_prorated': True, 'prorated_amount': 1000}
+        for field, value in changes.items():
+            response = self.patch(rental, {field: value})
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, field)
+            self.assertIn(field, response.data)
+        payments = Payment.objects.filter(rental=rental)
+        self.assertEqual(payments.count(), 3)
+        self.assertEqual(set(payments.values_list('amount', flat=True)), {500000})
+
+    def test_full_update_with_unchanged_terms_is_allowed(self):
+        rental = self.create_rental()
+        data = self.client.get(reverse('rental-detail', args=[rental.pk])).data
+        payload = {k: data[k] for k in ('property', 'tenant', 'price_clp', 'duration_months', 'start_date',
+                                         'is_prorated', 'prorated_amount', 'active', 'expiration_notified')}
+        payload['payment_method'] = 'Cheque'
+        response = self.client.put(reverse('rental-detail', args=[rental.pk]), payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+    # --- Historial de pagos (B02) ---
+
+    def test_rental_with_collected_payment_cannot_be_deleted(self):
+        rental = self.create_rental()
+        first_payment = Payment.objects.filter(rental=rental).order_by('due_date').first()
+        Payment.objects.filter(pk=first_payment.pk).update(payment_date=date.today())
+
+        response = self.client.delete(reverse('rental-detail', args=[rental.pk]))
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('pagos registrados', response.data['detail'])
+        self.assertTrue(Rental.objects.filter(pk=rental.pk).exists())
+        self.assertEqual(Payment.objects.filter(rental=rental).count(), 3)
+        self.assertFalse(self.property_available())
+
+    def test_rental_without_collected_payments_can_be_deleted(self):
+        rental = self.create_rental()
+        response = self.client.delete(reverse('rental-detail', args=[rental.pk]))
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Payment.objects.filter(rental_id=rental.pk).exists())
+        self.assertTrue(self.property_available())
+
+    def test_collected_payment_cannot_be_deleted_directly(self):
+        rental = self.create_rental()
+        paid, pending = Payment.objects.filter(rental=rental).order_by('due_date')[:2]
+        Payment.objects.filter(pk=paid.pk).update(payment_date=date.today())
+
+        response = self.client.delete(reverse('payment-detail', args=[paid.pk]))
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Payment.objects.filter(pk=paid.pk).exists())
+        response = self.client.delete(reverse('payment-detail', args=[pending.pk]))
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_deleting_tenant_keeps_collected_payment_history(self):
+        rental = self.create_rental()
+        first_payment = Payment.objects.filter(rental=rental).order_by('due_date').first()
+        Payment.objects.filter(pk=first_payment.pk).update(payment_date=date.today())
+        self.patch(rental, {'active': False})
+
+        response = self.client.delete(reverse('tenant-detail', args=[self.tenant.pk]))
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Rental.objects.filter(pk=rental.pk).exists())
+        self.assertEqual(Payment.objects.filter(rental=rental).count(), 3)
+
+    # --- Concurrencia ---
+
+    def test_create_rechecks_availability_with_property_locked(self):
+        """
+        Simula dos creaciones simultáneas: la segunda pasa la validación del serializer
+        (que corrió antes de que la primera terminara) y debe ser rechazada por la
+        verificación que hace perform_create con la fila de la propiedad bloqueada.
+        """
+        from unittest import mock
+        from .serializers import RentalSerializer
+
+        self.create_rental()
+        with mock.patch.object(RentalSerializer, 'validate', lambda self, attrs: attrs):
+            response = self.client.post(reverse('rental-list'), {
+                'property': self.property.id, 'tenant': self.tenant2.id, 'price_clp': 400000,
+                'duration_months': 3, 'start_date': str(date.today()),
+            }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('property', response.data)
+        self.assertEqual(Rental.objects.filter(property=self.property).count(), 1)
+        self.assertEqual(Payment.objects.count(), 3)

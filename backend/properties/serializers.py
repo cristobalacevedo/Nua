@@ -79,7 +79,34 @@ class RentalSerializer(serializers.ModelSerializer):
             }
         return None
 
+    # Condiciones que definen el calendario de pagos generado al crear el contrato.
+    # Cambiarlas después dejaría los pagos desalineados con el contrato.
+    IMMUTABLE_TERMS = {
+        'property': 'la propiedad',
+        'tenant': 'el arrendatario',
+        'price_clp': 'el valor del arriendo',
+        'duration_months': 'la duración',
+        'start_date': 'la fecha de inicio',
+        'is_prorated': 'el prorrateo',
+        'prorated_amount': 'el monto prorrateado',
+    }
+
+    def _validate_immutable_terms(self, attrs):
+        errors = {
+            field: (
+                f"No se puede modificar {label} de un contrato existente. "
+                "Para cambiar las condiciones, finaliza este contrato y crea uno nuevo."
+            )
+            for field, label in self.IMMUTABLE_TERMS.items()
+            if field in attrs and attrs[field] != getattr(self.instance, field)
+        }
+        if errors:
+            raise serializers.ValidationError(errors)
+
     def validate(self, attrs):
+        if self.instance is not None:
+            self._validate_immutable_terms(attrs)
+
         prop = attrs.get('property')
         # If creating a new rental, ensure the property is available and active
         if not self.instance and prop:

@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import ProtectedError
 from rest_framework import status, viewsets
 from rest_framework.permissions import IsAuthenticated
@@ -13,7 +14,10 @@ class ProtectedDestroyMixin:
 
     def destroy(self, request, *args, **kwargs):
         try:
-            return super().destroy(request, *args, **kwargs)
+            # Savepoint propio: si el borrado falla, se revierte solo esta operación y una
+            # transacción exterior (ATOMIC_REQUESTS, tests) sigue siendo usable.
+            with transaction.atomic():
+                return super().destroy(request, *args, **kwargs)
         except ProtectedError:
             return Response({"detail": self.protected_error_message}, status=status.HTTP_400_BAD_REQUEST)
 

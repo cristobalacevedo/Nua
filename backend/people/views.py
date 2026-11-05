@@ -59,7 +59,7 @@ class TenantViewSet(viewsets.ModelViewSet):
             return Response(status=status.HTTP_204_NO_CONTENT)
         except ProtectedError:
             return Response(
-                {"detail": "No se puede eliminar este arrendatario porque tiene registros protegidos asociados."},
+                {"detail": "No se puede eliminar este arrendatario porque tiene contratos con pagos registrados u otros registros protegidos asociados."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
