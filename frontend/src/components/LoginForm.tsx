@@ -68,9 +68,23 @@ const LoginForm: React.FC = () => {
   const setSession = useAuthStore((state) => state.setSession);
   const token = useAuthStore((state) => state.token);
 
-  // Si ya existe sesión activa, redirigir automáticamente al dashboard
+  // Si ya existe sesión activa no expirada, redirigir automáticamente al dashboard
   useEffect(() => {
     if (token) {
+      try {
+        const base64Url = token.split(".")[1];
+        if (base64Url) {
+          const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+          const payload = JSON.parse(atob(base64));
+          if (payload.exp && Date.now() >= payload.exp * 1000) {
+            useAuthStore.getState().logout();
+            return;
+          }
+        }
+      } catch {
+        useAuthStore.getState().logout();
+        return;
+      }
       window.location.href = "/dashboard";
     }
   }, [token]);

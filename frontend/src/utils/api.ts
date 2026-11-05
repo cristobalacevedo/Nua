@@ -27,6 +27,23 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig): InternalAxios
   return config;
 });
 
+// Interceptor para respuestas: Redirigir a login si el token expira o es rechazado (401)
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response && error.response.status === 401) {
+      const isAuthUrl = error.config?.url?.includes("api/auth/");
+      if (!isAuthUrl) {
+        useAuthStore.getState().logout();
+        if (window.location.pathname !== "/login") {
+          window.location.href = "/login";
+        }
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
 // Función para verificar si la API responde usando el endpoint público de salud
 const apiStatus = async (): Promise<boolean> => {
   try {

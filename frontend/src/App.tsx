@@ -27,9 +27,32 @@ interface PrivateRouteProps {
   children: React.ReactNode;
 }
 
+export function isTokenExpired(token: string | null): boolean {
+  if (!token) return true;
+  try {
+    const base64Url = token.split(".")[1];
+    if (!base64Url) return true;
+    const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(base64));
+    if (!payload.exp) return false;
+    return Date.now() >= payload.exp * 1000;
+  } catch {
+    return true;
+  }
+}
+
 function PrivateRoute({ children }: PrivateRouteProps) {
   const token = useAuthStore((state) => state.token);
-  return token ? children : <Navigate to="/login" />;
+  const logout = useAuthStore((state) => state.logout);
+
+  if (!token || isTokenExpired(token)) {
+    if (token) {
+      logout();
+    }
+    return <Navigate to="/login" replace />;
+  }
+
+  return <>{children}</>;
 }
 
 // Fallback loader while page components are fetched

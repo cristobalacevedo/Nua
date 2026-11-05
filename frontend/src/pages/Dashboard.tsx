@@ -133,10 +133,27 @@ const Dashboard: React.FC = () => {
   if (statsError) {
     return (
       <div className="p-8 max-w-6xl mx-auto">
-        <div className="p-6 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-center">
+        <div className="p-6 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-center space-y-3">
           <p className="text-red-600 dark:text-red-400 font-semibold text-sm">
-            No se pudieron sincronizar las estadísticas. Por favor, verifica la conexión con el servidor.
+            No se pudieron sincronizar las estadísticas. Por favor, verifica tu sesión o la conexión con el servidor.
           </p>
+          <div className="flex justify-center gap-3">
+            <button
+              onClick={() => {
+                useAuthStore.getState().logout();
+                window.location.href = "/login";
+              }}
+              className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-lg transition-colors cursor-pointer"
+            >
+              Cerrar Sesión e Iniciar Nuevamente
+            </button>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium rounded-lg transition-colors cursor-pointer"
+            >
+              Reintentar
+            </button>
+          </div>
         </div>
       </div>
     );
