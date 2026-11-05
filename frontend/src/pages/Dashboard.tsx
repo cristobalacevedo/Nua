@@ -26,6 +26,7 @@ import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
 import { useUIStore } from "../store/useUIStore";
+import { useAuthStore } from "../store/useAuthStore";
 import { api } from "../utils/api";
 
 const formatCLP = (val: number) => `$${(val || 0).toLocaleString("es-CL")}`;

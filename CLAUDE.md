@@ -14,13 +14,13 @@ docker compose exec backend python seed_core_data.py        # regiones/comunas/b
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 82 tests, deben pasar
+docker compose exec backend python manage.py test --noinput # 87 tests, deben pasar
 ```
 
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
 
 ```bash
-cd frontend && npx vitest run          # 39 tests
+cd frontend && npx vitest run          # 40 tests
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
 cd frontend && npx playwright test     # e2e, requiere el stack levantado
 ```
@@ -65,7 +65,7 @@ cd frontend && npx playwright test     # e2e, requiere el stack levantado
 - MUI v7 sigue presente en ~32 archivos. `tailwind.config.js` tiene `preflight: false` por compatibilidad con MUI; se reactiva cuando MUI ya no esté.
 - **Código nuevo: solo Tailwind. No agregar imports de `@mui/*`.** Al tocar un archivo con MUI, preferir migrarlo.
 - Dark mode: Tailwind `darkMode: "class"`, gestionado hoy por `theme/AppThemeProvider.tsx` (MUI). Al terminar la migración, quitar `@mui/*`, `@emotion/*` y el chunk `vendor-mui` de `vite.config.js`.
-- `npx tsc --noEmit` reporta hoy ~21 errores, 14 de ellos por la prop `item` de `Grid` (eliminada en MUI v7) en `ScoringSimulator.tsx`; se van con la migración.
+- `npx tsc --noEmit` reporta hoy 19 errores, 14 de ellos por la prop `item` de `Grid` (eliminada en MUI v7) en `ScoringSimulator.tsx`; se van con la migración.
 
 ## Convenciones
 

@@ -2,16 +2,22 @@ from rest_framework import viewsets, status
 from rest_framework.response import Response
 from django.db import transaction
 from django.db.models import ProtectedError
+from core.viewsets import ProtectedDestroyMixin
 from .models import Person
 from .serializers import PersonSerializer
 
-class PersonViewSet(viewsets.ModelViewSet):
-    queryset = Person.objects.all().select_related('bank', 'bank_account_type')
+# Orden alfabético de directorio, con id como desempate: la paginación necesita un orden
+# total para que una persona no aparezca en dos páginas ni se pierda entre ellas.
+PERSON_ORDERING = ('surname', 'name', 'id')
+
+class PersonViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
+    queryset = Person.objects.all().select_related('bank', 'bank_account_type').order_by(*PERSON_ORDERING)
     serializer_class = PersonSerializer
     filterset_fields = ['rut', 'email']
+    protected_error_message = "No se puede eliminar esta persona porque tiene propiedades o contratos asociados."
 
 class LandlordViewSet(viewsets.ModelViewSet):
-    queryset = Person.objects.filter(type='landlord').select_related('bank', 'bank_account_type')
+    queryset = Person.objects.filter(type='landlord').select_related('bank', 'bank_account_type').order_by(*PERSON_ORDERING)
     serializer_class = PersonSerializer
     filterset_fields = ['rut', 'email']
 
@@ -36,7 +42,8 @@ class LandlordViewSet(viewsets.ModelViewSet):
             )
 
 class TenantViewSet(viewsets.ModelViewSet):
-    queryset = Person.objects.filter(type='tenant').select_related('bank', 'bank_account_type').prefetch_related('rentals', 'rentals__payments')
+    queryset = (Person.objects.filter(type='tenant').select_related('bank', 'bank_account_type')
+                .prefetch_related('rentals', 'rentals__payments').order_by(*PERSON_ORDERING))
     serializer_class = PersonSerializer
     filterset_fields = ['rut', 'email']
 

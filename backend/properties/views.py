@@ -19,8 +19,11 @@ from dateutil.relativedelta import relativedelta
 
 from .utils import generate_payment_receipt
 
+# Todos los listados paginados llevan un orden total (con id como desempate). Sin él,
+# PostgreSQL no garantiza el orden entre consultas y la paginación repite u omite filas.
+
 class ExpenseViewSet(viewsets.ModelViewSet):
-    queryset = Expense.objects.all().select_related('property')
+    queryset = Expense.objects.all().select_related('property').order_by('-date', '-id')
     serializer_class = ExpenseSerializer
     filterset_fields = ['property', 'category']
 
@@ -191,7 +194,7 @@ class DashboardViewSet(viewsets.ViewSet):
                 rental.save()
 
 class PaymentViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
-    queryset = Payment.objects.all().select_related('rental', 'rental__tenant', 'rental__property')
+    queryset = Payment.objects.all().select_related('rental', 'rental__tenant', 'rental__property').order_by('due_date', 'id')
     serializer_class = PaymentSerializer
     filterset_fields = ['rental', 'due_date', 'payment_date']
     protected_error_message = "No se puede eliminar un pago que ya fue registrado como cobrado."
@@ -202,7 +205,7 @@ class PaymentViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
             pass # TODO: generate_payment_receipt(instance) moved to Celery background task
 
 class PropertyImageViewSet(viewsets.ModelViewSet):
-    queryset = PropertyImage.objects.all()
+    queryset = PropertyImage.objects.all().order_by('-is_main', 'id')
     serializer_class = PropertyImageSerializer
 
 class PropertyTypeViewSet(CatalogViewSet):
@@ -213,8 +216,10 @@ class PropertyTypeViewSet(CatalogViewSet):
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
 
-class PropertyViewSet(viewsets.ModelViewSet):
-    queryset = Property.objects.all().select_related('town', 'property_type', 'landlord', 'town__region').prefetch_related('rentals', 'rentals__tenant')
+class PropertyViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
+    queryset = (Property.objects.all().select_related('town', 'property_type', 'landlord', 'town__region')
+                .prefetch_related('rentals', 'rentals__tenant').order_by('-created_at', '-id'))
+    protected_error_message = "No se puede eliminar la propiedad porque tiene contratos de arriendo asociados."
     serializer_class = PropertySerializer
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = {
@@ -253,9 +258,11 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
 
 class RentalViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
-    queryset = Rental.objects.all().select_related('property', 'tenant', 'property__town')
+    # Más recientes primero: el Dashboard muestra los 5 primeros como "actividad reciente".
+    queryset = Rental.objects.all().select_related('property', 'tenant', 'property__town').order_by('-created_at', '-id')
     serializer_class = RentalSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter]
+    filterset_fields = ['active', 'property', 'tenant']
     search_fields = ['property__street_name', 'property__town__name', 'tenant__name', 'tenant__surname']
     protected_error_message = (
         "No se puede eliminar el contrato porque tiene pagos registrados. "

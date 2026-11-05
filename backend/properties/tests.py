@@ -149,6 +149,78 @@ class PropertiesAPITests(TestCase):
         self.assertIn('prorated_amount', res.data)
 
 
+class ListingConsistencyTests(TestCase):
+    """Regresión de los hallazgos B12 (paginación sin orden), B14 (filtro ignorado) y 500 al borrar propiedades."""
+
+    def setUp(self):
+        self.client = APIClient(raise_request_exception=False)
+        self.client.force_authenticate(user=User.objects.create_user(username='broker', password='Br0ker!pass'))
+        common = dict(email='p@ex.com', bank=Bank.objects.create(name='Banco'),
+                      bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1')
+        self.landlord = Person.objects.create(rut='11111111-1', name='LL', surname='A', type='landlord', **common)
+        self.tenant = Person.objects.create(rut='12345678-5', name='TT', surname='B', type='tenant', **common)
+        self.town = Town.objects.create(name='Santiago')
+        self.ptype = PropertyType.objects.create(name='Casa')
+
+    def new_property(self, street):
+        return Property.objects.create(street_name=street, num1='1', town=self.town, landlord=self.landlord,
+                                       property_type=self.ptype, size=50)
+
+    def new_rental(self, prop, months=2):
+        response = self.client.post(reverse('rental-list'), {
+            'property': prop.id, 'tenant': self.tenant.id, 'price_clp': 300000,
+            'duration_months': months, 'start_date': str(date.today()),
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        return response.data['id']
+
+    def get_without_unordered_warning(self, url):
+        import warnings
+        from django.core.paginator import UnorderedObjectListWarning
+
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', UnorderedObjectListWarning)
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response.data['results']
+
+    def test_paginated_lists_have_deterministic_order(self):
+        ids = [self.new_rental(self.new_property(f'Calle {i}')) for i in range(3)]
+        Expense.objects.create(property=Property.objects.first(), description='Gasto', category='Otros',
+                               amount=1000, date=date.today())
+
+        rentals = self.get_without_unordered_warning(reverse('rental-list'))
+        self.assertEqual([r['id'] for r in rentals], sorted(ids, reverse=True))  # más recientes primero
+
+        payments = self.get_without_unordered_warning(reverse('payment-list'))
+        keys = [(p['due_date'], p['id']) for p in payments]
+        self.assertEqual(keys, sorted(keys))
+
+        self.get_without_unordered_warning(reverse('property-list'))
+        self.get_without_unordered_warning(reverse('expense-list'))
+        self.get_without_unordered_warning(reverse('propertyimage-list'))
+
+    def test_rental_filters_are_applied(self):
+        first = self.new_rental(self.new_property('Calle 1'))
+        second_prop = self.new_property('Calle 2')
+        second = self.new_rental(second_prop)
+        self.client.patch(reverse('rental-detail', args=[first]), {'active': False}, format='json')
+
+        active = self.client.get(reverse('rental-list') + '?active=true').data['results']
+        self.assertEqual([r['id'] for r in active], [second])
+        inactive = self.client.get(reverse('rental-list') + '?active=false').data['results']
+        self.assertEqual([r['id'] for r in inactive], [first])
+        by_property = self.client.get(reverse('rental-list') + f'?property={second_prop.id}').data['results']
+        self.assertEqual([r['id'] for r in by_property], [second])
+
+    def test_deleting_property_with_rentals_returns_400(self):
+        prop = self.new_property('Calle 1')
+        self.new_rental(prop)
+        response = self.client.delete(reverse('property-detail', args=[prop.pk]))
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Property.objects.filter(pk=prop.pk).exists())
+
+
 class RentalIntegrityTests(TestCase):
     """Regresión del hallazgo A1 (auditoría QA 2026-11-05): ciclo de vida del contrato y sus pagos."""
 
