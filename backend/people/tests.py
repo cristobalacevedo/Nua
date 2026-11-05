@@ -131,7 +131,8 @@ class PeopleListingTests(TestCase):
 
         # Apellidos repetidos a propósito: el desempate por id debe mantener el orden estable.
         for i in range(15):
-            Person.objects.create(rut='12345678-5', name=f'Nombre{i:02d}', surname=f'Apellido{i % 4}',
+            # El ORM no valida el dígito verificador; basta con que cada RUT sea distinto.
+            Person.objects.create(rut=f'{20000000 + i}-0', name=f'Nombre{i:02d}', surname=f'Apellido{i % 4}',
                                   type='tenant', **self.common)
         with warnings.catch_warnings():
             warnings.simplefilter('error', UnorderedObjectListWarning)
@@ -155,3 +156,88 @@ class PeopleListingTests(TestCase):
         response = self.client.delete(reverse('person-detail', args=[landlord.pk]))
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertTrue(Person.objects.filter(pk=landlord.pk).exists())
+
+
+class PersonValidationTests(TestCase):
+    """Regresión de B06 (tipo de persona libre) y B07 (RUT duplicado con otro formato) de la auditoría QA."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(user=User.objects.create_user(username='broker', password='Br0ker!pass'))
+        self.bank = Bank.objects.create(name='Banco')
+        self.account_type = BankAccountType.objects.create(name='Vista')
+
+    def payload(self, rut='11.111.111-1', **kw):
+        data = {'rut': rut, 'name': 'Ana', 'surname': 'Pérez', 'email': 'ana@ex.com', 'phone': '+56900000000',
+                'bank': self.bank.id, 'bank_account_type': self.account_type.id, 'account_num': '123'}
+        data.update(kw)
+        return data
+
+    def post(self, endpoint, **kw):
+        return self.client.post(reverse(endpoint), self.payload(**kw), format='json')
+
+    # --- RUT canónico y único por tipo (B07) ---
+
+    def test_rut_is_stored_in_canonical_format(self):
+        for raw, expected in (('11111111-1', '11.111.111-1'), ('1000005-k', '1.000.005-K')):
+            response = self.post('landlord-list', rut=raw)
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+            self.assertEqual(response.data['rut'], expected)
+
+    def test_same_rut_in_another_format_is_rejected(self):
+        self.assertEqual(self.post('landlord-list', rut='11.111.111-1').status_code, status.HTTP_201_CREATED)
+        for raw in ('11111111-1', '111111111', '11.111.111-1'):
+            response = self.post('landlord-list', rut=raw)
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, raw)
+            self.assertIn('Ya existe un propietario', str(response.data['rut']))
+        self.assertEqual(Person.objects.filter(type='landlord').count(), 1)
+
+    def test_same_rut_allowed_for_a_different_type(self):
+        self.assertEqual(self.post('landlord-list').status_code, status.HTTP_201_CREATED)
+        self.assertEqual(self.post('tenant-list', rut='11111111-1').status_code, status.HTTP_201_CREATED)
+
+    def test_rut_filter_matches_any_format(self):
+        self.post('landlord-list', rut='11.111.111-1')
+        for query in ('11111111-1', '11.111.111-1', '111111111'):
+            results = self.client.get(reverse('landlord-list'), {'rut': query}).data['results']
+            self.assertEqual(len(results), 1, query)
+
+    def test_invalid_rut_is_still_rejected(self):
+        response = self.post('landlord-list', rut='11.111.111-2')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('rut', response.data)
+
+    def test_database_enforces_unique_rut_per_type(self):
+        from django.db import IntegrityError, transaction
+
+        common = dict(name='A', surname='B', email='a@b.cl', phone='1', bank=self.bank,
+                      bank_account_type=self.account_type, account_num='1', type='tenant')
+        Person.objects.create(rut='12.345.678-5', **common)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Person.objects.create(rut='12345678-5', **common)  # save() lo normaliza al mismo valor
+
+    # --- Tipo de persona (B06) ---
+
+    def test_typed_endpoint_rejects_another_type(self):
+        response = self.post('landlord-list', type='tenant')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('type', response.data)
+        self.assertFalse(Person.objects.exists())
+
+    def test_typed_endpoint_assigns_its_type_when_omitted(self):
+        response = self.post('tenant-list')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Person.objects.get(pk=response.data['id']).type, 'tenant')
+
+    def test_typed_endpoint_cannot_change_type_on_update(self):
+        landlord_id = self.post('landlord-list').data['id']
+        response = self.client.patch(reverse('landlord-detail', args=[landlord_id]), {'type': 'tenant'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Person.objects.get(pk=landlord_id).type, 'landlord')
+
+    def test_generic_endpoint_requires_a_known_type(self):
+        self.assertEqual(self.post('person-list', type='alien').status_code, status.HTTP_400_BAD_REQUEST)
+        response = self.post('person-list')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('type', response.data)
+        self.assertEqual(self.post('person-list', type='broker').status_code, status.HTTP_201_CREATED)

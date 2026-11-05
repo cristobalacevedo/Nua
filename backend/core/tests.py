@@ -234,3 +234,19 @@ class NotificationAuthorizationTests(TestCase):
         for link in ('/dashboard/arriendos', '/dashboard/arriendos/5/pagos', '', None):
             response = self.client.post(reverse('notification-list'), self.payload(link=link), format='json')
             self.assertEqual(response.status_code, status.HTTP_201_CREATED, link)
+
+
+class SpanishDatesTests(TestCase):
+    """Meses en español latinoamericano, iguales en Dashboard, comprobantes y frontend."""
+
+    def test_month_tables(self):
+        from datetime import date
+        from .dates import MONTHS_ES_SHORT, month_name_es, month_short_es, month_bounds
+
+        self.assertEqual(MONTHS_ES_SHORT, ("Ene", "Feb", "Mar", "Abr", "May", "Jun",
+                                           "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"))
+        self.assertEqual(month_short_es(8), "Ago")
+        self.assertEqual(month_name_es(9), "septiembre")
+        self.assertEqual(month_name_es(9, capitalize=True), "Septiembre")
+        self.assertEqual(month_bounds(date(2026, 12, 31)), (date(2026, 12, 1), date(2027, 1, 1)))
+        self.assertEqual(month_bounds(date(2026, 2, 14)), (date(2026, 2, 1), date(2026, 3, 1)))

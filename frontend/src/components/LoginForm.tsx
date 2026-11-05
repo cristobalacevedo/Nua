@@ -171,6 +171,8 @@ const LoginForm: React.FC = () => {
             id: decoded.user_id,
             username: data.username,
             email: decoded.email || "",
+            role: decoded.role,
+            timezone: decoded.timezone,
           };
         }
       } catch (decodeErr) {

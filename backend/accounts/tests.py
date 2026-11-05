@@ -279,3 +279,87 @@ class UserAuthorizationTests(TestCase):
             self.as_user(self.superuser).delete(self.detail(self.guest)).status_code,
             status.HTTP_204_NO_CONTENT,
         )
+
+
+class UserTimezoneTests(TestCase):
+    """Zona horaria configurable por usuario: define qué día es "hoy" en la API."""
+
+    def setUp(self):
+        from datetime import date
+        from core.models import Bank, BankAccountType, Town
+        from people.models import Person
+        from properties.models import Payment, Property, PropertyType, Rental
+
+        self.santiago = User.objects.create_user(username='cl', password='Cl1ente!pass')  # zona por defecto
+        self.utc = User.objects.create_user(username='utc', password='Utc!pass123', timezone='UTC')
+        common = dict(email='p@x.cl', phone='1', bank=Bank.objects.create(name='B'),
+                      bank_account_type=BankAccountType.objects.create(name='V'), account_num='1')
+        landlord = Person.objects.create(rut='11111111-1', name='L', surname='L', type='landlord', **common)
+        tenant = Person.objects.create(rut='12345678-5', name='T', surname='T', type='tenant', **common)
+        prop = Property.objects.create(street_name='C', num1='1', town=Town.objects.create(name='S'),
+                                       landlord=landlord, property_type=PropertyType.objects.create(name='Casa'),
+                                       size=40, available=False)
+        rental = Rental.objects.create(property=prop, tenant=tenant, price_clp=100000, duration_months=1,
+                                       start_date=date(2026, 11, 1))
+        self.payment = Payment.objects.create(rental=rental, due_date=date(2026, 11, 1), amount=100000)
+
+    def jwt_client(self, username, password):
+        client = APIClient()
+        token = client.post(reverse('token_obtain_pair'), {'username': username, 'password': password}).data['access']
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+        return client
+
+    @staticmethod
+    def frozen_utc(*args):
+        from datetime import datetime, timezone as dt_timezone
+        from unittest import mock
+        return mock.patch('django.utils.timezone.now', return_value=datetime(*args, tzinfo=dt_timezone.utc))
+
+    def test_default_timezone_is_santiago(self):
+        self.assertEqual(self.santiago.timezone, 'America/Santiago')
+
+    def test_user_updates_own_timezone(self):
+        client = self.jwt_client('cl', 'Cl1ente!pass')
+        response = client.patch(reverse('user-me'), {'timezone': 'America/Lima'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['timezone'], 'America/Lima')
+        response = client.patch(reverse('user-me'), {'timezone': 'Marte/Olympus'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('timezone', response.data)
+
+    def test_login_token_includes_timezone(self):
+        import base64
+        import json
+
+        token = APIClient().post(reverse('token_obtain_pair'),
+                                 {'username': 'utc', 'password': 'Utc!pass123'}).data['access']
+        payload = token.split('.')[1]
+        claims = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))
+        self.assertEqual(claims['timezone'], 'UTC')
+
+    def test_dashboard_month_follows_user_timezone(self):
+        santiago = self.jwt_client('cl', 'Cl1ente!pass')
+        utc = self.jwt_client('utc', 'Utc!pass123')
+        # 02:00 UTC del 1 de diciembre: en Santiago (UTC-3) todavía es 30 de noviembre.
+        with self.frozen_utc(2026, 12, 1, 2, 0):
+            first = santiago.get(reverse('dashboard-stats-list')).data
+            second = utc.get(reverse('dashboard-stats-list')).data
+            third = santiago.get(reverse('dashboard-stats-list')).data
+
+        self.assertEqual((first['today'], first['timezone']), ('2026-11-30', 'America/Santiago'))
+        self.assertEqual(first['cashflow_chart'][-1]['period'], '2026-11')
+        self.assertEqual(first['kpis']['total_expected'], 100000)
+        # La zona del usuario anterior no se filtra a la petición siguiente.
+        self.assertEqual((second['today'], second['timezone']), ('2026-12-01', 'UTC'))
+        self.assertEqual(second['cashflow_chart'][-1]['period'], '2026-12')
+        self.assertEqual(second['kpis']['total_expected'], 0)
+        self.assertEqual(third['timezone'], 'America/Santiago')
+
+    def test_future_payment_date_uses_user_timezone(self):
+        url = reverse('payment-detail', args=[self.payment.pk])
+        # 02:00 UTC del 6 de noviembre: en Santiago aún es el 5, así que el 6 es "futuro".
+        with self.frozen_utc(2026, 11, 6, 2, 0):
+            response = self.jwt_client('cl', 'Cl1ente!pass').patch(url, {'payment_date': '2026-11-06'}, format='json')
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+            response = self.jwt_client('utc', 'Utc!pass123').patch(url, {'payment_date': '2026-11-06'}, format='json')
+            self.assertEqual(response.status_code, status.HTTP_200_OK)

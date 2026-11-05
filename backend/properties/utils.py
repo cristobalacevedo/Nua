@@ -5,7 +5,8 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-from datetime import datetime
+from django.utils import timezone
+from core.dates import month_name_es
 
 def generate_payment_receipt(payment):
     """
@@ -33,7 +34,8 @@ def generate_payment_receipt(payment):
     # Receipt Info
     receipt_info = [
         ["Folio de Pago:", f"#{payment.id}"],
-        ["Fecha de Emisión:", datetime.now().strftime("%d/%m/%Y %H:%M")],
+        # Hora local de la zona activa (la del usuario que registra el pago), no la del servidor.
+        ["Fecha de Emisión:", timezone.localtime().strftime("%d/%m/%Y %H:%M")],
         ["Fecha de Pago Real:", payment.payment_date.strftime("%d/%m/%Y") if payment.payment_date else "Pendiente"],
     ]
     
@@ -51,14 +53,7 @@ def generate_payment_receipt(payment):
     tenant = rental.tenant
     prop = rental.property
     
-    # Translate month to Spanish
-    months_es = {
-        1: "Enero", 2: "Febrero", 3: "Marzo", 4: "Abril",
-        5: "Mayo", 6: "Junio", 7: "Julio", 8: "Agosto",
-        9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre"
-    }
-    month_name = months_es[payment.due_date.month]
-    period_label = f"{month_name} {payment.due_date.year}"
+    period_label = f"{month_name_es(payment.due_date.month, capitalize=True)} {payment.due_date.year}"
     
     details = [
         ["ARRENDATARIO:", f"{tenant.name} {tenant.surname}"],

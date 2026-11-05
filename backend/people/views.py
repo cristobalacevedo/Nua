@@ -3,23 +3,37 @@ from rest_framework.response import Response
 from django.db import transaction
 from django.db.models import ProtectedError
 from core.viewsets import ProtectedDestroyMixin
-from .models import Person
+from .filters import PersonFilter
+from .models import Person, PersonType
 from .serializers import PersonSerializer
 
 # Orden alfabético de directorio, con id como desempate: la paginación necesita un orden
 # total para que una persona no aparezca en dos páginas ni se pierda entre ellas.
 PERSON_ORDERING = ('surname', 'name', 'id')
 
+
+class TypedPersonMixin:
+    """Fija el tipo de persona del endpoint: /api/landlords/ no puede crear arrendatarios."""
+
+    person_type = None
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context['person_type'] = self.person_type
+        return context
+
+
 class PersonViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
     queryset = Person.objects.all().select_related('bank', 'bank_account_type').order_by(*PERSON_ORDERING)
     serializer_class = PersonSerializer
-    filterset_fields = ['rut', 'email']
+    filterset_class = PersonFilter
     protected_error_message = "No se puede eliminar esta persona porque tiene propiedades o contratos asociados."
 
-class LandlordViewSet(viewsets.ModelViewSet):
-    queryset = Person.objects.filter(type='landlord').select_related('bank', 'bank_account_type').order_by(*PERSON_ORDERING)
+class LandlordViewSet(TypedPersonMixin, viewsets.ModelViewSet):
+    person_type = PersonType.LANDLORD
+    queryset = Person.objects.filter(type=PersonType.LANDLORD).select_related('bank', 'bank_account_type').order_by(*PERSON_ORDERING)
     serializer_class = PersonSerializer
-    filterset_fields = ['rut', 'email']
+    filterset_class = PersonFilter
 
     def destroy(self, request, *args, **kwargs):
         landlord = self.get_object()
@@ -41,11 +55,12 @@ class LandlordViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-class TenantViewSet(viewsets.ModelViewSet):
-    queryset = (Person.objects.filter(type='tenant').select_related('bank', 'bank_account_type')
+class TenantViewSet(TypedPersonMixin, viewsets.ModelViewSet):
+    person_type = PersonType.TENANT
+    queryset = (Person.objects.filter(type=PersonType.TENANT).select_related('bank', 'bank_account_type')
                 .prefetch_related('rentals', 'rentals__payments').order_by(*PERSON_ORDERING))
     serializer_class = PersonSerializer
-    filterset_fields = ['rut', 'email']
+    filterset_class = PersonFilter
 
     def destroy(self, request, *args, **kwargs):
         tenant = self.get_object()

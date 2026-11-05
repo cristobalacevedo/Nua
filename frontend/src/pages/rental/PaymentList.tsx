@@ -24,6 +24,8 @@ import {
   Skeleton,
 } from "@mui/material";
 import { api, PaginatedResponse } from "../../utils/api.ts";
+import { toLocalISODate } from "../../utils/dates";
+import { useAuthStore } from "../../store/useAuthStore";
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import DownloadIcon from '@mui/icons-material/Download';
@@ -75,7 +77,9 @@ const PaymentList: React.FC = () => {
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" as any });
   const [payDialogOpen, setPayDialogOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
-  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
+  // "Hoy" en la zona horaria configurada por el usuario (Configuración > Preferencias).
+  const userTimeZone = useAuthStore((state) => state.user?.timezone);
+  const [paymentDate, setPaymentDate] = useState(() => toLocalISODate(new Date(), userTimeZone));
   const [paymentMethod, setPaymentMethod] = useState('Transferencia');
 
   const fetchData = async (currentPage: number) => {
@@ -117,7 +121,7 @@ const PaymentList: React.FC = () => {
 
   const handleOpenPay = (payment: Payment) => {
     setSelectedPayment(payment);
-    setPaymentDate(new Date().toISOString().split('T')[0]);
+    setPaymentDate(toLocalISODate(new Date(), userTimeZone));
     setPaymentMethod('Transferencia');
     setPayDialogOpen(true);
   };
@@ -132,8 +136,14 @@ const PaymentList: React.FC = () => {
       setSnackbar({ open: true, message: "Pago registrado exitosamente", severity: "success" });
       setPayDialogOpen(false);
       fetchData(page);
-    } catch (err) {
-      setSnackbar({ open: true, message: "Error al registrar pago", severity: "error" });
+    } catch (err: any) {
+      const data = err?.response?.data;
+      const detail = [data?.detail, data?.payment_date, data?.payment_method].flat().filter(Boolean).join(" ");
+      setSnackbar({
+        open: true,
+        message: detail ? `Error al registrar pago: ${detail}` : "Error al registrar pago",
+        severity: "error",
+      });
     }
   };
 

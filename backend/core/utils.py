@@ -46,3 +46,17 @@ def clean_rut(rut: str) -> str:
     if not rut or not isinstance(rut, str):
         return ""
     return re.sub(r'[^0-9kK]', '', rut).upper()
+
+
+def format_rut(rut: str) -> str:
+    """
+    Formato canónico con que se guarda un RUT: puntos de miles, guion y DV en mayúscula
+    ("12345678k" -> "12.345.678-K"). Es el mismo formato que muestra el frontend
+    (formatRUT en RUTValidator.ts), así dos formas de escribir un RUT se guardan igual.
+    Si el valor no tiene al menos cuerpo y dígito verificador, se devuelve sin cambios.
+    """
+    limpio = clean_rut(rut)
+    if len(limpio) < 2:
+        return rut
+    cuerpo, dv = limpio[:-1], limpio[-1]
+    return f"{int(cuerpo):,}".replace(",", ".") + f"-{dv}" if cuerpo.isdigit() else rut

@@ -89,6 +89,24 @@ describe("Settings (perfil y contraseña)", () => {
     expect(mockedApi.patch).not.toHaveBeenCalled();
   });
 
+  it("guarda la zona horaria elegida en Preferencias", async () => {
+    mockedApi.patch.mockResolvedValueOnce({ data: { timezone: "America/Lima" } });
+    const user = userEvent.setup();
+    render(<Settings />);
+    await screen.findByDisplayValue("Ana");
+    await user.click(screen.getByRole("tab", { name: /Preferencias/i }));
+
+    const select = screen.getByLabelText(/Zona horaria/i) as HTMLSelectElement;
+    expect(select.value).toBe("America/Santiago"); // zona por defecto
+    await user.selectOptions(select, "America/Lima");
+
+    await waitFor(() =>
+      expect(mockedApi.patch).toHaveBeenCalledWith("api/users/me/", { timezone: "America/Lima" })
+    );
+    expect(authState.setUser).toHaveBeenCalledWith(expect.objectContaining({ timezone: "America/Lima" }));
+    expect(await screen.findByText(/Zona horaria actualizada: Perú \(Lima\)/)).toBeInTheDocument();
+  });
+
   it("muestra el motivo cuando el backend rechaza la nueva contraseña", async () => {
     mockedApi.post.mockRejectedValueOnce({
       response: { status: 400, data: { new_password: ["This password is too common."] } },

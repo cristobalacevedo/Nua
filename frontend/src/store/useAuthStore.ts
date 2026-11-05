@@ -8,6 +8,8 @@ export interface User {
   firstname?: string;
   lastname?: string;
   role?: string;
+  /** Zona horaria IANA elegida por el usuario (p. ej. "America/Santiago"). */
+  timezone?: string;
 }
 
 export interface AuthState {

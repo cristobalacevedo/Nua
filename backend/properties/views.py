@@ -13,9 +13,10 @@ from .serializers import (
     PaymentSerializer, ExpenseSerializer
 )
 from django.db import transaction
-from datetime import date, timedelta
-import calendar
+from django.utils import timezone
+from datetime import timedelta
 from dateutil.relativedelta import relativedelta
+from core.dates import month_bounds, month_short_es
 
 from .utils import generate_payment_receipt
 
@@ -34,63 +35,75 @@ class DashboardViewSet(viewsets.ViewSet):
     pagination_class = None
 
     def list(self, request):
-        from django.db.models import Sum, Count
-        from datetime import date
-        from people.models import Person
-        from .models import Property, Payment
-        
-        today = date.today()
-        
+        from django.db.models import Count, Q, Sum
+
+        # "Hoy" en la zona horaria del usuario, que se activa al autenticar
+        # (accounts/timezones.py). Define el mes en curso y qué cuotas están vencidas.
+        today = timezone.localdate()
+        month_start, next_month_start = month_bounds(today)
+
+        def amount_sum(queryset):
+            return queryset.aggregate(total=Sum('amount'))['total'] or 0
+
         # 1. Total KPI Cards
         total_properties = Property.objects.count()
         rented_properties = Property.objects.filter(available=False).count()
         total_tenants = Person.objects.filter(type='tenant').count()
-        
-        # 2. Financial KPIs (Current Month)
-        expected_this_month = Payment.objects.filter(due_date__month=today.month, due_date__year=today.year)
-        total_expected = expected_this_month.aggregate(Sum('amount'))['amount__sum'] or 0
-        total_collected = Payment.objects.filter(payment_date__month=today.month, payment_date__year=today.year).aggregate(Sum('amount'))['amount__sum'] or 0
-        
-        # 3. Chart Data: Monthly Cashflow (Last 6 months)
+
+        # 2. KPIs financieros del mes en curso, sobre las cuotas que vencen este mes.
+        unpaid, paid_q = Q(payment_date__isnull=True), Q(payment_date__isnull=False)
+        due_this_month = Payment.objects.filter(due_date__gte=month_start, due_date__lt=next_month_start)
+        month = due_this_month.aggregate(
+            expected=Sum('amount'),
+            paid=Sum('amount', filter=paid_q),
+            pending=Sum('amount', filter=unpaid & Q(due_date__gte=today)),
+            overdue=Sum('amount', filter=unpaid & Q(due_date__lt=today)),
+            paid_count=Count('id', filter=paid_q),
+            pending_count=Count('id', filter=unpaid & Q(due_date__gte=today)),
+            overdue_count=Count('id', filter=unpaid & Q(due_date__lt=today)),
+        )
+        total_expected = month['expected'] or 0
+        # Cobrado de lo que vence este mes: la tasa de cobranza queda entre 0 y 100 %.
+        # (Antes se comparaba todo lo pagado en el mes, incluidas cuotas atrasadas de meses
+        # anteriores, contra lo que vence en el mes, y la tasa podía superar el 100 %.)
+        total_collected = month['paid'] or 0
+        # Caja del mes: todo lo que entró este mes, también cuotas atrasadas de otros meses.
+        cash_received = amount_sum(Payment.objects.filter(payment_date__gte=month_start,
+                                                          payment_date__lt=next_month_start))
+
+        # 3. Flujo de caja de los últimos 6 meses: esperado por vencimiento, cobrado por fecha de pago.
         cashflow_data = []
         for i in range(5, -1, -1):
-            target_date = today - relativedelta(months=i)
-            expected_qs = Payment.objects.filter(due_date__month=target_date.month, due_date__year=target_date.year)
-            expected = expected_qs.aggregate(Sum('amount'))['amount__sum'] or 0
-            collected_qs = Payment.objects.filter(payment_date__month=target_date.month, payment_date__year=target_date.year)
-            collected = collected_qs.aggregate(Sum('amount'))['amount__sum'] or 0
+            start, end = month_bounds(today - relativedelta(months=i))
             cashflow_data.append({
-                'month': target_date.strftime("%b"),
-                'expected': expected,
-                'collected': collected
+                'period': start.strftime('%Y-%m'),
+                'month': month_short_es(start.month),
+                'expected': amount_sum(Payment.objects.filter(due_date__gte=start, due_date__lt=end)),
+                'collected': amount_sum(Payment.objects.filter(payment_date__gte=start, payment_date__lt=end)),
             })
-            
+
         # 4. Occupancy Pie Chart
         occupancy_data = [
             {'name': 'Arrendadas', 'value': rented_properties},
             {'name': 'Disponibles', 'value': total_properties - rented_properties}
         ]
-        
-        # 5. Payment Status (Current Month)
-        pending = expected_this_month.filter(payment_date__isnull=True, due_date__gte=today).count()
-        overdue = expected_this_month.filter(payment_date__isnull=True, due_date__lt=today).count()
-        paid = expected_this_month.filter(payment_date__isnull=False).count()
-        
+
+        # 5. Estado de las cuotas del mes, con cantidad y monto de cada grupo.
         payment_status_data = [
-            {'name': 'Pagados', 'value': paid},
-            {'name': 'Pendientes', 'value': pending},
-            {'name': 'Vencidos', 'value': overdue}
+            {'name': 'Pagados', 'value': month['paid_count'], 'amount': month['paid'] or 0},
+            {'name': 'Pendientes', 'value': month['pending_count'], 'amount': month['pending'] or 0},
+            {'name': 'Vencidos', 'value': month['overdue_count'], 'amount': month['overdue'] or 0},
         ]
 
         # 6. Real Collection Alert Data
         unpaid_qs = Payment.objects.filter(payment_date__isnull=True).select_related('rental__tenant', 'rental__property').order_by('due_date')
         overdue_qs = unpaid_qs.filter(due_date__lt=today)
         overdue_count = overdue_qs.count()
-        overdue_sum = overdue_qs.aggregate(Sum('amount'))['amount__sum'] or 0
+        overdue_sum = amount_sum(overdue_qs)
 
         due_soon_qs = unpaid_qs.filter(due_date__gte=today, due_date__lte=today + relativedelta(days=30))
         due_soon_count = due_soon_qs.count()
-        due_soon_sum = due_soon_qs.aggregate(Sum('amount'))['amount__sum'] or 0
+        due_soon_sum = amount_sum(due_soon_qs)
 
         next_unpaid = unpaid_qs.first()
 
@@ -110,7 +123,8 @@ class DashboardViewSet(viewsets.ViewSet):
                 'title': 'Recordatorio de Cobranza',
                 'count': due_soon_count,
                 'amount': due_soon_sum,
-                'message': f"Existen {due_soon_count} {'cuota con vencimiento este mes' if due_soon_count == 1 else 'cuotas con vencimiento este mes'}. Total por recaudar: ${due_soon_sum:,.0f} CLP.".replace(',', '.'),
+                # La ventana es de 30 días desde hoy, no el mes calendario.
+                'message': f"Existen {due_soon_count} {'cuota que vence' if due_soon_count == 1 else 'cuotas que vencen'} en los próximos 30 días. Total por recaudar: ${due_soon_sum:,.0f} CLP.".replace(',', '.'),
                 'next_due_date': next_unpaid.due_date.strftime('%d/%m/%Y') if next_unpaid else None,
                 'has_issues': True,
             }
@@ -149,19 +163,23 @@ class DashboardViewSet(viewsets.ViewSet):
                 'monthly_collection_rate': round((total_collected / total_expected * 100), 1) if total_expected > 0 else 0,
                 'total_collected': total_collected,
                 'total_expected': total_expected,
+                'cash_received': cash_received,
                 'uf_value': uf_now
             },
             'cashflow_chart': cashflow_data,
             'occupancy_chart': occupancy_data,
             'payment_status_chart': payment_status_data,
-            'collection_alert': collection_alert
+            'collection_alert': collection_alert,
+            # Con qué "hoy" y en qué zona horaria se calcularon los datos.
+            'today': today.isoformat(),
+            'timezone': timezone.get_current_timezone_name(),
         })
 
     def scan_for_notifications(self, user):
         """
         Scans for upcoming payments and rental expirations to create notifications.
         """
-        today = date.today()
+        today = timezone.localdate()
         three_days_from_now = today + timedelta(days=3)
         next_month = today + timedelta(days=30)
 

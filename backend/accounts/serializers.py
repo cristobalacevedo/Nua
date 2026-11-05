@@ -23,7 +23,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'password')
+        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'timezone', 'password')
 
     def _actor(self):
         request = self.context.get('request')
@@ -70,7 +70,7 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'role')
+        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'timezone')
         read_only_fields = ('id', 'username', 'role')
 
     def validate(self, attrs):
@@ -123,5 +123,6 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         # Add custom claims
         token['role'] = user.role
         token['username'] = user.username
+        token['timezone'] = user.timezone
 
         return token

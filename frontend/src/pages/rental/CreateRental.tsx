@@ -4,6 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { rentalSchema, RentalFormData } from "../../utils/schemas.ts";
 import { useProperties, useTenants } from "../../hooks/useCoreData.ts";
 import { api } from "../../utils/api.ts";
+import { toLocalISODate } from "../../utils/dates";
+import { useAuthStore } from "../../store/useAuthStore";
 import {
   Alert,
   Box,
@@ -46,6 +48,7 @@ const CreateRental: React.FC = () => {
   const { data: tenants = [], isLoading: loadingTenants } = useTenants();
 
   const availableProperties = properties.filter((p: any) => Boolean(p.available));
+  const userTimeZone = useAuthStore((state) => state.user?.timezone);
 
   const { control, handleSubmit, watch, setValue, trigger, formState: { errors } } = useForm<RentalFormData>({
     resolver: zodResolver(rentalSchema),
@@ -54,7 +57,8 @@ const CreateRental: React.FC = () => {
       tenantId: "",
       priceClp: 0,
       durationMonths: 12,
-      startDate: new Date().toISOString().split('T')[0],
+      // "Hoy" en la zona del usuario; toISOString() daba el día UTC ("mañana" en Chile de noche).
+      startDate: toLocalISODate(new Date(), userTimeZone),
       isProrated: false,
       proratedAmount: 0,
     }

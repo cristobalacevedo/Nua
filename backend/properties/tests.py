@@ -221,6 +221,194 @@ class ListingConsistencyTests(TestCase):
         self.assertTrue(Property.objects.filter(pk=prop.pk).exists())
 
 
+class AmountAndTypeValidationTests(TestCase):
+    """Regresión de B05 (pagos con monto negativo o reasignados) y validaciones de montos y tipo de persona."""
+
+    def setUp(self):
+        from datetime import timedelta
+
+        self.tomorrow = str(date.today() + timedelta(days=1))
+        self.client = APIClient()
+        self.client.force_authenticate(user=User.objects.create_user(username='broker', password='Br0ker!pass'))
+        common = dict(email='p@ex.com', bank=Bank.objects.create(name='Banco'),
+                      bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1')
+        self.landlord = Person.objects.create(rut='11111111-1', name='LL', surname='A', type='landlord', **common)
+        self.tenant = Person.objects.create(rut='12345678-5', name='TT', surname='B', type='tenant', **common)
+        self.town = Town.objects.create(name='Santiago')
+        self.ptype = PropertyType.objects.create(name='Casa')
+        self.property = Property.objects.create(street_name='Calle', num1='1', town=self.town,
+                                                landlord=self.landlord, property_type=self.ptype, size=50)
+
+    def create_rental(self, prop=None, **kw):
+        data = {'property': (prop or self.property).id, 'tenant': self.tenant.id, 'price_clp': 500000,
+                'duration_months': 2, 'start_date': str(date.today())}
+        data.update(kw)
+        return self.client.post(reverse('rental-list'), data, format='json')
+
+    def property_payload(self, **kw):
+        data = {'street_name': 'Nueva', 'num1': '10', 'town': self.town.id, 'landlord': self.landlord.id,
+                'property_type': self.ptype.id, 'size': 60, 'price_clp': 400000, 'price_uf': 0, 'is_uf': False}
+        data.update(kw)
+        return data
+
+    # --- Pagos (B05) ---
+
+    def test_payment_schedule_cannot_be_edited(self):
+        rental_id = self.create_rental().data['id']
+        other_prop = Property.objects.create(street_name='Otra', num1='2', town=self.town, landlord=self.landlord,
+                                             property_type=self.ptype, size=40)
+        other_rental_id = self.create_rental(prop=other_prop).data['id']
+        payment = Payment.objects.filter(rental_id=rental_id).first()
+        url = reverse('payment-detail', args=[payment.pk])
+
+        for change in ({'amount': -999999}, {'amount': 1}, {'rental': other_rental_id}, {'due_date': '2030-01-01'}):
+            response = self.client.patch(url, change, format='json')
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, change)
+        payment.refresh_from_db()
+        self.assertEqual((payment.amount, payment.rental_id), (500000, rental_id))
+
+    def test_payment_date_cannot_be_in_the_future(self):
+        payment = Payment.objects.filter(rental_id=self.create_rental().data['id']).first()
+        url = reverse('payment-detail', args=[payment.pk])
+        response = self.client.patch(url, {'payment_date': self.tomorrow}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('payment_date', response.data)
+        response = self.client.patch(url, {'payment_date': str(date.today()), 'payment_method': 'Efectivo'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_manual_payment_requires_positive_amount(self):
+        rental_id = self.create_rental().data['id']
+        response = self.client.post(reverse('payment-list'), {'rental': rental_id, 'due_date': str(date.today()),
+                                                               'amount': 0}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('amount', response.data)
+
+    # --- Gastos ---
+
+    def test_expense_amount_must_be_positive(self):
+        data = {'property': self.property.id, 'description': 'Pintura', 'category': 'Mantenimiento',
+                'date': str(date.today())}
+        for amount in (0, -5000):
+            response = self.client.post(reverse('expense-list'), {**data, 'amount': amount}, format='json')
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, amount)
+        response = self.client.post(reverse('expense-list'), {**data, 'amount': 35000}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    # --- Propiedades ---
+
+    def test_property_amounts_are_validated(self):
+        cases = {
+            'size': self.property_payload(size=0),
+            'price_clp': self.property_payload(price_clp=-1),
+            'room_qty': self.property_payload(room_qty=-2),
+            'price_uf': self.property_payload(is_uf=True, price_uf=0),
+        }
+        for field, payload in cases.items():
+            response = self.client.post(reverse('property-list'), payload, format='json')
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, field)
+            self.assertIn(field, response.data)
+        ok = self.client.post(reverse('property-list'), self.property_payload(is_uf=True, price_uf='15.50'),
+                              format='json')
+        self.assertEqual(ok.status_code, status.HTTP_201_CREATED, ok.data)
+
+    def test_property_landlord_must_be_a_landlord(self):
+        response = self.client.post(reverse('property-list'), self.property_payload(landlord=self.tenant.id),
+                                    format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('landlord', response.data)
+
+    # --- Arriendos ---
+
+    def test_rental_tenant_must_be_an_active_tenant(self):
+        response = self.create_rental(tenant=self.landlord.id)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('tenant', response.data)
+        Person.objects.filter(pk=self.tenant.pk).update(active=False)
+        response = self.create_rental()
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('tenant', response.data)
+
+    def test_prorated_amount_cannot_exceed_monthly_price(self):
+        response = self.create_rental(is_prorated=True, prorated_amount=600000)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('prorated_amount', response.data)
+        self.assertEqual(self.create_rental(is_prorated=True, prorated_amount=250000).status_code,
+                         status.HTTP_201_CREATED)
+
+
+class DashboardKpiTests(TestCase):
+    """Regresión de B10/B11: tasa de cobranza > 100 %, meses en inglés, montos por estado y "hoy" en UTC."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(user=User.objects.create_user(username='broker', password='Br0ker!pass'))
+        common = dict(email='p@ex.com', bank=Bank.objects.create(name='Banco'),
+                      bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1')
+        landlord = Person.objects.create(rut='11111111-1', name='LL', surname='A', type='landlord', **common)
+        self.tenant = Person.objects.create(rut='12345678-5', name='TT', surname='B', type='tenant', **common)
+        self.property = Property.objects.create(street_name='Calle', num1='1', town=Town.objects.create(name='S'),
+                                                landlord=landlord, property_type=PropertyType.objects.create(name='Casa'),
+                                                size=50, available=False)
+        self.rental = Rental.objects.create(property=self.property, tenant=self.tenant, price_clp=100000,
+                                            duration_months=12, start_date=date(2026, 5, 1))
+
+    def pay(self, due, amount, paid_on=None):
+        return Payment.objects.create(rental=self.rental, due_date=due, amount=amount, payment_date=paid_on)
+
+    def stats_at(self, *utc_args):
+        from datetime import datetime, timezone as dt_timezone
+        from unittest import mock
+
+        with mock.patch('django.utils.timezone.now', return_value=datetime(*utc_args, tzinfo=dt_timezone.utc)):
+            response = self.client.get(reverse('dashboard-stats-list'))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response.data
+
+    def test_kpis_are_computed_over_installments_due_this_month(self):
+        self.pay(date(2026, 11, 5), 100000, paid_on=date(2026, 11, 5))   # pagada
+        self.pay(date(2026, 11, 10), 200000)                              # vencida
+        self.pay(date(2026, 11, 25), 300000)                              # pendiente
+        self.pay(date(2026, 10, 5), 400000, paid_on=date(2026, 11, 3))   # atrasada de octubre, cobrada en noviembre
+
+        data = self.stats_at(2026, 11, 15, 15, 0)  # 12:00 en Santiago
+        kpis = data['kpis']
+        self.assertEqual(data['today'], '2026-11-15')
+        self.assertEqual(kpis['total_expected'], 600000)
+        self.assertEqual(kpis['total_collected'], 100000)
+        self.assertEqual(kpis['monthly_collection_rate'], 16.7)
+        self.assertEqual(kpis['cash_received'], 500000)
+        self.assertEqual(
+            [(s['name'], s['value'], s['amount']) for s in data['payment_status_chart']],
+            [('Pagados', 1, 100000), ('Pendientes', 1, 300000), ('Vencidos', 1, 200000)],
+        )
+
+    def test_late_payments_no_longer_push_the_rate_above_100(self):
+        self.pay(date(2026, 11, 20), 100000)                              # vence este mes, sin pagar
+        self.pay(date(2026, 9, 5), 500000, paid_on=date(2026, 11, 2))    # atrasada, cobrada este mes
+        kpis = self.stats_at(2026, 11, 15, 15, 0)['kpis']
+        self.assertEqual(kpis['monthly_collection_rate'], 0)  # antes: 500 %
+        self.assertEqual(kpis['cash_received'], 500000)
+
+    def test_cashflow_months_are_in_latin_american_spanish(self):
+        self.pay(date(2026, 8, 5), 100000, paid_on=date(2026, 8, 6))
+        chart = self.stats_at(2026, 8, 15, 15, 0)['cashflow_chart']
+        self.assertEqual([m['month'] for m in chart], ['Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago'])
+        self.assertEqual([m['period'] for m in chart][-1], '2026-08')
+        self.assertEqual((chart[-1]['expected'], chart[-1]['collected']), (100000, 100000))
+
+    def test_month_boundary_uses_chile_time_by_default(self):
+        self.pay(date(2026, 11, 30), 100000)
+        # 01:30 UTC del 1 de diciembre = 22:30 del 30 de noviembre en Santiago (zona por defecto).
+        data = self.stats_at(2026, 12, 1, 1, 30)
+        self.assertEqual((data['today'], data['timezone']), ('2026-11-30', 'America/Santiago'))
+        self.assertEqual(data['kpis']['total_expected'], 100000)
+
+    def test_due_soon_alert_mentions_the_30_day_window(self):
+        self.pay(date(2026, 12, 5), 100000)
+        alert = self.stats_at(2026, 11, 15, 15, 0)['collection_alert']
+        self.assertIn('próximos 30 días', alert['message'])
+
+
 class RentalIntegrityTests(TestCase):
     """Regresión del hallazgo A1 (auditoría QA 2026-11-05): ciclo de vida del contrato y sus pagos."""
 

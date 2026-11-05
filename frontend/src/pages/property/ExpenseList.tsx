@@ -24,6 +24,8 @@ import {
 } from "@mui/material";
 import { api, PaginatedResponse } from "../../utils/api.ts";
 import { formatCLP, parseCLP } from "../../utils/formatters.ts";
+import { toLocalISODate } from "../../utils/dates";
+import { useAuthStore } from "../../store/useAuthStore";
 import BuildIcon from '@mui/icons-material/Build';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -57,13 +59,14 @@ const ExpenseList: React.FC = () => {
 
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" as any });
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [formData, setFormData] = useState<any>({
+  const userTimeZone = useAuthStore((state) => state.user?.timezone);
+  const [formData, setFormData] = useState<any>(() => ({
     property: "",
     description: "",
     category: "Mantenimiento",
     amount: "",
-    date: new Date().toISOString().split('T')[0],
-  });
+    date: toLocalISODate(new Date(), userTimeZone),
+  }));
 
   const fetchData = async (currentPage: number) => {
     setLoading(true);

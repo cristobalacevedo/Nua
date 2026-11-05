@@ -23,6 +23,7 @@ import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
 import { api } from "../utils/api";
 import { useAuthStore } from "../store/useAuthStore";
 import { useUIStore } from "../store/useUIStore";
+import { DEFAULT_TIMEZONE, TIMEZONE_OPTIONS, timeZoneOffsetLabel } from "../utils/dates";
 
 // Respuesta de GET/PATCH api/users/me/ (ProfileSerializer del backend)
 interface ProfileResponse {
@@ -32,6 +33,7 @@ interface ProfileResponse {
   first_name: string;
   last_name: string;
   role: string;
+  timezone: string;
 }
 
 interface TabPanelProps {
@@ -69,6 +71,34 @@ const Settings: React.FC = () => {
 
   // UI Preferences from useUIStore
   const { showCollectionAlert, setShowCollectionAlert } = useUIStore();
+
+  // Zona horaria del usuario (se guarda en su perfil: api/users/me/)
+  const [savingTimeZone, setSavingTimeZone] = useState(false);
+  const currentTimeZone = user?.timezone || DEFAULT_TIMEZONE;
+  // Si la zona guardada no está en la lista sugerida (se cambió por API), se agrega para mostrarla.
+  const timeZoneOptions = TIMEZONE_OPTIONS.some((o) => o.value === currentTimeZone)
+    ? TIMEZONE_OPTIONS
+    : [...TIMEZONE_OPTIONS, { value: currentTimeZone, label: currentTimeZone }];
+
+  const handleTimeZoneChange = async (value: string) => {
+    if (!user || value === currentTimeZone) return;
+    setSavingTimeZone(true);
+    try {
+      const res = await api.patch<ProfileResponse>("api/users/me/", { timezone: value });
+      setUser({ ...user, timezone: res.data.timezone });
+      const label = timeZoneOptions.find((o) => o.value === value)?.label ?? value;
+      setSnackbar({ open: true, message: `Zona horaria actualizada: ${label}`, severity: "success" });
+    } catch (err: any) {
+      const detail = [err?.response?.data?.timezone].flat().filter(Boolean).join(" ");
+      setSnackbar({
+        open: true,
+        message: detail ? `No se pudo cambiar la zona horaria: ${detail}` : "No se pudo cambiar la zona horaria",
+        severity: "error",
+      });
+    } finally {
+      setSavingTimeZone(false);
+    }
+  };
 
   const handleToggleAlert = (checked: boolean) => {
     setShowCollectionAlert(checked);
@@ -112,6 +142,7 @@ const Settings: React.FC = () => {
         firstname: res.data.first_name,
         lastname: res.data.last_name,
         role: res.data.role,
+        timezone: res.data.timezone,
       });
       setProfileForm({
         firstname: res.data.first_name || "",
@@ -392,6 +423,37 @@ const Settings: React.FC = () => {
                 sx={{ m: 0 }}
               />
             </Paper>
+
+            {/* Zona horaria del usuario: define qué día es "hoy" en el Dashboard y en las fechas por defecto. */}
+            <section className="mt-4 p-6 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white/[0.02] flex flex-col gap-4">
+              <div>
+                <label htmlFor="user-timezone" className="block text-base font-semibold text-slate-800 dark:text-slate-100">
+                  Zona horaria
+                </label>
+                <p id="user-timezone-help" className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  Define qué día es "hoy" para ti: el mes en curso y las cuotas vencidas del Dashboard, y las fechas que se proponen al registrar pagos, gastos y contratos.
+                </p>
+              </div>
+              <div className="flex flex-col gap-1 w-full max-w-md">
+                <select
+                  id="user-timezone"
+                  aria-describedby="user-timezone-help"
+                  value={currentTimeZone}
+                  disabled={savingTimeZone || loading}
+                  onChange={(e) => handleTimeZoneChange(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
+                >
+                  {timeZoneOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {savingTimeZone ? "Guardando..." : `${currentTimeZone} · ${timeZoneOffsetLabel(currentTimeZone)}`}
+                </span>
+              </div>
+            </section>
           </TabPanel>
         </Box>
       </Paper>

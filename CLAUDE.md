@@ -14,13 +14,13 @@ docker compose exec backend python seed_core_data.py        # regiones/comunas/b
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 87 tests, deben pasar
+docker compose exec backend python manage.py test --noinput # 116 tests, deben pasar
 ```
 
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
 
 ```bash
-cd frontend && npx vitest run          # 40 tests
+cd frontend && npx vitest run          # 49 tests
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
 cd frontend && npx playwright test     # e2e, requiere el stack levantado
 ```
@@ -34,9 +34,9 @@ cd frontend && npx playwright test     # e2e, requiere el stack levantado
 
 | App | Contenido |
 |---|---|
-| `accounts` | `User` custom (`AUTH_USER_MODEL`) con `role` (MASTER/ADMIN/SUPERUSER/USER/GUEST); login JWT en `/api/auth/login/` |
-| `core` | Country/Region/Town, Bank, BankAccountType, Notification; validador de RUT (`core/utils.py`, `core/validators.py`); `uf_utils.get_uf_value()` (mindicador.cl) |
-| `people` | `Person` único, diferenciado por `type` (string: `"landlord"`, `"tenant"`…); `/api/landlords/` y `/api/tenants/` son vistas filtradas |
+| `accounts` | `User` custom (`AUTH_USER_MODEL`) con `role` (MASTER/ADMIN/SUPERUSER/USER/GUEST) y `timezone` (IANA, por defecto `America/Santiago`); login JWT en `/api/auth/login/`. La zona del usuario se activa en cada petición (`accounts/authentication.py`), así `timezone.localdate()` es "hoy" para ese usuario |
+| `core` | Country/Region/Town, Bank, BankAccountType, Notification; validador de RUT y `format_rut` (formato canónico "12.345.678-5") en `core/utils.py` y `core/validators.py`; `uf_utils.get_uf_value()` (mindicador.cl); meses en español en `core/dates.py` |
+| `people` | `Person` único, diferenciado por `type` (`PersonType`: `landlord`, `tenant`, `broker`, `doorman`, `admin`); el RUT se guarda en formato canónico y es único por tipo (constraint en BD). `/api/landlords/` y `/api/tenants/` fijan su tipo y no aceptan otro |
 | `properties` | Property, Rental, Payment, Expense, PropertyImage; `DashboardViewSet` con los KPIs |
 | `ml` | `ScoringService` (singleton, carga `ml/models/*.pkl`) y endpoints `/api/scoring/predict/` y `/options/` |
 
@@ -70,6 +70,7 @@ cd frontend && npx playwright test     # e2e, requiere el stack levantado
 ## Convenciones
 
 - UI y mensajes al usuario en español de Chile. Identificadores de modelos y código en inglés. Las features del modelo ML están en español (`monto_arriendo_clp`, `sueldo_liquido_clp`, …) y deben coincidir entre `ml/serializers.py`, `ml/services.py` y `frontend/src/services/scoringService.ts`. Los valores de `comuna` y `region` se validan contra `ml/models/modelo_metadata.joblib`, que se regenera al reentrenar.
+- Fechas: "hoy" depende de la zona del usuario. Backend: `timezone.localdate()`, nunca `date.today()`. Frontend: `toLocalISODate(new Date(), user.timezone)` de `utils/dates.ts`, nunca `toISOString()` (da el día UTC). Meses con las tablas de `core/dates.py` y `utils/dates.ts` ("Ene"… "Dic"), no con `strftime('%b')` ni `Intl`.
 - Commits estilo conventional en español: `feat(ui): ...`, `fix(auth): ...`.
 - Secretos: `.env` no se lee ni se commitea; usa `.env.example`.
 
@@ -88,7 +89,7 @@ Están comprometidas en el informe académico, pero aún no existen en el códig
   - `/api/scoring/*` es `AllowAny`.
   - `CORS_ALLOW_ALL_ORIGINS = True`.
   - El access token JWT dura 7 días.
-  - `TIME_ZONE = 'UTC'` y `LANGUAGE_CODE = 'en-us'`; en Chile deberían ser `America/Santiago` y `es-cl`.
+  - `LANGUAGE_CODE = 'en-us'`: los mensajes de Django/DRF y simplejwt llegan en inglés ("This password is too common", "Invalid pk"). En Chile debería ser `es-cl`. (`TIME_ZONE` ya es `America/Santiago` y cada usuario puede elegir su zona.)
 - **Métrica ML:** medido el 2026-11-05 sobre el test set (split 80/20 con `random_state=42`; tasa base de morosidad 9,54%).
   - ROC-AUC 0.919.
   - Con el umbral 0.5 que usa la API: precision 0.488, recall 0.809, F1 0.609 y accuracy 0.901, por debajo del baseline trivial de 0.905.

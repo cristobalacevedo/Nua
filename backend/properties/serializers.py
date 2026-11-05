@@ -1,4 +1,6 @@
+from django.utils import timezone
 from rest_framework import serializers
+from people.models import PersonType
 from .models import Property, PropertyType, Rental, PropertyImage, Payment, Expense
 
 class PropertyImageSerializer(serializers.ModelSerializer):
@@ -50,6 +52,43 @@ class PropertySerializer(serializers.ModelSerializer):
             if rental and rental.tenant:
                 return f"{rental.tenant.name} {rental.tenant.surname}".strip()
         return "N/A"
+
+    # Cantidades que no pueden ser negativas. "floor" queda fuera: un subterráneo es piso -1.
+    NON_NEGATIVE_FIELDS = ('price_clp', 'price_uf', 'room_qty', 'bath_qty', 'parking_qty',
+                           'storage_qty', 'floor_qty')
+
+    def validate_landlord(self, value):
+        if value.type != PersonType.LANDLORD:
+            raise serializers.ValidationError("La persona seleccionada no está registrada como propietario.")
+        return value
+
+    def validate(self, attrs):
+        creating = self.instance is None
+
+        def current(field):
+            return attrs[field] if field in attrs else getattr(self.instance, field, None)
+
+        errors = {}
+        if creating or 'size' in attrs:
+            size = current('size')
+            if size is None or size <= 0:
+                errors['size'] = 'La superficie debe ser mayor a 0 m².'
+        for field in self.NON_NEGATIVE_FIELDS:
+            value = attrs.get(field)
+            if value is not None and value < 0:
+                errors[field] = 'Este valor no puede ser negativo.'
+
+        # El precio "principal" (UF o CLP, según is_uf) es obligatorio y mayor a 0.
+        if creating or {'is_uf', 'price_clp', 'price_uf'} & attrs.keys():
+            is_uf = bool(current('is_uf'))
+            main_field = 'price_uf' if is_uf else 'price_clp'
+            main_price = current(main_field)
+            if main_field not in errors and (main_price is None or main_price <= 0):
+                errors[main_field] = f"El precio en {'UF' if is_uf else 'CLP'} debe ser mayor a 0."
+
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
 
 class RentalSerializer(serializers.ModelSerializer):
     tenant_detail = serializers.SerializerMethodField()
@@ -107,6 +146,15 @@ class RentalSerializer(serializers.ModelSerializer):
         if self.instance is not None:
             self._validate_immutable_terms(attrs)
 
+        tenant = attrs.get('tenant')
+        if self.instance is None and tenant is not None:
+            if tenant.type != PersonType.TENANT:
+                raise serializers.ValidationError({
+                    'tenant': 'La persona seleccionada no está registrada como arrendatario.'
+                })
+            if not tenant.active:
+                raise serializers.ValidationError({'tenant': 'El arrendatario seleccionado está inactivo.'})
+
         prop = attrs.get('property')
         # If creating a new rental, ensure the property is available and active
         if not self.instance and prop:
@@ -137,6 +185,10 @@ class RentalSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 'prorated_amount': 'Si el contrato es prorrateado, debe indicar un monto proporcional mayor a 0.'
             })
+        if is_prorated and price is not None and prorated_amount > price:
+            raise serializers.ValidationError({
+                'prorated_amount': 'El monto prorrateado no puede ser mayor al valor mensual del arriendo.'
+            })
 
         return attrs
 
@@ -146,10 +198,40 @@ class PaymentSerializer(serializers.ModelSerializer):
         fields = '__all__'
         read_only_fields = ('created_at', 'updated_at', 'receipt_pdf')
 
+    # La cuota la genera el contrato (RentalViewSet.perform_create). Después solo se registra
+    # o anula el cobro (payment_date, payment_method); no se mueve a otro contrato ni cambia su monto.
+    SCHEDULE_FIELDS = {'rental': 'el contrato', 'due_date': 'la fecha de vencimiento', 'amount': 'el monto'}
+
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError('El monto del pago debe ser mayor a 0 CLP.')
+        return value
+
+    def validate_payment_date(self, value):
+        if value is not None and value > timezone.localdate():
+            raise serializers.ValidationError('La fecha de pago no puede ser futura.')
+        return value
+
+    def validate(self, attrs):
+        if self.instance is not None:
+            errors = {
+                field: f"No se puede modificar {label} de una cuota existente."
+                for field, label in self.SCHEDULE_FIELDS.items()
+                if field in attrs and attrs[field] != getattr(self.instance, field)
+            }
+            if errors:
+                raise serializers.ValidationError(errors)
+        return attrs
+
 class ExpenseSerializer(serializers.ModelSerializer):
     property_name = serializers.CharField(source='property.street_name', read_only=True)
-    
+
     class Meta:
         model = Expense
         fields = '__all__'
         read_only_fields = ('created_at', 'updated_at')
+
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError('El monto del gasto debe ser mayor a 0 CLP.')
+        return value

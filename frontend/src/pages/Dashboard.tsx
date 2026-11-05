@@ -28,6 +28,7 @@ import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
 import { useUIStore } from "../store/useUIStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { api } from "../utils/api";
+import { monthShortFromPeriod } from "../utils/dates";
 
 const formatCLP = (val: number) => `$${(val || 0).toLocaleString("es-CL")}`;
 const formatCompactCLP = (val: number) => {
@@ -217,24 +218,30 @@ const Dashboard: React.FC = () => {
         },
       ];
 
-  // Map English month abbreviations to Spanish
-  const SPANISH_MONTHS: Record<string, string> = {
-    Jan: "Ene", Feb: "Feb", Mar: "Mar", Apr: "Abr", May: "Mayo", Jun: "Jun",
-    Jul: "Jul", Aug: "Ago", Sep: "Sept", Oct: "Oct", Nov: "Nov", Dec: "Dic"
-  };
+  // El backend ya entrega el mes abreviado en español ("Ago"); el periodo AAAA-MM es el respaldo.
   const cashflowFormatted = (stats?.cashflow_chart || []).map((item: any, idx: number, arr: any[]) => ({
     ...item,
-    monthLabel: `${SPANISH_MONTHS[item.month] || item.month}${idx === arr.length - 1 ? " (Act.)" : ""}`
+    monthLabel: `${item.month || monthShortFromPeriod(item.period)}${idx === arr.length - 1 ? " (Act.)" : ""}`
   }));
 
-  // Payment status counts
-  const paidCount = stats?.payment_status_chart?.find((p: any) => p.name === "Pagados")?.value || 0;
-  const pendingCount = stats?.payment_status_chart?.find((p: any) => p.name === "Pendientes")?.value || 0;
-  const overdueCount = stats?.payment_status_chart?.find((p: any) => p.name === "Vencidos")?.value || 0;
-  const totalInvoices = (paidCount + pendingCount + overdueCount) || 1;
-  const paidPct = Math.round((paidCount / totalInvoices) * 100);
-  const pendingPct = Math.round((pendingCount / totalInvoices) * 100);
-  const overduePct = Math.max(0, 100 - paidPct - pendingPct);
+  // Estado de las cuotas que vencen este mes: cantidad y monto de cada grupo.
+  const statusEntry = (name: string) => stats?.payment_status_chart?.find((p: any) => p.name === name);
+  const paidCount = statusEntry("Pagados")?.value || 0;
+  const pendingCount = statusEntry("Pendientes")?.value || 0;
+  const overdueCount = statusEntry("Vencidos")?.value || 0;
+  const paidAmount = statusEntry("Pagados")?.amount || 0;
+  const pendingAmount = statusEntry("Pendientes")?.amount || 0;
+  const overdueAmount = statusEntry("Vencidos")?.amount || 0;
+  // Porcentajes por MONTO, igual que la tasa de cobranza de la tarjeta "Recaudación del Mes"
+  // (antes se calculaban por cantidad de cuotas y daban otra cifra de "cumplimiento").
+  const totalAmount = paidAmount + pendingAmount + overdueAmount;
+  const paidPct = totalAmount ? Math.round((paidAmount / totalAmount) * 1000) / 10 : 0;
+  const pendingPct = totalAmount ? Math.round((pendingAmount / totalAmount) * 1000) / 10 : 0;
+  // Sin cuotas en el mes la barra queda vacía (antes mostraba 100 % vencidas).
+  const overduePct = totalAmount ? Math.max(0, Math.round((100 - paidPct - pendingPct) * 10) / 10) : 0;
+
+  // Fecha y zona horaria con que el backend calculó los datos (las del usuario).
+  const statsDate = stats?.today ? stats.today.split("-").reverse().join("-") : null;
 
   // Collection reminder notice values
   const alertData = stats?.collection_alert;
@@ -257,6 +264,11 @@ const Dashboard: React.FC = () => {
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Supervisión operativa de inmuebles, contratos y flujo de caja en tiempo real.
+            {statsDate && (
+              <span className="ml-1" title="Cámbiala en Configuración > Preferencias">
+                Datos al {statsDate} · zona horaria {stats?.timezone}.
+              </span>
+            )}
           </p>
         </div>
 
@@ -460,7 +472,7 @@ const Dashboard: React.FC = () => {
           <div className="flex items-center gap-6 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
-              <span>Recaudado Efectivo ({formatCLP(stats?.kpis?.total_collected || 0)})</span>
+              <span>Recaudado Efectivo ({formatCLP(stats?.kpis?.cash_received || 0)})</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
@@ -572,15 +584,15 @@ const Dashboard: React.FC = () => {
           <div className="flex flex-wrap items-center gap-6 text-xs text-slate-500 dark:text-slate-400">
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span><strong>{paidCount} Pagadas</strong> ({formatCLP(stats?.kpis?.total_collected || 0)})</span>
+              <span><strong>{paidCount} Pagadas</strong> ({formatCLP(paidAmount)})</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-              <span><strong>{pendingCount} Pendientes</strong> ($0)</span>
+              <span><strong>{pendingCount} Pendientes</strong> ({formatCLP(pendingAmount)})</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-              <span><strong>{overdueCount} Vencidas</strong> ({formatCLP(stats?.kpis?.total_expected || 0)})</span>
+              <span><strong>{overdueCount} Vencidas</strong> ({formatCLP(overdueAmount)})</span>
             </div>
           </div>
         </div>

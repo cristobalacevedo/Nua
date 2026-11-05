@@ -127,7 +127,7 @@ const DashboardV1: React.FC = () => {
     {
       title: "Recaudación del Mes",
       value: formatCLP(data.kpis.total_collected),
-      tag: `${data.kpis.monthly_collection_rate || 100}% Cobrado`,
+      tag: `${data.kpis.monthly_collection_rate ?? 0}% Cobrado`,
       tagColor: "success",
       icon: <AccountBalanceWalletRoundedIcon sx={{ color: "#f59e0b", fontSize: 24 }} />,
       color: "#f59e0b",
