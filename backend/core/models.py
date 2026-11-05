@@ -10,14 +10,16 @@ class Country(TimeStampedModel):
 
 class Region(TimeStampedModel):
     name = models.CharField(max_length=255)
-    country = models.ForeignKey(Country, on_delete=models.CASCADE, related_name="regions", null=True, blank=True)
+    # PROTECT: borrar un país no debe arrastrar en cascada sus regiones y comunas.
+    country = models.ForeignKey(Country, on_delete=models.PROTECT, related_name="regions", null=True, blank=True)
 
     def __str__(self):
         return self.name
 
 class Town(TimeStampedModel):
     name = models.CharField(max_length=255)
-    region = models.ForeignKey(Region, on_delete=models.CASCADE, related_name="towns", null=True, blank=True)
+    # PROTECT: borrar una región no debe arrastrar en cascada sus comunas.
+    region = models.ForeignKey(Region, on_delete=models.PROTECT, related_name="towns", null=True, blank=True)
 
     def __str__(self):
         return self.name

@@ -14,7 +14,7 @@ docker compose exec backend python seed_core_data.py        # regiones/comunas/b
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 61 tests, deben pasar
+docker compose exec backend python manage.py test --noinput # 71 tests, deben pasar
 ```
 
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.

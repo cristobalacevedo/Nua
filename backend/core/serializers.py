@@ -1,3 +1,5 @@
+import re
+
 from rest_framework import serializers
 from .models import Country, Region, Town, Bank, BankAccountType, Notification
 
@@ -28,7 +30,18 @@ class BankAccountTypeSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 class NotificationSerializer(serializers.ModelSerializer):
+    # Ruta interna de la app: empieza con "/" y no con "//" (que el navegador trata como
+    # otro dominio). Sin espacios ni "\", que algunos navegadores convierten en "/".
+    INTERNAL_LINK_RE = re.compile(r'^/(?!/)[^\s\\]*$')
+
     class Meta:
         model = Notification
         fields = '__all__'
-        read_only_fields = ('created_at',)
+        read_only_fields = ('user', 'created_at', 'updated_at')
+
+    def validate_link(self, value):
+        if value and not self.INTERNAL_LINK_RE.match(value):
+            raise serializers.ValidationError(
+                "El enlace debe ser una ruta interna de la aplicación, por ejemplo /dashboard/arriendos."
+            )
+        return value

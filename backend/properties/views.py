@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.filters import SearchFilter
 from django_filters.rest_framework import DjangoFilterBackend
 from core.models import Region, Town, Notification
+from core.viewsets import CatalogViewSet
 from people.models import Person
 from .models import Property, PropertyType, Rental, PropertyImage, Payment, Expense
 from .serializers import (
@@ -202,10 +203,10 @@ class PropertyImageViewSet(viewsets.ModelViewSet):
     queryset = PropertyImage.objects.all()
     serializer_class = PropertyImageSerializer
 
-class PropertyTypeViewSet(viewsets.ModelViewSet):
+class PropertyTypeViewSet(CatalogViewSet):
     queryset = PropertyType.objects.all()
     serializer_class = PropertyTypeSerializer
-    pagination_class = None
+    protected_error_message = "No se puede eliminar el tipo de propiedad porque hay propiedades que lo usan."
 
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters

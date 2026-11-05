@@ -113,3 +113,124 @@ class CoreAPITests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         unread = Notification.objects.filter(user=self.user, is_read=False).count()
         self.assertEqual(unread, 0)
+
+
+class CatalogAuthorizationTests(TestCase):
+    """Regresión del hallazgo A2 (auditoría QA 2026-11-05): catálogos editables por cualquiera y borrado en cascada."""
+
+    CATALOG_LISTS = ('country-list', 'region-list', 'town-list', 'bank-list',
+                     'bankaccounttype-list', 'propertytype-list')
+
+    def setUp(self):
+        from properties.models import PropertyType
+
+        self.user = User.objects.create_user(username='plain', password='Pl4in!pass', role='USER')
+        self.admin = User.objects.create_user(username='admin1', password='Adm1n!pass', role='ADMIN')
+        self.client = APIClient()
+        self.country = Country.objects.create(name='Chile')
+        self.region = Region.objects.create(name='RM', country=self.country)
+        self.town = Town.objects.create(name='Santiago', region=self.region)
+        self.bank = Bank.objects.create(name='Banco Estado')
+        self.property_type = PropertyType.objects.create(name='Casa')
+
+    def as_user(self, user):
+        self.client.force_authenticate(user=user)
+        return self.client
+
+    def test_regular_user_can_read_all_catalogs(self):
+        client = self.as_user(self.user)
+        for name in self.CATALOG_LISTS:
+            self.assertEqual(client.get(reverse(name)).status_code, status.HTTP_200_OK, name)
+
+    def test_regular_user_cannot_write_catalogs(self):
+        client = self.as_user(self.user)
+        for name in self.CATALOG_LISTS:
+            self.assertEqual(client.post(reverse(name), {'name': 'X'}, format='json').status_code,
+                             status.HTTP_403_FORBIDDEN, name)
+        self.assertEqual(client.patch(reverse('bank-detail', args=[self.bank.pk]), {'name': 'Otro'},
+                                      format='json').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(client.delete(reverse('region-detail', args=[self.region.pk])).status_code,
+                         status.HTTP_403_FORBIDDEN)
+        self.assertEqual(client.delete(reverse('propertytype-detail', args=[self.property_type.pk])).status_code,
+                         status.HTTP_403_FORBIDDEN)
+        self.assertTrue(Town.objects.filter(pk=self.town.pk).exists())
+
+    def test_admin_can_write_catalogs(self):
+        client = self.as_user(self.admin)
+        response = client.post(reverse('bank-list'), {'name': 'Banco Nuevo'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        response = client.delete(reverse('bank-detail', args=[response.data['id']]))
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_deleting_region_no_longer_cascades_to_towns(self):
+        response = self.as_user(self.admin).delete(reverse('region-detail', args=[self.region.pk]))
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('comunas', response.data['detail'])
+        self.assertTrue(Region.objects.filter(pk=self.region.pk).exists())
+        self.assertTrue(Town.objects.filter(pk=self.town.pk).exists())
+
+    def test_deleting_country_no_longer_cascades_to_regions(self):
+        response = self.as_user(self.admin).delete(reverse('country-detail', args=[self.country.pk]))
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Region.objects.filter(pk=self.region.pk).exists())
+
+    def test_deleting_catalog_in_use_returns_400_not_500(self):
+        from people.models import Person
+        from properties.models import Property
+
+        landlord = Person.objects.create(
+            rut='11.111.111-1', name='Ana', surname='Pérez', email='a@x.cl', phone='1', type='landlord',
+            bank=self.bank, bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1',
+        )
+        Property.objects.create(street_name='Calle', num1='1', town=self.town, landlord=landlord,
+                                property_type=self.property_type, size=50)
+        client = APIClient(raise_request_exception=False)
+        client.force_authenticate(user=self.admin)
+        for name, pk in (('town-detail', self.town.pk), ('propertytype-detail', self.property_type.pk),
+                         ('bank-detail', self.bank.pk)):
+            self.assertEqual(client.delete(reverse(name, args=[pk])).status_code,
+                             status.HTTP_400_BAD_REQUEST, name)
+
+
+class NotificationAuthorizationTests(TestCase):
+    """Regresión del hallazgo A2: notificaciones creadas en la bandeja de otro usuario con links externos."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='plain', password='Pl4in!pass')
+        self.other = User.objects.create_user(username='victim', password='V1ctim!pass')
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+
+    def payload(self, **kw):
+        data = {'title': 'Aviso', 'message': 'Mensaje', 'type': 'system', 'link': '/dashboard/arriendos'}
+        data.update(kw)
+        return data
+
+    def test_cannot_create_notification_for_another_user(self):
+        response = self.client.post(reverse('notification-list'), self.payload(user=self.other.pk), format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['user'], self.user.pk)
+        self.assertFalse(Notification.objects.filter(user=self.other).exists())
+
+    def test_cannot_reassign_own_notification_to_another_user(self):
+        notification = Notification.objects.create(user=self.user, title='t', message='m', type='system')
+        self.client.patch(reverse('notification-detail', args=[notification.pk]), {'user': self.other.pk}, format='json')
+        notification.refresh_from_db()
+        self.assertEqual(notification.user, self.user)
+
+    def test_cannot_touch_notifications_of_another_user(self):
+        notification = Notification.objects.create(user=self.other, title='t', message='m', type='system')
+        url = reverse('notification-detail', args=[notification.pk])
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.client.delete(url).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.client.post(reverse('notification-mark-read', args=[notification.pk])).status_code,
+                         status.HTTP_404_NOT_FOUND)
+
+    def test_link_must_be_internal_path(self):
+        for link in ('http://evil.example', 'https://evil.example/x', '//evil.example', '/\\evil.example',
+                     'javascript:alert(1)', '/dashboard/ arriendos'):
+            response = self.client.post(reverse('notification-list'), self.payload(link=link), format='json')
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, link)
+        for link in ('/dashboard/arriendos', '/dashboard/arriendos/5/pagos', '', None):
+            response = self.client.post(reverse('notification-list'), self.payload(link=link), format='json')
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED, link)

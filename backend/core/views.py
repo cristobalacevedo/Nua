@@ -4,43 +4,51 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from .models import Country, Region, Town, Bank, BankAccountType, Notification
 from .serializers import (
-    CountrySerializer, RegionSerializer, TownSerializer, 
+    CountrySerializer, RegionSerializer, TownSerializer,
     BankSerializer, BankAccountTypeSerializer, NotificationSerializer
 )
+from .viewsets import CatalogViewSet
 
-class CountryViewSet(viewsets.ModelViewSet):
+class CountryViewSet(CatalogViewSet):
     queryset = Country.objects.all()
     serializer_class = CountrySerializer
-    pagination_class = None
+    protected_error_message = "No se puede eliminar el país porque tiene regiones asociadas."
 
-class RegionViewSet(viewsets.ModelViewSet):
+class RegionViewSet(CatalogViewSet):
     queryset = Region.objects.all()
     serializer_class = RegionSerializer
     filterset_fields = ['country']
-    pagination_class = None
+    protected_error_message = "No se puede eliminar la región porque tiene comunas asociadas."
 
-class TownViewSet(viewsets.ModelViewSet):
+class TownViewSet(CatalogViewSet):
     queryset = Town.objects.all()
     serializer_class = TownSerializer
     filterset_fields = ['region']
-    pagination_class = None
+    protected_error_message = "No se puede eliminar la comuna porque tiene propiedades asociadas."
 
-class BankViewSet(viewsets.ModelViewSet):
+class BankViewSet(CatalogViewSet):
     queryset = Bank.objects.all()
     serializer_class = BankSerializer
-    pagination_class = None
+    protected_error_message = "No se puede eliminar el banco porque hay personas que lo usan."
 
-class BankAccountTypeViewSet(viewsets.ModelViewSet):
+class BankAccountTypeViewSet(CatalogViewSet):
     queryset = BankAccountType.objects.all()
     serializer_class = BankAccountTypeSerializer
-    pagination_class = None
+    protected_error_message = "No se puede eliminar el tipo de cuenta porque hay personas que lo usan."
 
 class NotificationViewSet(viewsets.ModelViewSet):
     serializer_class = NotificationSerializer
     pagination_class = None
 
     def get_queryset(self):
+        if getattr(self, 'swagger_fake_view', False):
+            return Notification.objects.none()
         return Notification.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        # El destinatario siempre es quien hace la petición: un usuario no puede
+        # crear notificaciones en la bandeja de otro.
+        serializer.save(user=self.request.user)
 
     @action(detail=True, methods=['post'])
     def mark_read(self, request, pk=None):

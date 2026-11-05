@@ -14,8 +14,8 @@ ROLE_RANK = {
 }
 TOP_RANK = ROLE_RANK[RoleChoices.MASTER]
 
-# Roles que pueden administrar cuentas de otros usuarios.
-USER_MANAGER_ROLES = {RoleChoices.MASTER, RoleChoices.ADMIN}
+# Roles con permisos de administración: gestionan cuentas de otros usuarios y catálogos.
+ADMIN_ROLES = {RoleChoices.MASTER, RoleChoices.ADMIN}
 
 
 def role_rank(user) -> int:
@@ -24,10 +24,14 @@ def role_rank(user) -> int:
     return ROLE_RANK.get(getattr(user, "role", None), 0)
 
 
-def can_manage_users(user) -> bool:
+def is_admin_role(user) -> bool:
     if not user or not user.is_authenticated:
         return False
-    return user.is_superuser or user.role in USER_MANAGER_ROLES
+    return user.is_superuser or user.role in ADMIN_ROLES
+
+
+def can_manage_users(user) -> bool:
+    return is_admin_role(user)
 
 
 def can_manage_target(actor, target) -> bool:
@@ -42,6 +46,17 @@ def can_assign_role(actor, role) -> bool:
         return False
     rank = role_rank(actor)
     return rank == TOP_RANK or ROLE_RANK.get(role, 0) < rank
+
+
+class IsAdminRoleOrReadOnly(BasePermission):
+    """Lectura para cualquier usuario autenticado; escritura solo para MASTER, ADMIN o superusuario."""
+
+    message = "Solo un administrador puede modificar los catálogos."
+
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS:
+            return True
+        return is_admin_role(request.user)
 
 
 class UserAccessPolicy(BasePermission):
