@@ -1,33 +1,35 @@
 import React, { useState } from "react";
 import {
-  Box,
-  Typography,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  IconButton,
+  AddIcon,
   Alert,
   Button,
-  Snackbar,
   Chip,
-  Grid,
   Dialog,
-  DialogTitle,
-  DialogContent,
   DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
-  TextField,
-  InputAdornment,
-  MenuItem,
+  EditIcon,
+  IconButton,
+  LoadingBlock,
+  MoreHorizIcon,
+  PageHeader,
+  Pagination,
+  SearchIcon,
+  Select,
   Skeleton,
-  TablePagination,
-  CircularProgress,
-} from "@mui/material";
-import { MoreHoriz, Add as AddIcon, Search as SearchIcon, Edit as EditIcon } from "@mui/icons-material";
+  Snackbar,
+  TableContainer,
+  Table,
+  TBody,
+  TD,
+  TH,
+  THead,
+  TR,
+  TableEmptyRow,
+  TextField,
+  buttonClasses,
+} from "../../components/ui";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, PaginatedResponse } from "../../utils/api";
@@ -145,261 +147,219 @@ const PropertyList: React.FC = () => {
     setSnackbar({ open: true, message: "Propiedad actualizada exitosamente", severity: "success" });
   };
 
-  return (
-    <Box sx={{ p: 3, width: '100%', boxSizing: 'border-box' }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4">Propiedades</Typography>
-        <Button
-          variant="contained"
-          color="primary"
-          startIcon={<AddIcon />}
-          component={Link}
-          to="/dashboard/propiedades/nuevo"
-        >
-          Nueva Propiedad
-        </Button>
-      </Box>
+  const translateType = (name?: string) => {
+    if (name === 'Flat') return 'Departamento';
+    if (name === 'House') return 'Casa';
+    if (name === 'Office') return 'Oficina';
+    if (name === 'Commercial') return 'Comercial';
+    if (name === 'Storage') return 'Bodega';
+    if (name === 'Land') return 'Parcela/Terreno';
+    if (name === 'Parking') return 'Estacionamiento';
+    if (name === 'Industrial') return 'Industrial';
+    return name || "";
+  };
 
-      <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid size={{ xs: 12, md: 6 }}>
-            <TextField
-            fullWidth
+  const formatPrice = (p: Property) =>
+    p.is_uf
+      ? `${p.price_uf !== undefined ? Number(p.price_uf).toLocaleString("es-CL") : 0} UF`
+      : `$${p.price_clp?.toLocaleString("es-CL") || 0}`;
+
+  const detailRow = (label: string, value: React.ReactNode) => (
+    <p className="text-sm text-slate-700 dark:text-slate-300">
+      <span className="font-semibold text-slate-900 dark:text-white">{label}:</span> {value}
+    </p>
+  );
+
+  const sectionTitle = (title: string) => (
+    <>
+      <h3 className="text-sm font-bold text-blue-700 dark:text-blue-400">{title}</h3>
+      <Divider className="mb-2 mt-1" />
+    </>
+  );
+
+  return (
+    <div className="w-full">
+      <PageHeader
+        title="Propiedades"
+        subtitle="Cartera de propiedades administradas y su estado de arriendo."
+        actions={
+          <Link to="/dashboard/propiedades/nuevo" className={buttonClasses()}>
+            <AddIcon />
+            Nueva Propiedad
+          </Link>
+        }
+      />
+
+      <div className="mb-6 grid grid-cols-12 gap-4">
+        <div className="col-span-12 md:col-span-6">
+          <TextField
+            aria-label="Buscar propiedades"
             placeholder="Buscar por dirección, comuna, propietario, rol..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            InputProps={{
-                startAdornment: (
-                <InputAdornment position="start">
-                    <SearchIcon color="action" />
-                </InputAdornment>
-                ),
-            }}
-            />
-        </Grid>
-        <Grid size={{ xs: 12, md: 3 }}>
-            <TextField
-                select
-                fullWidth
-                label="Filtrar Tipo"
-                value={filterType}
-                onChange={(e) => { setFilterType(e.target.value); setPage(0); }}
-            >
-                <MenuItem value="all">Todos</MenuItem>
-                {propertyTypes.map(t => {
-                  let translatedName = t.name;
-                  if (t.name === 'Flat') translatedName = 'Departamento';
-                  else if (t.name === 'House') translatedName = 'Casa';
-                  else if (t.name === 'Office') translatedName = 'Oficina';
-                  else if (t.name === 'Commercial') translatedName = 'Comercial';
-                  else if (t.name === 'Storage') translatedName = 'Bodega';
-                  else if (t.name === 'Land') translatedName = 'Parcela/Terreno';
-                  else if (t.name === 'Parking') translatedName = 'Estacionamiento';
-                  else if (t.name === 'Industrial') translatedName = 'Industrial';
-                  return <MenuItem key={t.id} value={t.id}>{translatedName}</MenuItem>;
-                })}
-            </TextField>
-        </Grid>
-      </Grid>
+            startAdornment={<SearchIcon />}
+          />
+        </div>
+        <div className="col-span-12 md:col-span-3">
+          <Select
+            aria-label="Filtrar Tipo"
+            value={filterType}
+            onChange={(e) => { setFilterType(e.target.value); setPage(0); }}
+          >
+            <option value="all">Todos los tipos</option>
+            {propertyTypes.map(t => (
+              <option key={t.id} value={t.id}>{translateType(t.name)}</option>
+            ))}
+          </Select>
+        </div>
+      </div>
 
-      {isError && <Alert severity="error" sx={{ mb: 2 }}>Error al cargar las propiedades</Alert>}
+      {isError && <Alert severity="error" className="mb-4">Error al cargar las propiedades</Alert>}
 
-      <TableContainer component={Paper}>
+      <TableContainer>
         <Table>
-          <TableHead sx={{ bgcolor: 'action.hover' }}>
-            <TableRow>
-              <TableCell><strong>Dirección</strong></TableCell>
-              <TableCell><strong>Comuna</strong></TableCell>
-              <TableCell><strong>Tipo</strong></TableCell>
-              <TableCell><strong>Valor Propiedad</strong></TableCell>
-              <TableCell align="center"><strong>Estado</strong></TableCell>
-              <TableCell align="center"><strong>Acciones</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
+          <THead>
+            <tr>
+              <TH>Dirección</TH>
+              <TH>Comuna</TH>
+              <TH>Tipo</TH>
+              <TH>Valor Propiedad</TH>
+              <TH align="center">Estado</TH>
+              <TH align="center">Acciones</TH>
+            </tr>
+          </THead>
+          <TBody>
             {isLoading ? (
               Array.from(new Array(5)).map((_, index) => (
-                <TableRow key={index}>
-                    <TableCell><Skeleton width={200} /></TableCell>
-                    <TableCell><Skeleton width={100} /></TableCell>
-                    <TableCell><Skeleton width={80} /></TableCell>
-                    <TableCell><Skeleton width={100} /></TableCell>
-                    <TableCell align="center"><Skeleton variant="rounded" width={80} height={24} sx={{ mx: 'auto' }} /></TableCell>
-                    <TableCell align="center"><Skeleton variant="circular" width={40} height={40} sx={{ mx: 'auto' }} /></TableCell>
-                </TableRow>
+                <TR key={index} hover={false}>
+                  <TD><Skeleton width={200} /></TD>
+                  <TD><Skeleton width={100} /></TD>
+                  <TD><Skeleton width={80} /></TD>
+                  <TD><Skeleton width={100} /></TD>
+                  <TD align="center"><Skeleton variant="rounded" width={80} height={24} className="mx-auto" /></TD>
+                  <TD align="center"><Skeleton variant="circular" width={36} height={36} className="mx-auto" /></TD>
+                </TR>
               ))
             ) : properties.length === 0 ? (
-              <TableRow><TableCell colSpan={6} align="center" sx={{ py: 3 }}>No se encontraron propiedades</TableCell></TableRow>
+              <TableEmptyRow colSpan={6}>No se encontraron propiedades</TableEmptyRow>
             ) : (
               properties.map((p) => (
-                <TableRow key={p.id} hover sx={{ '&:hover': { bgcolor: 'action.selected' } }}>
-                  <TableCell>{p.street_name} {p.num1}</TableCell>
-                  <TableCell>{p.town_name}</TableCell>
-                  <TableCell>
-                    {(() => {
-                      const name = p.property_type_name;
-                      if (name === 'Flat') return 'Departamento';
-                      if (name === 'House') return 'Casa';
-                      if (name === 'Office') return 'Oficina';
-                      if (name === 'Commercial') return 'Comercial';
-                      if (name === 'Storage') return 'Bodega';
-                      if (name === 'Land') return 'Parcela/Terreno';
-                      if (name === 'Parking') return 'Estacionamiento';
-                      if (name === 'Industrial') return 'Industrial';
-                      return name || "";
-                    })()}
-                  </TableCell>
-                  <TableCell>
-                    {p.is_uf 
-                      ? `${p.price_uf !== undefined ? Number(p.price_uf).toLocaleString("es-CL") : 0} UF` 
-                      : `$${p.price_clp?.toLocaleString("es-CL") || 0}`
-                    }
-                  </TableCell>
-                  <TableCell align="center">
-                    <Chip 
-                      label={Boolean(p.available) ? "DISPONIBLE" : "ARRENDADA"} 
+                <TR key={p.id}>
+                  <TD className="font-medium text-slate-900 dark:text-white">{p.street_name} {p.num1}</TD>
+                  <TD>{p.town_name}</TD>
+                  <TD>{translateType(p.property_type_name)}</TD>
+                  <TD className="tabular-nums">{formatPrice(p)}</TD>
+                  <TD align="center">
+                    <Chip
+                      label={Boolean(p.available) ? "DISPONIBLE" : "ARRENDADA"}
                       color={Boolean(p.available) ? "success" : "warning"}
-                      size="small"
-                      variant="outlined"
                     />
-                  </TableCell>
-                  <TableCell align="center">
-                    <IconButton color="primary" onClick={() => { setSelectedProperty(p); setDialogOpen(true); }}>
-                        <MoreHoriz />
+                  </TD>
+                  <TD align="center">
+                    <IconButton
+                      label={`Ver ficha de ${p.street_name} ${p.num1}`}
+                      color="primary"
+                      size="sm"
+                      onClick={() => { setSelectedProperty(p); setDialogOpen(true); }}
+                    >
+                      <MoreHorizIcon />
                     </IconButton>
-                  </TableCell>
-                </TableRow>
+                  </TD>
+                </TR>
               ))
             )}
-          </TableBody>
+          </TBody>
         </Table>
-        <TablePagination
-          rowsPerPageOptions={[10]}
-          component="div"
-          count={totalCount}
-          rowsPerPage={rowsPerPage}
-          page={page}
-          onPageChange={handleChangePage}
-          labelDisplayedRows={({ from, to, count }) => `${from}-${to} de ${count}`}
-        />
+        <Pagination page={page} count={totalCount} rowsPerPage={rowsPerPage} onPageChange={(p) => handleChangePage(null, p)} />
       </TableContainer>
 
       {/* Details Dialog */}
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle component="div" sx={{ bgcolor: 'primary.main', color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Typography component="span" variant="h6">Ficha de Propiedad: {selectedProperty?.id}</Typography>
-            <Button 
-                type="button"
-                variant="contained" 
-                color="secondary" 
-                size="small" 
-                startIcon={<EditIcon />}
-                onClick={handleEditClick}
-            >
-                Editar
+      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} size="sm">
+        <DialogTitle
+          showClose
+          actions={
+            <Button variant="soft" size="sm" startIcon={<EditIcon />} onClick={handleEditClick}>
+              Editar
             </Button>
+          }
+        >
+          Ficha de Propiedad: {selectedProperty?.id}
         </DialogTitle>
         <DialogContent>
-            {isLoadingDetail ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
-                    <CircularProgress />
-                </Box>
-            ) : selectedProperty && (
-                <Grid container spacing={2} sx={{ mt: 1 }}>
-                    <Grid size={{ xs: 12 }}>
-                        <Typography variant="subtitle1" color="primary" fontWeight="bold">Información General</Typography>
-                        <Divider sx={{ mb: 1 }} />
-                        <Typography variant="body2"><strong>Dirección:</strong> {selectedProperty.street_name} {selectedProperty.num1} {selectedProperty.num2 || ""}</Typography>
-                        <Typography variant="body2"><strong>Comuna:</strong> {selectedProperty.town_name}</Typography>
-                        <Typography variant="body2"><strong>Rol SII:</strong> {selectedProperty.rol_sii || "No registrado"}</Typography>
-                        <Typography variant="body2"><strong>Propietario:</strong> {selectedProperty.landlord_name}</Typography>
-                    </Grid>
-                    <Grid size={{ xs: 12 }}>
-                        <Typography variant="subtitle1" color="primary" fontWeight="bold">Detalles Técnicos</Typography>
-                        <Divider sx={{ mb: 1 }} />
-                        <Typography variant="body2">
-                          <strong>Tipo:</strong>{' '}
-                          {(() => {
-                            const name = selectedProperty.property_type_name;
-                            if (name === 'Flat') return 'Departamento';
-                            if (name === 'House') return 'Casa';
-                            if (name === 'Office') return 'Oficina';
-                            if (name === 'Commercial') return 'Comercial';
-                            if (name === 'Storage') return 'Bodega';
-                            if (name === 'Land') return 'Parcela/Terreno';
-                            if (name === 'Parking') return 'Estacionamiento';
-                            if (name === 'Industrial') return 'Industrial';
-                            return name || "";
-                          })()}
-                        </Typography>
-                        <Typography variant="body2"><strong>Superficie:</strong> {selectedProperty.size} m²</Typography>
-                        <Typography variant="body2">
-                          <strong>Valor Propiedad:</strong>{' '}
-                          {selectedProperty.is_uf 
-                            ? `${selectedProperty.price_uf !== undefined ? Number(selectedProperty.price_uf).toLocaleString("es-CL") : 0} UF` 
-                            : `$${selectedProperty.price_clp?.toLocaleString("es-CL") || 0}`
-                          }
-                        </Typography>
-                    </Grid>
+          {isLoadingDetail ? (
+            <LoadingBlock />
+          ) : selectedProperty && (
+            <div className="space-y-5">
+              <section className="space-y-1">
+                {sectionTitle("Información General")}
+                {detailRow("Dirección", `${selectedProperty.street_name} ${selectedProperty.num1} ${selectedProperty.num2 || ""}`)}
+                {detailRow("Comuna", selectedProperty.town_name)}
+                {detailRow("Rol SII", selectedProperty.rol_sii || "No registrado")}
+                {detailRow("Propietario", selectedProperty.landlord_name)}
+              </section>
+              <section className="space-y-1">
+                {sectionTitle("Detalles Técnicos")}
+                {detailRow("Tipo", translateType(selectedProperty.property_type_name))}
+                {detailRow("Superficie", `${selectedProperty.size} m²`)}
+                {detailRow("Valor Propiedad", formatPrice(selectedProperty))}
+              </section>
 
-                    {propertyDetail && (propertyDetail.property_type === 1 || propertyDetail.property_type === 2) && (
-                      <Grid size={{ xs: 12 }}>
-                        <Typography variant="subtitle1" color="primary" fontWeight="bold">Distribución y Características</Typography>
-                        <Divider sx={{ mb: 1 }} />
-                        <Typography variant="body2"><strong>Dormitorios:</strong> {propertyDetail.room_qty ?? 0}</Typography>
-                        <Typography variant="body2"><strong>Baños:</strong> {propertyDetail.bath_qty ?? 0}</Typography>
-                        {propertyDetail.property_type === 1 ? (
-                          <>
-                            <Typography variant="body2"><strong>Pisos:</strong> {propertyDetail.floor_qty || 1}</Typography>
-                            <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                              {propertyDetail.has_parking && <Chip size="small" label="Estacionamiento" color="info" variant="outlined" />}
-                              {propertyDetail.has_pool && <Chip size="small" label="Piscina" color="info" variant="outlined" />}
-                              {propertyDetail.has_garden && <Chip size="small" label="Jardín" color="info" variant="outlined" />}
-                              {propertyDetail.has_patio && <Chip size="small" label="Patio" color="info" variant="outlined" />}
-                              {propertyDetail.has_storage && <Chip size="small" label="Bodega" color="info" variant="outlined" />}
-                              {propertyDetail.has_bbq && <Chip size="small" label="Quincho/BBQ" color="info" variant="outlined" />}
-                            </Box>
-                          </>
-                        ) : (
-                          <>
-                            <Typography variant="body2"><strong>Piso:</strong> {propertyDetail.floor}</Typography>
-                            <Typography variant="body2"><strong>Estacionamientos:</strong> {propertyDetail.parking_qty || 0}</Typography>
-                            <Typography variant="body2"><strong>Bodegas:</strong> {propertyDetail.storage_qty || 0}</Typography>
-                            <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                              {propertyDetail.building_has_lift && <Chip size="small" label="Ascensor" color="info" variant="outlined" />}
-                              {propertyDetail.building_has_pool && <Chip size="small" label="Piscina (Edificio)" color="info" variant="outlined" />}
-                              {propertyDetail.building_has_gym && <Chip size="small" label="Gimnasio" color="info" variant="outlined" />}
-                              {propertyDetail.building_has_laundry && <Chip size="small" label="Lavandería" color="info" variant="outlined" />}
-                              {propertyDetail.building_has_bbq && <Chip size="small" label="Quincho/BBQ (Edificio)" color="info" variant="outlined" />}
-                            </Box>
-                          </>
-                        )}
-                      </Grid>
-                    )}
+              {propertyDetail && (propertyDetail.property_type === 1 || propertyDetail.property_type === 2) && (
+                <section className="space-y-1">
+                  {sectionTitle("Distribución y Características")}
+                  {detailRow("Dormitorios", propertyDetail.room_qty ?? 0)}
+                  {detailRow("Baños", propertyDetail.bath_qty ?? 0)}
+                  {propertyDetail.property_type === 1 ? (
+                    <>
+                      {detailRow("Pisos", propertyDetail.floor_qty || 1)}
+                      <div className="flex flex-wrap gap-1.5 pt-2">
+                        {propertyDetail.has_parking && <Chip label="Estacionamiento" color="info" variant="outlined" />}
+                        {propertyDetail.has_pool && <Chip label="Piscina" color="info" variant="outlined" />}
+                        {propertyDetail.has_garden && <Chip label="Jardín" color="info" variant="outlined" />}
+                        {propertyDetail.has_patio && <Chip label="Patio" color="info" variant="outlined" />}
+                        {propertyDetail.has_storage && <Chip label="Bodega" color="info" variant="outlined" />}
+                        {propertyDetail.has_bbq && <Chip label="Quincho/BBQ" color="info" variant="outlined" />}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      {detailRow("Piso", propertyDetail.floor)}
+                      {detailRow("Estacionamientos", propertyDetail.parking_qty || 0)}
+                      {detailRow("Bodegas", propertyDetail.storage_qty || 0)}
+                      <div className="flex flex-wrap gap-1.5 pt-2">
+                        {propertyDetail.building_has_lift && <Chip label="Ascensor" color="info" variant="outlined" />}
+                        {propertyDetail.building_has_pool && <Chip label="Piscina (Edificio)" color="info" variant="outlined" />}
+                        {propertyDetail.building_has_gym && <Chip label="Gimnasio" color="info" variant="outlined" />}
+                        {propertyDetail.building_has_laundry && <Chip label="Lavandería" color="info" variant="outlined" />}
+                        {propertyDetail.building_has_bbq && <Chip label="Quincho/BBQ (Edificio)" color="info" variant="outlined" />}
+                      </div>
+                    </>
+                  )}
+                </section>
+              )}
 
-                    <Grid size={{ xs: 12 }}>
-                        <Typography variant="subtitle1" color="primary" fontWeight="bold">Estado Actual</Typography>
-                        <Divider sx={{ mb: 1 }} />
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Chip 
-                                label={Boolean(selectedProperty.available) ? "DISPONIBLE" : "ARRENDADA"} 
-                                color={Boolean(selectedProperty.available) ? "success" : "warning"}
-                            />
-                            {selectedProperty.is_rented && (
-                                <Typography variant="body2"><strong>Arrendatario:</strong> {selectedProperty.current_tenant_name}</Typography>
-                            )}
-                        </Box>
-                    </Grid>
-                </Grid>
-            )}
+              <section className="space-y-1">
+                {sectionTitle("Estado Actual")}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Chip
+                    size="md"
+                    label={Boolean(selectedProperty.available) ? "DISPONIBLE" : "ARRENDADA"}
+                    color={Boolean(selectedProperty.available) ? "success" : "warning"}
+                  />
+                  {selectedProperty.is_rented && detailRow("Arrendatario", selectedProperty.current_tenant_name)}
+                </div>
+              </section>
+            </div>
+          )}
         </DialogContent>
         <DialogActions>
-            <Button type="button" onClick={() => setDialogOpen(false)}>Cerrar</Button>
+          <Button variant="ghost" color="neutral" onClick={() => setDialogOpen(false)}>Cerrar</Button>
         </DialogActions>
       </Dialog>
 
       {/* Edit Dialog */}
       {selectedProperty && (
-          <EditPropertyDialog 
+          <EditPropertyDialog
             open={editDialogOpen}
             onClose={() => setEditDialogOpen(false)}
             propertyId={selectedProperty.id}
@@ -408,10 +368,13 @@ const PropertyList: React.FC = () => {
           />
       )}
 
-      <Snackbar open={snackbar.open} autoHideDuration={4000} onClose={() => setSnackbar({ ...snackbar, open: false })} anchorOrigin={{ vertical: "top", horizontal: "center" }}>
-        <Alert severity={snackbar.severity} variant="filled">{snackbar.message}</Alert>
-      </Snackbar>
-    </Box>
+      <Snackbar
+        open={snackbar.open}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        severity={snackbar.severity}
+        message={snackbar.message}
+      />
+    </div>
   );
 };
 

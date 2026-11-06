@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Autocomplete, TextField, CircularProgress } from "@mui/material";
+import { Autocomplete } from "./ui";
 import { api } from "../utils/api.ts";
 
 // Interfaces
@@ -13,7 +13,7 @@ interface Landlord {
 
 interface LandlordAutocompleteProps {
     value?: string | number | Landlord | null;
-    onChange?: (event: React.SyntheticEvent, landlord: Landlord | null) => void;
+    onChange?: (landlord: Landlord | null) => void;
     error?: boolean;
     helperText?: string;
     disabled?: boolean;
@@ -77,7 +77,7 @@ const LandlordAutocomplete: React.FC<LandlordAutocompleteProps> = ({
             setSelectedLandlord(null);
             return;
         }
-        
+
         if (typeof value === 'object' && 'id' in value) {
             setSelectedLandlord(value as Landlord);
             return;
@@ -89,42 +89,37 @@ const LandlordAutocomplete: React.FC<LandlordAutocompleteProps> = ({
         }
     }, [value, landlords]);
 
-    const handleChange = (event: React.SyntheticEvent, newValue: Landlord | null): void => {
+    const handleChange = (newValue: Landlord | null): void => {
         setSelectedLandlord(newValue);
-        if (onChange) onChange(event, newValue);
+        if (onChange) onChange(newValue);
     };
 
     return (
         <Autocomplete
-            fullWidth
-            sx={{ minWidth: 250 }}
+            name={name}
             options={landlords}
             value={selectedLandlord}
+            onChange={handleChange}
             disabled={disabled || loading}
             loading={loading}
             getOptionLabel={(option) => option.full_name || ""}
+            getOptionKey={(option) => option.id}
             isOptionEqualToValue={(option, val) => String(option.id) === String(val.id)}
-            onChange={handleChange}
-            renderInput={(params) => (
-                <TextField 
-                    {...params} 
-                    label={label}
-                    variant="outlined" 
-                    fullWidth 
-                    required={required}
-                    error={error}
-                    helperText={helperText}
-                    InputProps={{
-                        ...params.InputProps,
-                        endAdornment: (
-                            <React.Fragment>
-                                {loading ? <CircularProgress color="inherit" size={20} /> : null}
-                                {params.InputProps.endAdornment}
-                            </React.Fragment>
-                        ),
-                    }}
-                />
+            renderOption={(option) => (
+                <span className="flex flex-col">
+                    <span>{option.full_name}</span>
+                    {option.rut ? <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{option.rut}</span> : null}
+                </span>
             )}
+            filterOptions={(options, input) => {
+                const q = input.trim().toLowerCase();
+                return options.filter((o) => `${o.full_name} ${o.rut}`.toLowerCase().includes(q));
+            }}
+            label={label}
+            placeholder="Buscar por nombre o RUT..."
+            required={required}
+            error={error}
+            helperText={helperText}
             noOptionsText={loading ? "Cargando..." : "No se encontraron propietarios"}
         />
     );

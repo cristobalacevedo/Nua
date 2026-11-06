@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ΝUΛ  by Praedium</title>
+    <script>
+      // Aplica el modo oscuro guardado antes del primer render para evitar el destello claro.
+      try {
+        if (localStorage.getItem("themeMode") === "dark") document.documentElement.classList.add("dark");
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

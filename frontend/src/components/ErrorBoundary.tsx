@@ -1,6 +1,5 @@
-import React, { Component, ErrorInfo, ReactNode } from "react";
-import { Box, Typography, Button, Paper } from "@mui/material";
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
+import { Component, ErrorInfo, ReactNode } from "react";
+import { Button, Card, ErrorOutlineIcon } from "./ui";
 
 interface Props {
   children: ReactNode;
@@ -28,33 +27,20 @@ class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <Box
-          display="flex"
-          justifyContent="center"
-          alignItems="center"
-          minHeight="100vh"
-          bgcolor="#f5f5f5"
-          p={3}
-        >
-          <Paper elevation={3} sx={{ p: 5, textAlign: 'center', maxWidth: 500, borderRadius: 3 }}>
-            <ErrorOutlineIcon color="error" sx={{ fontSize: 80, mb: 2 }} />
-            <Typography variant="h4" gutterBottom fontWeight="bold">
-              ¡Ups! Algo salió mal
-            </Typography>
-            <Typography variant="body1" color="textSecondary" sx={{ mb: 4 }}>
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-[#0b0f19]">
+          <Card className="w-full max-w-md p-10 text-center shadow-xl">
+            <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400">
+              <ErrorOutlineIcon className="h-12 w-12" />
+            </div>
+            <h1 className="mb-2 text-2xl font-bold text-slate-900 dark:text-white">¡Ups! Algo salió mal</h1>
+            <p className="mb-8 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
               Lo sentimos, ha ocurrido un error inesperado en la aplicación. Por favor, intenta recargar la página.
-            </Typography>
-            <Button 
-              variant="contained" 
-              color="primary" 
-              size="large"
-              onClick={() => window.location.reload()}
-              sx={{ borderRadius: 2 }}
-            >
+            </p>
+            <Button size="lg" onClick={() => window.location.reload()}>
               Recargar Página
             </Button>
-          </Paper>
-        </Box>
+          </Card>
+        </div>
       );
     }
 

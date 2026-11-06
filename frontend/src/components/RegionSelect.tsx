@@ -1,12 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  FormHelperText,
-  SelectChangeEvent,
-} from '@mui/material';
+import { Select } from './ui';
 import { api } from '../utils/api';
 
 interface Country {
@@ -41,7 +34,6 @@ const RegionSelect: React.FC<RegionSelectProps> = ({
   helperText = '',
   required = false,
   disabled = false,
-  fullWidth = true,
   countryId = 1,
   options,
 }) => {
@@ -74,40 +66,29 @@ const RegionSelect: React.FC<RegionSelectProps> = ({
   // Usar opciones externas si se proporcionan, de lo contrario usar internas
   const regions = options !== undefined ? options : internalRegions;
 
-  const handleChange = (event: SelectChangeEvent<number | string>) => {
+  const handleChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const val = event.target.value;
     onChange(val === "" ? 0 : Number(val));
   };
 
   return (
-    <FormControl 
-      fullWidth={fullWidth} 
-      error={error || !!fetchError} 
+    <Select
+      id="region-select"
+      label={label}
+      value={value || ""}
+      onChange={handleChange}
       required={required}
       disabled={disabled || loading}
-      sx={{ minWidth: 250, width: '100%' }}
+      error={error || !!fetchError}
+      helperText={fetchError || helperText || undefined}
+      placeholder={loading ? 'Cargando...' : 'Seleccione una región'}
     >
-      <InputLabel id="region-select-label">{label}</InputLabel>
-      <Select
-        labelId="region-select-label"
-        id="region-select"
-        value={value || ""}
-        label={label}
-        onChange={handleChange}
-      >
-        <MenuItem value="">
-          <em>{loading ? 'Cargando...' : 'Seleccione una región'}</em>
-        </MenuItem>
-        {regions.map((region) => (
-          <MenuItem key={region.id} value={region.id}>
-            {region.name}
-          </MenuItem>
-        ))}
-      </Select>
-      {(helperText || fetchError) && (
-        <FormHelperText>{fetchError || helperText}</FormHelperText>
-      )}
-    </FormControl>
+      {regions.map((region) => (
+        <option key={region.id} value={region.id}>
+          {region.name}
+        </option>
+      ))}
+    </Select>
   );
 };
 

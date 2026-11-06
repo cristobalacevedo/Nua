@@ -1,25 +1,19 @@
 import React, { useState, useEffect } from "react";
 import {
-  Box,
-  Typography,
-  Paper,
-  Tabs,
-  Tab,
-  TextField,
   Button,
-  Grid,
-  Alert,
-  Snackbar,
-  CircularProgress,
-  Avatar,
+  Card,
   Divider,
+  LockIcon,
+  PersonIcon,
+  Select,
   Skeleton,
+  Snackbar,
   Switch,
-  FormControlLabel,
-} from "@mui/material";
-import PersonIcon from "@mui/icons-material/Person";
-import LockIcon from "@mui/icons-material/Lock";
-import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
+  Tabs,
+  TextField,
+  TuneRoundedIcon,
+  cn,
+} from "../components/ui";
 import { api } from "../utils/api";
 import { useAuthStore } from "../store/useAuthStore";
 import { useUIStore } from "../store/useUIStore";
@@ -49,18 +43,21 @@ function TabPanel(props: TabPanelProps) {
     <div
       role="tabpanel"
       hidden={value !== index}
-      id={`settings-tabpanel-${index}`}
+      id={`settings-panel-${index}`}
       aria-labelledby={`settings-tab-${index}`}
       {...other}
     >
-      {value === index && (
-        <Box sx={{ p: 3 }}>
-          {children}
-        </Box>
-      )}
+      {value === index && <div className="p-6 sm:p-8">{children}</div>}
     </div>
   );
 }
+
+const PanelHeading: React.FC<{ title: string; description: string }> = ({ title, description }) => (
+  <div className="mb-8">
+    <h2 className="text-xl font-bold text-slate-900 dark:text-white">{title}</h2>
+    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p>
+  </div>
+);
 
 const Settings: React.FC = () => {
   const [tabValue, setTabValue] = useState(0);
@@ -157,10 +154,6 @@ const Settings: React.FC = () => {
     }
   };
 
-  const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
-    setTabValue(newValue);
-  };
-
   const handleProfileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setProfileForm({ ...profileForm, [e.target.name]: e.target.value });
   };
@@ -220,75 +213,69 @@ const Settings: React.FC = () => {
   };
 
   return (
-    <Box sx={{ p: 4 }}>
-      <Typography variant="h4" gutterBottom>
-        Configuración
-      </Typography>
-      
-      <Paper sx={{ mt: 3, display: 'flex', flexDirection: { xs: 'column', md: 'row' }, minHeight: '60vh' }}>
-        <Box sx={{ borderRight: { md: 1 }, borderColor: 'divider', minWidth: 200 }}>
-          <Box sx={{ p: 3, textAlign: 'center' }}>
+    <div className="w-full">
+      <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Configuración</h1>
+
+      <Card className="mt-6 flex min-h-[60vh] flex-col overflow-hidden md:flex-row">
+        <aside className="border-slate-200 md:w-64 md:shrink-0 md:border-r dark:border-slate-800">
+          <div className="p-6 text-center">
             {loading ? (
-              <Skeleton variant="circular" width={80} height={80} sx={{ mx: 'auto', mb: 2 }} />
+              <Skeleton variant="circular" width={80} height={80} className="mx-auto mb-4" />
             ) : (
-              <Avatar 
-                sx={{ width: 80, height: 80, mx: 'auto', mb: 2, bgcolor: 'primary.main' }}
-              >
-                {user?.username?.charAt(0).toUpperCase() || <PersonIcon fontSize="large" />}
-              </Avatar>
+              <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-2xl font-bold text-white shadow-lg shadow-blue-600/25">
+                {user?.username?.charAt(0).toUpperCase() || <PersonIcon className="h-9 w-9" />}
+              </div>
             )}
-            <Typography variant="h6">{loading ? <Skeleton width="60%" sx={{ mx: 'auto' }} /> : user?.username}</Typography>
-            <Typography variant="body2" color="textSecondary">{loading ? <Skeleton width="40%" sx={{ mx: 'auto' }} /> : user?.role}</Typography>
-          </Box>
+            <div className="font-semibold text-slate-900 dark:text-white">
+              {loading ? <Skeleton width="60%" className="mx-auto" /> : user?.username}
+            </div>
+            <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              {loading ? <Skeleton width="40%" className="mx-auto" /> : user?.role}
+            </div>
+          </div>
           <Divider />
           <Tabs
             orientation="vertical"
+            idPrefix="settings"
             value={tabValue}
-            onChange={handleTabChange}
-            sx={{ borderRight: 0 }}
-          >
-            <Tab icon={<PersonIcon />} iconPosition="start" label="Mi Cuenta" sx={{ justifyContent: 'flex-start', px: 3 }} />
-            <Tab icon={<LockIcon />} iconPosition="start" label="Seguridad" sx={{ justifyContent: 'flex-start', px: 3 }} />
-            <Tab icon={<TuneRoundedIcon />} iconPosition="start" label="Preferencias" sx={{ justifyContent: 'flex-start', px: 3 }} />
-          </Tabs>
-        </Box>
+            onChange={setTabValue}
+            items={[
+              { value: 0, label: "Mi Cuenta", icon: <PersonIcon /> },
+              { value: 1, label: "Seguridad", icon: <LockIcon /> },
+              { value: 2, label: "Preferencias", icon: <TuneRoundedIcon /> },
+            ]}
+          />
+        </aside>
 
-        <Box sx={{ flexGrow: 1 }}>
+        <div className="min-w-0 flex-1">
           <TabPanel value={tabValue} index={0}>
-            <Typography variant="h5" gutterBottom>Datos de la Cuenta</Typography>
-            <Typography variant="body2" color="textSecondary" sx={{ mb: 4 }}>
-              Actualiza tu información personal y dirección de correo electrónico.
-            </Typography>
-            
-            <Box component="form" onSubmit={saveProfile}>
-              <Grid container spacing={3}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  {loading ? <Skeleton variant="rectangular" height={56} /> : (
+            <PanelHeading
+              title="Datos de la Cuenta"
+              description="Actualiza tu información personal y dirección de correo electrónico."
+            />
+
+            <form onSubmit={saveProfile}>
+              <div className="grid gap-5 sm:grid-cols-2">
+                {loading ? <Skeleton variant="rounded" height={68} /> : (
+                  <TextField
+                    label="Nombre"
+                    name="firstname"
+                    value={profileForm.firstname}
+                    onChange={handleProfileChange}
+                  />
+                )}
+                {loading ? <Skeleton variant="rounded" height={68} /> : (
+                  <TextField
+                    label="Apellido"
+                    name="lastname"
+                    value={profileForm.lastname}
+                    onChange={handleProfileChange}
+                    required
+                  />
+                )}
+                <div className="sm:col-span-2">
+                  {loading ? <Skeleton variant="rounded" height={68} /> : (
                     <TextField
-                      fullWidth
-                      label="Nombre"
-                      name="firstname"
-                      value={profileForm.firstname}
-                      onChange={handleProfileChange}
-                    />
-                  )}
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  {loading ? <Skeleton variant="rectangular" height={56} /> : (
-                    <TextField
-                      fullWidth
-                      label="Apellido"
-                      name="lastname"
-                      value={profileForm.lastname}
-                      onChange={handleProfileChange}
-                      required
-                    />
-                  )}
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  {loading ? <Skeleton variant="rectangular" height={56} /> : (
-                    <TextField
-                      fullWidth
                       label="Correo Electrónico"
                       name="email"
                       type="email"
@@ -297,177 +284,121 @@ const Settings: React.FC = () => {
                       required
                     />
                   )}
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <Button 
-                    variant="contained" 
-                    type="submit" 
-                    disabled={saving || loading}
-                    sx={{ mt: 2 }}
-                  >
+                </div>
+                <div className="sm:col-span-2">
+                  <Button type="submit" disabled={saving || loading} className="mt-2">
                     {saving ? "Guardando..." : "Guardar Cambios"}
                   </Button>
-                </Grid>
-              </Grid>
-            </Box>
+                </div>
+              </div>
+            </form>
           </TabPanel>
 
           <TabPanel value={tabValue} index={1}>
-            <Typography variant="h5" gutterBottom>Seguridad</Typography>
-            <Typography variant="body2" color="textSecondary" sx={{ mb: 4 }}>
-              Cambia tu contraseña para mantener tu cuenta segura.
-            </Typography>
-            
-            <Box component="form" onSubmit={changePassword} sx={{ maxWidth: 400 }}>
-              <Grid container spacing={3}>
-                <Grid size={{ xs: 12 }}>
-                  <TextField
-                    fullWidth
-                    label="Contraseña Actual"
-                    name="currentPassword"
-                    type="password"
-                    value={passwordForm.currentPassword}
-                    onChange={handlePasswordChange}
-                    required
-                  />
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <TextField
-                    fullWidth
-                    label="Nueva Contraseña"
-                    name="newPassword"
-                    type="password"
-                    value={passwordForm.newPassword}
-                    onChange={handlePasswordChange}
-                    required
-                  />
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <TextField
-                    fullWidth
-                    label="Confirmar Nueva Contraseña"
-                    name="confirmPassword"
-                    type="password"
-                    value={passwordForm.confirmPassword}
-                    onChange={handlePasswordChange}
-                    required
-                  />
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <Button 
-                    variant="contained" 
-                    color="primary" 
-                    type="submit"
-                    disabled={saving || loading}
-                    sx={{ mt: 2 }}
-                  >
-                    {saving ? "Actualizando..." : "Cambiar Contraseña"}
-                  </Button>
-                </Grid>
-              </Grid>
-            </Box>
+            <PanelHeading title="Seguridad" description="Cambia tu contraseña para mantener tu cuenta segura." />
+
+            <form onSubmit={changePassword} className="max-w-md space-y-5">
+              <TextField
+                label="Contraseña Actual"
+                name="currentPassword"
+                type="password"
+                autoComplete="current-password"
+                value={passwordForm.currentPassword}
+                onChange={handlePasswordChange}
+                required
+              />
+              <TextField
+                label="Nueva Contraseña"
+                name="newPassword"
+                type="password"
+                autoComplete="new-password"
+                value={passwordForm.newPassword}
+                onChange={handlePasswordChange}
+                required
+              />
+              <TextField
+                label="Confirmar Nueva Contraseña"
+                name="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                value={passwordForm.confirmPassword}
+                onChange={handlePasswordChange}
+                required
+              />
+              <Button type="submit" disabled={saving || loading} className="mt-2">
+                {saving ? "Actualizando..." : "Cambiar Contraseña"}
+              </Button>
+            </form>
           </TabPanel>
 
           <TabPanel value={tabValue} index={2}>
-            <Typography variant="h5" gutterBottom>Preferencias del Sistema</Typography>
-            <Typography variant="body2" color="textSecondary" sx={{ mb: 4 }}>
-              Personaliza la visualización de avisos, alertas operativas y componentes del Dashboard.
-            </Typography>
+            <PanelHeading
+              title="Preferencias del Sistema"
+              description="Personaliza la visualización de avisos, alertas operativas y componentes del Dashboard."
+            />
 
-            <Paper
-              variant="outlined"
-              sx={{
-                p: 3,
-                borderRadius: 2,
-                display: "flex",
-                flexDirection: { xs: "column", sm: "row" },
-                justifyContent: "space-between",
-                alignItems: { xs: "flex-start", sm: "center" },
-                gap: 2,
-                bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.02)' : 'grey.50',
-              }}
-            >
-              <Box sx={{ pr: { sm: 2 } }}>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 0.75 }}>
-                  <Typography variant="subtitle1" fontWeight={600}>
+            <section className="flex flex-col items-start justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 p-6 sm:flex-row sm:items-center dark:border-slate-700 dark:bg-white/[0.02]">
+              <div className="sm:pr-4">
+                <div className="mb-1.5 flex items-center gap-3">
+                  <h3 id="collection-alert-label" className="font-semibold text-slate-800 dark:text-slate-100">
                     Recordatorio de cobranza en el Dashboard
-                  </Typography>
-                  <Box
-                    component="span"
-                    sx={{
-                      px: 1,
-                      py: 0.25,
-                      borderRadius: 1,
-                      fontWeight: 700,
-                      fontSize: "0.68rem",
-                      bgcolor: showCollectionAlert ? "primary.main" : "text.disabled",
-                      color: "#ffffff",
-                    }}
+                  </h3>
+                  <span
+                    className={cn(
+                      "rounded px-2 py-0.5 text-[10px] font-bold text-white",
+                      showCollectionAlert ? "bg-blue-600" : "bg-slate-400 dark:bg-slate-600",
+                    )}
                   >
                     {showCollectionAlert ? "VISIBLE" : "OCULTO"}
-                  </Box>
-                </Box>
-                <Typography variant="body2" color="textSecondary">
+                  </span>
+                </div>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
                   Muestra la barra superior interactiva en el Dashboard informando sobre cuotas vencidas, cuotas próximas a vencer o cobranzas al día.
-                </Typography>
-              </Box>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={showCollectionAlert}
-                    onChange={(e) => handleToggleAlert(e.target.checked)}
-                    color="primary"
-                  />
-                }
-                label=""
-                sx={{ m: 0 }}
+                </p>
+              </div>
+              <Switch
+                aria-labelledby="collection-alert-label"
+                checked={showCollectionAlert}
+                onChange={(e) => handleToggleAlert(e.target.checked)}
               />
-            </Paper>
+            </section>
 
             {/* Zona horaria del usuario: define qué día es "hoy" en el Dashboard y en las fechas por defecto. */}
-            <section className="mt-4 p-6 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white/[0.02] flex flex-col gap-4">
+            <section className="mt-4 flex flex-col gap-4 rounded-xl border border-slate-200 bg-slate-50 p-6 dark:border-slate-700 dark:bg-white/[0.02]">
               <div>
-                <label htmlFor="user-timezone" className="block text-base font-semibold text-slate-800 dark:text-slate-100">
-                  Zona horaria
-                </label>
-                <p id="user-timezone-help" className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                <h3 className="font-semibold text-slate-800 dark:text-slate-100">Zona horaria</h3>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                   Define qué día es "hoy" para ti: el mes en curso y las cuotas vencidas del Dashboard, y las fechas que se proponen al registrar pagos, gastos y contratos.
                 </p>
               </div>
-              <div className="flex flex-col gap-1 w-full max-w-md">
-                <select
-                  id="user-timezone"
-                  aria-describedby="user-timezone-help"
-                  value={currentTimeZone}
-                  disabled={savingTimeZone || loading}
-                  onChange={(e) => handleTimeZoneChange(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
-                >
-                  {timeZoneOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
-                  {savingTimeZone ? "Guardando..." : `${currentTimeZone} · ${timeZoneOffsetLabel(currentTimeZone)}`}
-                </span>
-              </div>
+              <Select
+                id="user-timezone"
+                label="Zona horaria"
+                containerClassName="max-w-md"
+                value={currentTimeZone}
+                disabled={savingTimeZone || loading}
+                onChange={(e) => handleTimeZoneChange(e.target.value)}
+                helperText={savingTimeZone ? "Guardando..." : `${currentTimeZone} · ${timeZoneOffsetLabel(currentTimeZone)}`}
+              >
+                {timeZoneOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
             </section>
           </TabPanel>
-        </Box>
-      </Paper>
+        </div>
+      </Card>
 
       <Snackbar
         open={snackbar.open}
         autoHideDuration={6000}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
-      >
-        <Alert severity={snackbar.severity} sx={{ width: '100%' }}>
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
-    </Box>
+        severity={snackbar.severity}
+        message={snackbar.message}
+      />
+    </div>
   );
 };
 

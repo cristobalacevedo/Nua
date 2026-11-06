@@ -2,19 +2,6 @@ import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
-  Box,
-  Typography,
-  Grid,
-  Paper,
-  Card,
-  useTheme,
-  Chip,
-  Skeleton,
-  Container,
-  Button,
-  Stack,
-} from "@mui/material";
-import {
   BarChart,
   Bar,
   XAxis,
@@ -27,12 +14,20 @@ import {
   Pie,
   Cell,
 } from "recharts";
-import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
-import GroupRoundedIcon from "@mui/icons-material/GroupRounded";
-import AccountBalanceWalletRoundedIcon from "@mui/icons-material/AccountBalanceWalletRounded";
-import PercentRoundedIcon from "@mui/icons-material/PercentRounded";
-import AddRoundedIcon from "@mui/icons-material/AddRounded";
-import PsychologyRoundedIcon from "@mui/icons-material/PsychologyRounded";
+import {
+  AccountBalanceWalletRoundedIcon,
+  AddRoundedIcon,
+  ApartmentRoundedIcon,
+  Card,
+  Chip,
+  GroupRoundedIcon,
+  PercentRoundedIcon,
+  PsychologyRoundedIcon,
+  Skeleton,
+  buttonClasses,
+  type ChipColor,
+} from "../components/ui";
+import { useAppTheme } from "../theme/AppThemeProvider";
 import { api } from "../utils/api";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -48,9 +43,18 @@ const formatCompactCLP = (val: number) => {
   return `$${val}`;
 };
 
+interface Kpi {
+  title: string;
+  value: React.ReactNode;
+  tag: string;
+  tagColor: ChipColor;
+  icon: React.ReactNode;
+  iconBox: string;
+}
+
 const DashboardV1: React.FC = () => {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === "dark";
+  const { mode } = useAppTheme();
+  const isDark = mode === "dark";
 
   const { data, isLoading: loading, error } = useQuery({
     queryKey: ["dashboard-stats-v1"],
@@ -61,398 +65,240 @@ const DashboardV1: React.FC = () => {
   });
 
   const chartFont = {
-    fontFamily: theme.typography.fontFamily,
+    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
     fontSize: 12,
-    fill: theme.palette.text.secondary,
+    fill: isDark ? "#94a3b8" : "#64748b",
+  };
+
+  const tooltipStyle = {
+    borderRadius: 10,
+    border: `1px solid ${isDark ? "rgba(255,255,255,0.1)" : "#e2e8f0"}`,
+    backgroundColor: isDark ? "#0f172a" : "#ffffff",
+    boxShadow: "0 10px 25px -5px rgba(0,0,0,0.1)",
   };
 
   if (error) {
     return (
-      <Container maxWidth="xl" sx={{ py: 4 }}>
-        <Paper 
-          elevation={0} 
-          sx={{ 
-            p: 4, 
-            textAlign: 'center', 
-            bgcolor: isDark ? 'rgba(239, 68, 68, 0.1)' : '#fef2f2', 
-            borderRadius: 3, 
-            border: '1px solid', 
-            borderColor: 'error.main' 
-          }}
-        >
-          <Typography color="error.main" variant="h6" fontWeight="600">
+      <div className="py-8">
+        <div className="rounded-2xl border border-red-300 bg-red-50 p-8 text-center dark:border-red-500/40 dark:bg-red-500/10">
+          <p className="text-lg font-semibold text-red-700 dark:text-red-400">
             No se pudieron cargar las estadísticas. Por favor, verifica la conexión.
-          </Typography>
-        </Paper>
-      </Container>
+          </p>
+        </div>
+      </div>
     );
   }
 
-  const kpis = loading 
-    ? Array(4).fill(null).map((_, i) => ({
-        title: <Skeleton key={`skel-title-${i}`} width={100} />,
-        value: <Skeleton key={`skel-val-${i}`} width={80} height={36} />,
-        tag: <Skeleton key={`skel-tag-${i}`} width={60} height={20} />,
-        icon: <Skeleton key={`skel-icon-${i}`} variant="rounded" width={42} height={42} />,
-        color: theme.palette.action.disabled,
-      }))
+  const kpis: Kpi[] = loading
+    ? []
     : [
-    {
-      title: "Total Propiedades",
-      value: data.kpis.total_properties,
-      tag: "En cartera",
-      tagColor: "default",
-      icon: <ApartmentRoundedIcon sx={{ color: "#2563eb", fontSize: 24 }} />,
-      color: "#2563eb",
-      bgColor: isDark ? "rgba(37, 99, 235, 0.15)" : "rgba(37, 99, 235, 0.08)",
-    },
-    {
-      title: "Tasa de Ocupación",
-      value: `${data.kpis.occupancy_rate}%`,
-      tag: data.kpis.occupancy_rate >= 80 ? "Óptimo" : "Mejorable",
-      tagColor: data.kpis.occupancy_rate >= 80 ? "success" : "warning",
-      icon: <PercentRoundedIcon sx={{ color: "#10b981", fontSize: 24 }} />,
-      color: "#10b981",
-      bgColor: isDark ? "rgba(16, 185, 129, 0.15)" : "rgba(16, 185, 129, 0.08)",
-    },
-    {
-      title: "Arrendatarios Activos",
-      value: data.kpis.total_tenants,
-      tag: "Vigentes",
-      tagColor: "default",
-      icon: <GroupRoundedIcon sx={{ color: "#8b5cf6", fontSize: 24 }} />,
-      color: "#8b5cf6",
-      bgColor: isDark ? "rgba(139, 92, 246, 0.15)" : "rgba(139, 92, 246, 0.08)",
-    },
-    {
-      title: "Recaudación del Mes",
-      value: formatCLP(data.kpis.total_collected),
-      tag: `${data.kpis.monthly_collection_rate ?? 0}% Cobrado`,
-      tagColor: "success",
-      icon: <AccountBalanceWalletRoundedIcon sx={{ color: "#f59e0b", fontSize: 24 }} />,
-      color: "#f59e0b",
-      bgColor: isDark ? "rgba(245, 158, 11, 0.15)" : "rgba(245, 158, 11, 0.08)",
-    },
-  ];
+        {
+          title: "Total Propiedades",
+          value: data.kpis.total_properties,
+          tag: "En cartera",
+          tagColor: "default",
+          icon: <ApartmentRoundedIcon className="h-6 w-6" />,
+          iconBox: "bg-blue-600/10 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400",
+        },
+        {
+          title: "Tasa de Ocupación",
+          value: `${data.kpis.occupancy_rate}%`,
+          tag: data.kpis.occupancy_rate >= 80 ? "Óptimo" : "Mejorable",
+          tagColor: data.kpis.occupancy_rate >= 80 ? "success" : "warning",
+          icon: <PercentRoundedIcon className="h-6 w-6" />,
+          iconBox: "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
+        },
+        {
+          title: "Arrendatarios Activos",
+          value: data.kpis.total_tenants,
+          tag: "Vigentes",
+          tagColor: "default",
+          icon: <GroupRoundedIcon className="h-6 w-6" />,
+          iconBox: "bg-violet-500/10 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400",
+        },
+        {
+          title: "Recaudación del Mes",
+          value: formatCLP(data.kpis.total_collected),
+          tag: `${data.kpis.monthly_collection_rate ?? 0}% Cobrado`,
+          tagColor: "success",
+          icon: <AccountBalanceWalletRoundedIcon className="h-6 w-6" />,
+          iconBox: "bg-amber-500/10 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400",
+        },
+      ];
+
+  const sectionHeading = (title: string, description: string, skeletonWidth: number) => (
+    <div>
+      <h2 className="text-base font-bold text-slate-900 dark:text-white">
+        {loading ? <Skeleton width={skeletonWidth} /> : title}
+      </h2>
+      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p>
+    </div>
+  );
 
   return (
-    <Container maxWidth="xl" sx={{ p: 0 }}>
+    <div className="w-full">
       {/* Header Section with Quick Actions */}
-      <Box 
-        display="flex" 
-        flexDirection={{ xs: 'column', md: 'row' }} 
-        justifyContent="space-between" 
-        alignItems={{ xs: 'flex-start', md: 'center' }} 
-        sx={{ mb: 4, gap: 2 }}
-      >
-        <Box>
-          <Box display="flex" alignItems="center" gap={1.5}>
-            <Typography variant="h4" fontWeight="800" sx={{ letterSpacing: '-0.03em', color: 'text.primary' }}>
-              Panel de Control
-            </Typography>
-            <Chip label="v1 (Legacy)" size="small" variant="outlined" sx={{ fontWeight: 700 }} />
-          </Box>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+      <div className="mb-8 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+        <div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Panel de Control</h1>
+            <Chip label="v1 (Legacy)" variant="outlined" />
+          </div>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Versión clásica del panel de control inmobiliario.
-          </Typography>
-        </Box>
+          </p>
+        </div>
 
         {/* Quick Action Buttons */}
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems="center">
-          <Button
-            component={Link}
-            to="/dashboard/scoring-ia"
-            variant="outlined"
-            size="medium"
-            startIcon={<PsychologyRoundedIcon />}
-            sx={{
-              borderColor: 'divider',
-              color: 'text.primary',
-              '&:hover': { bgcolor: isDark ? 'rgba(255,255,255,0.05)' : '#f8fafc' }
-            }}
-          >
+        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+          <Link to="/dashboard/scoring-ia" className={buttonClasses({ variant: "outline", color: "neutral" })}>
+            <PsychologyRoundedIcon />
             Simular Scoring IA
-          </Button>
-
-          <Button
-            component={Link}
-            to="/dashboard/propiedades/nuevo"
-            variant="outlined"
-            size="medium"
-            startIcon={<AddRoundedIcon />}
-            sx={{
-              borderColor: 'divider',
-              color: 'text.primary',
-              '&:hover': { bgcolor: isDark ? 'rgba(255,255,255,0.05)' : '#f8fafc' }
-            }}
-          >
+          </Link>
+          <Link to="/dashboard/propiedades/nuevo" className={buttonClasses({ variant: "outline", color: "neutral" })}>
+            <AddRoundedIcon />
             Nueva Propiedad
-          </Button>
-
-          <Button
-            component={Link}
-            to="/dashboard/arriendos/nuevo"
-            variant="contained"
-            size="medium"
-            startIcon={<AddRoundedIcon />}
-            sx={{
-              bgcolor: 'primary.main',
-              fontWeight: 700,
-              boxShadow: '0 2px 8px rgba(37, 99, 235, 0.25)',
-              '&:hover': { bgcolor: 'primary.dark' }
-            }}
-          >
+          </Link>
+          <Link to="/dashboard/arriendos/nuevo" className={buttonClasses()}>
+            <AddRoundedIcon />
             Nuevo Arriendo
-          </Button>
-        </Stack>
-      </Box>
+          </Link>
+        </div>
+      </div>
 
       {/* KPI Cards */}
-      <Grid container spacing={2.5} sx={{ mb: 4 }}>
-        {kpis.map((kpi, index) => (
-          <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
-            <Card 
-              elevation={0}
-              sx={{ 
-                p: 2.5,
-                borderRadius: 3, 
-                border: '1px solid',
-                borderColor: 'divider',
-                bgcolor: 'background.paper',
-                transition: 'all 0.2s ease-in-out',
-                '&:hover': {
-                  borderColor: 'primary.main',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.06)'
-                }
-              }}
-            >
-              <Box display="flex" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
-                <Box 
-                  sx={{ 
-                    width: 44, 
-                    height: 44, 
-                    borderRadius: 2.5, 
-                    bgcolor: kpi.bgColor, 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center' 
-                  }}
-                >
-                  {kpi.icon}
-                </Box>
-                {kpi.tag && (
-                  <Chip 
-                    label={kpi.tag} 
-                    size="small" 
-                    color={kpi.tagColor as any} 
-                    variant="outlined"
-                    sx={{ height: 22, fontSize: '0.7rem', fontWeight: 600, borderRadius: 1.5 }}
-                  />
-                )}
-              </Box>
-
-              <Typography color="text.secondary" variant="caption" sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', mb: 0.5 }}>
-                {kpi.title}
-              </Typography>
-              <Typography variant="h5" fontWeight="800" sx={{ letterSpacing: '-0.02em', color: 'text.primary' }}>
-                {kpi.value}
-              </Typography>
-            </Card>
-          </Grid>
-        ))}
-      </Grid>
+      <div className="mb-8 grid gap-5 sm:grid-cols-2 md:grid-cols-4">
+        {loading
+          ? Array.from({ length: 4 }).map((_, i) => (
+              <Card key={`skel-${i}`} className="p-5">
+                <div className="mb-4 flex items-start justify-between">
+                  <Skeleton variant="rounded" width={44} height={44} />
+                  <Skeleton width={60} height={20} />
+                </div>
+                <Skeleton width={100} className="mb-2" />
+                <Skeleton width={80} height={30} />
+              </Card>
+            ))
+          : kpis.map((kpi) => (
+              <Card key={kpi.title} className="p-5 transition hover:border-blue-500/60 hover:shadow-lg dark:hover:border-blue-400/40">
+                <div className="mb-4 flex items-start justify-between">
+                  <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${kpi.iconBox}`}>{kpi.icon}</div>
+                  {kpi.tag && <Chip label={kpi.tag} color={kpi.tagColor} variant="outlined" />}
+                </div>
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{kpi.title}</p>
+                <p className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{kpi.value}</p>
+              </Card>
+            ))}
+      </div>
 
       {/* Charts Grid */}
-      <Grid container spacing={2.5}>
+      <div className="grid grid-cols-12 gap-5">
         {/* Cashflow Chart (6 months) */}
-        <Grid size={{ xs: 12, lg: 8 }}>
-          <Paper 
-            elevation={0} 
-            sx={{ 
-              p: 3, 
-              borderRadius: 3, 
-              height: 420, 
-              border: '1px solid',
-              borderColor: 'divider',
-              display: 'flex', 
-              flexDirection: 'column' 
-            }}
-          >
-            <Box display="flex" justifyContent="space-between" alignItems="center" sx={{ mb: 2.5 }}>
-              <Box>
-                <Typography variant="subtitle1" fontWeight="700">
-                  {loading ? <Skeleton width={200} /> : "Flujo de Caja Histórico"}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Comparativa de montos esperados vs. recaudados (Últimos 6 meses)
-                </Typography>
-              </Box>
-            </Box>
+        <Card className="col-span-12 flex h-[420px] flex-col p-6 lg:col-span-8">
+          <div className="mb-5">
+            {sectionHeading("Flujo de Caja Histórico", "Comparativa de montos esperados vs. recaudados (Últimos 6 meses)", 200)}
+          </div>
 
-            {loading ? (
-              <Skeleton variant="rounded" width="100%" height="100%" sx={{ borderRadius: 2 }} />
-            ) : (
-              <Box sx={{ flexGrow: 1, minHeight: 0 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.cashflow_chart} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? "rgba(255,255,255,0.06)" : "#f1f5f9"} />
-                    <XAxis dataKey="month" tick={chartFont} axisLine={false} tickLine={false} dy={8} />
-                    <YAxis tick={chartFont} axisLine={false} tickLine={false} tickFormatter={formatCompactCLP} dx={-6} />
-                    <Tooltip 
-                      cursor={{ fill: isDark ? "rgba(255,255,255,0.03)" : "#f8fafc" }}
-                      contentStyle={{ 
-                        borderRadius: 10, 
-                        border: `1px solid ${isDark ? "rgba(255,255,255,0.1)" : "#e2e8f0"}`, 
-                        backgroundColor: isDark ? "#0f172a" : "#ffffff",
-                        boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)'
-                      }}
-                      formatter={(value: any) => [formatCLP(Number(value)), ""]}
-                    />
-                    <Legend wrapperStyle={{ ...chartFont, paddingTop: 15 }} iconType="circle" />
-                    <Bar name="Esperado" dataKey="expected" fill={isDark ? "rgba(255,255,255,0.15)" : "#e2e8f0"} radius={[5, 5, 0, 0]} maxBarSize={38} />
-                    <Bar name="Recaudado" dataKey="collected" fill="#2563eb" radius={[5, 5, 0, 0]} maxBarSize={38} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </Box>
-            )}
-          </Paper>
-        </Grid>
+          {loading ? (
+            <Skeleton variant="rounded" className="h-full w-full" />
+          ) : (
+            <div className="min-h-0 flex-1">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.cashflow_chart} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? "rgba(255,255,255,0.06)" : "#f1f5f9"} />
+                  <XAxis dataKey="month" tick={chartFont} axisLine={false} tickLine={false} dy={8} />
+                  <YAxis tick={chartFont} axisLine={false} tickLine={false} tickFormatter={formatCompactCLP} dx={-6} />
+                  <Tooltip
+                    cursor={{ fill: isDark ? "rgba(255,255,255,0.03)" : "#f8fafc" }}
+                    contentStyle={tooltipStyle}
+                    formatter={(value: any) => [formatCLP(Number(value)), ""]}
+                  />
+                  <Legend wrapperStyle={{ ...chartFont, paddingTop: 15 }} iconType="circle" />
+                  <Bar name="Esperado" dataKey="expected" fill={isDark ? "rgba(255,255,255,0.15)" : "#e2e8f0"} radius={[5, 5, 0, 0]} maxBarSize={38} />
+                  <Bar name="Recaudado" dataKey="collected" fill="#2563eb" radius={[5, 5, 0, 0]} maxBarSize={38} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </Card>
 
         {/* Occupancy Donut Chart */}
-        <Grid size={{ xs: 12, lg: 4 }}>
-          <Paper 
-            elevation={0} 
-            sx={{ 
-              p: 3, 
-              borderRadius: 3, 
-              height: 420, 
-              border: '1px solid',
-              borderColor: 'divider',
-              display: 'flex', 
-              flexDirection: 'column' 
-            }}
-          >
-            <Box sx={{ mb: 1.5 }}>
-              <Typography variant="subtitle1" fontWeight="700">
-                {loading ? <Skeleton width={150} /> : "Tasa de Ocupación"}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Distribución de inmuebles arrendados vs. disponibles
-              </Typography>
-            </Box>
+        <Card className="col-span-12 flex h-[420px] flex-col p-6 lg:col-span-4">
+          <div className="mb-3">
+            {sectionHeading("Tasa de Ocupación", "Distribución de inmuebles arrendados vs. disponibles", 150)}
+          </div>
 
-            {loading ? (
-              <Box display="flex" justifyContent="center" alignItems="center" flexGrow={1}>
-                <Skeleton variant="circular" width={180} height={180} />
-              </Box>
-            ) : (
-              <Box sx={{ flexGrow: 1, minHeight: 0, position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={data.occupancy_chart}
-                      innerRadius={68}
-                      outerRadius={96}
-                      paddingAngle={4}
-                      dataKey="value"
-                      stroke="none"
-                    >
-                      {data.occupancy_chart.map((_entry: any, index: number) => (
-                        <Cell 
-                          key={`cell-${index}`} 
-                          fill={index === 0 ? "#2563eb" : (isDark ? "rgba(255,255,255,0.1)" : "#e2e8f0")} 
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip 
-                      contentStyle={{ 
-                        borderRadius: 10, 
-                        border: `1px solid ${isDark ? "rgba(255,255,255,0.1)" : "#e2e8f0"}`, 
-                        backgroundColor: isDark ? "#0f172a" : "#ffffff",
-                        boxShadow: '0 8px 20px rgba(0,0,0,0.1)' 
-                      }}
-                    />
-                    <Legend wrapperStyle={chartFont} iconType="circle" verticalAlign="bottom" />
-                  </PieChart>
-                </ResponsiveContainer>
+          {loading ? (
+            <div className="flex flex-1 items-center justify-center">
+              <Skeleton variant="circular" width={180} height={180} />
+            </div>
+          ) : (
+            <div className="relative flex min-h-0 flex-1 items-center justify-center">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={data.occupancy_chart}
+                    innerRadius={68}
+                    outerRadius={96}
+                    paddingAngle={4}
+                    dataKey="value"
+                    stroke="none"
+                  >
+                    {data.occupancy_chart.map((_entry: any, index: number) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={index === 0 ? "#2563eb" : (isDark ? "rgba(255,255,255,0.1)" : "#e2e8f0")}
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Legend wrapperStyle={chartFont} iconType="circle" verticalAlign="bottom" />
+                </PieChart>
+              </ResponsiveContainer>
 
-                {/* Donut Center Metric */}
-                <Box 
-                  sx={{ 
-                    position: 'absolute', 
-                    top: '46%', 
-                    left: '50%', 
-                    transform: 'translate(-50%, -50%)', 
-                    textAlign: 'center',
-                    pointerEvents: 'none'
-                  }}
-                >
-                  <Typography variant="h5" fontWeight="800" sx={{ letterSpacing: '-0.02em', color: 'text.primary' }}>
-                    {data.kpis.occupancy_rate}%
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', fontWeight: 600 }}>
-                    Ocupado
-                  </Typography>
-                </Box>
-              </Box>
-            )}
-          </Paper>
-        </Grid>
+              {/* Donut Center Metric */}
+              <div className="pointer-events-none absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 text-center">
+                <p className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                  {data.kpis.occupancy_rate}%
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Ocupado</p>
+              </div>
+            </div>
+          )}
+        </Card>
 
         {/* Payment Status Bar Chart */}
-        <Grid size={{ xs: 12 }}>
-          <Paper 
-            elevation={0} 
-            sx={{ 
-              p: 3, 
-              borderRadius: 3, 
-              border: '1px solid',
-              borderColor: 'divider',
-              display: 'flex', 
-              flexDirection: 'column' 
-            }}
-          >
-            <Box sx={{ mb: 2 }}>
-              <Typography variant="subtitle1" fontWeight="700">
-                {loading ? <Skeleton width={220} /> : "Estado de Cobranza del Mes"}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Desglose de cuotas pagadas, pendientes dentro de plazo y vencidas
-              </Typography>
-            </Box>
+        <Card className="col-span-12 flex flex-col p-6">
+          <div className="mb-4">
+            {sectionHeading("Estado de Cobranza del Mes", "Desglose de cuotas pagadas, pendientes dentro de plazo y vencidas", 220)}
+          </div>
 
-            {loading ? (
-              <Skeleton variant="rounded" width="100%" height={160} sx={{ borderRadius: 2 }} />
-            ) : (
-              <Box sx={{ height: 180 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart layout="vertical" data={data.payment_status_chart} margin={{ top: 0, right: 30, left: 10, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={isDark ? "rgba(255,255,255,0.06)" : "#f1f5f9"} />
-                    <XAxis type="number" tick={chartFont} axisLine={false} tickLine={false} allowDecimals={false} />
-                    <YAxis dataKey="name" type="category" tick={{ ...chartFont, fontWeight: 600 }} axisLine={false} tickLine={false} width={100} />
-                    <Tooltip 
-                      cursor={{ fill: isDark ? "rgba(255,255,255,0.03)" : "#f8fafc" }}
-                      contentStyle={{ 
-                        borderRadius: 10, 
-                        border: `1px solid ${isDark ? "rgba(255,255,255,0.1)" : "#e2e8f0"}`, 
-                        backgroundColor: isDark ? "#0f172a" : "#ffffff",
-                        boxShadow: '0 8px 20px rgba(0,0,0,0.1)' 
-                      }}
-                      formatter={(val: any) => [`${val} cuotas`, "Cantidad"]}
-                    />
-                    <Bar dataKey="value" radius={[0, 6, 6, 0]} barSize={26}>
-                      {data.payment_status_chart.map((entry: any, index: number) => (
-                        <Cell key={`cell-${index}`} fill={STATUS_COLORS[entry.name] || "#2563eb"} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </Box>
-            )}
-          </Paper>
-        </Grid>
-      </Grid>
-    </Container>
+          {loading ? (
+            <Skeleton variant="rounded" height={160} className="w-full" />
+          ) : (
+            <div className="h-[180px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart layout="vertical" data={data.payment_status_chart} margin={{ top: 0, right: 30, left: 10, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={isDark ? "rgba(255,255,255,0.06)" : "#f1f5f9"} />
+                  <XAxis type="number" tick={chartFont} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <YAxis dataKey="name" type="category" tick={{ ...chartFont, fontWeight: 600 }} axisLine={false} tickLine={false} width={100} />
+                  <Tooltip
+                    cursor={{ fill: isDark ? "rgba(255,255,255,0.03)" : "#f8fafc" }}
+                    contentStyle={tooltipStyle}
+                    formatter={(val: any) => [`${val} cuotas`, "Cantidad"]}
+                  />
+                  <Bar dataKey="value" radius={[0, 6, 6, 0]} barSize={26}>
+                    {data.payment_status_chart.map((entry: any, index: number) => (
+                      <Cell key={`cell-${index}`} fill={STATUS_COLORS[entry.name] || "#2563eb"} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
   );
 };
 

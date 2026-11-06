@@ -60,12 +60,14 @@ cd frontend && npx playwright test     # e2e, requiere el stack levantado
 - Rutas en español bajo `/dashboard/*` (`App.tsx`): `propiedades/lista`, `arriendos/:id/pagos`, `scoring-ia`, etc. Las páginas usan lazy-load.
 - Gráficos con Recharts.
 
-### Migración MUI → Tailwind (objetivo del autor: 100% Tailwind)
+### UI: 100% Tailwind (sin MUI)
 
-- MUI v7 sigue presente en ~32 archivos. `tailwind.config.js` tiene `preflight: false` por compatibilidad con MUI; se reactiva cuando MUI ya no esté.
-- **Código nuevo: solo Tailwind. No agregar imports de `@mui/*`.** Al tocar un archivo con MUI, preferir migrarlo.
-- Dark mode: Tailwind `darkMode: "class"`, gestionado hoy por `theme/AppThemeProvider.tsx` (MUI). Al terminar la migración, quitar `@mui/*`, `@emotion/*` y el chunk `vendor-mui` de `vite.config.js`.
-- `npx tsc --noEmit` reporta hoy 19 errores, 14 de ellos por la prop `item` de `Grid` (eliminada en MUI v7) en `ScoringSimulator.tsx`; se van con la migración.
+- La migración desde MUI terminó el 2026-11-06: no hay `@mui/*` ni `@emotion/*`, y `preflight` de Tailwind está activo. **No volver a agregar librerías de componentes.**
+- Kit propio en `components/ui/` (importar desde `components/ui`): `Button`/`IconButton` (+ `buttonClasses()` para `<Link>`), `TextField`, `Select` (nativo), `Autocomplete`, `Checkbox`, `Switch`, `Dialog*`, `Alert`, `Snackbar`, `Chip`, `Menu`, `Tabs`, `Stepper`, `Tooltip`, `Slider`, `LinearProgress`, `Skeleton`, tabla (`TableContainer`, `Table`, `THead`, `TH`, `TR`, `TD`, `Pagination`) y `PageHeader`.
+- Íconos: `components/ui/icons.tsx`, SVG en línea con los trazados de Material Icons (Apache 2.0). Para uno nuevo, copiar su `d` y usar `createIcon`.
+- No hay `tailwind-merge`: para sobrescribir una clase base del kit usa el modificador `!` (p. ej. `!p-0`).
+- Dark mode: Tailwind `darkMode: "class"`; `theme/AppThemeProvider.tsx` pone la clase `dark` en `<html>` y `index.html` la aplica antes del primer render.
+- `npx tsc --noEmit` pasa sin errores.
 
 ## Convenciones
 

@@ -6,30 +6,23 @@ import { useProperties, useTenants } from "../../hooks/useCoreData.ts";
 import { api } from "../../utils/api.ts";
 import { toLocalISODate } from "../../utils/dates";
 import { useAuthStore } from "../../store/useAuthStore";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Alert,
-  Box,
-  Typography,
-  TextField,
-  Button,
-  Snackbar,
-  MenuItem,
-  Step,
-  Stepper,
-  StepLabel,
-  CircularProgress,
-  Grid,
-  Divider,
-  Paper,
-  FormControlLabel,
-  Checkbox,
-  InputAdornment,
+  ArrowBackRoundedIcon,
   Autocomplete,
-} from "@mui/material";
-import { Link, useNavigate } from "react-router-dom";
-import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
-import PsychologyIcon from '@mui/icons-material/Psychology';
-import PersonAddRoundedIcon from '@mui/icons-material/PersonAddRounded';
+  Button,
+  Card,
+  Checkbox,
+  Divider,
+  PersonAddRoundedIcon,
+  PsychologyIcon,
+  Snackbar,
+  Stepper,
+  TextField,
+  buttonClasses,
+  labelClasses,
+} from "../../components/ui";
 import { scoringService, ScoringResult } from "../../services/scoringService";
 import { QuickCreateTenantDialog } from "./components/QuickCreateTenantDialog.tsx";
 
@@ -190,134 +183,120 @@ const CreateRental: React.FC = () => {
     )(e);
   };
 
+  const translateType = (name?: string) => {
+    if (name === 'Flat') return 'Departamento';
+    if (name === 'House') return 'Casa';
+    if (name === 'Office') return 'Oficina';
+    if (name === 'Commercial') return 'Comercial';
+    if (name === 'Storage') return 'Bodega';
+    if (name === 'Land') return 'Parcela/Terreno';
+    if (name === 'Parking') return 'Estacionamiento';
+    if (name === 'Industrial') return 'Industrial';
+    return name || "";
+  };
+
+  const summaryLabel = "text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500";
+
   return (
-    <Box sx={{ maxWidth: 900, mx: "auto", p: 2 }}>
-      <Button 
-        component={Link}
-        to="/dashboard/arriendos"
-        startIcon={<ArrowBackRoundedIcon />} 
-        sx={{ mb: 3 }}
-      >
+    <div className="mx-auto max-w-4xl">
+      <Link to="/dashboard/arriendos" className={buttonClasses({ variant: "ghost", className: "-ml-3 mb-4" })}>
+        <ArrowBackRoundedIcon />
         Volver
-      </Button>
+      </Link>
 
-      <Typography variant="h4" gutterBottom fontWeight="bold">Nuevo Contrato de Arriendo</Typography>
+      <h1 className="mb-6 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Nuevo Contrato de Arriendo</h1>
 
-      <Stepper activeStep={activeStep} alternativeLabel sx={{ mb: 4 }}>
-        {steps.map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
-      </Stepper>
+      <Stepper steps={steps} activeStep={activeStep} className="mb-8" />
 
-      <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); }}>
+      <form noValidate onSubmit={(e) => { e.preventDefault(); }}>
         {activeStep === 0 && (
-          <Paper variant="outlined" sx={{ p: 4, borderRadius: 2 }}>
-            <Grid container spacing={3}>
-              <Grid size={{ xs: 12 }}>
+          <Card className="p-6 sm:p-8">
+            <div className="grid grid-cols-12 gap-5">
+              <div className="col-span-12">
                 <Controller
                   name="propertyId"
                   control={control}
                   render={({ field }) => (
                     <Autocomplete
                       options={availableProperties}
-                      getOptionLabel={(p: any) => 
-                        `${p.street_name} ${p.num1}, ${p.town_name || ""} (${(() => {
-                          const name = p.property_type_name;
-                          if (name === 'Flat') return 'Departamento';
-                          if (name === 'House') return 'Casa';
-                          if (name === 'Office') return 'Oficina';
-                          if (name === 'Commercial') return 'Comercial';
-                          if (name === 'Storage') return 'Bodega';
-                          if (name === 'Land') return 'Parcela/Terreno';
-                          if (name === 'Parking') return 'Estacionamiento';
-                          if (name === 'Industrial') return 'Industrial';
-                          return name || "";
-                        })()})`
-                      }
+                      getOptionLabel={(p: any) => `${p.street_name} ${p.num1}, ${p.town_name || ""} (${translateType(p.property_type_name)})`}
+                      getOptionKey={(p: any) => p.id}
                       value={availableProperties.find((p: any) => String(p.id) === String(field.value)) || null}
-                      onChange={(_, newValue) => {
+                      onChange={(newValue: any) => {
                         field.onChange(newValue ? String(newValue.id) : "");
                       }}
-                      isOptionEqualToValue={(option, value) => String(option.id) === String(value.id)}
-                      renderInput={(params) => (
-                        <TextField
-                          {...params}
-                          label="Propiedad Disponible"
-                          error={!!errors.propertyId}
-                          helperText={errors.propertyId?.message}
-                          fullWidth
-                        />
-                      )}
+                      isOptionEqualToValue={(option: any, value: any) => String(option.id) === String(value.id)}
+                      label="Propiedad Disponible"
+                      placeholder="Buscar por dirección o comuna..."
+                      loading={loadingProps}
+                      error={!!errors.propertyId}
+                      helperText={errors.propertyId?.message}
                       noOptionsText="No hay propiedades disponibles"
                     />
                   )}
                 />
-              </Grid>
+              </div>
 
-              <Grid size={{ xs: 12 }}>
-                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: "text.primary" }}>
-                    Arrendatario *
-                  </Typography>
+              <div className="col-span-12">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label htmlFor="rental-tenant" className={`${labelClasses} !mb-0 after:ml-0.5 after:text-red-500 after:content-['*']`}>
+                    Arrendatario
+                  </label>
                   <Button
-                    size="small"
-                    variant="text"
-                    startIcon={<PersonAddRoundedIcon fontSize="small" />}
+                    size="sm"
+                    variant="ghost"
+                    startIcon={<PersonAddRoundedIcon />}
                     onClick={() => setQuickTenantModalOpen(true)}
-                    sx={{ textTransform: "none", fontWeight: 600 }}
                   >
-                    + Nuevo Arrendatario
+                    Nuevo Arrendatario
                   </Button>
-                </Box>
+                </div>
                 <Controller
                   name="tenantId"
                   control={control}
                   render={({ field }) => (
                     <Autocomplete
+                      id="rental-tenant"
                       options={tenants}
                       getOptionLabel={(t: any) => `${t.name} ${t.surname} - ${t.rut}`}
+                      getOptionKey={(t: any) => t.id}
                       value={tenants.find((t: any) => String(t.id) === String(field.value)) || null}
-                      onChange={(_, newValue) => {
+                      onChange={(newValue: any) => {
                         field.onChange(newValue ? String(newValue.id) : "");
                       }}
-                      isOptionEqualToValue={(option, value) => String(option.id) === String(value.id)}
-                      renderInput={(params) => (
-                        <TextField
-                          {...params}
-                          placeholder="Buscar por nombre o RUT..."
-                          error={!!errors.tenantId}
-                          helperText={errors.tenantId?.message}
-                          fullWidth
-                        />
-                      )}
+                      isOptionEqualToValue={(option: any, value: any) => String(option.id) === String(value.id)}
+                      placeholder="Buscar por nombre o RUT..."
+                      loading={loadingTenants}
+                      error={!!errors.tenantId}
+                      helperText={errors.tenantId?.message}
                       noOptionsText={
-                        <Box sx={{ py: 1.5, textAlign: "center" }}>
-                          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                            No hay arrendatarios registrados
-                          </Typography>
+                        <div className="py-2 text-center">
+                          <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">No hay arrendatarios registrados</p>
                           <Button
-                            size="small"
-                            variant="outlined"
+                            size="sm"
+                            variant="outline"
                             startIcon={<PersonAddRoundedIcon />}
                             onClick={() => setQuickTenantModalOpen(true)}
-                            sx={{ textTransform: "none" }}
                           >
                             Crear nuevo arrendatario
                           </Button>
-                        </Box>
+                        </div>
                       }
                     />
                   )}
                 />
-              </Grid>
+              </div>
 
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <div className="col-span-12 sm:col-span-6">
                 <Controller
                   name="priceClp"
                   control={control}
                   render={({ field }) => (
                     <TextField
                       {...field}
-                      fullWidth
-                      label="Valor Mensual Arriendo (CLP) *"
+                      label="Valor Mensual Arriendo (CLP)"
+                      required
+                      inputMode="numeric"
                       placeholder="Ej: 450.000"
                       error={!!errors.priceClp}
                       helperText={errors.priceClp?.message || "Canon de arriendo mensual acordado"}
@@ -329,9 +308,9 @@ const CreateRental: React.FC = () => {
                     />
                   )}
                 />
-              </Grid>
+              </div>
 
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <div className="col-span-12 sm:col-span-6">
                 <Controller
                   name="durationMonths"
                   control={control}
@@ -339,7 +318,6 @@ const CreateRental: React.FC = () => {
                     <TextField
                       {...field}
                       type="number"
-                      fullWidth
                       label="Duración (Meses)"
                       error={!!errors.durationMonths}
                       helperText={errors.durationMonths?.message}
@@ -347,9 +325,9 @@ const CreateRental: React.FC = () => {
                     />
                   )}
                 />
-              </Grid>
+              </div>
 
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <div className="col-span-12 sm:col-span-6">
                 <Controller
                   name="startDate"
                   control={control}
@@ -357,44 +335,41 @@ const CreateRental: React.FC = () => {
                     <TextField
                       {...field}
                       type="date"
-                      fullWidth
                       label="Fecha de Inicio"
-                      InputLabelProps={{ shrink: true }}
                       error={!!errors.startDate}
                       helperText={errors.startDate?.message}
                     />
                   )}
                 />
-              </Grid>
-              
-              <Grid size={{ xs: 12, sm: 6 }} display="flex" alignItems="center">
+              </div>
+
+              <div className="col-span-12 flex items-center sm:col-span-6 sm:pt-6">
                  <Controller
                     name="isProrated"
                     control={control}
                     render={({ field }) => (
-                        <FormControlLabel 
-                            control={<Checkbox checked={field.value} onChange={(e) => field.onChange(e.target.checked)} />} 
-                            label="¿Primer mes prorrateado?" 
+                        <Checkbox
+                            label="¿Primer mes prorrateado?"
+                            checked={field.value}
+                            onChange={(e) => field.onChange(e.target.checked)}
                         />
                     )}
                  />
-              </Grid>
+              </div>
 
               {formData.isProrated && (
-                  <Grid size={{ xs: 12 }}>
-                    <Box sx={{ bgcolor: 'action.hover', p: 2, borderRadius: 2 }}>
+                  <div className="col-span-12">
+                    <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/50">
                         <Controller
                             name="proratedAmount"
                             control={control}
                             render={({ field }) => (
                                 <TextField
                                     {...field}
-                                    fullWidth
                                     label="Monto Prorrateado (Primer Pago)"
+                                    inputMode="numeric"
                                     helperText="Calculado automáticamente basado en días restantes del mes, pero puede editarlo."
-                                    InputProps={{
-                                        startAdornment: <InputAdornment position="start">$</InputAdornment>,
-                                    }}
+                                    startAdornment={<span className="text-sm font-semibold">$</span>}
                                     value={field.value ? Number(field.value).toLocaleString("es-CL") : ""}
                                     onChange={(e) => {
                                       const clean = e.target.value.replace(/\D/g, '');
@@ -403,136 +378,121 @@ const CreateRental: React.FC = () => {
                                 />
                             )}
                         />
-                    </Box>
-                  </Grid>
+                    </div>
+                  </div>
               )}
-            </Grid>
-          </Paper>
+            </div>
+          </Card>
         )}
 
         {activeStep === 1 && (
-          <Paper elevation={3} sx={{ p: 4, borderRadius: 2 }}>
-            <Typography variant="h6" color="primary" gutterBottom>Resumen del Contrato</Typography>
-            <Divider sx={{ my: 2 }} />
-            <Grid container spacing={3}>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Typography variant="overline" color="textSecondary">Propiedad</Typography>
-                <Typography variant="body1"><strong>{selectedProperty?.street_name} {selectedProperty?.num1}</strong></Typography>
-                <Typography variant="body2">{selectedProperty?.town_name}</Typography>
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Typography variant="overline" color="textSecondary">Arrendatario</Typography>
-                <Typography variant="body1"><strong>{selectedTenant?.name} {selectedTenant?.surname}</strong></Typography>
-                <Typography variant="body2">RUT: {selectedTenant?.rut}</Typography>
-              </Grid>
-              <Grid size={{ xs: 12, sm: 4 }}>
-                <Typography variant="overline" color="textSecondary">Valor Mensual</Typography>
-                <Typography variant="h6" color="primary">${formData.priceClp.toLocaleString("es-CL")}</Typography>
-              </Grid>
-              <Grid size={{ xs: 12, sm: 4 }}>
-                <Typography variant="overline" color="textSecondary">Duración</Typography>
-                <Typography variant="body1"><strong>{formData.durationMonths} meses</strong></Typography>
-              </Grid>
-              <Grid size={{ xs: 12, sm: 4 }}>
-                <Typography variant="overline" color="textSecondary">Inicia el</Typography>
-                <Typography variant="body1"><strong>{new Date(formData.startDate + 'T12:00:00').toLocaleDateString("es-CL")}</strong></Typography>
-              </Grid>
+          <Card className="p-6 shadow-lg sm:p-8">
+            <h2 className="text-lg font-bold text-blue-700 dark:text-blue-400">Resumen del Contrato</h2>
+            <Divider className="my-4" />
+            <div className="grid grid-cols-12 gap-6">
+              <div className="col-span-12 sm:col-span-6">
+                <p className={summaryLabel}>Propiedad</p>
+                <p className="mt-1 font-semibold text-slate-900 dark:text-white">{selectedProperty?.street_name} {selectedProperty?.num1}</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{selectedProperty?.town_name}</p>
+              </div>
+              <div className="col-span-12 sm:col-span-6">
+                <p className={summaryLabel}>Arrendatario</p>
+                <p className="mt-1 font-semibold text-slate-900 dark:text-white">{selectedTenant?.name} {selectedTenant?.surname}</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">RUT: {selectedTenant?.rut}</p>
+              </div>
+              <div className="col-span-12 sm:col-span-4">
+                <p className={summaryLabel}>Valor Mensual</p>
+                <p className="mt-1 text-xl font-bold text-blue-700 dark:text-blue-400">${formData.priceClp.toLocaleString("es-CL")}</p>
+              </div>
+              <div className="col-span-12 sm:col-span-4">
+                <p className={summaryLabel}>Duración</p>
+                <p className="mt-1 font-semibold text-slate-900 dark:text-white">{formData.durationMonths} meses</p>
+              </div>
+              <div className="col-span-12 sm:col-span-4">
+                <p className={summaryLabel}>Inicia el</p>
+                <p className="mt-1 font-semibold text-slate-900 dark:text-white">{new Date(formData.startDate + 'T12:00:00').toLocaleDateString("es-CL")}</p>
+              </div>
               {formData.isProrated && (
-                <Grid size={{ xs: 12 }}>
+                <div className="col-span-12">
                    <Alert severity="info">
                       El primer pago será de <strong>${formData.proratedAmount?.toLocaleString("es-CL")}</strong> (Prorrateado).
                    </Alert>
-                </Grid>
+                </div>
               )}
 
               {/* Evaluación con IA */}
-              <Grid size={{ xs: 12 }}>
-                <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: 'action.hover' }}>
-                  <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
-                    <Box display="flex" alignItems="center" gap={1}>
-                      <PsychologyIcon color="primary" />
-                      <Typography variant="subtitle2" fontWeight="bold">
+              <div className="col-span-12">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/40">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <PsychologyIcon className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">
                         Evaluación Predictiva de Riesgo IA (LightGBM)
-                      </Typography>
-                    </Box>
+                      </p>
+                    </div>
                     <Button
-                      size="small"
-                      variant="outlined"
+                      size="sm"
+                      variant="outline"
                       onClick={handleEvaluateAi}
-                      disabled={loadingAi}
-                      startIcon={loadingAi ? <CircularProgress size={16} /> : <PsychologyIcon />}
+                      loading={loadingAi}
+                      startIcon={<PsychologyIcon />}
                     >
                       {aiScore ? "Reevaluar con IA" : "Evaluar Riesgo con IA"}
                     </Button>
-                  </Box>
+                  </div>
                   {aiScore && (
-                    <Box sx={{ mt: 2 }}>
-                      <Alert severity={aiScore.risk_color} variant="outlined" sx={{ bgcolor: 'background.paper' }}>
-                        <strong>Score: {aiScore.risk_score}/100 (Riesgo {aiScore.risk_level})</strong> — Probabilidad estimada de mora: {aiScore.delinquency_percentage}%
-                        <br />
-                        {aiScore.recommendation}
-                      </Alert>
-                    </Box>
+                    <Alert severity={aiScore.risk_color} variant="outlined" className="mt-4 !bg-white dark:!bg-slate-900">
+                      <strong>Score: {aiScore.risk_score}/100 (Riesgo {aiScore.risk_level})</strong> — Probabilidad estimada de mora: {aiScore.delinquency_percentage}%
+                      <br />
+                      {aiScore.recommendation}
+                    </Alert>
                   )}
-                </Paper>
-              </Grid>
-            </Grid>
-          </Paper>
+                </div>
+              </div>
+            </div>
+          </Card>
         )}
 
-        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'space-between' }}>
-          <Button 
+        <div className="mt-8 flex justify-between">
+          <Button
             key="btn-back"
-            type="button" 
-            disabled={activeStep === 0} 
+            variant="ghost"
+            color="neutral"
+            disabled={activeStep === 0}
             onClick={() => setActiveStep(prev => prev - 1)}
           >
             Atrás
           </Button>
           {activeStep < 1 ? (
-            <Button 
-              key="btn-next"
-              type="button" 
-              variant="contained" 
-              onClick={handleNext}
-            >
+            <Button key="btn-next" onClick={handleNext}>
               Siguiente
             </Button>
           ) : (
-            <Button 
+            <Button
               key="btn-confirm"
-              type="button" 
-              variant="contained" 
-              color="success" 
+              color="success"
               onClick={handleConfirmSubmit}
-              disabled={isSubmitting}
+              loading={isSubmitting}
             >
-              {isSubmitting ? (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <CircularProgress size={20} color="inherit" />
-                  <span>Guardando...</span>
-                </Box>
-              ) : "Confirmar y Activar Arriendo"}
+              {isSubmitting ? "Guardando..." : "Confirmar y Activar Arriendo"}
             </Button>
           )}
-        </Box>
-      </Box>
+        </div>
+      </form>
 
       <Snackbar
         open={snackbar.open}
-        autoHideDuration={4000}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: "top", horizontal: "center" }}
-      >
-        <Alert severity={snackbar.severity} variant="filled">{snackbar.message}</Alert>
-      </Snackbar>
+        severity={snackbar.severity}
+        message={snackbar.message}
+      />
 
       <QuickCreateTenantDialog
         open={quickTenantModalOpen}
         onClose={() => setQuickTenantModalOpen(false)}
         onTenantCreated={handleTenantCreated}
       />
-    </Box>
+    </div>
   );
 };
 

@@ -27,7 +27,7 @@ Nua/
 │   ├── properties/         # Inmuebles, contratos de arriendo y pagos
 │   └── nua_backend/        # Configuración principal de Django (settings, URLs)
 │
-└── frontend/               # Aplicación Web React 18 + Vite + Material UI
+└── frontend/               # Aplicación Web React 18 + Vite + Tailwind CSS
     ├── Dockerfile          # Contenedor de desarrollo con HMR
     ├── Dockerfile.prod     # Construcción optimizada servida con Nginx
     ├── nginx.conf          # Servidor web y proxy reverso para producción

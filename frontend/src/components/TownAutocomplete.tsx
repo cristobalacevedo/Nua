@@ -1,9 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Autocomplete,
-  TextField,
-  CircularProgress,
-} from '@mui/material';
+import { Autocomplete } from './ui';
 import { api } from '../utils/api';
 
 interface Country {
@@ -47,7 +43,6 @@ const TownAutocomplete: React.FC<TownAutocompleteProps> = ({
   helperText = '',
   required = false,
   disabled = false,
-  fullWidth = true,
   options,
 }) => {
   const [internalTowns, setInternalTowns] = useState<Town[]>([]);
@@ -95,41 +90,26 @@ const TownAutocomplete: React.FC<TownAutocompleteProps> = ({
 
   return (
     <Autocomplete
-      fullWidth={fullWidth}
       options={towns}
-      sx={{ minWidth: 250 }}
       value={value}
-      onChange={(_, newValue) => onChange(newValue)}
+      onChange={onChange}
       getOptionLabel={(option) => option.name}
+      getOptionKey={(option) => option.id}
       isOptionEqualToValue={(option, val) => option.id === val.id}
       loading={loading}
       disabled={disabled || (options === undefined && !regionId)}
       noOptionsText={
-        options === undefined && !regionId 
-          ? 'Seleccione primero una región' 
-          : loading 
-          ? 'Cargando...' 
+        options === undefined && !regionId
+          ? 'Seleccione primero una región'
+          : loading
+          ? 'Cargando...'
           : 'No se encontraron comunas'
       }
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          label={label}
-          placeholder={placeholder}
-          required={required}
-          error={error || !!fetchError}
-          helperText={fetchError || helperText}
-          InputProps={{
-            ...params.InputProps,
-            endAdornment: (
-              <>
-                {loading ? <CircularProgress color="inherit" size={20} /> : null}
-                {params.InputProps.endAdornment}
-              </>
-            ),
-          }}
-        />
-      )}
+      label={label}
+      placeholder={placeholder}
+      required={required}
+      error={error || !!fetchError}
+      helperText={fetchError || helperText || undefined}
     />
   );
 };

@@ -26,9 +26,6 @@ export default defineConfig({
             if (id.includes("recharts") || id.includes("d3")) {
               return "vendor-charts";
             }
-            if (id.includes("@mui")) {
-              return "vendor-mui";
-            }
             return "vendor";
           }
         },

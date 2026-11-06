@@ -5,10 +5,6 @@ export default {
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   darkMode: "class",
-  corePlugins: {
-    // Disable preflight reset to prevent breaking Material UI components across other pages
-    preflight: false,
-  },
   theme: {
     extend: {
       fontFamily: {
@@ -26,6 +22,35 @@ export default {
       boxShadow: {
         "glow-blue": "0 0 25px -5px rgba(59, 130, 246, 0.3)",
         "glow-purple": "0 0 25px -5px rgba(168, 85, 247, 0.3)",
+      },
+      keyframes: {
+        "fade-in": {
+          from: { opacity: "0" },
+          to: { opacity: "1" },
+        },
+        "scale-in": {
+          from: { opacity: "0", transform: "translateY(8px) scale(0.98)" },
+          to: { opacity: "1", transform: "translateY(0) scale(1)" },
+        },
+        "slide-down": {
+          from: { opacity: "0", transform: "translateY(-12px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
+        "slide-up": {
+          from: { opacity: "0", transform: "translateY(12px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
+        indeterminate: {
+          from: { left: "-35%" },
+          to: { left: "100%" },
+        },
+      },
+      animation: {
+        "fade-in": "fade-in 150ms ease-out",
+        "scale-in": "scale-in 180ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "slide-down": "slide-down 220ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "slide-up": "slide-up 350ms cubic-bezier(0.16, 1, 0.3, 1)",
+        indeterminate: "indeterminate 1.2s ease-in-out infinite",
       },
     },
   },

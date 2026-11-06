@@ -4,27 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { propertySchema, PropertyFormData } from "../../utils/schemas.ts";
 import { useLandlords, usePropertyTypes, useRegions, useTowns } from "../../hooks/useCoreData.ts";
 import { api } from "../../utils/api.ts";
-import {
-  Alert,
-  Box,
-  Typography,
-  TextField,
-  Button,
-  Snackbar,
-  Step,
-  Stepper,
-  StepLabel,
-  CircularProgress,
-  Checkbox,
-  FormControlLabel,
-  Grid,
-  Divider,
-  InputAdornment,
-  Switch,
-  Stack,
-} from "@mui/material";
 import { Link, useNavigate } from "react-router-dom";
-import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
+import { ArrowBackRoundedIcon, Button, Card, Snackbar, Stepper, buttonClasses } from "../../components/ui";
 import AssignLandlordStep from "./components/AssignLandlordStep";
 import AddressAndTypeStep from "./components/AddressAndTypeStep";
 import FeaturesStep from "./components/FeaturesStep";
@@ -271,18 +252,18 @@ const CreateProperty: React.FC = () => {
   const attributes = getAttributesForType(formData.propertyTypeId);
 
   return (
-    <Box sx={{ maxWidth: 1000, mx: "auto" }}>
-      <Button component={Link} to="/dashboard/propiedades/lista" startIcon={<ArrowBackRoundedIcon />} sx={{ mb: 3 }}>
+    <div className="mx-auto max-w-5xl">
+      <Link to="/dashboard/propiedades/lista" className={buttonClasses({ variant: "ghost", className: "-ml-3 mb-4" })}>
+        <ArrowBackRoundedIcon />
         Volver
-      </Button>
+      </Link>
 
-      <Typography variant="h4" gutterBottom fontWeight="bold">Creación de Propiedad</Typography>
+      <h1 className="mb-6 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Creación de Propiedad</h1>
 
-      <Stepper activeStep={activeStep} alternativeLabel sx={{ mb: 4 }}>
-        {steps.map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
-      </Stepper>
+      <Stepper steps={steps} activeStep={activeStep} className="mb-8" />
 
-      <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); }}>
+      <Card className="p-6 sm:p-8">
+      <form noValidate onSubmit={(e) => { e.preventDefault(); }}>
         {activeStep === 0 && (
           <AssignLandlordStep control={control} errors={errors} landlords={landlords} />
         )}
@@ -313,53 +294,41 @@ const CreateProperty: React.FC = () => {
           <ReviewStep formData={formData} landlords={landlords} towns={towns} propertyTypes={propertyTypes} />
         )}
 
-        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'space-between' }}>
-          <Button 
+        <div className="mt-8 flex justify-between border-t border-slate-100 pt-6 dark:border-slate-800">
+          <Button
             key="btn-back"
-            type="button" 
-            disabled={activeStep === 0} 
+            variant="ghost"
+            color="neutral"
+            disabled={activeStep === 0}
             onClick={() => setActiveStep(prev => prev - 1)}
           >
             Atrás
           </Button>
           {activeStep < 3 ? (
-            <Button 
-              key="btn-next"
-              type="button" 
-              variant="contained" 
-              onClick={handleNext}
-            >
+            <Button key="btn-next" onClick={handleNext}>
               Siguiente
             </Button>
           ) : (
-            <Button 
+            <Button
               key="btn-confirm"
-              type="button" 
-              variant="contained" 
-              color="success" 
-              onClick={handleConfirmSubmit} 
-              disabled={isSubmitting}
+              color="success"
+              onClick={handleConfirmSubmit}
+              loading={isSubmitting}
             >
-              {isSubmitting ? (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <CircularProgress size={20} color="inherit" />
-                  <span>Guardando...</span>
-                </Box>
-              ) : "Crear Propiedad"}
+              {isSubmitting ? "Guardando..." : "Crear Propiedad"}
             </Button>
           )}
-        </Box>
-      </Box>
+        </div>
+      </form>
+      </Card>
 
       <Snackbar
         open={snackbar.open}
-        autoHideDuration={4000}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: "top", horizontal: "center" }}
-      >
-        <Alert severity={snackbar.severity} variant="filled">{snackbar.message}</Alert>
-      </Snackbar>
-    </Box>
+        severity={snackbar.severity}
+        message={snackbar.message}
+      />
+    </div>
   );
 };
 

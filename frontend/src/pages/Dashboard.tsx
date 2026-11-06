@@ -1,4 +1,19 @@
 import React, { useState, useEffect } from "react";
+import {
+  AccountBalanceWalletRoundedIcon,
+  AddRoundedIcon,
+  ApartmentRoundedIcon,
+  ArrowForwardRoundedIcon,
+  AutoAwesomeRoundedIcon,
+  CheckCircleRoundedIcon,
+  CloseRoundedIcon,
+  ErrorOutlineRoundedIcon,
+  FileDownloadOutlinedIcon,
+  GroupRoundedIcon,
+  SettingsRoundedIcon,
+  TrendingUpRoundedIcon,
+  WarningAmberRoundedIcon,
+} from "../components/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
@@ -12,19 +27,6 @@ import {
   Pie,
   Cell,
 } from "recharts";
-import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
-import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
-import GroupRoundedIcon from "@mui/icons-material/GroupRounded";
-import AccountBalanceWalletRoundedIcon from "@mui/icons-material/AccountBalanceWalletRounded";
-import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
-import AddRoundedIcon from "@mui/icons-material/AddRounded";
-import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
-import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
-import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
 import { useUIStore } from "../store/useUIStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { api } from "../utils/api";
@@ -163,17 +165,17 @@ const Dashboard: React.FC = () => {
 
   const kpis = loadingStats
     ? [
-        { title: "Total Propiedades", value: "—", sub: "Cargando cartera...", icon: <ApartmentRoundedIcon fontSize="small" />, color: "text-blue-500", bg: "bg-blue-500/10", badge: "..." },
-        { title: "Tasa de Ocupación", value: "—", sub: "Calculando...", icon: <TrendingUpRoundedIcon fontSize="small" />, color: "text-emerald-500", bg: "bg-emerald-500/10", badge: "..." },
-        { title: "Arrendatarios", value: "—", sub: "Verificando...", icon: <GroupRoundedIcon fontSize="small" />, color: "text-purple-500", bg: "bg-purple-500/10", badge: "..." },
-        { title: "Recaudación Mes", value: "—", sub: "Sumando cobranzas...", icon: <AccountBalanceWalletRoundedIcon fontSize="small" />, color: "text-amber-500", bg: "bg-amber-500/10", badge: "..." },
+        { title: "Total Propiedades", value: "—", sub: "Cargando cartera...", icon: <ApartmentRoundedIcon className="h-5 w-5" />, color: "text-blue-500", bg: "bg-blue-500/10", badge: "...", badgeStyle: "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500" },
+        { title: "Tasa de Ocupación", value: "—", sub: "Calculando...", icon: <TrendingUpRoundedIcon className="h-5 w-5" />, color: "text-emerald-500", bg: "bg-emerald-500/10", badge: "...", badgeStyle: "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500" },
+        { title: "Arrendatarios", value: "—", sub: "Verificando...", icon: <GroupRoundedIcon className="h-5 w-5" />, color: "text-purple-500", bg: "bg-purple-500/10", badge: "...", badgeStyle: "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500" },
+        { title: "Recaudación Mes", value: "—", sub: "Sumando cobranzas...", icon: <AccountBalanceWalletRoundedIcon className="h-5 w-5" />, color: "text-amber-500", bg: "bg-amber-500/10", badge: "...", badgeStyle: "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500" },
       ]
     : [
         {
           title: "Total Propiedades",
           value: stats.kpis.total_properties,
           sub: `${stats.occupancy_chart?.[0]?.value || 0} Arrendadas • ${stats.occupancy_chart?.[1]?.value || 0} Disponibles`,
-          icon: <ApartmentRoundedIcon fontSize="small" />,
+          icon: <ApartmentRoundedIcon className="h-5 w-5" />,
           color: "text-blue-500",
           bg: "bg-blue-500/10",
           badge: "En cartera",
@@ -183,7 +185,7 @@ const Dashboard: React.FC = () => {
           title: "Tasa de Ocupación",
           value: `${stats.kpis.occupancy_rate}%`,
           sub: stats.kpis.occupancy_rate >= 80 ? "Capacidad óptima superada" : "Meta operativa: 80%",
-          icon: <TrendingUpRoundedIcon fontSize="small" />,
+          icon: <TrendingUpRoundedIcon className="h-5 w-5" />,
           color: "text-emerald-500",
           bg: "bg-emerald-500/10",
           badge: stats.kpis.occupancy_rate >= 80 ? "▲ Óptimo" : "Mejorable",
@@ -195,7 +197,7 @@ const Dashboard: React.FC = () => {
           title: "Arrendatarios Activos",
           value: stats.kpis.total_tenants,
           sub: "100% verificados con RUT",
-          icon: <GroupRoundedIcon fontSize="small" />,
+          icon: <GroupRoundedIcon className="h-5 w-5" />,
           color: "text-purple-500",
           bg: "bg-purple-500/10",
           badge: "Vigentes",
@@ -205,7 +207,7 @@ const Dashboard: React.FC = () => {
           title: "Recaudación del Mes",
           value: stats.kpis.total_collected === 0 ? "$0 CLP" : formatCompactCLP(stats.kpis.total_collected),
           sub: `Esperado: ${formatCLP(stats.kpis.total_expected)} CLP`,
-          icon: <AccountBalanceWalletRoundedIcon fontSize="small" />,
+          icon: <AccountBalanceWalletRoundedIcon className="h-5 w-5" />,
           color: "text-amber-500",
           bg: "bg-amber-500/10",
           badge: `${stats.kpis.monthly_collection_rate ?? 0}%`,
@@ -278,7 +280,7 @@ const Dashboard: React.FC = () => {
             onClick={() => setIsCopilotOpen(true)}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:opacity-95 text-white shadow-lg shadow-purple-500/25 transition-all cursor-pointer"
           >
-            <AutoAwesomeRoundedIcon sx={{ fontSize: 16 }} />
+            <AutoAwesomeRoundedIcon className="h-4 w-4" />
             <span>Simular Scoring IA</span>
           </button>
 
@@ -286,7 +288,7 @@ const Dashboard: React.FC = () => {
             to="/dashboard/propiedades/nuevo"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition-all no-underline"
           >
-            <AddRoundedIcon sx={{ fontSize: 16 }} />
+            <AddRoundedIcon className="h-4 w-4" />
             <span>Nueva Propiedad</span>
           </Link>
 
@@ -294,7 +296,7 @@ const Dashboard: React.FC = () => {
             to="/dashboard/arriendos/nuevo"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-500/25 transition-all no-underline"
           >
-            <AddRoundedIcon sx={{ fontSize: 16 }} />
+            <AddRoundedIcon className="h-4 w-4" />
             <span>Nuevo Arriendo</span>
           </Link>
         </div>
@@ -338,7 +340,7 @@ const Dashboard: React.FC = () => {
               }`}
               title="Configurar visibilidad de avisos"
             >
-              <SettingsRoundedIcon sx={{ fontSize: 16 }} />
+              <SettingsRoundedIcon className="h-4 w-4" />
             </Link>
           </div>
         </div>
@@ -396,7 +398,7 @@ const Dashboard: React.FC = () => {
               to="/dashboard/arriendos"
               className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all no-underline flex items-center gap-1"
             >
-              <FileDownloadOutlinedIcon sx={{ fontSize: 14 }} />
+              <FileDownloadOutlinedIcon className="h-3.5 w-3.5" />
               <span>Ver Pagos</span>
             </Link>
           </div>
@@ -706,7 +708,7 @@ const Dashboard: React.FC = () => {
             <div className="p-5 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white text-base shadow-md shadow-purple-500/25">
-                  <AutoAwesomeRoundedIcon sx={{ fontSize: 18 }} />
+                  <AutoAwesomeRoundedIcon className="h-[18px] w-[18px]" />
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -721,7 +723,7 @@ const Dashboard: React.FC = () => {
                 onClick={() => setIsCopilotOpen(false)}
                 className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
               >
-                <CloseRoundedIcon sx={{ fontSize: 16 }} />
+                <CloseRoundedIcon className="h-4 w-4" />
               </button>
             </div>
 
@@ -809,7 +811,7 @@ const Dashboard: React.FC = () => {
                   onClick={runSimulation}
                   className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold shadow-md shadow-purple-500/25 cursor-pointer flex items-center gap-1.5"
                 >
-                  <AutoAwesomeRoundedIcon sx={{ fontSize: 14 }} />
+                  <AutoAwesomeRoundedIcon className="h-3.5 w-3.5" />
                   <span>Ejecutar Simulación</span>
                 </button>
               </div>

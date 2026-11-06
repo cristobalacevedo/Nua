@@ -1,35 +1,34 @@
 import { useState, useEffect, useRef } from "react";
 import {
+  AddIcon,
   Alert,
-  Box,
-  Typography,
-  TextField,
+  ArrowBackRoundedIcon,
   Button,
-  Snackbar,
-  CircularProgress,
-  Table,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableBody,
-  IconButton,
+  DeleteOutlineRoundedIcon,
   Dialog,
-  DialogTitle,
-  DialogContent,
   DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
-  InputAdornment,
+  IconButton,
+  MoreHorizIcon,
+  PageHeader,
+  Pagination,
+  SearchIcon,
   Skeleton,
-  TablePagination,
-  Grid,
-} from "@mui/material";
-import { 
-  MoreHoriz, 
-  Search as SearchIcon, 
-  ArrowBackRounded as ArrowBackRoundedIcon,
-  DeleteOutlineRounded as DeleteOutlineRoundedIcon,
-  WarningAmberRounded as WarningAmberRoundedIcon,
-} from "@mui/icons-material";
+  Snackbar,
+  TableContainer,
+  Table,
+  TBody,
+  TD,
+  TH,
+  THead,
+  TR,
+  TableEmptyRow,
+  TextField,
+  WarningAmberRoundedIcon,
+  buttonClasses,
+} from "../../components/ui";
 import { api, PaginatedResponse } from "../../utils/api.ts";
 import { Link } from "react-router-dom";
 import BankComboBox from "../../components/BankSelect.tsx";
@@ -221,322 +220,264 @@ const LandlordPage: React.FC = () => {
     }
   };
 
-  return (
-    <Box p={3}>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 3, justifyContent: 'space-between' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-            <Button 
-            component={Link} 
-            to="/dashboard" 
-            startIcon={<ArrowBackRoundedIcon />}
-            sx={{ mr: 2 }}
-            >
-            Volver
-            </Button>
-            <Typography variant="h4">Propietarios</Typography>
-        </Box>
-        <Button 
-            variant="contained" 
-            color="primary" 
-            component={Link}
-            to="nuevo"
-        >
-            Nuevo Propietario
-        </Button>
-      </Box>
+  const readOnly = !isEditable && !!current.id;
+  const deleteWordOk = deleteConfirmText.trim().toLowerCase() === "eliminar";
 
-      <Box sx={{ mb: 3 }}>
+  return (
+    <div className="w-full">
+      <Link to="/dashboard" className={buttonClasses({ variant: "ghost", className: "-ml-3 mb-4" })}>
+        <ArrowBackRoundedIcon />
+        Volver
+      </Link>
+      <PageHeader
+        title="Propietarios"
+        subtitle="Dueños de las propiedades administradas y sus datos bancarios para liquidaciones."
+        actions={
+          <Link to="nuevo" className={buttonClasses()}>
+            <AddIcon />
+            Nuevo Propietario
+          </Link>
+        }
+      />
+
+      <div className="mb-6 max-w-lg">
         <TextField
-          fullWidth
-          variant="outlined"
+          aria-label="Buscar en esta página"
           placeholder="Buscar en esta página..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon color="action" />
-              </InputAdornment>
-            ),
-          }}
-          sx={{ maxWidth: 500, bgcolor: 'background.paper' }}
+          startAdornment={<SearchIcon />}
         />
-      </Box>
+      </div>
 
-      <Table sx={{ minWidth: 650 }}>
-        <TableHead sx={{ bgcolor: 'action.hover' }}>
-          <TableRow>
-            <TableCell><strong>Nombre</strong></TableCell>
-            <TableCell><strong>RUT</strong></TableCell>
-            <TableCell><strong>Email</strong></TableCell>
-            <TableCell><strong>Banco</strong></TableCell>
-            <TableCell><strong>N° Cuenta</strong></TableCell>
-            <TableCell align="center"><strong>Acciones</strong></TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {loading ? (
-            Array.from(new Array(5)).map((_, index) => (
-              <TableRow key={index}>
-                <TableCell><Skeleton variant="text" width={150} /></TableCell>
-                <TableCell><Skeleton variant="text" width={100} /></TableCell>
-                <TableCell><Skeleton variant="text" width={180} /></TableCell>
-                <TableCell><Skeleton variant="text" width={100} /></TableCell>
-                <TableCell><Skeleton variant="text" width={100} /></TableCell>
-                <TableCell align="center"><Skeleton variant="circular" width={40} height={40} sx={{ mx: 'auto' }} /></TableCell>
-              </TableRow>
-            ))
-          ) : filteredLandlords.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={6} align="center">
+      <TableContainer>
+        <Table className="min-w-[650px]">
+          <THead>
+            <tr>
+              <TH>Nombre</TH>
+              <TH>RUT</TH>
+              <TH>Email</TH>
+              <TH>Banco</TH>
+              <TH>N° Cuenta</TH>
+              <TH align="center">Acciones</TH>
+            </tr>
+          </THead>
+          <TBody>
+            {loading ? (
+              Array.from(new Array(5)).map((_, index) => (
+                <TR key={index} hover={false}>
+                  <TD><Skeleton width={150} /></TD>
+                  <TD><Skeleton width={100} /></TD>
+                  <TD><Skeleton width={180} /></TD>
+                  <TD><Skeleton width={100} /></TD>
+                  <TD><Skeleton width={100} /></TD>
+                  <TD align="center"><Skeleton variant="circular" width={36} height={36} className="mx-auto" /></TD>
+                </TR>
+              ))
+            ) : filteredLandlords.length === 0 ? (
+              <TableEmptyRow colSpan={6}>
                 {searchTerm ? "No se encontraron resultados para su búsqueda" : "No hay propietarios registrados"}
-              </TableCell>
-            </TableRow>
-          ) : (
-            filteredLandlords.map((l) => (
-              <TableRow key={l.id} hover sx={{ '&:hover': { bgcolor: 'action.selected' } }}>
-                <TableCell>{l.full_name}</TableCell>
-                <TableCell>{l.rut}</TableCell>
-                <TableCell>{l.email}</TableCell>
-                <TableCell>{l.bank_name}</TableCell>
-                <TableCell>{l.account_num}</TableCell>
-                <TableCell align="center">
-                  <IconButton color="primary" onClick={() => {
-                    setCurrent(l);
-                    setOriginalData(JSON.stringify(l));
-                    setIsEditable(false);
+              </TableEmptyRow>
+            ) : (
+              filteredLandlords.map((l) => (
+                <TR key={l.id}>
+                  <TD className="font-medium text-slate-900 dark:text-white">{l.full_name}</TD>
+                  <TD className="whitespace-nowrap tabular-nums">{l.rut}</TD>
+                  <TD>{l.email}</TD>
+                  <TD>{l.bank_name}</TD>
+                  <TD>{l.account_num}</TD>
+                  <TD align="center">
+                    <IconButton
+                      label={`Ver detalles de ${l.full_name}`}
+                      color="primary"
+                      size="sm"
+                      onClick={() => {
+                        setCurrent(l);
+                        setOriginalData(JSON.stringify(l));
+                        setIsEditable(false);
+                        setDeleteConfirmText("");
+                        deleteLockRef.current = false;
+                        setIsDeleting(false);
+                        setDeleteDialogOpen(false);
+                        setDialogOpen(true);
+                      }}
+                    >
+                      <MoreHorizIcon />
+                    </IconButton>
+                  </TD>
+                </TR>
+              ))
+            )}
+          </TBody>
+        </Table>
+        <Pagination page={page} count={totalCount} rowsPerPage={rowsPerPage} onPageChange={(p) => handleChangePage(null, p)} />
+      </TableContainer>
+
+      {/* Edit/View Dialog */}
+      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} size="md" disableDismiss={isSubmitting || isDeleting}>
+        <DialogTitle showClose>
+          {current.id ? "Detalles del Propietario" : "Nuevo Propietario"}
+        </DialogTitle>
+        <DialogContent>
+          <div className="grid gap-4 md:grid-cols-2">
+            <TextField
+              label="Nombre"
+              value={current.name || ""}
+              onChange={(e) => setCurrent({ ...current, name: e.target.value })}
+              disabled={readOnly}
+            />
+            <TextField
+              label="Apellido"
+              value={current.surname || ""}
+              onChange={(e) => setCurrent({ ...current, surname: e.target.value })}
+              disabled={readOnly}
+            />
+            <TextField
+              label="RUT"
+              value={current.rut || ""}
+              onChange={(e) => setCurrent({ ...current, rut: e.target.value })}
+              disabled={readOnly}
+            />
+            <TextField
+              label="Email"
+              type="email"
+              value={current.email || ""}
+              onChange={(e) => setCurrent({ ...current, email: e.target.value })}
+              disabled={readOnly}
+            />
+            <TextField
+              label="Teléfono"
+              type="tel"
+              value={current.phone || ""}
+              onChange={(e) => setCurrent({ ...current, phone: e.target.value })}
+              disabled={readOnly}
+            />
+
+            <Divider label="Datos Bancarios" className="my-1 md:col-span-2" />
+
+            <BankComboBox
+              banks={banks}
+              value={current.bank || ""}
+              onChange={(e) => setCurrent({ ...current, bank: Number(e.target.value) })}
+              disabled={readOnly}
+            />
+            <BankAccountTypeComboBox
+              accountTypes={accountTypes}
+              value={current.bank_account_type || ""}
+              onChange={(e) => setCurrent({ ...current, bank_account_type: Number(e.target.value) })}
+              disabled={readOnly}
+            />
+            <div className="md:col-span-2">
+              <TextField
+                label="Número de Cuenta"
+                value={current.account_num || ""}
+                onChange={(e) => setCurrent({ ...current, account_num: e.target.value })}
+                disabled={readOnly}
+              />
+            </div>
+
+            {current.id && (
+              <div className="mt-2 rounded-xl border border-red-300 bg-red-50/60 p-5 md:col-span-2 dark:border-red-500/40 dark:bg-red-500/10">
+                <div className="mb-1 flex items-center gap-2 text-red-700 dark:text-red-400">
+                  <WarningAmberRoundedIcon className="h-5 w-5" />
+                  <h3 className="font-bold">Zona de Peligro (Danger Zone)</h3>
+                </div>
+                <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">
+                  Eliminar este propietario de forma permanente. Esta acción no se puede deshacer y desvinculará sus registros del sistema.
+                </p>
+                <Button
+                  variant="outline"
+                  color="danger"
+                  startIcon={<DeleteOutlineRoundedIcon />}
+                  onClick={() => {
                     setDeleteConfirmText("");
                     deleteLockRef.current = false;
                     setIsDeleting(false);
-                    setDeleteDialogOpen(false);
-                    setDialogOpen(true);
-                  }}>
-                    <MoreHoriz />
-                  </IconButton>
-                </TableCell>
-              </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
-      <TablePagination
-          rowsPerPageOptions={[10]}
-          component="div"
-          count={totalCount}
-          rowsPerPage={rowsPerPage}
-          page={page}
-          onPageChange={handleChangePage}
-          labelDisplayedRows={({ from, to, count }) => `${from}-${to} de ${count}`}
-        />
-
-      {/* Edit/View Dialog */}
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="md">
-        <DialogTitle sx={{ bgcolor: 'primary.main', color: 'white' }}>
-          {current.id ? "Detalles del Propietario" : "Nuevo Propietario"}
-        </DialogTitle>
-        <DialogContent sx={{ mt: 2 }}>
-          <Grid container spacing={3}>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                fullWidth label="Nombre" margin="normal"
-                value={current.name || ""}
-                onChange={(e) => setCurrent({ ...current, name: e.target.value })}
-                disabled={!isEditable && !!current.id}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                fullWidth label="Apellido" margin="normal"
-                value={current.surname || ""}
-                onChange={(e) => setCurrent({ ...current, surname: e.target.value })}
-                disabled={!isEditable && !!current.id}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                fullWidth label="RUT" margin="normal"
-                value={current.rut || ""}
-                onChange={(e) => setCurrent({ ...current, rut: e.target.value })}
-                disabled={!isEditable && !!current.id}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                fullWidth label="Email" margin="normal"
-                value={current.email || ""}
-                onChange={(e) => setCurrent({ ...current, email: e.target.value })}
-                disabled={!isEditable && !!current.id}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                fullWidth label="Teléfono" margin="normal"
-                value={current.phone || ""}
-                onChange={(e) => setCurrent({ ...current, phone: e.target.value })}
-                disabled={!isEditable && !!current.id}
-              />
-            </Grid>
-            
-            <Grid size={{ xs: 12 }}><Divider sx={{ my: 1 }}><Typography variant="caption">Datos Bancarios</Typography></Divider></Grid>
-            
-            <Grid size={{ xs: 12, md: 6 }}>
-              <BankComboBox
-                value={current.bank || ""}
-                onChange={(val) => setCurrent({ ...current, bank: Number(val) })}
-                disabled={!isEditable && !!current.id}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <BankAccountTypeComboBox
-                value={current.bank_account_type || ""}
-                onChange={(val) => setCurrent({ ...current, bank_account_type: Number(val) })}
-                disabled={!isEditable && !!current.id}
-              />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <TextField
-                fullWidth label="Número de Cuenta" margin="normal"
-                value={current.account_num || ""}
-                onChange={(e) => setCurrent({ ...current, account_num: e.target.value })}
-                disabled={!isEditable && !!current.id}
-              />
-            </Grid>
-
-            {current.id && (
-              <Grid size={{ xs: 12 }}>
-                <Box 
-                  sx={{ 
-                    mt: 2, 
-                    p: 2.5, 
-                    borderRadius: 2, 
-                    border: '1px solid',
-                    borderColor: 'error.main',
-                    bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(211, 47, 47, 0.12)' : '#fff8f8',
+                    setDeleteDialogOpen(true);
                   }}
                 >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-                    <WarningAmberRoundedIcon color="error" />
-                    <Typography variant="subtitle1" fontWeight="bold" color="error.main">
-                      Zona de Peligro (Danger Zone)
-                    </Typography>
-                  </Box>
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                    Eliminar este propietario de forma permanente. Esta acción no se puede deshacer y desvinculará sus registros del sistema.
-                  </Typography>
-                  <Button 
-                    variant="outlined" 
-                    color="error" 
-                    startIcon={<DeleteOutlineRoundedIcon />}
-                    onClick={() => {
-                      setDeleteConfirmText("");
-                      deleteLockRef.current = false;
-                      setIsDeleting(false);
-                      setDeleteDialogOpen(true);
-                    }}
-                  >
-                    Eliminar Propietario
-                  </Button>
-                </Box>
-              </Grid>
+                  Eliminar Propietario
+                </Button>
+              </div>
             )}
-          </Grid>
+          </div>
         </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button 
+        <DialogActions>
+          <Button
+            variant="ghost"
+            color="neutral"
             onClick={() => {
               if (isDeleting) return;
               setDialogOpen(false);
               handleCloseDeleteDialog();
-            }} 
-            color="inherit"
+            }}
           >
             Cerrar
           </Button>
           {!isEditable && current.id ? (
-            <Button variant="contained" color="primary" onClick={() => setIsEditable(true)}>Editar</Button>
+            <Button onClick={() => setIsEditable(true)}>Editar</Button>
           ) : (
-            <Button 
-              variant="contained" 
-              color="primary" 
-              onClick={handleUpdate}
-              disabled={!isModified || isSubmitting}
-            >
-              {isSubmitting ? <CircularProgress size={24} color="inherit" /> : "Guardar Cambios"}
+            <Button onClick={handleUpdate} disabled={!isModified} loading={isSubmitting}>
+              Guardar Cambios
             </Button>
           )}
         </DialogActions>
       </Dialog>
 
       {/* Danger Zone Delete Confirmation Dialog */}
-      <Dialog 
-        open={deleteDialogOpen} 
-        onClose={handleCloseDeleteDialog}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'error.main', fontWeight: 'bold' }}>
-          <WarningAmberRoundedIcon color="error" />
+      <Dialog open={deleteDialogOpen} onClose={handleCloseDeleteDialog} size="xs" disableDismiss={isDeleting}>
+        <DialogTitle icon={<WarningAmberRoundedIcon />} className="[&_h2]:text-red-700 dark:[&_h2]:text-red-400">
           Confirmar eliminación
         </DialogTitle>
         <DialogContent>
-          <Alert severity="error" sx={{ mb: 2, '& .MuiAlert-message': { fontSize: '0.875rem' } }}>
+          <Alert severity="error" className="mb-4">
             Esta acción es irreversible y eliminará permanentemente al propietario.
           </Alert>
-          <Typography variant="body2" sx={{ mb: 1.5 }}>
+          <p className="mb-3 text-sm text-slate-700 dark:text-slate-300">
             Estás a punto de eliminar a: <strong>{current.name} {current.surname}</strong> (RUT: <strong>{current.rut}</strong>).
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          </p>
+          <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
             Para confirmar al 100%, escribe <strong>Eliminar</strong> en el campo a continuación:
-          </Typography>
+          </p>
           <TextField
-            fullWidth
-            size="small"
+            aria-label='Escribe "Eliminar" para confirmar'
+            size="sm"
             placeholder='Escribe "Eliminar"'
             value={deleteConfirmText}
             onChange={(e) => setDeleteConfirmText(e.target.value)}
             autoFocus
+            data-autofocus
             disabled={isDeleting}
-            error={deleteConfirmText.length > 0 && deleteConfirmText.trim().toLowerCase() !== "eliminar"}
+            error={deleteConfirmText.length > 0 && !deleteWordOk}
             helperText={
-              deleteConfirmText.length > 0 && deleteConfirmText.trim().toLowerCase() !== "eliminar"
+              deleteConfirmText.length > 0 && !deleteWordOk
                 ? 'Debes escribir exactamente "Eliminar"'
-                : ""
+                : undefined
             }
           />
         </DialogContent>
-        <DialogActions sx={{ p: 2, pt: 0 }}>
-          <Button 
-            onClick={handleCloseDeleteDialog} 
-            disabled={isDeleting}
-            color="inherit"
-          >
+        <DialogActions>
+          <Button variant="ghost" color="neutral" onClick={handleCloseDeleteDialog} disabled={isDeleting}>
             Cancelar
           </Button>
           <Button
-            variant="contained"
-            color="error"
-            disabled={deleteConfirmText.trim().toLowerCase() !== "eliminar" || isDeleting}
+            color="danger"
+            disabled={!deleteWordOk}
+            loading={isDeleting}
             onClick={handleDeleteLandlord}
           >
-            {isDeleting ? (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <CircularProgress size={18} color="inherit" />
-                <span>Eliminando...</span>
-              </Box>
-            ) : "Eliminar Definitivamente"}
+            {isDeleting ? "Eliminando..." : "Eliminar Definitivamente"}
           </Button>
         </DialogActions>
       </Dialog>
 
-      <Snackbar 
-        open={snackbar.open} 
-        autoHideDuration={4000} 
-        onClose={() => setSnackbar({ ...snackbar, open: false })} 
-        anchorOrigin={{ vertical: "top", horizontal: "center" }}
-      >
-        <Alert severity={snackbar.severity} variant="filled">{snackbar.message}</Alert>
-      </Snackbar>
-    </Box>
+      <Snackbar
+        open={snackbar.open}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        severity={snackbar.severity}
+        message={snackbar.message}
+      />
+    </div>
   );
 }
 

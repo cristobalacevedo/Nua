@@ -1,6 +1,6 @@
 import React from "react";
-import { Box, Typography, Grid, Divider, TextField, FormControlLabel, Checkbox } from "@mui/material";
 import { Controller } from "react-hook-form";
+import { Checkbox, Divider, TextField } from "../../../components/ui";
 
 interface Props {
   control: any;
@@ -10,76 +10,68 @@ interface Props {
 
 const FeaturesStep: React.FC<Props> = ({ control, formData, attributes }) => {
   return (
-    <Box>
-      <Typography variant="h6" gutterBottom>Distribución</Typography>
-      <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid size={{ xs: 4 }}>
-          <Controller name="roomQty" control={control} render={({ field }) => (
-            <TextField 
-              {...field} 
-              label="Dormitorios" 
-              type="number" 
-              fullWidth 
-              value={field.value === 0 ? "" : field.value}
-              onChange={e => {
-                const val = e.target.value === "" ? 0 : Number(e.target.value);
-                if (val >= 0) field.onChange(val);
-              }}
-              inputProps={{ min: 0 }}
-            />
-          )} />
-        </Grid>
-        <Grid size={{ xs: 4 }}>
-          <Controller name="bathQty" control={control} render={({ field }) => (
-            <TextField 
-              {...field} 
-              label="Baños" 
-              type="number" 
-              fullWidth 
-              value={field.value === 0 ? "" : field.value}
-              onChange={e => {
-                const val = e.target.value === "" ? 0 : Number(e.target.value);
-                if (val >= 0) field.onChange(val);
-              }}
-              inputProps={{ min: 0 }}
-            />
-          )} />
-        </Grid>
-        <Grid size={{ xs: 4 }}>
-          <Controller 
-            name={formData.propertyTypeId === 1 ? "floorQty" : "floor"} 
-            control={control} 
-            render={({ field }) => (
-              <TextField 
-                {...field} 
-                label={formData.propertyTypeId === 1 ? "Pisos" : "Piso N°"} 
-                type="number" 
-                fullWidth 
-                value={field.value === 0 && formData.propertyTypeId === 1 ? "" : field.value}
-                onChange={e => {
-                  const val = e.target.value === "" ? 0 : Number(e.target.value);
-                  if (formData.propertyTypeId === 1 && val < 0) return;
-                  field.onChange(val);
-                }}
-              />
-            )} 
+    <div>
+      <h3 className="mb-4 text-lg font-bold text-slate-900 dark:text-white">Distribución</h3>
+      <div className="mb-6 grid grid-cols-3 gap-4">
+        <Controller name="roomQty" control={control} render={({ field }) => (
+          <TextField
+            {...field}
+            label="Dormitorios"
+            type="number"
+            min={0}
+            value={field.value === 0 ? "" : field.value}
+            onChange={e => {
+              const val = e.target.value === "" ? 0 : Number(e.target.value);
+              if (val >= 0) field.onChange(val);
+            }}
           />
-        </Grid>
-      </Grid>
-      
-      <Divider sx={{ my: 2 }} />
-      <Typography variant="h6" gutterBottom>Características Adicionales</Typography>
-      <Grid container spacing={2}>
+        )} />
+        <Controller name="bathQty" control={control} render={({ field }) => (
+          <TextField
+            {...field}
+            label="Baños"
+            type="number"
+            min={0}
+            value={field.value === 0 ? "" : field.value}
+            onChange={e => {
+              const val = e.target.value === "" ? 0 : Number(e.target.value);
+              if (val >= 0) field.onChange(val);
+            }}
+          />
+        )} />
+        <Controller
+          name={formData.propertyTypeId === 1 ? "floorQty" : "floor"}
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              label={formData.propertyTypeId === 1 ? "Pisos" : "Piso N°"}
+              type="number"
+              value={field.value === 0 && formData.propertyTypeId === 1 ? "" : field.value}
+              onChange={e => {
+                const val = e.target.value === "" ? 0 : Number(e.target.value);
+                if (formData.propertyTypeId === 1 && val < 0) return;
+                field.onChange(val);
+              }}
+            />
+          )}
+        />
+      </div>
+
+      <Divider className="my-5" />
+      <h3 className="mb-4 text-lg font-bold text-slate-900 dark:text-white">Características Adicionales</h3>
+      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
         {attributes.map((attr) => (
-          <Grid size={{ sm: 6, md: 4 }} key={attr.name}>
+          <div key={attr.name} className={attr.type === 'boolean' ? "flex items-center" : undefined}>
             {attr.type === 'boolean' ? (
               <Controller
                 name={`attributes.${attr.name}`}
                 control={control}
                 render={({ field }) => (
-                  <FormControlLabel
-                    control={<Checkbox checked={!!field.value} onChange={e => field.onChange(e.target.checked)} />}
+                  <Checkbox
                     label={attr.label}
+                    checked={!!field.value}
+                    onChange={e => field.onChange(e.target.checked)}
                   />
                 )}
               />
@@ -88,26 +80,25 @@ const FeaturesStep: React.FC<Props> = ({ control, formData, attributes }) => {
                 name={`attributes.${attr.name}`}
                 control={control}
                 render={({ field }) => (
-                  <TextField 
-                    {...field} 
-                    label={attr.label} 
-                    type="number" 
-                    fullWidth 
-                    size="small" 
+                  <TextField
+                    {...field}
+                    label={attr.label}
+                    type="number"
+                    size="sm"
+                    min={0}
                     value={field.value === 0 ? "" : field.value}
                     onChange={e => {
                       const val = e.target.value === "" ? 0 : Number(e.target.value);
                       if (val >= 0) field.onChange(val);
                     }}
-                    inputProps={{ min: 0 }}
                   />
                 )}
               />
             )}
-          </Grid>
+          </div>
         ))}
-      </Grid>
-    </Box>
+      </div>
+    </div>
   );
 };
 

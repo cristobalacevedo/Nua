@@ -1,5 +1,4 @@
 import React from "react";
-import { Box } from "@mui/material";
 import { Controller } from "react-hook-form";
 import LandlordAutocomplete from "../../../components/LandlordAutocomplete.tsx";
 
@@ -11,7 +10,7 @@ interface Props {
 
 const AssignLandlordStep: React.FC<Props> = ({ control, errors, landlords }) => {
   return (
-    <Box>
+    <div>
       <Controller
         name="landlordId"
         control={control}
@@ -19,13 +18,13 @@ const AssignLandlordStep: React.FC<Props> = ({ control, errors, landlords }) => 
           <LandlordAutocomplete
             landlords={landlords}
             value={landlords.find((l) => String(l.id) === String(field.value)) || null}
-            onChange={(_, val) => field.onChange(val?.id || "")}
+            onChange={(val) => field.onChange(val?.id || "")}
             error={!!errors.landlordId}
             helperText={errors.landlordId?.message}
           />
         )}
       />
-    </Box>
+    </div>
   );
 };
 

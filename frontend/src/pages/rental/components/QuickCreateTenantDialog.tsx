@@ -3,22 +3,16 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
-  Button,
-  Grid,
-  Box,
-  Typography,
-  CircularProgress,
   Alert,
-  IconButton,
-  Divider,
-} from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
-import PersonAddRoundedIcon from "@mui/icons-material/PersonAddRounded";
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  PersonAddRoundedIcon,
+  SectionTitle,
+  TextField,
+} from "../../../components/ui";
 import { personSchema, PersonFormData } from "../../../utils/schemas.ts";
 import { formatRUT, validateRUT } from "../../../utils/RUTValidator.ts";
 import BankComboBox from "../../../components/BankSelect.tsx";
@@ -136,46 +130,36 @@ export const QuickCreateTenantDialog: React.FC<QuickCreateTenantDialogProps> = (
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pb: 1 }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <PersonAddRoundedIcon color="primary" />
-          <Typography variant="h6" fontWeight="bold">
-            Registrar Nuevo Arrendatario
-          </Typography>
-        </Box>
-        <IconButton onClick={handleClose} size="small" aria-label="close">
-          <CloseIcon />
-        </IconButton>
+    <Dialog open={open} onClose={handleClose} size="sm" disableDismiss={isSubmitting}>
+      <DialogTitle
+        showClose
+        icon={<PersonAddRoundedIcon />}
+        description="Ingresa los datos para registrar al arrendatario y asignarlo inmediatamente a este contrato de arriendo."
+      >
+        Registrar Nuevo Arrendatario
       </DialogTitle>
 
-      <Typography variant="body2" color="text.secondary" sx={{ px: 3, pb: 1 }}>
-        Ingresa los datos para registrar al arrendatario y asignarlo inmediatamente a este contrato de arriendo.
-      </Typography>
-
-      <Divider />
-
-      <DialogContent sx={{ pt: 2.5 }}>
+      <DialogContent>
         {errorMessage && (
-          <Alert severity="error" sx={{ mb: 2 }}>
+          <Alert severity="error" className="mb-4">
             {errorMessage}
           </Alert>
         )}
 
-        <Box component="form" id="quick-tenant-form" onSubmit={handleSubmit(onSubmit)} noValidate>
-          <Grid container spacing={2}>
+        <form id="quick-tenant-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <div className="grid grid-cols-12 gap-4">
             {/* RUT */}
-            <Grid size={{ xs: 12, sm: 6 }}>
+            <div className="col-span-12 sm:col-span-6">
               <Controller
                 name="rut"
                 control={control}
                 render={({ field }) => (
                   <TextField
                     {...field}
-                    label="RUT *"
+                    label="RUT"
+                    required
                     placeholder="12.345.678-9"
-                    fullWidth
-                    size="small"
+                    size="sm"
                     error={!!errors.rut || !!rutExistsError}
                     helperText={
                       errors.rut?.message ||
@@ -193,92 +177,91 @@ export const QuickCreateTenantDialog: React.FC<QuickCreateTenantDialogProps> = (
                   />
                 )}
               />
-            </Grid>
+            </div>
 
             {/* Teléfono */}
-            <Grid size={{ xs: 12, sm: 6 }}>
+            <div className="col-span-12 sm:col-span-6">
               <Controller
                 name="phone"
                 control={control}
                 render={({ field }) => (
                   <TextField
                     {...field}
-                    label="Teléfono *"
+                    label="Teléfono"
+                    required
+                    type="tel"
                     placeholder="+56 9 1234 5678"
-                    fullWidth
-                    size="small"
+                    size="sm"
                     error={!!errors.phone}
                     helperText={errors.phone?.message}
                   />
                 )}
               />
-            </Grid>
+            </div>
 
             {/* Nombres */}
-            <Grid size={{ xs: 12, sm: 6 }}>
+            <div className="col-span-12 sm:col-span-6">
               <Controller
                 name="name"
                 control={control}
                 render={({ field }) => (
                   <TextField
                     {...field}
-                    label="Nombres *"
-                    fullWidth
-                    size="small"
+                    label="Nombres"
+                    required
+                    size="sm"
                     error={!!errors.name}
                     helperText={errors.name?.message}
                   />
                 )}
               />
-            </Grid>
+            </div>
 
             {/* Apellidos */}
-            <Grid size={{ xs: 12, sm: 6 }}>
+            <div className="col-span-12 sm:col-span-6">
               <Controller
                 name="surname"
                 control={control}
                 render={({ field }) => (
                   <TextField
                     {...field}
-                    label="Apellidos *"
-                    fullWidth
-                    size="small"
+                    label="Apellidos"
+                    required
+                    size="sm"
                     error={!!errors.surname}
                     helperText={errors.surname?.message}
                   />
                 )}
               />
-            </Grid>
+            </div>
 
             {/* Correo Electrónico */}
-            <Grid size={{ xs: 12 }}>
+            <div className="col-span-12">
               <Controller
                 name="email"
                 control={control}
                 render={({ field }) => (
                   <TextField
                     {...field}
-                    label="Correo Electrónico *"
+                    label="Correo Electrónico"
+                    required
                     type="email"
                     placeholder="ejemplo@correo.com"
-                    fullWidth
-                    size="small"
+                    size="sm"
                     error={!!errors.email}
                     helperText={errors.email?.message}
                   />
                 )}
               />
-            </Grid>
+            </div>
 
             {/* Separador Datos Bancarios */}
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="subtitle2" color="primary" fontWeight="bold" sx={{ mt: 1 }}>
-                Información de Cuenta Bancaria
-              </Typography>
-            </Grid>
+            <div className="col-span-12 pt-1">
+              <SectionTitle>Información de Cuenta Bancaria</SectionTitle>
+            </div>
 
             {/* Banco */}
-            <Grid size={{ xs: 12, sm: 6 }}>
+            <div className="col-span-12 sm:col-span-6">
               <Controller
                 name="bankId"
                 control={control}
@@ -286,16 +269,17 @@ export const QuickCreateTenantDialog: React.FC<QuickCreateTenantDialogProps> = (
                   <BankComboBox
                     banks={banks}
                     value={field.value}
-                    onChange={(e: any) => field.onChange(e.target.value)}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    onBlur={field.onBlur}
                     error={!!errors.bankId}
                     helperText={errors.bankId?.message}
                   />
                 )}
               />
-            </Grid>
+            </div>
 
             {/* Tipo de Cuenta */}
-            <Grid size={{ xs: 12, sm: 6 }}>
+            <div className="col-span-12 sm:col-span-6">
               <Controller
                 name="bankAccountTypeId"
                 control={control}
@@ -303,45 +287,45 @@ export const QuickCreateTenantDialog: React.FC<QuickCreateTenantDialogProps> = (
                   <BankAccountTypeComboBox
                     accountTypes={accountTypes}
                     value={field.value}
-                    onChange={(e: any) => field.onChange(e.target.value)}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    onBlur={field.onBlur}
                     error={!!errors.bankAccountTypeId}
                     helperText={errors.bankAccountTypeId?.message}
                   />
                 )}
               />
-            </Grid>
+            </div>
 
             {/* Número de Cuenta */}
-            <Grid size={{ xs: 12 }}>
+            <div className="col-span-12">
               <Controller
                 name="accountNum"
                 control={control}
                 render={({ field }) => (
                   <TextField
                     {...field}
-                    label="Número de Cuenta Bancaria *"
-                    fullWidth
-                    size="small"
+                    label="Número de Cuenta Bancaria"
+                    required
+                    size="sm"
                     error={!!errors.accountNum}
                     helperText={errors.accountNum?.message}
                   />
                 )}
               />
-            </Grid>
-          </Grid>
-        </Box>
+            </div>
+          </div>
+        </form>
       </DialogContent>
 
-      <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
-        <Button onClick={handleClose} color="inherit" disabled={isSubmitting}>
+      <DialogActions>
+        <Button variant="ghost" color="neutral" onClick={handleClose} disabled={isSubmitting}>
           Cancelar
         </Button>
         <Button
-          type="button"
           onClick={handleSubmit(onSubmit, (errs) => console.log('Quick tenant validation errors:', errs))}
-          variant="contained"
-          disabled={isSubmitting || !!rutExistsError || isCheckingRut}
-          startIcon={isSubmitting ? <CircularProgress size={18} color="inherit" /> : <PersonAddRoundedIcon />}
+          loading={isSubmitting}
+          disabled={!!rutExistsError || isCheckingRut}
+          startIcon={<PersonAddRoundedIcon />}
         >
           {isSubmitting ? "Registrando..." : "Guardar y Asignar"}
         </Button>

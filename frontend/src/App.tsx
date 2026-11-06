@@ -1,6 +1,6 @@
 import React, { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { CircularProgress, Box } from "@mui/material";
+import { Spinner } from "./components/ui";
 import LoginForm from "./components/LoginForm.tsx";
 import MainLayout from "./components/MainLayout.tsx";
 import NotFound from "./pages/NotFound.tsx";
@@ -57,9 +57,9 @@ function PrivateRoute({ children }: PrivateRouteProps) {
 
 // Fallback loader while page components are fetched
 const PageLoader = () => (
-  <Box display="flex" justifyContent="center" alignItems="center" minHeight="50vh">
-    <CircularProgress />
-  </Box>
+  <div className="flex min-h-[50vh] items-center justify-center">
+    <Spinner label="Cargando página" className="h-9 w-9 text-blue-600 dark:text-blue-400" />
+  </div>
 );
 
 export default function App(): React.ReactElement {

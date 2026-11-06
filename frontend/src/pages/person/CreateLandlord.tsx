@@ -5,28 +5,22 @@ import { personSchema, PersonFormData } from "../../utils/schemas.ts";
 import { useBanks, useBankAccountTypes } from "../../hooks/useCoreData.ts";
 import { api } from "../../utils/api.ts";
 import {
-  Alert,
-  Box,
-  Typography,
-  TextField,
+  AccountBalanceIcon,
+  ArrowBackRoundedIcon,
   Button,
-  Snackbar,
-  Step,
-  Stepper,
-  StepLabel,
-  CircularProgress,
-  Grid,
+  Card,
   Divider,
-  Paper,
-  Chip,
-} from "@mui/material";
+  PersonIcon,
+  SectionTitle,
+  Snackbar,
+  Stepper,
+  TextField,
+  buttonClasses,
+} from "../../components/ui";
 import BankComboBox from "../../components/BankSelect.tsx";
 import BankAccountTypeComboBox from "../../components/BankAccountTypeSelect.tsx";
 import { formatRUT, validateRUT } from "../../utils/RUTValidator.ts";
 import { Link, useNavigate } from "react-router-dom";
-import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
-import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
-import PersonIcon from '@mui/icons-material/Person';
 
 const steps = ["Información del Propietario", "Revisión y Confirmación"];
 
@@ -162,199 +156,160 @@ const CreateLandlord: React.FC = () => {
     )(e);
   };
 
+  const reviewRow = (label: string, value: React.ReactNode) => (
+    <p className="text-sm text-slate-700 dark:text-slate-300">
+      <span className="font-semibold text-slate-900 dark:text-white">{label}:</span> {value}
+    </p>
+  );
+
   return (
-    <Box sx={{ maxWidth: 900, mx: "auto", p: 2 }}>
-      <Button 
-        component={Link}
-        to="/dashboard/personas/propietarios"
-        startIcon={<ArrowBackRoundedIcon />} 
-        sx={{ mb: 3 }}
-      >
+    <div className="mx-auto max-w-4xl">
+      <Link to="/dashboard/personas/propietarios" className={buttonClasses({ variant: "ghost", className: "-ml-3 mb-4" })}>
+        <ArrowBackRoundedIcon />
         Volver
-      </Button>
+      </Link>
 
-      <Typography variant="h4" gutterBottom fontWeight="bold">Creación de Propietario</Typography>
+      <h1 className="mb-6 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Creación de Propietario</h1>
 
-      <Stepper activeStep={activeStep} alternativeLabel sx={{ mb: 4 }}>
-        {steps.map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
-      </Stepper>
+      <Stepper steps={steps} activeStep={activeStep} className="mb-8" />
 
-      <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); }}>
+      <form noValidate onSubmit={(e) => { e.preventDefault(); }}>
         {activeStep === 0 && (
-          <Box sx={{ width: '100%' }}>
+          <div className="space-y-6">
             {/* Sección Datos Personales */}
-            <Box sx={{ mb: 4 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 2, gap: 1 }}>
-                <PersonIcon color="primary" />
-                <Typography variant="h6" color="primary" fontWeight="medium">Información Personal</Typography>
-              </Box>
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <Controller
-                    name="rut"
-                    control={control}
-                    render={({ field }) => (
-                      <TextField
-                        {...field}
-                        label="RUT"
-                        fullWidth
-                        error={!!errors.rut || !!rutExistsError}
-                        helperText={errors.rut?.message || rutExistsError}
-                        onChange={(e) => {
-                          const formatted = formatRUT(e.target.value);
-                          field.onChange(formatted);
-                          if (validateRUT(formatted)) checkRutExists(formatted);
-                        }}
-                      />
-                    )}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <Controller name="name" control={control} render={({ field }) => <TextField {...field} label="Nombres" fullWidth error={!!errors.name} helperText={errors.name?.message} />} />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <Controller name="surname" control={control} render={({ field }) => <TextField {...field} label="Apellidos" fullWidth error={!!errors.surname} helperText={errors.surname?.message} />} />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <Controller name="email" control={control} render={({ field }) => <TextField {...field} label="Email" fullWidth error={!!errors.email} helperText={errors.email?.message} />} />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <Controller name="phone" control={control} render={({ field }) => <TextField {...field} label="Teléfono" fullWidth error={!!errors.phone} helperText={errors.phone?.message} />} />
-                </Grid>
-              </Grid>
-            </Box>
+            <Card className="p-6">
+              <SectionTitle icon={<PersonIcon />} className="mb-5 text-base">Información Personal</SectionTitle>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Controller
+                  name="rut"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="RUT"
+                      placeholder="12.345.678-9"
+                      error={!!errors.rut || !!rutExistsError}
+                      helperText={errors.rut?.message || rutExistsError || (isCheckingRut ? "Verificando disponibilidad..." : undefined)}
+                      onChange={(e) => {
+                        const formatted = formatRUT(e.target.value);
+                        field.onChange(formatted);
+                        if (validateRUT(formatted)) checkRutExists(formatted);
+                      }}
+                    />
+                  )}
+                />
+                <Controller name="name" control={control} render={({ field }) => <TextField {...field} label="Nombres" error={!!errors.name} helperText={errors.name?.message} />} />
+                <Controller name="surname" control={control} render={({ field }) => <TextField {...field} label="Apellidos" error={!!errors.surname} helperText={errors.surname?.message} />} />
+                <Controller name="email" control={control} render={({ field }) => <TextField {...field} type="email" label="Email" error={!!errors.email} helperText={errors.email?.message} />} />
+                <Controller name="phone" control={control} render={({ field }) => <TextField {...field} type="tel" label="Teléfono" error={!!errors.phone} helperText={errors.phone?.message} />} />
+              </div>
+            </Card>
 
             {/* Sección Datos Bancarios */}
-            <Paper variant="outlined" sx={{ p: 3, bgcolor: '#f8f9fa', borderRadius: 2 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 3, gap: 1 }}>
-                <AccountBalanceIcon color="primary" />
-                <Typography variant="h6" color="primary" fontWeight="medium">Datos Bancarios para Pagos</Typography>
-              </Box>
-              <Grid container spacing={3}>
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <Controller
-                    name="bankId"
-                    control={control}
-                    render={({ field }) => (
-                      <BankComboBox 
-                        {...field}
-                        banks={banks}
-                        error={!!errors.bankId}
-                        helperText={errors.bankId?.message}
-                        onChange={(e: any) => field.onChange(e.target.value)}
-                      />
-                    )}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <Controller
-                    name="bankAccountTypeId"
-                    control={control}
-                    render={({ field }) => (
-                      <BankAccountTypeComboBox 
-                        {...field}
-                        accountTypes={accountTypes}
-                        error={!!errors.bankAccountTypeId}
-                        helperText={errors.bankAccountTypeId?.message}
-                        onChange={(e: any) => field.onChange(e.target.value)}
-                      />
-                    )}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12 }}>
+            <Card className="!bg-slate-50/80 p-6 dark:!bg-slate-900/60">
+              <SectionTitle icon={<AccountBalanceIcon />} className="mb-5 text-base">Datos Bancarios para Pagos</SectionTitle>
+              <div className="grid gap-4 md:grid-cols-2">
+                <Controller
+                  name="bankId"
+                  control={control}
+                  render={({ field }) => (
+                    <BankComboBox
+                      {...field}
+                      banks={banks}
+                      error={!!errors.bankId}
+                      helperText={errors.bankId?.message}
+                      onChange={(e) => field.onChange(e.target.value)}
+                    />
+                  )}
+                />
+                <Controller
+                  name="bankAccountTypeId"
+                  control={control}
+                  render={({ field }) => (
+                    <BankAccountTypeComboBox
+                      {...field}
+                      accountTypes={accountTypes}
+                      error={!!errors.bankAccountTypeId}
+                      helperText={errors.bankAccountTypeId?.message}
+                      onChange={(e) => field.onChange(e.target.value)}
+                    />
+                  )}
+                />
+                <div className="md:col-span-2">
                   <Controller
                     name="accountNum"
                     control={control}
                     render={({ field }) => (
-                      <TextField {...field} label="Número de Cuenta" fullWidth error={!!errors.accountNum} helperText={errors.accountNum?.message} />
+                      <TextField {...field} label="Número de Cuenta" error={!!errors.accountNum} helperText={errors.accountNum?.message} />
                     )}
                   />
-                </Grid>
-              </Grid>
-            </Paper>
-          </Box>
+                </div>
+              </div>
+            </Card>
+          </div>
         )}
 
         {activeStep === 1 && (
-          <Paper elevation={3} sx={{ p: 4, borderRadius: 2 }}>
-            <Typography variant="h6" color="primary" gutterBottom align="center" fontWeight="bold">
+          <Card className="p-6 shadow-lg sm:p-8">
+            <h2 className="text-center text-lg font-bold text-blue-700 dark:text-blue-400">
               ¿Son correctos estos datos?
-            </Typography>
-            <Typography variant="body2" color="textSecondary" align="center" sx={{ mb: 2 }}>
+            </h2>
+            <p className="mt-1 text-center text-sm text-slate-500 dark:text-slate-400">
               Por favor revisa la información antes de guardar el propietario.
-            </Typography>
-            <Divider sx={{ my: 2 }} />
-            <Grid container spacing={3}>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Typography variant="overline" color="textSecondary">Información Personal</Typography>
-                <Typography variant="body1" fontWeight="bold">{formData.name} {formData.surname}</Typography>
-                <Typography variant="body2"><strong>RUT:</strong> {formData.rut}</Typography>
-                <Typography variant="body2"><strong>Email:</strong> {formData.email}</Typography>
-                <Typography variant="body2"><strong>Teléfono:</strong> {formData.phone}</Typography>
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Typography variant="overline" color="textSecondary">Datos Bancarios</Typography>
-                <Typography variant="body1">
-                  <strong>Banco:</strong> {banks.find((b: any) => String(b.id) === String(formData.bankId))?.name || "No seleccionado"}
-                </Typography>
-                <Typography variant="body1">
-                  <strong>Tipo de Cuenta:</strong> {accountTypes.find((t: any) => String(t.id) === String(formData.bankAccountTypeId))?.name || "No seleccionado"}
-                </Typography>
-                <Typography variant="body1">
-                  <strong>N° Cuenta:</strong> {formData.accountNum}
-                </Typography>
-              </Grid>
-            </Grid>
-          </Paper>
+            </p>
+            <Divider className="my-5" />
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div className="space-y-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Información Personal</p>
+                <p className="font-bold text-slate-900 dark:text-white">{formData.name} {formData.surname}</p>
+                {reviewRow("RUT", formData.rut)}
+                {reviewRow("Email", formData.email)}
+                {reviewRow("Teléfono", formData.phone)}
+              </div>
+              <div className="space-y-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Datos Bancarios</p>
+                {reviewRow("Banco", banks.find((b: any) => String(b.id) === String(formData.bankId))?.name || "No seleccionado")}
+                {reviewRow("Tipo de Cuenta", accountTypes.find((t: any) => String(t.id) === String(formData.bankAccountTypeId))?.name || "No seleccionado")}
+                {reviewRow("N° Cuenta", formData.accountNum)}
+              </div>
+            </div>
+          </Card>
         )}
 
-        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'space-between' }}>
-          <Button 
+        <div className="mt-8 flex justify-between">
+          <Button
             key="btn-back"
-            type="button" 
-            disabled={activeStep === 0} 
+            variant="ghost"
+            color="neutral"
+            disabled={activeStep === 0}
             onClick={() => setActiveStep(prev => prev - 1)}
           >
             Atrás
           </Button>
           {activeStep < 1 ? (
-            <Button 
-              key="btn-next"
-              type="button" 
-              variant="contained" 
-              onClick={handleNext}
-            >
+            <Button key="btn-next" onClick={handleNext}>
               Siguiente
             </Button>
           ) : (
-            <Button 
+            <Button
               key="btn-confirm"
-              type="button" 
-              variant="contained" 
-              color="success" 
+              color="success"
               onClick={handleConfirmSubmit}
-              disabled={isSubmitting}
+              loading={isSubmitting}
             >
-              {isSubmitting ? (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <CircularProgress size={20} color="inherit" />
-                  <span>Guardando...</span>
-                </Box>
-              ) : "Confirmar y Guardar"}
+              {isSubmitting ? "Guardando..." : "Confirmar y Guardar"}
             </Button>
           )}
-        </Box>
-      </Box>
+        </div>
+      </form>
 
       <Snackbar
         open={snackbar.open}
-        autoHideDuration={4000}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: "top", horizontal: "center" }}
-      >
-        <Alert severity={snackbar.severity} variant="filled">{snackbar.message}</Alert>
-      </Snackbar>
-    </Box>
+        severity={snackbar.severity}
+        message={snackbar.message}
+      />
+    </div>
   );
 };
 

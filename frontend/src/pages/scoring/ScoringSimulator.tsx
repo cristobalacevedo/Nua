@@ -1,33 +1,25 @@
 import React, { useState, useEffect } from "react";
 import {
-  Box,
-  Typography,
-  Grid,
-  Paper,
-  TextField,
-  Button,
-  MenuItem,
-  FormControlLabel,
-  Switch,
-  Slider,
-  CircularProgress,
   Alert,
-  Chip,
-  Card,
-  CardContent,
-  Divider,
-  Stack,
-  Tooltip,
-  LinearProgress,
+  AutoFixHighIcon,
   Autocomplete,
-} from "@mui/material";
-import PsychologyIcon from "@mui/icons-material/Psychology";
-import SpeedIcon from "@mui/icons-material/Speed";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
-import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
-import RestartAltIcon from "@mui/icons-material/RestartAlt";
+  Button,
+  Card,
+  CheckCircleOutlineIcon,
+  Chip,
+  Divider,
+  ErrorOutlineIcon,
+  LinearProgress,
+  PsychologyIcon,
+  RestartAltIcon,
+  Select,
+  Slider,
+  SpeedIcon,
+  Switch,
+  TextField,
+  WarningAmberIcon,
+  cn,
+} from "../../components/ui";
 import { scoringService, ScoringInput, ScoringResult, ScoringOptions } from "../../services/scoringService";
 
 const defaultInput: ScoringInput = {
@@ -168,465 +160,378 @@ export default function ScoringSimulator(): React.ReactElement {
       ? ((formData.monto_arriendo_clp / formData.sueldo_liquido_clp) * 100).toFixed(1)
       : "0";
 
+  const riskTone = result
+    ? result.risk_level === "Bajo"
+      ? { border: "!border-emerald-500", text: "text-emerald-600 dark:text-emerald-400", bar: "bg-emerald-500" }
+      : result.risk_level === "Medio"
+      ? { border: "!border-amber-500", text: "text-amber-600 dark:text-amber-400", bar: "bg-amber-500" }
+      : { border: "!border-red-500", text: "text-red-600 dark:text-red-400", bar: "bg-red-500" }
+    : null;
+
+  const factorStyles = {
+    high: { box: "border-red-200 bg-red-50 dark:border-red-500/20 dark:bg-red-500/10", icon: <ErrorOutlineIcon className="h-5 w-5 shrink-0 text-red-600 dark:text-red-400" /> },
+    medium: { box: "border-amber-200 bg-amber-50 dark:border-amber-500/20 dark:bg-amber-500/10", icon: <WarningAmberIcon className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" /> },
+    low: { box: "border-emerald-200 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/10", icon: <CheckCircleOutlineIcon className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" /> },
+  };
+
   return (
-    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1400, mx: "auto" }}>
+    <div className="mx-auto w-full max-w-[1400px]">
       {/* Header */}
-      <Box sx={{ mb: 3 }}>
-        <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 1 }}>
-          <PsychologyIcon color="primary" sx={{ fontSize: 36 }} />
-          <Typography variant="h4" fontWeight="bold">
+      <div className="mb-6">
+        <div className="mb-1 flex items-center gap-3">
+          <PsychologyIcon className="h-9 w-9 text-blue-600 dark:text-blue-400" />
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Scoring de Morosidad con IA
-          </Typography>
-        </Stack>
-        <Typography variant="body1" color="text.secondary">
+          </h1>
+        </div>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           Simulador de riesgo predictivo impulsado por Machine Learning (LightGBM) calibrado con 60.000 contratos del mercado chileno.
-        </Typography>
-      </Box>
+        </p>
+      </div>
 
       {/* Barra de Presets Rápidos */}
-      <Paper sx={{ p: 2, mb: 3, bgcolor: "background.paper", borderRadius: 2 }} elevation={2}>
-        <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} spacing={1.5}>
-          <Typography variant="subtitle2" fontWeight="bold" sx={{ minWidth: 160 }}>
-            Perfiles de Prueba Rápida:
-          </Typography>
-          <Button
-            variant="outlined"
-            color="success"
-            size="small"
-            startIcon={<CheckCircleOutlineIcon />}
-            onClick={() => loadPreset("solvente")}
-          >
-            Perfil Solvente (Bajo Riesgo)
-          </Button>
-          <Button
-            variant="outlined"
-            color="warning"
-            size="small"
-            startIcon={<WarningAmberIcon />}
-            onClick={() => loadPreset("medio")}
-          >
-            Perfil Límite (Riesgo Moderado)
-          </Button>
-          <Button
-            variant="outlined"
-            color="error"
-            size="small"
-            startIcon={<ErrorOutlineIcon />}
-            onClick={() => loadPreset("riesgoso")}
-          >
-            Perfil Crítico (Alto Riesgo DICOM)
-          </Button>
-          <Button
-            variant="text"
-            color="inherit"
-            size="small"
-            startIcon={<RestartAltIcon />}
-            onClick={() => {
-              setFormData(defaultInput);
-              handlePredict(defaultInput);
-            }}
-          >
-            Restablecer
-          </Button>
-        </Stack>
-      </Paper>
+      <Card className="mb-6 flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center">
+        <span className="min-w-[160px] text-sm font-bold text-slate-900 dark:text-white">
+          Perfiles de Prueba Rápida:
+        </span>
+        <Button
+          variant="outline"
+          color="success"
+          size="sm"
+          startIcon={<CheckCircleOutlineIcon />}
+          onClick={() => loadPreset("solvente")}
+        >
+          Perfil Solvente (Bajo Riesgo)
+        </Button>
+        <Button
+          variant="outline"
+          color="warning"
+          size="sm"
+          startIcon={<WarningAmberIcon />}
+          onClick={() => loadPreset("medio")}
+        >
+          Perfil Límite (Riesgo Moderado)
+        </Button>
+        <Button
+          variant="outline"
+          color="danger"
+          size="sm"
+          startIcon={<ErrorOutlineIcon />}
+          onClick={() => loadPreset("riesgoso")}
+        >
+          Perfil Crítico (Alto Riesgo DICOM)
+        </Button>
+        <Button
+          variant="ghost"
+          color="neutral"
+          size="sm"
+          startIcon={<RestartAltIcon />}
+          onClick={() => {
+            setFormData(defaultInput);
+            handlePredict(defaultInput);
+          }}
+        >
+          Restablecer
+        </Button>
+      </Card>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 3 }}>
+        <Alert severity="error" className="mb-6">
           {error}
         </Alert>
       )}
 
-      <Grid container spacing={3}>
+      <div className="grid grid-cols-12 gap-6">
         {/* Columna Izquierda: Formulario de Parámetros */}
-        <Grid item xs={12} lg={7}>
-          <Paper sx={{ p: 3, borderRadius: 2 }} elevation={2}>
-            <Typography variant="h6" fontWeight="bold" sx={{ mb: 2 }}>
+        <div className="col-span-12 lg:col-span-7">
+          <Card className="p-6">
+            <h2 className="mb-5 text-lg font-bold text-slate-900 dark:text-white">
               Datos del Contrato y Postulante
-            </Typography>
+            </h2>
 
-            <Grid container spacing={2}>
+            <div className="grid grid-cols-12 gap-4">
               {/* Región */}
-              <Grid item xs={12} sm={6}>
-                <TextField
-                  select
-                  fullWidth
+              <div className="col-span-12 sm:col-span-6">
+                <Select
                   label="Región"
+                  size="sm"
                   value={formData.region || "Región Metropolitana de Santiago"}
                   onChange={(e) => handleRegionChange(e.target.value)}
-                  size="small"
                   helperText="16 Regiones de Chile disponibles"
                 >
                   {options?.regiones ? (
                     options.regiones.map((r) => (
-                      <MenuItem key={r.id} value={r.name}>
+                      <option key={r.id} value={r.name}>
                         {r.name}
-                      </MenuItem>
+                      </option>
                     ))
                   ) : (
-                    <MenuItem value="Región Metropolitana de Santiago">
+                    <option value="Región Metropolitana de Santiago">
                       Región Metropolitana de Santiago
-                    </MenuItem>
+                    </option>
                   )}
-                </TextField>
-              </Grid>
+                </Select>
+              </div>
 
               {/* Comuna con búsqueda Autocomplete */}
-              <Grid item xs={12} sm={6}>
+              <div className="col-span-12 sm:col-span-6">
                 <Autocomplete
-                  size="small"
+                  size="sm"
+                  label="Comuna"
                   options={availableComunas}
                   value={formData.comuna}
-                  onChange={(_, newValue) => {
+                  onChange={(newValue) => {
                     if (newValue) handleComunaChange(newValue);
                   }}
-                  renderInput={(params) => (
-                    <TextField
-                      {...params}
-                      label="Comuna"
-                      helperText={`${availableComunas.length} comunas en esta región (escribe para buscar)`}
-                    />
-                  )}
+                  disableClearable
+                  helperText={`${availableComunas.length} comunas en esta región (escribe para buscar)`}
                 />
-              </Grid>
+              </div>
 
               {/* Tipo Propiedad */}
-              <Grid item xs={12} sm={6}>
-                <TextField
-                  select
-                  fullWidth
+              <div className="col-span-12 sm:col-span-6">
+                <Select
                   label="Tipo de Propiedad"
+                  size="sm"
                   value={formData.tipo_propiedad}
                   onChange={(e) => handleChange("tipo_propiedad", e.target.value)}
-                  size="small"
                 >
-                  <MenuItem value="Departamento">Departamento</MenuItem>
-                  <MenuItem value="Casa">Casa</MenuItem>
-                </TextField>
-              </Grid>
+                  <option value="Departamento">Departamento</option>
+                  <option value="Casa">Casa</option>
+                </Select>
+              </div>
 
               {/* Monto de Arriendo */}
-              <Grid item xs={12} sm={6}>
+              <div className="col-span-12 sm:col-span-6">
                 <TextField
-                  fullWidth
                   label="Monto del Arriendo (CLP)"
                   type="number"
+                  size="sm"
                   value={formData.monto_arriendo_clp}
                   onChange={(e) => handleChange("monto_arriendo_clp", Number(e.target.value))}
-                  size="small"
-                  InputProps={{
-                    startAdornment: <Typography sx={{ mr: 1 }}>$</Typography>,
-                  }}
+                  startAdornment={<span className="text-sm font-semibold">$</span>}
                 />
-              </Grid>
+              </div>
 
               {/* Sueldo Líquido */}
-              <Grid item xs={12} sm={6}>
+              <div className="col-span-12 sm:col-span-6">
                 <TextField
-                  fullWidth
                   label="Sueldo Líquido Arrendatario (CLP)"
                   type="number"
+                  size="sm"
                   value={formData.sueldo_liquido_clp}
                   onChange={(e) => handleChange("sueldo_liquido_clp", Number(e.target.value))}
-                  size="small"
-                  InputProps={{
-                    startAdornment: <Typography sx={{ mr: 1 }}>$</Typography>,
-                  }}
+                  startAdornment={<span className="text-sm font-semibold">$</span>}
                   helperText={
-                    <Typography
-                      component="span"
-                      variant="caption"
-                      color={Number(currentRatio) > 33 ? "error.main" : "text.secondary"}
-                    >
+                    <span className={Number(currentRatio) > 33 ? "text-red-600 dark:text-red-400" : undefined}>
                       Ratio Arriendo/Sueldo: <strong>{currentRatio}%</strong> (Máx recomendado 30-33%)
-                    </Typography>
+                    </span>
                   }
                 />
-              </Grid>
+              </div>
 
               {/* Duración Contrato */}
-              <Grid item xs={12} sm={4}>
-                <TextField
-                  select
-                  fullWidth
+              <div className="col-span-12 sm:col-span-4">
+                <Select
                   label="Duración Contrato"
+                  size="sm"
                   value={formData.duracion_meses}
                   onChange={(e) => handleChange("duracion_meses", Number(e.target.value))}
-                  size="small"
                 >
-                  <MenuItem value={6}>6 Meses</MenuItem>
-                  <MenuItem value={12}>12 Meses (Estándar)</MenuItem>
-                  <MenuItem value={24}>24 Meses</MenuItem>
-                  <MenuItem value={36}>36 Meses</MenuItem>
-                </TextField>
-              </Grid>
+                  <option value={6}>6 Meses</option>
+                  <option value={12}>12 Meses (Estándar)</option>
+                  <option value={24}>24 Meses</option>
+                  <option value={36}>36 Meses</option>
+                </Select>
+              </div>
 
               {/* Edad */}
-              <Grid item xs={12} sm={4}>
+              <div className="col-span-12 sm:col-span-4">
                 <TextField
-                  fullWidth
                   label="Edad del Arrendatario"
                   type="number"
+                  size="sm"
                   value={formData.edad_arrendatario}
                   onChange={(e) => handleChange("edad_arrendatario", Number(e.target.value))}
-                  size="small"
                 />
-              </Grid>
+              </div>
 
               {/* Antigüedad Laboral */}
-              <Grid item xs={12} sm={4}>
+              <div className="col-span-12 sm:col-span-4">
                 <TextField
-                  fullWidth
                   label="Antigüedad Laboral (Meses)"
                   type="number"
+                  size="sm"
                   value={formData.antiguedad_laboral_meses}
                   onChange={(e) => handleChange("antiguedad_laboral_meses", Number(e.target.value))}
-                  size="small"
                 />
-              </Grid>
+              </div>
 
-              <Grid item xs={12}>
-                <Divider sx={{ my: 1 }} />
-                <Typography variant="subtitle2" color="primary" fontWeight="bold" sx={{ mb: 1.5 }}>
+              <div className="col-span-12">
+                <Divider className="my-1" />
+                <h3 className="mt-4 text-sm font-bold text-blue-700 dark:text-blue-400">
                   Comportamiento e Historial Financiero
-                </Typography>
-              </Grid>
+                </h3>
+              </div>
 
               {/* Morosidad Previa DICOM */}
-              <Grid item xs={12} sm={6}>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={formData.morosidad_previa_dicom === 1}
-                      onChange={(e) => handleChange("morosidad_previa_dicom", e.target.checked ? 1 : 0)}
-                      color="error"
-                    />
-                  }
-                  label={
-                    <Box>
-                      <Typography variant="body2" fontWeight="medium">
-                        Morosidad Previa en DICOM
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {formData.morosidad_previa_dicom === 1
-                          ? "Registra antecedentes en Boletín Comercial"
-                          : "Historial comercial limpio"}
-                      </Typography>
-                    </Box>
+              <div className="col-span-12 sm:col-span-6">
+                <Switch
+                  color="danger"
+                  checked={formData.morosidad_previa_dicom === 1}
+                  onChange={(e) => handleChange("morosidad_previa_dicom", e.target.checked ? 1 : 0)}
+                  label="Morosidad Previa en DICOM"
+                  description={
+                    formData.morosidad_previa_dicom === 1
+                      ? "Registra antecedentes en Boletín Comercial"
+                      : "Historial comercial limpio"
                   }
                 />
-              </Grid>
+              </div>
 
               {/* Atrasos últimos 6 meses */}
-              <Grid item xs={12} sm={6}>
-                <Typography variant="caption" color="text.secondary" gutterBottom>
-                  Atrasos de pago en últimos 6 meses: <strong>{formData.atrasos_ultimos_6m} cuota(s)</strong>
-                </Typography>
+              <div className="col-span-12 sm:col-span-6">
                 <Slider
+                  label="Atrasos de pago en últimos 6 meses"
+                  valueLabel={`${formData.atrasos_ultimos_6m} cuota(s)`}
                   value={formData.atrasos_ultimos_6m}
                   min={0}
                   max={6}
                   step={1}
-                  marks
-                  valueLabelDisplay="auto"
-                  onChange={(_, val) => handleChange("atrasos_ultimos_6m", val as number)}
-                  color={formData.atrasos_ultimos_6m > 1 ? "error" : "primary"}
+                  marks={[0, 1, 2, 3, 4, 5, 6].map((v) => ({ value: v, label: v }))}
+                  onChange={(val) => handleChange("atrasos_ultimos_6m", val)}
+                  color={formData.atrasos_ultimos_6m > 1 ? "danger" : "primary"}
                 />
-              </Grid>
+              </div>
 
               {/* Días de atraso promedio */}
-              <Grid item xs={12}>
-                <Typography variant="caption" color="text.secondary" gutterBottom>
-                  Días promedio de retraso al pagar: <strong>{formData.dias_atraso_promedio} días</strong>
-                </Typography>
+              <div className="col-span-12">
                 <Slider
+                  label="Días promedio de retraso al pagar"
+                  valueLabel={`${formData.dias_atraso_promedio} días`}
                   value={formData.dias_atraso_promedio}
                   min={0}
                   max={30}
                   step={0.5}
-                  valueLabelDisplay="auto"
-                  onChange={(_, val) => handleChange("dias_atraso_promedio", val as number)}
-                  color={formData.dias_atraso_promedio > 10 ? "error" : "primary"}
+                  onChange={(val) => handleChange("dias_atraso_promedio", val)}
+                  color={formData.dias_atraso_promedio > 10 ? "danger" : "primary"}
                 />
-              </Grid>
-            </Grid>
+              </div>
+            </div>
 
-            <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
+            <div className="mt-6 flex justify-end">
               <Button
-                variant="contained"
-                size="large"
-                startIcon={loading ? <CircularProgress size={20} color="inherit" /> : <AutoFixHighIcon />}
-                disabled={loading}
+                size="lg"
+                startIcon={<AutoFixHighIcon />}
+                loading={loading}
                 onClick={() => handlePredict()}
-                sx={{ px: 4, py: 1.2, fontWeight: "bold" }}
+                className="px-8"
               >
                 {loading ? "Calculando..." : "Evaluar Riesgo con IA"}
               </Button>
-            </Box>
-          </Paper>
-        </Grid>
+            </div>
+          </Card>
+        </div>
 
         {/* Columna Derecha: Tarjeta de Resultados */}
-        <Grid item xs={12} lg={5}>
-          {result ? (
-            <Card
-              sx={{
-                borderRadius: 2,
-                border: "2px solid",
-                borderColor:
-                  result.risk_level === "Bajo"
-                    ? "success.main"
-                    : result.risk_level === "Medio"
-                    ? "warning.main"
-                    : "error.main",
-              }}
-              elevation={3}
-            >
-              <CardContent sx={{ p: 3 }}>
-                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-                  <Typography variant="h6" fontWeight="bold">
-                    Resultado del Scoring IA
-                  </Typography>
-                  <Chip
-                    label={`Riesgo ${result.risk_level}`}
-                    color={result.risk_color}
-                    icon={
-                      result.risk_level === "Bajo" ? (
-                        <CheckCircleOutlineIcon />
-                      ) : result.risk_level === "Medio" ? (
-                        <WarningAmberIcon />
-                      ) : (
-                        <ErrorOutlineIcon />
-                      )
-                    }
-                    sx={{ fontWeight: "bold", fontSize: "0.9rem", px: 1 }}
-                  />
-                </Stack>
+        <div className="col-span-12 lg:col-span-5">
+          {result && riskTone ? (
+            <Card className={cn("border-2 p-6 shadow-lg", riskTone.border)}>
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Resultado del Scoring IA
+                </h2>
+                <Chip
+                  size="md"
+                  label={`Riesgo ${result.risk_level}`}
+                  color={result.risk_color}
+                  icon={
+                    result.risk_level === "Bajo" ? (
+                      <CheckCircleOutlineIcon />
+                    ) : result.risk_level === "Medio" ? (
+                      <WarningAmberIcon />
+                    ) : (
+                      <ErrorOutlineIcon />
+                    )
+                  }
+                />
+              </div>
 
-                {/* Score y Probabilidad */}
-                <Box
-                  sx={{
-                    textAlign: "center",
-                    py: 2,
-                    px: 3,
-                    bgcolor: "action.hover",
-                    borderRadius: 2,
-                    mb: 2.5,
-                  }}
-                >
-                  <Typography variant="overline" color="text.secondary" fontWeight="bold">
-                    Puntaje de Confiabilidad (0 a 100)
-                  </Typography>
-                  <Typography
-                    variant="h2"
-                    fontWeight="900"
-                    color={
-                      result.risk_level === "Bajo"
-                        ? "success.main"
-                        : result.risk_level === "Medio"
-                        ? "warning.main"
-                        : "error.main"
-                    }
-                  >
-                    {result.risk_score}
-                  </Typography>
+              {/* Score y Probabilidad */}
+              <div className="mb-5 rounded-xl bg-slate-50 px-6 py-4 text-center dark:bg-slate-800/50">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Puntaje de Confiabilidad (0 a 100)
+                </p>
+                <p className={cn("text-6xl font-black tracking-tight", riskTone.text)}>
+                  {result.risk_score}
+                </p>
 
-                  <LinearProgress
-                    variant="determinate"
-                    value={result.risk_score}
-                    color={result.risk_color}
-                    sx={{ height: 10, borderRadius: 5, my: 1.5 }}
-                  />
+                <LinearProgress value={result.risk_score} className="my-3 h-2.5" barClassName={riskTone.bar} />
 
-                  <Typography variant="body2" color="text.secondary">
-                    Probabilidad estimada de morosidad a 6 meses:{" "}
-                    <strong style={{ color: result.delinquency_percentage > 35 ? "#d32f2f" : "#2e7d32" }}>
-                      {result.delinquency_percentage}%
-                    </strong>
-                  </Typography>
-                </Box>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Probabilidad estimada de morosidad a 6 meses:{" "}
+                  <strong className={result.delinquency_percentage > 35 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}>
+                    {result.delinquency_percentage}%
+                  </strong>
+                </p>
+              </div>
 
-                {/* Recomendación Operativa */}
-                <Box sx={{ mb: 2.5 }}>
-                  <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 0.5 }}>
-                    Recomendación para el Corredor:
-                  </Typography>
-                  <Alert
-                    severity={result.risk_color}
-                    variant="outlined"
-                    sx={{ bgcolor: "background.paper" }}
-                  >
-                    {result.recommendation}
-                  </Alert>
-                </Box>
+              {/* Recomendación Operativa */}
+              <div className="mb-5">
+                <h3 className="mb-1.5 text-sm font-bold text-slate-900 dark:text-white">
+                  Recomendación para el Corredor:
+                </h3>
+                <Alert severity={result.risk_color} variant="outlined" className="!bg-white dark:!bg-slate-900">
+                  {result.recommendation}
+                </Alert>
+              </div>
 
-                {/* Factores de Riesgo / Alertas */}
-                <Box>
-                  <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 1 }}>
-                    Factores Identificados por el Modelo:
-                  </Typography>
-                  <Stack spacing={1}>
-                    {result.risk_factors.map((factor, idx) => (
-                      <Paper
-                        key={idx}
-                        variant="outlined"
-                        sx={{
-                          p: 1.2,
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1,
-                          bgcolor:
-                            factor.severity === "high"
-                              ? "error.50"
-                              : factor.severity === "medium"
-                              ? "warning.50"
-                              : "success.50",
-                        }}
-                      >
-                        {factor.severity === "high" ? (
-                          <ErrorOutlineIcon color="error" fontSize="small" />
-                        ) : factor.severity === "medium" ? (
-                          <WarningAmberIcon color="warning" fontSize="small" />
-                        ) : (
-                          <CheckCircleOutlineIcon color="success" fontSize="small" />
-                        )}
-                        <Typography variant="body2" color="text.primary">
-                          {factor.message}
-                        </Typography>
-                      </Paper>
-                    ))}
-                  </Stack>
-                </Box>
+              {/* Factores de Riesgo / Alertas */}
+              <div>
+                <h3 className="mb-2 text-sm font-bold text-slate-900 dark:text-white">
+                  Factores Identificados por el Modelo:
+                </h3>
+                <ul className="m-0 list-none space-y-2 p-0">
+                  {result.risk_factors.map((factor, idx) => {
+                    const style = factorStyles[factor.severity as keyof typeof factorStyles] ?? factorStyles.low;
+                    return (
+                      <li key={idx} className={cn("flex items-center gap-2.5 rounded-lg border px-3 py-2.5", style.box)}>
+                        {style.icon}
+                        <span className="text-sm text-slate-800 dark:text-slate-200">{factor.message}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
 
-                <Divider sx={{ my: 2 }} />
+              <Divider className="my-4" />
 
-                {/* Metadatos adicionales */}
-                <Stack direction="row" justifyContent="space-between">
-                  <Typography variant="caption" color="text.secondary">
-                    Carga financiera: <strong>{result.ratio_percentage}%</strong>
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Antigüedad: <strong>{result.evaluated_features.antiguedad_laboral_meses} meses</strong>
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    DICOM: <strong>{result.evaluated_features.morosidad_previa_dicom ? "Sí" : "No"}</strong>
-                  </Typography>
-                </Stack>
-              </CardContent>
+              {/* Metadatos adicionales */}
+              <div className="flex flex-wrap justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <span>
+                  Carga financiera: <strong>{result.ratio_percentage}%</strong>
+                </span>
+                <span>
+                  Antigüedad: <strong>{result.evaluated_features.antiguedad_laboral_meses} meses</strong>
+                </span>
+                <span>
+                  DICOM: <strong>{result.evaluated_features.morosidad_previa_dicom ? "Sí" : "No"}</strong>
+                </span>
+              </div>
             </Card>
           ) : (
-            <Paper sx={{ p: 4, textAlign: "center", borderRadius: 2 }} elevation={2}>
-              <SpeedIcon sx={{ fontSize: 60, color: "text.disabled", mb: 1 }} />
-              <Typography variant="h6" color="text.secondary">
+            <Card className="p-8 text-center">
+              <SpeedIcon className="mx-auto mb-2 h-16 w-16 text-slate-300 dark:text-slate-600" />
+              <h2 className="text-lg font-semibold text-slate-600 dark:text-slate-300">
                 Listo para evaluar
-              </Typography>
-              <Typography variant="body2" color="text.disabled">
+              </h2>
+              <p className="mt-1 text-sm text-slate-400 dark:text-slate-500">
                 Ajusta los parámetros o selecciona un perfil predefinido y haz clic en "Evaluar Riesgo con IA".
-              </Typography>
-            </Paper>
+              </p>
+            </Card>
           )}
-        </Grid>
-      </Grid>
-    </Box>
+        </div>
+      </div>
+    </div>
   );
 }

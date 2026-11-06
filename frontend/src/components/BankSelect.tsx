@@ -1,26 +1,25 @@
 import React, { useState, useEffect } from "react";
-import { FormControl, InputLabel, Select, MenuItem, FormHelperText } from "@mui/material";
+import { Select } from "./ui";
 import { api } from "../utils/api.ts";
 
 // Interfaces
 interface Bank {
   id: string | number;
   name: string;
-} 
+}
 
 interface BankComboBoxProps {
-  formData?: any;
-  setFormData?: React.Dispatch<React.SetStateAction<any>>;
   error?: boolean;
   helperText?: string;
   name?: string;
   banks?: Bank[];
   value: string | number;
   disabled?: boolean;
-  onChange?: (event: React.ChangeEvent<{ name?: string; value: unknown }>) => void;
+  onChange?: (event: React.ChangeEvent<HTMLSelectElement>) => void;
+  onBlur?: () => void;
 }
 
-const BankComboBox = React.forwardRef<HTMLDivElement, BankComboBoxProps>(({ 
+const BankComboBox = React.forwardRef<HTMLSelectElement, BankComboBoxProps>(({
   error = false,
   helperText,
   name = "bankId",
@@ -28,6 +27,7 @@ const BankComboBox = React.forwardRef<HTMLDivElement, BankComboBoxProps>(({
   disabled = false,
   value,
   onChange,
+  onBlur,
 }, ref) => {
   const [banks, setBanks] = useState<Bank[]>(banksProp || []);
   const [loading, setLoading] = useState(false);
@@ -54,33 +54,28 @@ const BankComboBox = React.forwardRef<HTMLDivElement, BankComboBoxProps>(({
   }, [banksProp]);
 
   return (
-    <FormControl fullWidth error={error} disabled={disabled} sx={{ width: '100%', minWidth: 120 }}>
-      <InputLabel id="bank-select-label">Banco</InputLabel>
-      <Select
-        inputRef={ref}
-        labelId="bank-select-label"
-        id="bank-select"
-        name={name}
-        value={value || ""}
-        label="Banco"
-        onChange={onChange as any}
-      >
-        <MenuItem value="">
-          <em>Seleccione un banco</em>
-        </MenuItem>
-        {loading ? (
-          <MenuItem disabled>Cargando bancos...</MenuItem>
-        ) : (
-          banks.map((bank) => (
-            <MenuItem key={bank.id} value={bank.id}>
-              {bank.name}
-            </MenuItem>
-          ))
-        )}
-      </Select>
-      {helperText && <FormHelperText>{helperText}</FormHelperText>}
-    </FormControl>
+    <Select
+      ref={ref}
+      id="bank-select"
+      name={name}
+      label="Banco"
+      value={value || ""}
+      onChange={onChange}
+      onBlur={onBlur}
+      disabled={disabled}
+      error={error}
+      helperText={helperText}
+      placeholder={loading ? "Cargando bancos..." : "Seleccione un banco"}
+    >
+      {banks.map((bank) => (
+        <option key={bank.id} value={bank.id}>
+          {bank.name}
+        </option>
+      ))}
+    </Select>
   );
 });
+
+BankComboBox.displayName = "BankComboBox";
 
 export default BankComboBox;

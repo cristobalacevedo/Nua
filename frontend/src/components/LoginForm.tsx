@@ -3,43 +3,32 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
-  Box,
+  AccountBalanceWalletIcon,
+  Alert,
+  ArrowForwardIcon,
+  BusinessIcon,
   Button,
   Checkbox,
-  Chip,
-  CircularProgress,
+  DarkModeIcon,
   Dialog,
   DialogActions,
   DialogContent,
-  DialogContentText,
   DialogTitle,
-  Divider,
-  Fade,
-  FormControlLabel,
+  ErrorOutlineIcon,
   IconButton,
-  InputAdornment,
-  Link as MuiLink,
-  Paper,
+  LightModeIcon,
+  LockOutlinedIcon,
+  PersonOutlineIcon,
+  PsychologyIcon,
+  RefreshIcon,
+  ShieldOutlinedIcon,
+  Spinner,
   TextField,
   Tooltip,
-  Typography,
-  Alert,
-  useTheme,
-} from "@mui/material";
-import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
-import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
-import Visibility from "@mui/icons-material/Visibility";
-import VisibilityOff from "@mui/icons-material/VisibilityOff";
-import DarkModeIcon from "@mui/icons-material/DarkMode";
-import LightModeIcon from "@mui/icons-material/LightMode";
-import BusinessIcon from "@mui/icons-material/Business";
-import PsychologyIcon from "@mui/icons-material/Psychology";
-import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
-import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
-import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
-import RefreshIcon from "@mui/icons-material/Refresh";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+  VisibilityIcon,
+  VisibilityOffIcon,
+  cn,
+} from "./ui";
 import { api, apiStatus } from "../utils/api";
 import { useAuthStore, User } from "../store/useAuthStore";
 import { useAppTheme } from "../theme/AppThemeProvider";
@@ -55,7 +44,7 @@ const loginSchema = z.object({
     .string()
     .min(1, "La contraseña es obligatoria")
     .min(4, "La contraseña debe tener al menos 4 caracteres"),
-  rememberMe: z.boolean().default(false),
+  rememberMe: z.boolean(),
 });
 
 type LoginFormData = z.infer<typeof loginSchema>;
@@ -63,7 +52,6 @@ type LoginFormData = z.infer<typeof loginSchema>;
 const STORAGE_REMEMBER_KEY = "nua_remembered_username";
 
 const LoginForm: React.FC = () => {
-  const theme = useTheme();
   const { mode, toggleTheme } = useAppTheme();
   const setSession = useAuthStore((state) => state.setSession);
   const token = useAuthStore((state) => state.token);
@@ -202,441 +190,180 @@ const LoginForm: React.FC = () => {
     setValue("password", "admin", { shouldValidate: true });
   };
 
-  return (
-    <Box
-      sx={{
-        display: "flex",
-        minHeight: "100dvh",
-        bgcolor: mode === "light" ? "#f8fafc" : "#090d16",
-        color: "text.primary",
-        transition: "background-color 0.3s ease",
-      }}
+  const brandMark = (size: "lg" | "md") => (
+    <div
+      className={cn(
+        "flex items-center justify-center bg-gradient-to-br from-blue-500 to-blue-700 text-white",
+        size === "lg" ? "h-11 w-11 rounded-xl shadow-lg shadow-blue-500/40" : "h-10 w-10 rounded-[10px] shadow-md shadow-blue-500/35",
+      )}
     >
+      <BusinessIcon className={size === "lg" ? "h-[26px] w-[26px]" : "h-6 w-6"} />
+    </div>
+  );
+
+  const statusPill = "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold";
+
+  return (
+    <div className="flex min-h-[100dvh] bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-[#090d16] dark:text-slate-100">
       {/* Panel Izquierdo: Hero Showcase (Desktop md+) */}
-      <Box
-        sx={{
-          display: { xs: "none", md: "flex" },
-          flexDirection: "column",
-          justifyContent: "space-between",
-          width: { md: "46%", lg: "48%" },
-          p: { md: 6, lg: 8 },
-          background:
-            mode === "light"
-              ? "radial-gradient(ellipse at top left, #1e293b 0%, #0f172a 60%, #020617 100%)"
-              : "radial-gradient(ellipse at top left, #172554 0%, #0b1120 50%, #030712 100%)",
-          color: "#ffffff",
-          position: "relative",
-          overflow: "hidden",
-        }}
+      <section
+        className={cn(
+          "relative hidden flex-col justify-between overflow-hidden p-12 text-white md:flex md:w-[46%] lg:w-[48%] lg:p-16",
+          "bg-[radial-gradient(ellipse_at_top_left,#1e293b_0%,#0f172a_60%,#020617_100%)]",
+          "dark:bg-[radial-gradient(ellipse_at_top_left,#172554_0%,#0b1120_50%,#030712_100%)]",
+        )}
       >
         {/* Glow ambiental decorativo */}
-        <Box
-          sx={{
-            position: "absolute",
-            top: -120,
-            left: -120,
-            width: 360,
-            height: 360,
-            borderRadius: "50%",
-            bgcolor: "primary.main",
-            opacity: 0.18,
-            filter: "blur(90px)",
-            pointerEvents: "none",
-          }}
-        />
-        <Box
-          sx={{
-            position: "absolute",
-            bottom: -100,
-            right: -100,
-            width: 300,
-            height: 300,
-            borderRadius: "50%",
-            bgcolor: "#8b5cf6",
-            opacity: 0.15,
-            filter: "blur(90px)",
-            pointerEvents: "none",
-          }}
-        />
+        <div className="pointer-events-none absolute -left-[120px] -top-[120px] h-[360px] w-[360px] rounded-full bg-blue-600 opacity-[0.18] blur-[90px]" />
+        <div className="pointer-events-none absolute -bottom-[100px] -right-[100px] h-[300px] w-[300px] rounded-full bg-violet-500 opacity-[0.15] blur-[90px]" />
 
         {/* Brand Header */}
-        <Box sx={{ zIndex: 1 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1 }}>
-            <Box
-              sx={{
-                width: 44,
-                height: 44,
-                borderRadius: "12px",
-                background: "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxShadow: "0 8px 20px rgba(59, 130, 246, 0.4)",
-              }}
-            >
-              <BusinessIcon sx={{ color: "#ffffff", fontSize: 26 }} />
-            </Box>
-            <Box>
-              <Typography variant="h5" fontWeight="900" sx={{ letterSpacing: "1px", lineHeight: 1 }}>
-                NUA
-              </Typography>
-              <Typography
-                variant="caption"
-                sx={{
-                  color: "rgba(255,255,255,0.6)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.15em",
-                  fontSize: "0.65rem",
-                  fontWeight: 600,
-                }}
-              >
-                by Praedium
-              </Typography>
-            </Box>
-          </Box>
-        </Box>
+        <div className="relative z-[1] flex items-center gap-3">
+          {brandMark("lg")}
+          <div>
+            <p className="text-2xl font-black leading-none tracking-[1px]">NUA</p>
+            <p className="mt-1 text-[0.65rem] font-semibold uppercase tracking-[0.15em] text-white/60">by Praedium</p>
+          </div>
+        </div>
 
         {/* Hero Copy & SaaS Value Props */}
-        <Box sx={{ zIndex: 1, my: "auto", py: 4 }}>
-          <Chip
-            label="Plataforma PropTech v1.0"
-            size="small"
-            sx={{
-              bgcolor: "rgba(255, 255, 255, 0.1)",
-              color: "#93c5fd",
-              fontWeight: 600,
-              mb: 3,
-              border: "1px solid rgba(147, 197, 253, 0.2)",
-              backdropFilter: "blur(8px)",
-            }}
-          />
-          <Typography
-            variant="h3"
-            fontWeight="800"
-            sx={{
-              letterSpacing: "-0.02em",
-              lineHeight: 1.15,
-              mb: 2,
-              background: "linear-gradient(180deg, #FFFFFF 0%, #cbd5e1 100%)",
-              WebkitBackgroundClip: "text",
-              WebkitTextFillColor: "transparent",
-            }}
-          >
+        <div className="relative z-[1] my-auto py-8">
+          <span className="mb-6 inline-flex rounded-full border border-blue-300/20 bg-white/10 px-3 py-1 text-xs font-semibold text-blue-300 backdrop-blur-md">
+            Plataforma PropTech v1.0
+          </span>
+          <p className="mb-4 bg-gradient-to-b from-white to-slate-300 bg-clip-text text-5xl font-extrabold leading-[1.15] tracking-tight text-transparent">
             Gestión Inmobiliaria Inteligente y Rentable.
-          </Typography>
-          <Typography
-            variant="body1"
-            sx={{
-              color: "rgba(255, 255, 255, 0.72)",
-              fontSize: "1.05rem",
-              lineHeight: 1.6,
-              mb: 4,
-              maxWidth: 480,
-            }}
-          >
+          </p>
+          <p className="mb-8 max-w-[480px] text-[1.05rem] leading-relaxed text-white/70">
             Centraliza contratos, automatiza cobros y toma decisiones basadas en datos con scoring de riesgo impulsado por IA.
-          </Typography>
+          </p>
 
           {/* Value Highlights */}
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 2.2 }}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <Box
-                sx={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: "10px",
-                  bgcolor: "rgba(59, 130, 246, 0.15)",
-                  border: "1px solid rgba(59, 130, 246, 0.3)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <PsychologyIcon sx={{ color: "#60a5fa", fontSize: 22 }} />
-              </Box>
-              <Box>
-                <Typography variant="subtitle2" fontWeight="700">
-                  Scoring Predictivo de Inquilinos
-                </Typography>
-                <Typography variant="caption" sx={{ color: "rgba(255, 255, 255, 0.6)" }}>
-                  Evaluación de riesgo crediticio automatizada en segundos.
-                </Typography>
-              </Box>
-            </Box>
-
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <Box
-                sx={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: "10px",
-                  bgcolor: "rgba(16, 185, 129, 0.15)",
-                  border: "1px solid rgba(16, 185, 129, 0.3)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <AccountBalanceWalletIcon sx={{ color: "#34d399", fontSize: 22 }} />
-              </Box>
-              <Box>
-                <Typography variant="subtitle2" fontWeight="700">
-                  Conciliación y Monedas Dinámicas
-                </Typography>
-                <Typography variant="caption" sx={{ color: "rgba(255, 255, 255, 0.6)" }}>
-                  Cálculo automático en UF y CLP con actualización diaria.
-                </Typography>
-              </Box>
-            </Box>
-          </Box>
-        </Box>
+          <ul className="m-0 flex list-none flex-col gap-5 p-0">
+            <li className="flex items-center gap-4">
+              <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] border border-blue-500/30 bg-blue-500/15">
+                <PsychologyIcon className="h-[22px] w-[22px] text-blue-400" />
+              </span>
+              <div>
+                <p className="text-sm font-bold">Scoring Predictivo de Inquilinos</p>
+                <p className="text-xs text-white/60">Evaluación de riesgo crediticio automatizada en segundos.</p>
+              </div>
+            </li>
+            <li className="flex items-center gap-4">
+              <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] border border-emerald-500/30 bg-emerald-500/15">
+                <AccountBalanceWalletIcon className="h-[22px] w-[22px] text-emerald-400" />
+              </span>
+              <div>
+                <p className="text-sm font-bold">Conciliación y Monedas Dinámicas</p>
+                <p className="text-xs text-white/60">Cálculo automático en UF y CLP con actualización diaria.</p>
+              </div>
+            </li>
+          </ul>
+        </div>
 
         {/* Hero Footer Assurance */}
-        <Box
-          sx={{
-            zIndex: 1,
-            pt: 3,
-            borderTop: "1px solid rgba(255,255,255,0.1)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <ShieldOutlinedIcon sx={{ color: "#34d399", fontSize: 18 }} />
-            <Typography variant="caption" sx={{ color: "rgba(255, 255, 255, 0.65)", fontWeight: 500 }}>
-              Cifrado bancario TLS 1.3 / AES-256
-            </Typography>
-          </Box>
-          <Typography variant="caption" sx={{ color: "rgba(255, 255, 255, 0.45)" }}>
-            © 2026 NUA PropTech
-          </Typography>
-        </Box>
-      </Box>
+        <div className="relative z-[1] flex items-center justify-between border-t border-white/10 pt-6">
+          <div className="flex items-center gap-2">
+            <ShieldOutlinedIcon className="h-[18px] w-[18px] text-emerald-400" />
+            <span className="text-xs font-medium text-white/65">Cifrado bancario TLS 1.3 / AES-256</span>
+          </div>
+          <span className="text-xs text-white/45">© 2026 NUA PropTech</span>
+        </div>
+      </section>
 
       {/* Panel Derecho: Formulario de Inicio de Sesión */}
-      <Box
-        sx={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          p: { xs: 3, sm: 5, md: 6, lg: 8 },
-          overflowY: "auto",
-        }}
-      >
+      <main className="flex flex-1 flex-col justify-between overflow-y-auto p-6 sm:p-10 md:p-12 lg:p-16">
         {/* Barra Superior del Formulario: API Status + Theme Toggle */}
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            width: "100%",
-            maxWidth: 440,
-            mx: "auto",
-            mb: { xs: 4, md: 2 },
-          }}
-        >
+        <div className="mx-auto mb-8 flex w-full max-w-[440px] items-center justify-between md:mb-4">
           {/* Status Badge Elegante */}
-          <Box sx={{ display: "flex", alignItems: "center" }}>
+          <div className="flex items-center">
             {checkingApi ? (
-              <Chip
-                icon={<CircularProgress size={12} sx={{ color: "text.secondary" }} />}
-                label="Verificando API..."
-                size="small"
-                variant="outlined"
-                sx={{
-                  borderRadius: "16px",
-                  fontSize: "0.75rem",
-                  fontWeight: 600,
-                  bgcolor: mode === "light" ? "rgba(0,0,0,0.02)" : "rgba(255,255,255,0.05)",
-                }}
-              />
+              <span className={cn(statusPill, "border-slate-200 bg-black/[0.02] text-slate-500 dark:border-slate-700 dark:bg-white/5 dark:text-slate-400")}>
+                <Spinner label={null} className="h-3 w-3" />
+                Verificando API...
+              </span>
             ) : apiAvailable === true ? (
-              <Tooltip title="El servidor backend y la API REST responden con normalidad.">
-                <Chip
-                  icon={
-                    <Box
-                      sx={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: "50%",
-                        bgcolor: "#10b981",
-                        ml: 0.5,
-                        boxShadow: "0 0 0 3px rgba(16, 185, 129, 0.25)",
-                        animation: "pulse 2s infinite",
-                        "@keyframes pulse": {
-                          "0%": { boxShadow: "0 0 0 0 rgba(16, 185, 129, 0.4)" },
-                          "70%": { boxShadow: "0 0 0 6px rgba(16, 185, 129, 0)" },
-                          "100%": { boxShadow: "0 0 0 0 rgba(16, 185, 129, 0)" },
-                        },
-                      }}
-                    />
-                  }
-                  label="API en línea"
-                  size="small"
-                  sx={{
-                    borderRadius: "16px",
-                    fontSize: "0.75rem",
-                    fontWeight: 600,
-                    color: "#059669",
-                    bgcolor: mode === "light" ? "rgba(16, 185, 129, 0.1)" : "rgba(16, 185, 129, 0.15)",
-                    border: "1px solid rgba(16, 185, 129, 0.3)",
-                  }}
-                />
+              <Tooltip title="El servidor backend y la API REST responden con normalidad." placement="bottom">
+                <span tabIndex={0} className={cn(statusPill, "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400")}>
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                  </span>
+                  API en línea
+                </span>
               </Tooltip>
             ) : (
-              <Tooltip title="No se pudo contactar al servidor. Haz clic para reintentar.">
-                <Chip
-                  icon={<ErrorOutlineIcon sx={{ fontSize: "14px !important", color: "#ef4444" }} />}
-                  label="API no disponible"
-                  size="small"
+              <Tooltip title="No se pudo contactar al servidor. Haz clic para reintentar." placement="bottom">
+                <button
+                  type="button"
                   onClick={checkAPI}
-                  onDelete={checkAPI}
-                  deleteIcon={<RefreshIcon sx={{ fontSize: "14px !important" }} />}
-                  sx={{
-                    borderRadius: "16px",
-                    fontSize: "0.75rem",
-                    fontWeight: 600,
-                    color: "#dc2626",
-                    bgcolor: mode === "light" ? "rgba(239, 68, 68, 0.1)" : "rgba(239, 68, 68, 0.18)",
-                    border: "1px solid rgba(239, 68, 68, 0.3)",
-                    cursor: "pointer",
-                  }}
-                />
+                  className={cn(statusPill, "cursor-pointer border-red-500/30 bg-red-500/10 text-red-600 transition hover:bg-red-500/15 dark:bg-red-500/[0.18] dark:text-red-400")}
+                >
+                  <ErrorOutlineIcon className="h-3.5 w-3.5" />
+                  API no disponible
+                  <RefreshIcon className="h-3.5 w-3.5" />
+                </button>
               </Tooltip>
             )}
-          </Box>
+          </div>
 
           {/* Selector de Modo Claro / Oscuro */}
-          <Tooltip title={mode === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}>
-            <IconButton
-              onClick={toggleTheme}
-              size="small"
-              sx={{
-                border: "1px solid",
-                borderColor: mode === "light" ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.15)",
-                borderRadius: "10px",
-                p: 0.8,
-              }}
-              aria-label="Alternar tema visual"
-            >
-              {mode === "dark" ? (
-                <LightModeIcon fontSize="small" sx={{ color: "#facc15" }} />
-              ) : (
-                <DarkModeIcon fontSize="small" sx={{ color: "#475569" }} />
-              )}
-            </IconButton>
-          </Tooltip>
-        </Box>
+          <IconButton
+            label="Alternar tema visual"
+            title={mode === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+            onClick={toggleTheme}
+            size="sm"
+            className="border border-black/10 dark:border-white/15"
+          >
+            {mode === "dark" ? (
+              <LightModeIcon className="text-yellow-400" />
+            ) : (
+              <DarkModeIcon className="text-slate-600" />
+            )}
+          </IconButton>
+        </div>
 
         {/* Tarjeta Central del Formulario */}
-        <Box
-          sx={{
-            width: "100%",
-            maxWidth: 440,
-            mx: "auto",
-            my: "auto",
-          }}
-        >
+        <div className="mx-auto my-auto w-full max-w-[440px]">
           {/* Logo móvil (visible solo en xs/sm) */}
-          <Box
-            sx={{
-              display: { xs: "flex", md: "none" },
-              alignItems: "center",
-              gap: 1.5,
-              mb: 3,
-              justifyContent: "center",
-            }}
-          >
-            <Box
-              sx={{
-                width: 40,
-                height: 40,
-                borderRadius: "10px",
-                background: "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxShadow: "0 6px 16px rgba(59, 130, 246, 0.35)",
-              }}
-            >
-              <BusinessIcon sx={{ color: "#ffffff", fontSize: 24 }} />
-            </Box>
-            <Box>
-              <Typography variant="h6" fontWeight="900" sx={{ lineHeight: 1 }}>
-                NUA
-              </Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ fontSize: "0.7rem", fontWeight: 500 }}>
-                Gestión Inmobiliaria
-              </Typography>
-            </Box>
-          </Box>
+          <div className="mb-6 flex items-center justify-center gap-3 md:hidden">
+            {brandMark("md")}
+            <div>
+              <p className="text-xl font-black leading-none">NUA</p>
+              <p className="mt-1 text-[0.7rem] font-medium text-slate-500 dark:text-slate-400">Gestión Inmobiliaria</p>
+            </div>
+          </div>
 
-          <Paper
-            elevation={0}
-            sx={{
-              p: { xs: 3, sm: 4.5 },
-              borderRadius: "20px",
-              bgcolor: mode === "light" ? "#ffffff" : "rgba(30, 41, 59, 0.7)",
-              backdropFilter: "blur(12px)",
-              border: "1px solid",
-              borderColor: mode === "light" ? "rgba(226, 232, 240, 0.8)" : "rgba(255, 255, 255, 0.08)",
-              boxShadow:
-                mode === "light"
-                  ? "0 10px 30px -5px rgba(0, 0, 0, 0.04), 0 20px 40px -15px rgba(0, 0, 0, 0.07)"
-                  : "0 15px 35px -5px rgba(0, 0, 0, 0.35)",
-            }}
+          <div
+            className={cn(
+              "rounded-[20px] border border-slate-200/80 bg-white p-6 shadow-[0_10px_30px_-5px_rgba(0,0,0,0.04),0_20px_40px_-15px_rgba(0,0,0,0.07)] backdrop-blur-md sm:p-9",
+              "dark:border-white/[0.08] dark:bg-slate-800/70 dark:shadow-[0_15px_35px_-5px_rgba(0,0,0,0.35)]",
+            )}
           >
             {/* Header del Formulario */}
-            <Box sx={{ mb: 3.5, textAlign: { xs: "center", sm: "left" } }}>
-              <Typography
-                variant="h4"
-                component="h1"
-                fontWeight="800"
-                sx={{
-                  letterSpacing: "-0.03em",
-                  color: "text.primary",
-                  fontSize: { xs: "1.65rem", sm: "1.9rem" },
-                  mb: 1,
-                }}
-              >
+            <div className="mb-7 text-center sm:text-left">
+              <h1 className="mb-2 text-[1.65rem] font-extrabold tracking-tight text-slate-900 sm:text-[1.9rem] dark:text-white">
                 Iniciar sesión
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ fontSize: "0.925rem" }}>
+              </h1>
+              <p className="text-[0.925rem] text-slate-500 dark:text-slate-400">
                 Ingresa tus credenciales para acceder a la plataforma
-              </Typography>
-            </Box>
+              </p>
+            </div>
 
             {/* Banner de Error Global */}
             {loginError && (
-              <Fade in={Boolean(loginError)}>
-                <Alert
-                  severity="error"
-                  onClose={() => setLoginError(null)}
-                  sx={{
-                    mb: 3,
-                    borderRadius: "12px",
-                    fontSize: "0.875rem",
-                    border: "1px solid rgba(239, 68, 68, 0.3)",
-                  }}
-                >
-                  {loginError}
-                </Alert>
-              </Fade>
+              <Alert severity="error" onClose={() => setLoginError(null)} className="mb-6 animate-fade-in">
+                {loginError}
+              </Alert>
             )}
 
             {/* Aviso si API no está disponible */}
             {apiAvailable === false && (
               <Alert
                 severity="warning"
-                sx={{
-                  mb: 3,
-                  borderRadius: "12px",
-                  fontSize: "0.85rem",
-                }}
+                className="mb-6"
                 action={
-                  <Button color="inherit" size="small" onClick={checkAPI}>
+                  <Button variant="ghost" color="warning" size="sm" onClick={checkAPI}>
                     Reintentar
                   </Button>
                 }
@@ -646,259 +373,112 @@ const LoginForm: React.FC = () => {
             )}
 
             {/* Formulario */}
-            <Box
-              component="form"
-              onSubmit={handleSubmit(onSubmit)}
-              noValidate
-              sx={{ display: "flex", flexDirection: "column", gap: 2.2 }}
-            >
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
               {/* Campo Usuario */}
-              <Box>
-                <TextField
-                  {...register("username")}
-                  fullWidth
-                  id="username"
-                  label="Usuario o correo"
-                  placeholder="ej: admin o usuario@nua.cl"
-                  autoComplete="username"
-                  autoFocus
-                  error={Boolean(errors.username)}
-                  helperText={errors.username?.message}
-                  disabled={isSubmitting}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <PersonOutlineIcon
-                          fontSize="small"
-                          sx={{
-                            color: errors.username
-                              ? "error.main"
-                              : mode === "light"
-                              ? "action.active"
-                              : "rgba(255,255,255,0.7)",
-                          }}
-                        />
-                      </InputAdornment>
-                    ),
-                  }}
-                  sx={{
-                    "& .MuiOutlinedInput-root": {
-                      borderRadius: "12px",
-                    },
-                  }}
-                />
-              </Box>
+              <TextField
+                {...register("username")}
+                id="username"
+                label="Usuario o correo"
+                placeholder="ej: admin o usuario@nua.cl"
+                autoComplete="username"
+                autoFocus
+                error={Boolean(errors.username)}
+                helperText={errors.username?.message}
+                disabled={isSubmitting}
+                startAdornment={<PersonOutlineIcon className={errors.username ? "text-red-500" : undefined} />}
+              />
 
               {/* Campo Contraseña */}
-              <Box>
-                <TextField
-                  {...register("password")}
-                  fullWidth
-                  id="password"
-                  label="Contraseña"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  error={Boolean(errors.password)}
-                  helperText={errors.password?.message}
-                  disabled={isSubmitting}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <LockOutlinedIcon
-                          fontSize="small"
-                          sx={{
-                            color: errors.password
-                              ? "error.main"
-                              : mode === "light"
-                              ? "action.active"
-                              : "rgba(255,255,255,0.7)",
-                          }}
-                        />
-                      </InputAdornment>
-                    ),
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton
-                          aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
-                          onClick={() => setShowPassword(!showPassword)}
-                          edge="end"
-                          size="small"
-                        >
-                          {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  }}
-                  sx={{
-                    "& .MuiOutlinedInput-root": {
-                      borderRadius: "12px",
-                    },
-                  }}
-                />
-              </Box>
+              <TextField
+                {...register("password")}
+                id="password"
+                label="Contraseña"
+                type={showPassword ? "text" : "password"}
+                placeholder="••••••••"
+                autoComplete="current-password"
+                error={Boolean(errors.password)}
+                helperText={errors.password?.message}
+                disabled={isSubmitting}
+                startAdornment={<LockOutlinedIcon className={errors.password ? "text-red-500" : undefined} />}
+                endAdornment={
+                  <IconButton
+                    label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
+                    onClick={() => setShowPassword(!showPassword)}
+                    size="sm"
+                  >
+                    {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                  </IconButton>
+                }
+              />
 
               {/* Fila de Utilidades: Recordar usuario + Olvidé mi contraseña */}
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  mt: -0.5,
-                }}
-              >
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      {...register("rememberMe")}
-                      size="small"
-                      color="primary"
-                      disabled={isSubmitting}
-                    />
-                  }
-                  label={
-                    <Typography variant="body2" sx={{ fontSize: "0.85rem", userSelect: "none" }}>
-                      Recordar usuario
-                    </Typography>
-                  }
-                />
+              <div className="-mt-1 flex flex-wrap items-center justify-between gap-2">
+                <Checkbox {...register("rememberMe")} label="Recordar usuario" disabled={isSubmitting} />
 
-                <MuiLink
-                  component="button"
+                <button
                   type="button"
                   onClick={() => setForgotPasswordOpen(true)}
-                  variant="body2"
-                  underline="hover"
-                  sx={{
-                    fontSize: "0.85rem",
-                    fontWeight: 600,
-                    color: "primary.main",
-                    cursor: "pointer",
-                  }}
+                  className="text-sm font-semibold text-blue-600 hover:underline dark:text-blue-400"
                 >
                   ¿Olvidaste tu contraseña?
-                </MuiLink>
-              </Box>
+                </button>
+              </div>
 
               {/* Botón de Submit */}
               <Button
                 type="submit"
-                variant="contained"
-                size="large"
+                size="lg"
                 fullWidth
-                disabled={isSubmitting}
-                endIcon={!isSubmitting && <ArrowForwardIcon fontSize="small" />}
-                sx={{
-                  py: 1.4,
-                  mt: 1,
-                  borderRadius: "12px",
-                  fontWeight: 700,
-                  fontSize: "1rem",
-                  letterSpacing: "0.01em",
-                  boxShadow: "0 6px 20px rgba(25, 118, 210, 0.35)",
-                  transition: "all 0.2s ease-in-out",
-                  "&:hover": {
-                    transform: "translateY(-1px)",
-                    boxShadow: "0 8px 25px rgba(25, 118, 210, 0.45)",
-                  },
-                }}
+                loading={isSubmitting}
+                endIcon={<ArrowForwardIcon />}
+                className="mt-1 text-base font-bold shadow-lg shadow-blue-600/30 hover:-translate-y-px hover:shadow-xl hover:shadow-blue-600/40"
               >
-                {isSubmitting ? (
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-                    <CircularProgress size={20} color="inherit" thickness={4} />
-                    <span>Iniciando sesión...</span>
-                  </Box>
-                ) : (
-                  "Ingresar a la plataforma"
-                )}
+                {isSubmitting ? "Iniciando sesión..." : "Ingresar a la plataforma"}
               </Button>
 
               {/* Helper para demo rápido */}
-              <Box sx={{ textAlign: "center", mt: 1 }}>
-                <MuiLink
-                  component="button"
+              <div className="mt-1 text-center">
+                <button
                   type="button"
                   onClick={handleQuickDemoFill}
-                  variant="caption"
-                  color="text.secondary"
-                  underline="hover"
-                  sx={{ fontSize: "0.75rem", opacity: 0.8 }}
+                  className="text-xs text-slate-500 opacity-80 hover:underline dark:text-slate-400"
                 >
                   ¿Credenciales de prueba? Rellenar demo (admin)
-                </MuiLink>
-              </Box>
-            </Box>
-          </Paper>
+                </button>
+              </div>
+            </form>
+          </div>
 
           {/* Términos y privacidad */}
-          <Typography
-            variant="caption"
-            align="center"
-            display="block"
-            sx={{
-              mt: 3,
-              color: "text.secondary",
-              fontSize: "0.75rem",
-              lineHeight: 1.4,
-            }}
-          >
+          <p className="mt-6 text-center text-xs leading-snug text-slate-500 dark:text-slate-400">
             Al ingresar, confirmas la aceptación de las políticas de seguridad y uso de datos de NUA Gestión Inmobiliaria.
-          </Typography>
-        </Box>
+          </p>
+        </div>
 
         {/* Footer móvil */}
-        <Box sx={{ display: { xs: "block", md: "none" }, textAlign: "center", mt: 3 }}>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            © 2026 NUA PropTech • Cifrado TLS 1.3
-          </Typography>
-        </Box>
-      </Box>
+        <div className="mt-6 text-center md:hidden">
+          <span className="text-xs text-slate-500 dark:text-slate-400">© 2026 NUA PropTech • Cifrado TLS 1.3</span>
+        </div>
+      </main>
 
       {/* Modal / Diálogo: Recuperar Contraseña */}
-      <Dialog
-        open={forgotPasswordOpen}
-        onClose={() => setForgotPasswordOpen(false)}
-        PaperProps={{
-          sx: {
-            borderRadius: "16px",
-            p: 1,
-            maxWidth: 440,
-          },
-        }}
-      >
-        <DialogTitle sx={{ fontWeight: 800, pb: 1 }}>Recuperación de Contraseña</DialogTitle>
+      <Dialog open={forgotPasswordOpen} onClose={() => setForgotPasswordOpen(false)} size="xs">
+        <DialogTitle showClose>Recuperación de Contraseña</DialogTitle>
         <DialogContent>
-          <DialogContentText sx={{ mb: 2, fontSize: "0.95rem" }}>
+          <p className="mb-4 text-[0.95rem] leading-relaxed text-slate-600 dark:text-slate-300">
             Por razones de seguridad institucional, el restablecimiento de contraseñas es gestionado por el administrador de tu cuenta.
-          </DialogContentText>
-          <Box
-            sx={{
-              p: 2,
-              borderRadius: "12px",
-              bgcolor: mode === "light" ? "rgba(0,0,0,0.03)" : "rgba(255,255,255,0.05)",
-              border: "1px dashed",
-              borderColor: "divider",
-            }}
-          >
-            <Typography variant="subtitle2" fontWeight="700">
-              Soporte NUA PropTech:
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              soporte@nua-proptech.com
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              Horario de atención: Lun a Vie 09:00 - 18:00 CLT
-            </Typography>
-          </Box>
+          </p>
+          <div className="rounded-xl border border-dashed border-slate-300 bg-black/[0.03] p-4 dark:border-slate-700 dark:bg-white/5">
+            <p className="text-sm font-bold text-slate-900 dark:text-white">Soporte NUA PropTech:</p>
+            <p className="text-sm text-slate-600 dark:text-slate-300">soporte@nua-proptech.com</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Horario de atención: Lun a Vie 09:00 - 18:00 CLT</p>
+          </div>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setForgotPasswordOpen(false)} variant="contained" sx={{ borderRadius: "8px" }}>
-            Entendido
-          </Button>
+        <DialogActions>
+          <Button onClick={() => setForgotPasswordOpen(false)}>Entendido</Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </div>
   );
 };
 

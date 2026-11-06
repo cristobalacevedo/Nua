@@ -1,36 +1,37 @@
 import { useState, useEffect } from "react";
 import {
-  Alert,
-  Box,
-  Typography,
-  Table,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableBody,
+  ArrowBackRoundedIcon,
   Button,
-  Snackbar,
+  Card,
+  CheckCircleIcon,
   Chip,
   Dialog,
-  DialogTitle,
-  DialogContent,
   DialogActions,
-  TextField,
-  MenuItem,
-  TablePagination,
+  DialogContent,
+  DialogTitle,
+  DownloadIcon,
   IconButton,
-  Paper,
-  TableContainer,
+  PageHeader,
+  Pagination,
+  ReceiptLongIcon,
+  Select,
   Skeleton,
-} from "@mui/material";
+  Snackbar,
+  TableContainer,
+  Table,
+  TBody,
+  TD,
+  TH,
+  THead,
+  TR,
+  TableEmptyRow,
+  TextField,
+  buttonClasses,
+} from "../../components/ui";
 import { api, PaginatedResponse } from "../../utils/api.ts";
 import { toLocalISODate } from "../../utils/dates";
 import { useAuthStore } from "../../store/useAuthStore";
-import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import DownloadIcon from '@mui/icons-material/Download';
 import { useParams, Link } from "react-router-dom";
-import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 
 interface Payment {
   id: number;
@@ -156,144 +157,141 @@ const PaymentList: React.FC = () => {
   const currentRental = id ? rentals[Number(id)] : null;
 
   return (
-    <Box p={3}>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 3, gap: 2 }}>
-        <Button component={Link} to="/dashboard/arriendos" startIcon={<ArrowBackRoundedIcon />}>
-            Volver
-        </Button>
-        <Typography variant="h4" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <ReceiptLongIcon fontSize="large" color="primary" />
-          {id ? `Pagos de Arriendo #${id}` : "Todos los Pagos"}
-        </Typography>
-      </Box>
+    <div className="w-full">
+      <Link to="/dashboard/arriendos" className={buttonClasses({ variant: "ghost", className: "-ml-3 mb-4" })}>
+        <ArrowBackRoundedIcon />
+        Volver
+      </Link>
+      <PageHeader
+        title={id ? `Pagos de Arriendo #${id}` : "Todos los Pagos"}
+        subtitle="Calendario de cuotas mensuales y registro de pagos recibidos."
+        leading={
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
+            <ReceiptLongIcon className="h-6 w-6" />
+          </span>
+        }
+      />
 
       {loading ? (
-        <Skeleton variant="rectangular" width="100%" height={80} sx={{ mb: 3, borderRadius: 1 }} />
+        <Skeleton variant="rounded" height={76} className="mb-6 w-full" />
       ) : currentRental ? (
-          <Paper sx={{ p: 2, mb: 3, bgcolor: 'action.hover' }}>
-              <Typography variant="subtitle1"><strong>Arrendatario:</strong> {currentRental.tenant_detail?.full_name}</Typography>
-              <Typography variant="subtitle1"><strong>Propiedad:</strong> {currentRental.property_detail?.street_name} {currentRental.property_detail?.num1}</Typography>
-          </Paper>
+          <Card className="mb-6 flex flex-wrap gap-x-10 gap-y-2 p-4">
+              <p className="text-sm text-slate-700 dark:text-slate-300">
+                <span className="font-semibold text-slate-900 dark:text-white">Arrendatario:</span> {currentRental.tenant_detail?.full_name}
+              </p>
+              <p className="text-sm text-slate-700 dark:text-slate-300">
+                <span className="font-semibold text-slate-900 dark:text-white">Propiedad:</span> {currentRental.property_detail?.street_name} {currentRental.property_detail?.num1}
+              </p>
+          </Card>
       ) : null}
 
-      <TableContainer component={Paper}>
+      <TableContainer>
         <Table>
-          <TableHead sx={{ bgcolor: 'action.hover' }}>
-            <TableRow>
-              {!id && <TableCell><strong>ID Arriendo</strong></TableCell>}
-              <TableCell><strong>Fecha Vencimiento</strong></TableCell>
-              <TableCell><strong>Monto</strong></TableCell>
-              <TableCell><strong>Estado</strong></TableCell>
-              <TableCell><strong>Fecha Pago</strong></TableCell>
-              <TableCell><strong>Método</strong></TableCell>
-              <TableCell align="center"><strong>Acciones</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
+          <THead>
+            <tr>
+              {!id && <TH>ID Arriendo</TH>}
+              <TH>Fecha Vencimiento</TH>
+              <TH>Monto</TH>
+              <TH>Estado</TH>
+              <TH>Fecha Pago</TH>
+              <TH>Método</TH>
+              <TH align="center">Acciones</TH>
+            </tr>
+          </THead>
+          <TBody>
             {loading ? (
               Array.from(new Array(5)).map((_, index) => (
-                <TableRow key={index}>
-                  {!id && <TableCell><Skeleton width={40} /></TableCell>}
-                  <TableCell><Skeleton width={100} /></TableCell>
-                  <TableCell><Skeleton width={80} /></TableCell>
-                  <TableCell><Skeleton variant="rounded" width={70} height={24} /></TableCell>
-                  <TableCell><Skeleton width={100} /></TableCell>
-                  <TableCell><Skeleton width={100} /></TableCell>
-                  <TableCell align="center"><Skeleton variant="circular" width={40} height={40} sx={{ mx: 'auto' }} /></TableCell>
-                </TableRow>
+                <TR key={index} hover={false}>
+                  {!id && <TD><Skeleton width={40} /></TD>}
+                  <TD><Skeleton width={100} /></TD>
+                  <TD><Skeleton width={80} /></TD>
+                  <TD><Skeleton variant="rounded" width={70} height={24} /></TD>
+                  <TD><Skeleton width={100} /></TD>
+                  <TD><Skeleton width={100} /></TD>
+                  <TD align="center"><Skeleton variant="circular" width={36} height={36} className="mx-auto" /></TD>
+                </TR>
               ))
             ) : payments.length === 0 ? (
-              <TableRow><TableCell colSpan={id ? 6 : 7} align="center">No hay pagos registrados</TableCell></TableRow>
+              <TableEmptyRow colSpan={id ? 6 : 7}>No hay pagos registrados</TableEmptyRow>
             ) : (
               payments.map((p) => (
-                <TableRow key={p.id} hover>
-                  {!id && <TableCell>#{p.rental}</TableCell>}
-                  <TableCell>{new Date(p.due_date + "T12:00:00").toLocaleDateString("es-CL")}</TableCell>
-                  <TableCell>${p.amount.toLocaleString("es-CL")}</TableCell>
-                  <TableCell>
-                    <Chip 
-                      label={p.payment_date ? "PAGADO" : "PENDIENTE"} 
+                <TR key={p.id}>
+                  {!id && <TD className="font-mono text-xs text-slate-500">#{p.rental}</TD>}
+                  <TD>{new Date(p.due_date + "T12:00:00").toLocaleDateString("es-CL")}</TD>
+                  <TD className="tabular-nums font-medium text-slate-900 dark:text-white">${p.amount.toLocaleString("es-CL")}</TD>
+                  <TD>
+                    <Chip
+                      label={p.payment_date ? "PAGADO" : "PENDIENTE"}
                       color={p.payment_date ? "success" : "warning"}
-                      size="small"
                     />
-                  </TableCell>
-                  <TableCell>{p.payment_date ? new Date(p.payment_date + "T12:00:00").toLocaleDateString("es-CL") : "---"}</TableCell>
-                  <TableCell>{p.payment_method || "---"}</TableCell>
-                  <TableCell align="center">
+                  </TD>
+                  <TD>{p.payment_date ? new Date(p.payment_date + "T12:00:00").toLocaleDateString("es-CL") : "---"}</TD>
+                  <TD>{p.payment_method || "---"}</TD>
+                  <TD align="center">
                     {!p.payment_date ? (
-                      <Button 
-                        size="small" 
-                        variant="contained" 
-                        color="success" 
+                      <Button
+                        size="sm"
+                        color="success"
                         startIcon={<CheckCircleIcon />}
                         onClick={() => handleOpenPay(p)}
                       >
                         Pagar
                       </Button>
                     ) : (
-                      <IconButton 
-                        color="primary" 
-                        title="Descargar Recibo"
+                      <IconButton
+                        label="Descargar Recibo"
+                        color="primary"
+                        size="sm"
                         onClick={() => handleDownloadReceipt(p)}
                       >
                         <DownloadIcon />
                       </IconButton>
                     )}
-                  </TableCell>
-                </TableRow>
+                  </TD>
+                </TR>
               ))
             )}
-          </TableBody>
+          </TBody>
         </Table>
-        <TablePagination
-          rowsPerPageOptions={[10]}
-          component="div"
-          count={totalCount}
-          rowsPerPage={rowsPerPage}
-          page={page}
-          onPageChange={handleChangePage}
-          labelDisplayedRows={({ from, to, count }) => `${from}-${to} de ${count}`}
-        />
+        <Pagination page={page} count={totalCount} rowsPerPage={rowsPerPage} onPageChange={(n) => handleChangePage(null, n)} />
       </TableContainer>
 
-      <Dialog open={payDialogOpen} onClose={() => setPayDialogOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Registrar Pago</DialogTitle>
+      <Dialog open={payDialogOpen} onClose={() => setPayDialogOpen(false)} size="xs">
+        <DialogTitle showClose icon={<CheckCircleIcon />}>Registrar Pago</DialogTitle>
         <DialogContent>
-            <Box sx={{ mt: 1 }}>
+            <div className="space-y-4">
                 <TextField
-                    fullWidth label="Fecha de Pago" type="date" margin="normal"
-                    InputLabelProps={{ shrink: true }}
+                    label="Fecha de Pago"
+                    type="date"
                     value={paymentDate}
                     onChange={(e) => setPaymentDate(e.target.value)}
                 />
-                <TextField
-                    fullWidth select label="Método de Pago" margin="normal"
+                <Select
+                    label="Método de Pago"
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value)}
                 >
                     {PAYMENT_METHODS.map((option) => (
-                        <MenuItem key={option.value} value={option.value}>
+                        <option key={option.value} value={option.value}>
                             {option.label}
-                        </MenuItem>
+                        </option>
                     ))}
-                </TextField>
-            </Box>
+                </Select>
+            </div>
         </DialogContent>
         <DialogActions>
-            <Button onClick={() => setPayDialogOpen(false)}>Cancelar</Button>
-            <Button onClick={handleConfirmPayment} variant="contained" color="primary">Confirmar</Button>
+            <Button variant="ghost" color="neutral" onClick={() => setPayDialogOpen(false)}>Cancelar</Button>
+            <Button onClick={handleConfirmPayment}>Confirmar</Button>
         </DialogActions>
       </Dialog>
 
-      <Snackbar 
-        open={snackbar.open} 
-        autoHideDuration={4000} 
+      <Snackbar
+        open={snackbar.open}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: "top", horizontal: "center" }}
-      >
-        <Alert severity={snackbar.severity} variant="filled">{snackbar.message}</Alert>
-      </Snackbar>
-    </Box>
+        severity={snackbar.severity}
+        message={snackbar.message}
+      />
+    </div>
   );
 };
 

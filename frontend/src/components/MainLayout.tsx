@@ -1,23 +1,25 @@
 import React, { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
 import {
+  AddHomeWorkRoundedIcon,
+  ApartmentRoundedIcon,
+  AutoAwesomeRoundedIcon,
+  BadgeRoundedIcon,
+  BuildCircleRoundedIcon,
+  DarkModeIcon,
+  DashboardRoundedIcon,
+  GroupRoundedIcon,
+  LightModeIcon,
+  LogoutRoundedIcon,
   Menu,
   MenuItem,
-  IconButton,
+  NotificationsNoneRoundedIcon,
+  PsychologyRoundedIcon,
+  ReceiptLongRoundedIcon,
+  SearchIcon,
+  SettingsRoundedIcon,
   Tooltip,
-} from "@mui/material";
-import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
-import ApartmentRoundedIcon from "@mui/icons-material/ApartmentRounded";
-import AddHomeWorkRoundedIcon from "@mui/icons-material/AddHomeWorkRounded";
-import ReceiptLongRoundedIcon from "@mui/icons-material/ReceiptLongRounded";
-import BuildCircleRoundedIcon from "@mui/icons-material/BuildCircleRounded";
-import BadgeRoundedIcon from "@mui/icons-material/BadgeRounded";
-import GroupRoundedIcon from "@mui/icons-material/GroupRounded";
-import PsychologyRoundedIcon from "@mui/icons-material/PsychologyRounded";
-import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
-import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
-import NotificationsNoneRoundedIcon from "@mui/icons-material/NotificationsNoneRounded";
-import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
+} from "./ui";
 import { useAuthStore } from "../store/useAuthStore";
 import { useUIStore } from "../store/useUIStore";
 import { useAppTheme } from "../theme/AppThemeProvider";
@@ -39,35 +41,35 @@ const navSections: NavSection[] = [
   {
     title: "GENERAL",
     items: [
-      { text: "Dashboard", icon: <DashboardRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard" },
+      { text: "Dashboard", icon: <DashboardRoundedIcon className="h-[18px] w-[18px]" />, path: "/dashboard" },
     ],
   },
   {
     title: "GESTIÓN",
     items: [
-      { text: "Propiedades", icon: <ApartmentRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/propiedades/lista" },
-      { text: "Nueva Propiedad", icon: <AddHomeWorkRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/propiedades/nuevo" },
-      { text: "Arriendos", icon: <ReceiptLongRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/arriendos" },
-      { text: "Reparaciones", icon: <BuildCircleRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/gastos" },
+      { text: "Propiedades", icon: <ApartmentRoundedIcon className="h-[18px] w-[18px]" />, path: "/dashboard/propiedades/lista" },
+      { text: "Nueva Propiedad", icon: <AddHomeWorkRoundedIcon className="h-[18px] w-[18px]" />, path: "/dashboard/propiedades/nuevo" },
+      { text: "Arriendos", icon: <ReceiptLongRoundedIcon className="h-[18px] w-[18px]" />, path: "/dashboard/arriendos" },
+      { text: "Reparaciones", icon: <BuildCircleRoundedIcon className="h-[18px] w-[18px]" />, path: "/dashboard/gastos" },
     ],
   },
   {
     title: "DIRECTORIO",
     items: [
-      { text: "Propietarios", icon: <BadgeRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/personas/propietarios" },
-      { text: "Arrendatarios", icon: <GroupRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/personas/arrendatarios" },
+      { text: "Propietarios", icon: <BadgeRoundedIcon className="h-[18px] w-[18px]" />, path: "/dashboard/personas/propietarios" },
+      { text: "Arrendatarios", icon: <GroupRoundedIcon className="h-[18px] w-[18px]" />, path: "/dashboard/personas/arrendatarios" },
     ],
   },
   {
     title: "INTELIGENCIA",
     items: [
-      { text: "Scoring de Riesgo", icon: <PsychologyRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/scoring-ia", badge: "IA" },
+      { text: "Scoring de Riesgo", icon: <PsychologyRoundedIcon className="h-[18px] w-[18px]" />, path: "/dashboard/scoring-ia", badge: "IA" },
     ],
   },
   {
     title: "SISTEMA",
     items: [
-      { text: "Configuración", icon: <SettingsRoundedIcon sx={{ fontSize: 18 }} />, path: "/dashboard/configuracion" },
+      { text: "Configuración", icon: <SettingsRoundedIcon className="h-[18px] w-[18px]" />, path: "/dashboard/configuracion" },
     ],
   },
 ];
@@ -200,7 +202,7 @@ const MainLayout: React.FC = () => {
           <div className="mt-auto p-4 rounded-2xl bg-gradient-to-br from-indigo-500/10 via-purple-500/10 to-pink-500/10 border border-purple-500/20 relative overflow-hidden">
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-xs font-bold text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
-                <AutoAwesomeRoundedIcon sx={{ fontSize: 14 }} />
+                <AutoAwesomeRoundedIcon className="h-3.5 w-3.5" />
                 <span>Copilot IA</span>
               </span>
               <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-600 dark:text-purple-300">
@@ -239,15 +241,17 @@ const MainLayout: React.FC = () => {
               onClick={toggleTheme}
               className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-all text-xs cursor-pointer"
               title={mode === "dark" ? "Modo Claro" : "Modo Oscuro"}
+              aria-label={mode === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
             >
-              <span>{mode === "dark" ? "☀️" : "🌙"}</span>
+              {mode === "dark" ? <LightModeIcon className="h-4 w-4" /> : <DarkModeIcon className="h-4 w-4" />}
             </button>
             <button
               onClick={handleLogout}
               className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-500 hover:border-red-300 transition-all text-xs cursor-pointer"
               title="Cerrar Sesión"
+              aria-label="Cerrar sesión"
             >
-              <LogoutRoundedIcon sx={{ fontSize: 16 }} />
+              <LogoutRoundedIcon className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -265,9 +269,9 @@ const MainLayout: React.FC = () => {
             to="/dashboard/propiedades/lista"
             className="flex items-center gap-2.5 bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-xl px-3.5 py-2 text-xs text-slate-500 dark:text-slate-400 w-72 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer transition-all no-underline"
           >
-            <span>🔍</span>
+            <SearchIcon className="h-4 w-4 shrink-0" />
             <span className="truncate">Buscar propiedad, arrendatario o RUT...</span>
-            <kbd className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-400">Ctrl K</kbd>
+            <kbd className="ml-auto shrink-0 whitespace-nowrap text-[9px] font-bold px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-400">Ctrl K</kbd>
           </Link>
 
           {/* Header Actions */}
@@ -281,12 +285,15 @@ const MainLayout: React.FC = () => {
             </div>
 
             {/* Notifications Button */}
-            <Tooltip title="Notificaciones">
+            <Tooltip title="Notificaciones" placement="bottom-end">
               <button
                 onClick={handleNotificationClick}
+                aria-label={count > 0 ? `Notificaciones (${count} sin leer)` : "Notificaciones"}
+                aria-haspopup="dialog"
+                aria-expanded={Boolean(anchorEl)}
                 className="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all text-sm relative cursor-pointer"
               >
-                <NotificationsNoneRoundedIcon sx={{ fontSize: 18 }} />
+                <NotificationsNoneRoundedIcon className="h-[18px] w-[18px]" />
                 {count > 0 && (
                   <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">
                     {count}
@@ -300,18 +307,12 @@ const MainLayout: React.FC = () => {
               anchorEl={anchorEl}
               open={Boolean(anchorEl)}
               onClose={handleNotificationClose}
-              PaperProps={{
-                sx: {
-                  width: 360,
-                  maxHeight: 440,
-                  borderRadius: 3,
-                  boxShadow: "0 10px 40px -10px rgba(0,0,0,0.25)",
-                  border: "1px solid",
-                  borderColor: "divider",
-                },
-              }}
+              align="right"
+              role="dialog"
+              aria-label="Notificaciones"
+              className="w-[360px] max-w-[calc(100vw-1rem)] !p-0"
             >
-              <div className="p-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <div className="sticky top-0 bg-white dark:bg-slate-900 p-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                 <span className="text-xs font-bold">Notificaciones</span>
                 {count > 0 && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600">
@@ -328,7 +329,7 @@ const MainLayout: React.FC = () => {
                   <MenuItem
                     key={n.id}
                     onClick={() => markAsRead(n.id, n.link)}
-                    sx={{ py: 1.5, px: 2, whiteSpace: "normal" }}
+                    className={`!rounded-none border-b border-slate-50 !px-4 !py-3 last:border-0 dark:border-slate-800/60 ${n.is_read ? "opacity-70" : ""}`}
                   >
                     <div>
                       <p className="text-xs font-semibold m-0">{n.title}</p>

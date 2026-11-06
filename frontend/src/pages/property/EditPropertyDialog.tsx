@@ -1,22 +1,18 @@
 import React, { useState, useEffect } from "react";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Button,
-  Grid,
-  TextField,
-  MenuItem,
-  FormControlLabel,
   Checkbox,
-  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
-  Typography,
-  Box,
+  LoadingBlock,
+  Select,
   Switch,
-  Stack,
-} from "@mui/material";
+  TextField,
+  cn,
+} from "../../components/ui";
 import { api } from "../../utils/api";
 import { useLandlords, usePropertyTypes, useRegions, useTowns } from "../../hooks/useCoreData";
 import { formatCLP, formatUF, parseCLP, parseUF } from "../../utils/formatters";
@@ -135,106 +131,104 @@ const EditPropertyDialog: React.FC<EditPropertyDialogProps> = ({ open, onClose, 
 
   if (!formData && loading) return null;
 
+  const currencyLabel = (active: boolean) =>
+    cn("text-sm", active ? "font-bold text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-slate-400");
+
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
-      <DialogTitle sx={{ bgcolor: 'primary.main', color: 'white' }}>
+    <Dialog open={open} onClose={onClose} size="md" disableDismiss={saving}>
+      <DialogTitle showClose description="Actualiza los datos de la ficha de la propiedad.">
         Editar Propiedad ID: {propertyId}
       </DialogTitle>
-      <DialogContent sx={{ mt: 2 }}>
+      <DialogContent>
         {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', p: 5 }}><CircularProgress /></Box>
+          <LoadingBlock className="p-10" />
         ) : formData && (
-          <Grid container spacing={2} sx={{ mt: 1 }}>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                select
-                fullWidth
+          <div className="grid grid-cols-12 gap-4">
+            <div className="col-span-12 md:col-span-6">
+              <Select
                 label="Propietario"
                 value={formData.landlordId || ""}
                 onChange={(e) => setFormData({ ...formData, landlordId: e.target.value })}
               >
                 {landlords.map((l: any) => (
-                  <MenuItem key={l.id} value={l.id}>{l.full_name}</MenuItem>
+                  <option key={l.id} value={l.id}>{l.full_name}</option>
                 ))}
-              </TextField>
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
+              </Select>
+            </div>
+            <div className="col-span-12 md:col-span-6">
               <TextField
-                fullWidth
                 label="Rol SII"
                 value={formData.rol_sii || ""}
                 onChange={(e) => setFormData({ ...formData, rol_sii: e.target.value })}
               />
-            </Grid>
-            
-            <Grid size={{ xs: 12, md: 8 }}>
+            </div>
+
+            <div className="col-span-12 md:col-span-8">
               <TextField
-                fullWidth
                 label="Calle"
                 value={formData.streetName || ""}
                 onChange={(e) => setFormData({ ...formData, streetName: e.target.value })}
               />
-            </Grid>
-            <Grid size={{ xs: 6, md: 2 }}>
+            </div>
+            <div className="col-span-6 md:col-span-2">
               <TextField
-                fullWidth
                 label="N°"
                 value={formData.num1 || ""}
                 onChange={(e) => setFormData({ ...formData, num1: e.target.value })}
               />
-            </Grid>
-            <Grid size={{ xs: 6, md: 2 }}>
+            </div>
+            <div className="col-span-6 md:col-span-2">
               <TextField
-                fullWidth
                 label="Depto/Of"
                 value={formData.num2 || ""}
                 onChange={(e) => setFormData({ ...formData, num2: e.target.value })}
               />
-            </Grid>
+            </div>
 
-            <Grid size={{ xs: 12 }}>
-                <Box sx={{ bgcolor: 'action.hover', p: 2, borderRadius: 2, border: '1px dashed', borderColor: 'primary.main' }}>
-                    <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}>
-                        <Typography variant="body2" color={!isUfPrimary ? "primary" : "textSecondary"} fontWeight={!isUfPrimary ? "bold" : "normal"}>Ingresar en CLP</Typography>
-                        <Switch checked={isUfPrimary} onChange={(e) => setIsUfPrimary(e.target.checked)} color="primary" />
-                        <Typography variant="body2" color={isUfPrimary ? "primary" : "textSecondary"} fontWeight={isUfPrimary ? "bold" : "normal"}>Ingresar en UF</Typography>
-                        {ufValue && <Typography variant="caption" sx={{ ml: 'auto', fontStyle: 'italic' }}>Valor UF hoy: ${ufValue.toLocaleString("es-CL")}</Typography>}
-                    </Stack>
-                    <Grid container spacing={2}>
-                        <Grid size={{ xs: 12, md: 6 }}>
-                            <TextField
-                                fullWidth
-                                label="Valor Propiedad (CLP)"
-                                disabled={isUfPrimary}
-                                value={formatCLP(formData.price_clp)}
-                                onChange={(e) => {
-                                  const num = parseCLP(e.target.value);
-                                  handlePriceChange(num, "clp");
-                                }}
-                                helperText={!isUfPrimary ? "Escriba aquí para calcular UF" : "Calculado automáticamente"}
-                            />
-                        </Grid>
-                        <Grid size={{ xs: 12, md: 6 }}>
-                            <TextField
-                                fullWidth
-                                label="Valor Propiedad (UF)"
-                                disabled={!isUfPrimary}
-                                value={isUfPrimary ? ufInputVal : formatUF(formData.price_uf)}
-                                onChange={(e) => {
-                                  const { displayVal, num } = parseUF(e.target.value);
-                                  setUfInputVal(displayVal);
-                                  handlePriceChange(num, "uf");
-                                }}
-                                helperText={isUfPrimary ? "Escriba aquí para calcular CLP" : "Calculado automáticamente"}
-                            />
-                        </Grid>
-                    </Grid>
-                </Box>
-            </Grid>
+            <div className="col-span-12">
+              <div className="rounded-2xl border border-dashed border-blue-400/70 bg-blue-50/40 p-4 dark:border-blue-500/40 dark:bg-blue-500/5">
+                <div className="mb-4 flex flex-wrap items-center gap-3">
+                  <span className={currencyLabel(!isUfPrimary)}>Ingresar en CLP</span>
+                  <Switch
+                    aria-label="Ingresar el valor en UF"
+                    checked={isUfPrimary}
+                    onChange={(e) => setIsUfPrimary(e.target.checked)}
+                  />
+                  <span className={currencyLabel(isUfPrimary)}>Ingresar en UF</span>
+                  {ufValue && (
+                    <span className="ml-auto text-xs italic text-slate-500 dark:text-slate-400">
+                      Valor UF hoy: ${ufValue.toLocaleString("es-CL")}
+                    </span>
+                  )}
+                </div>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <TextField
+                    label="Valor Propiedad (CLP)"
+                    disabled={isUfPrimary}
+                    value={formatCLP(formData.price_clp)}
+                    onChange={(e) => {
+                      const num = parseCLP(e.target.value);
+                      handlePriceChange(num, "clp");
+                    }}
+                    helperText={!isUfPrimary ? "Escriba aquí para calcular UF" : "Calculado automáticamente"}
+                  />
+                  <TextField
+                    label="Valor Propiedad (UF)"
+                    disabled={!isUfPrimary}
+                    value={isUfPrimary ? ufInputVal : formatUF(formData.price_uf)}
+                    onChange={(e) => {
+                      const { displayVal, num } = parseUF(e.target.value);
+                      setUfInputVal(displayVal);
+                      handlePriceChange(num, "uf");
+                    }}
+                    helperText={isUfPrimary ? "Escriba aquí para calcular CLP" : "Calculado automáticamente"}
+                  />
+                </div>
+              </div>
+            </div>
 
-            <Grid size={{ xs: 12 }}>
+            <div className="col-span-12">
               <TextField
-                fullWidth
                 label="Superficie (m²)"
                 value={formData.size ? Number(formData.size).toLocaleString("es-CL") : ""}
                 onChange={(e) => {
@@ -242,67 +236,59 @@ const EditPropertyDialog: React.FC<EditPropertyDialogProps> = ({ open, onClose, 
                   setFormData({ ...formData, size: clean ? Number(clean) : 0 });
                 }}
               />
-            </Grid>
+            </div>
 
-            <Grid size={{ xs: 12 }}><Divider sx={{ my: 1 }}><Typography variant="caption">Características</Typography></Divider></Grid>
+            <div className="col-span-12">
+              <Divider label="Características" className="my-1" />
+            </div>
 
-            <Grid size={{ xs: 4 }}>
+            <div className="col-span-4">
               <TextField
-                fullWidth
                 label="Dormitorios"
                 type="number"
                 value={formData.room_qty || 0}
                 onChange={(e) => setFormData({ ...formData, room_qty: Number(e.target.value) })}
               />
-            </Grid>
-            <Grid size={{ xs: 4 }}>
+            </div>
+            <div className="col-span-4">
               <TextField
-                fullWidth
                 label="Baños"
                 type="number"
                 value={formData.bath_qty || 0}
                 onChange={(e) => setFormData({ ...formData, bath_qty: Number(e.target.value) })}
               />
-            </Grid>
-            <Grid size={{ xs: 4 }}>
+            </div>
+            <div className="col-span-4">
               <TextField
-                fullWidth
                 label={propertyTypeId === 1 ? "Pisos" : "Piso N°"}
                 type="number"
-                value={propertyTypeId === 1 ? formData.floor_qty : formData.floor}
+                value={(propertyTypeId === 1 ? formData.floor_qty : formData.floor) ?? ""}
                 onChange={(e) => setFormData({ ...formData, [propertyTypeId === 1 ? 'floor_qty' : 'floor']: Number(e.target.value) })}
               />
-            </Grid>
+            </div>
 
             {/* Boolean attributes */}
-            <Grid size={{ xs: 12 }}>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                    {propertyTypeId === 1 ? (
-                        <>
-                            <FormControlLabel control={<Checkbox checked={!!formData.has_parking} onChange={e => setFormData({...formData, has_parking: e.target.checked})} />} label="Estacionamiento" />
-                            <FormControlLabel control={<Checkbox checked={!!formData.has_pool} onChange={e => setFormData({...formData, has_pool: e.target.checked})} />} label="Piscina" />
-                            <FormControlLabel control={<Checkbox checked={!!formData.has_garden} onChange={e => setFormData({...formData, has_garden: e.target.checked})} />} label="Jardín" />
-                        </>
-                    ) : (
-                        <>
-                            <FormControlLabel control={<Checkbox checked={!!formData.building_has_lift} onChange={e => setFormData({...formData, building_has_lift: e.target.checked})} />} label="Ascensor" />
-                            <FormControlLabel control={<Checkbox checked={!!formData.building_has_gym} onChange={e => setFormData({...formData, building_has_gym: e.target.checked})} />} label="Gimnasio" />
-                        </>
-                    )}
-                </Box>
-            </Grid>
-          </Grid>
+            <div className="col-span-12 flex flex-wrap gap-x-6 gap-y-3">
+              {propertyTypeId === 1 ? (
+                <>
+                  <Checkbox label="Estacionamiento" checked={!!formData.has_parking} onChange={e => setFormData({...formData, has_parking: e.target.checked})} />
+                  <Checkbox label="Piscina" checked={!!formData.has_pool} onChange={e => setFormData({...formData, has_pool: e.target.checked})} />
+                  <Checkbox label="Jardín" checked={!!formData.has_garden} onChange={e => setFormData({...formData, has_garden: e.target.checked})} />
+                </>
+              ) : (
+                <>
+                  <Checkbox label="Ascensor" checked={!!formData.building_has_lift} onChange={e => setFormData({...formData, building_has_lift: e.target.checked})} />
+                  <Checkbox label="Gimnasio" checked={!!formData.building_has_gym} onChange={e => setFormData({...formData, building_has_gym: e.target.checked})} />
+                </>
+              )}
+            </div>
+          </div>
         )}
       </DialogContent>
-      <DialogActions sx={{ p: 2 }}>
-        <Button onClick={onClose} disabled={saving}>Cancelar</Button>
-        <Button 
-          variant="contained" 
-          color="primary" 
-          onClick={handleSave} 
-          disabled={saving || loading}
-        >
-          {saving ? <CircularProgress size={24} /> : "Guardar Cambios"}
+      <DialogActions>
+        <Button variant="ghost" color="neutral" onClick={onClose} disabled={saving}>Cancelar</Button>
+        <Button onClick={handleSave} loading={saving} disabled={loading}>
+          Guardar Cambios
         </Button>
       </DialogActions>
     </Dialog>

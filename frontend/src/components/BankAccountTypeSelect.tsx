@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { FormControl, InputLabel, Select, MenuItem, FormHelperText } from "@mui/material";
+import { Select } from "./ui";
 import { api } from "../utils/api.ts";
 
 // Interfaces
@@ -9,25 +9,25 @@ interface AccountType {
 }
 
 interface BankAccountTypeComboBoxProps {
-  formData?: any;
-  setFormData?: React.Dispatch<React.SetStateAction<any>>;
   error?: boolean;
   helperText?: string;
   name?: string;
   accountTypes?: AccountType[];
   value: string | number;
   disabled?: boolean;
-  onChange?: (event: React.ChangeEvent<{ name?: string; value: unknown }>) => void;
+  onChange?: (event: React.ChangeEvent<HTMLSelectElement>) => void;
+  onBlur?: () => void;
 }
 
-const BankAccountTypeComboBox = React.forwardRef<HTMLDivElement, BankAccountTypeComboBoxProps>(({ 
+const BankAccountTypeComboBox = React.forwardRef<HTMLSelectElement, BankAccountTypeComboBoxProps>(({
   error = false,
   helperText,
   name = "bankAccountTypeId",
   value,
   disabled = false,
   accountTypes: accountTypesProp,
-  onChange
+  onChange,
+  onBlur,
 }, ref) => {
   const [accountTypes, setAccountTypes] = useState<AccountType[]>(accountTypesProp || []);
   const [loading, setLoading] = useState(false);
@@ -54,33 +54,28 @@ const BankAccountTypeComboBox = React.forwardRef<HTMLDivElement, BankAccountType
   }, [accountTypesProp]);
 
   return (
-    <FormControl fullWidth error={error} disabled={disabled} sx={{ width: '100%', minWidth: 120 }}>
-      <InputLabel id="account-type-select-label">Tipo de Cuenta</InputLabel>
-      <Select
-        inputRef={ref}
-        labelId="account-type-select-label"
-        id="account-type-select"
-        name={name}
-        value={value || ""}
-        label="Tipo de Cuenta"
-        onChange={onChange as any}
-      >
-        <MenuItem value="">
-          <em>Seleccione un tipo de cuenta</em>
-        </MenuItem>
-        {loading ? (
-          <MenuItem disabled>Cargando tipos de cuenta...</MenuItem>
-        ) : (
-          accountTypes.map((accountType) => (
-            <MenuItem key={accountType.id} value={accountType.id}>
-              {accountType.name}
-            </MenuItem>
-          ))
-        )}
-      </Select>
-      {helperText && <FormHelperText>{helperText}</FormHelperText>}
-    </FormControl>
+    <Select
+      ref={ref}
+      id="account-type-select"
+      name={name}
+      label="Tipo de Cuenta"
+      value={value || ""}
+      onChange={onChange}
+      onBlur={onBlur}
+      disabled={disabled}
+      error={error}
+      helperText={helperText}
+      placeholder={loading ? "Cargando tipos de cuenta..." : "Seleccione un tipo de cuenta"}
+    >
+      {accountTypes.map((accountType) => (
+        <option key={accountType.id} value={accountType.id}>
+          {accountType.name}
+        </option>
+      ))}
+    </Select>
   );
 });
+
+BankAccountTypeComboBox.displayName = "BankAccountTypeComboBox";
 
 export default BankAccountTypeComboBox;
