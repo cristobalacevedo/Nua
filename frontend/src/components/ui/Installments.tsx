@@ -8,7 +8,7 @@ import { INSTALLMENT_STATUS_LABEL, type InstallmentStatus } from "../../utils/in
  * por vencer = borde fino; sin contrato = raya corta.
  */
 
-const MARK: Record<Exclude<InstallmentStatus, "none">, string> = {
+const MARK: Record<Exclude<InstallmentStatus, "none" | "voided">, string> = {
   ok: "bg-tinta-2",
   late: "bg-ladrillo",
   overdue: "border-[1.5px] border-ladrillo",
@@ -17,8 +17,17 @@ const MARK: Record<Exclude<InstallmentStatus, "none">, string> = {
 
 const SIZE = { xs: "h-2 w-2", sm: "h-2.5 w-2.5", md: "h-3.5 w-3.5" } as const;
 
-export function InstallmentMark({ status, size = "md", className }: { status: InstallmentStatus; size?: keyof typeof SIZE; className?: string }) {
-  if (status === "none") {
+export function InstallmentMark({
+  status,
+  size = "md",
+  className,
+}: {
+  status: InstallmentStatus;
+  size?: keyof typeof SIZE;
+  className?: string;
+}) {
+  // Sin contrato y sin efecto se dibujan igual: una raya corta, no se cobran.
+  if (status === "none" || status === "voided") {
     return (
       <span className={cn("flex items-center justify-center", SIZE[size], className)} aria-hidden="true">
         <span className="h-px w-2/3 bg-linea" />
@@ -70,14 +79,15 @@ export function InstallmentGrid({ items, columns = 12, size = "md", className, .
   );
 }
 
-/** Leyenda de las cuatro marcas. */
-export function InstallmentLegend({ className }: { className?: string }) {
+/** Leyenda de las marcas; `showVoided` agrega "sin efecto" (cuotas de un contrato finalizado). */
+export function InstallmentLegend({ className, showVoided }: { className?: string; showVoided?: boolean }) {
   const entries: [InstallmentStatus, string][] = [
     ["ok", "a tiempo"],
     ["late", "con atraso"],
     ["overdue", "impaga"],
     ["pending", "por vencer"],
   ];
+  if (showVoided) entries.push(["voided", "sin efecto"]);
   return (
     <div className={cn("flex flex-wrap gap-x-4 gap-y-1 text-xs text-tinta-3", className)} aria-hidden="true">
       {entries.map(([status, text]) => (

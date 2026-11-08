@@ -1,3 +1,4 @@
+import { DEFAULT_TIMEZONE, toLocalISODate } from "../utils/dates";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../utils/api";
 import type { Profile, Role } from "../types/api";
@@ -24,3 +25,9 @@ export const displayName = (profile?: Pick<Profile, "first_name" | "last_name" |
   const full = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ").trim();
   return full || profile?.username || fallback;
 };
+
+/** "Hoy" (ISO) en la zona horaria del usuario; mientras carga el perfil, la de Chile. */
+export function useToday(): string {
+  const { data } = useMe();
+  return toLocalISODate(new Date(), data?.timezone || DEFAULT_TIMEZONE);
+}

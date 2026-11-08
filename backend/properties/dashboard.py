@@ -4,43 +4,19 @@ Datos del Resumen (DashboardViewSet): cuotas por cobrar del mes, pendientes y mo
 Todas las fechas usan el "hoy" de la zona del usuario (timezone.localdate()), que se activa al
 autenticar. Las direcciones y nombres van ya armados para que el frontend no repita consultas.
 """
-from dateutil.relativedelta import relativedelta
-from django.db.models import Count, OuterRef, Q, Subquery, Sum
+from django.db.models import Count, Max, OuterRef, Q, Subquery, Sum
 from django.utils import timezone
 
-from .models import Expense, Payment, Property, Rental
+from .models import Expense, Payment, Property, Rental, RentalStatus
+from .refs import person_ref, property_ref
 
-ENDING_WINDOW_DAYS = 30
 PENDING_LIMIT = 5
 MOVEMENTS_LIMIT = 8
 
 
-def full_name(person):
-    return f"{person.name} {person.surname}".strip()
-
-
-def person_ref(person):
-    return {'id': person.id, 'full_name': full_name(person)}
-
-
-def property_ref(prop):
-    """Calle y número por un lado; el depto u oficina (num2), si lo hay, aparte."""
-    return {
-        'id': prop.id,
-        'address': f"{prop.street_name} {prop.num1}".strip(),
-        'unit': prop.num2 or '',
-        'town': prop.town.name if prop.town_id else '',
-    }
-
-
-def rental_end_date(rental):
-    """Término del contrato: inicio + duración en meses (misma regla que el calendario de cuotas)."""
-    return rental.start_date + relativedelta(months=rental.duration_months)
-
-
 def month_receivables(today, month_start, next_month_start):
     """Cuotas del mes sin pagar, de la que vence primero a la última."""
-    queryset = (Payment.objects
+    queryset = (Payment.objects.in_force()
                 .filter(due_date__gte=month_start, due_date__lt=next_month_start, payment_date__isnull=True)
                 .select_related('rental__property__town', 'rental__tenant')
                 .order_by('due_date', 'id'))
@@ -64,30 +40,20 @@ def pending_items(today, month_start):
     Lo que requiere una decisión: contratos que terminan en 30 días o menos (o que ya terminaron y
     siguen vigentes), propiedades disponibles y desde cuándo, cuotas atrasadas y contratos por comenzar.
     """
-    rentals = Rental.objects.filter(active=True).select_related('property__town', 'tenant')
+    rentals = Rental.objects.select_related('property__town', 'tenant')
 
-    window_end = today + relativedelta(days=ENDING_WINDOW_DAYS)
-    ending = []
-    for rental in rentals.filter(start_date__lte=today):
-        end_date = rental_end_date(rental)
-        if end_date <= window_end:
-            ending.append({
-                'rental_id': rental.id,
-                'end_date': end_date.isoformat(),
-                'property': property_ref(rental.property),
-                'tenant': person_ref(rental.tenant),
-            })
-    ending.sort(key=lambda item: item['end_date'])
+    ending = [{
+        'rental_id': rental.id,
+        'end_date': rental.end_date.isoformat(),
+        'property': property_ref(rental.property),
+        'tenant': person_ref(rental.tenant),
+    } for rental in rentals.with_status(RentalStatus.ENDING, today).order_by('end_date', 'id')]
 
-    # Mientras no exista `available_since` (B4): la propiedad está disponible desde que se finalizó
-    # su último contrato (las condiciones del contrato son inmutables, así que su última
-    # modificación es la finalización) o, si nunca tuvo contrato, desde que se creó.
-    last_finished = (Rental.objects.filter(property=OuterRef('pk'), active=False)
-                     .order_by('-updated_at').values('updated_at')[:1])
+    # Disponible desde que se finalizó su último contrato o, si nunca tuvo, desde que se creó.
     available = []
     for prop in (Property.objects.filter(active=True, available=True).select_related('town')
-                 .annotate(last_finished_at=Subquery(last_finished))):
-        since = timezone.localdate(prop.last_finished_at or prop.created_at)
+                 .annotate(last_ended_on=Max('rentals__ended_on', filter=Q(rentals__active=False)))):
+        since = prop.last_ended_on or timezone.localdate(prop.created_at)
         available.append({
             'property': property_ref(prop),
             'available_since': since.isoformat(),
@@ -96,7 +62,7 @@ def pending_items(today, month_start):
     available.sort(key=lambda item: (item['available_since'], item['property']['id']))
 
     previous_months = Q(due_date__lt=month_start)
-    totals = Payment.objects.filter(payment_date__isnull=True, due_date__lt=today).aggregate(
+    totals = Payment.objects.in_force().filter(payment_date__isnull=True, due_date__lt=today).aggregate(
         n=Count('id'),
         total=Sum('amount', default=0),
         previous_n=Count('id', filter=previous_months),
@@ -116,7 +82,7 @@ def pending_items(today, month_start):
         'first_amount': rental.first_amount,
         'property': property_ref(rental.property),
         'tenant': person_ref(rental.tenant),
-    } for rental in (rentals.filter(start_date__gt=today)
+    } for rental in (rentals.with_status(RentalStatus.UPCOMING, today)
                      .annotate(first_amount=Subquery(first_amount)).order_by('start_date', 'id'))]
 
     return {

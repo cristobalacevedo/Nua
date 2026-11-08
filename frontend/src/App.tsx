@@ -16,9 +16,7 @@ const PeoplePage = lazy(() => import("./pages/person/PeoplePage.tsx"));
 const CreateProperty = lazy(() => import("./pages/property/CreateProperty.tsx"));
 const PropertyList = lazy(() => import("./pages/property/PropertyList.tsx"));
 const ExpenseList = lazy(() => import("./pages/property/ExpenseList.tsx"));
-const CreateRental = lazy(() => import("./pages/rental/CreateRental.tsx"));
-const RentalList = lazy(() => import("./pages/rental/RentalList.tsx"));
-const PaymentList = lazy(() => import("./pages/rental/PaymentList.tsx"));
+const RentalsPage = lazy(() => import("./pages/rental/RentalsPage.tsx"));
 const PaymentsPage = lazy(() => import("./pages/rental/PaymentsPage.tsx"));
 const Settings = lazy(() => import("./pages/Settings.tsx"));
 const ScoringSimulator = lazy(() => import("./pages/scoring/ScoringSimulator.tsx"));
@@ -89,9 +87,10 @@ export function AppRoutes(): React.ReactElement {
         <Route index element={page(<Dashboard />)} />
         <Route path="v1" element={page(<DashboardV1 />)} />
 
-        <Route path="arriendos" element={page(<RentalList />)} />
-        <Route path="arriendos/nuevo" element={page(<CreateRental />)} />
-        <Route path="arriendos/:id/pagos" element={page(<PaymentList />)} />
+        <Route path="arriendos" element={page(<RentalsPage />)} />
+        <Route path="arriendos/nuevo" element={<RedirectTo to="/dashboard/arriendos" search="nuevo=1" />} />
+        {/* Misma página que Pagos, con las cuotas de un contrato. */}
+        <Route path="arriendos/:id/pagos" element={page(<PaymentsPage />)} />
         <Route path="pagos" element={page(<PaymentsPage />)} />
 
         <Route path="propiedades" element={page(<PropertyList />)} />

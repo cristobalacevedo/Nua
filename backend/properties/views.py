@@ -7,12 +7,16 @@ from core.models import Region, Town, Notification
 from core.viewsets import CatalogViewSet, ProtectedDestroyMixin
 from people.models import Person
 from rest_framework.exceptions import ValidationError
-from .models import Property, PropertyType, Rental, PropertyImage, Payment, Expense
+from .filters import PaymentFilter, RentalFilter
+from .models import Property, PropertyType, Rental, RentalStatus, PropertyImage, Payment, Expense
 from .serializers import (
     PropertySerializer, PropertyTypeSerializer, RentalSerializer, PropertyImageSerializer,
     PaymentSerializer, ExpenseSerializer
 )
 from django.db import transaction
+from django.db.models import Count, OuterRef, Prefetch, Subquery, Sum
+from django.db.models.functions import Coalesce
+from rest_framework import filters
 from django.utils import timezone
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
@@ -57,7 +61,7 @@ class DashboardViewSet(viewsets.ViewSet):
 
         # 2. KPIs financieros del mes en curso, sobre las cuotas que vencen este mes.
         unpaid, paid_q = Q(payment_date__isnull=True), Q(payment_date__isnull=False)
-        due_this_month = Payment.objects.filter(due_date__gte=month_start, due_date__lt=next_month_start)
+        due_this_month = Payment.objects.in_force().filter(due_date__gte=month_start, due_date__lt=next_month_start)
         month = due_this_month.aggregate(
             expected=Sum('amount'),
             paid=Sum('amount', filter=paid_q),
@@ -81,7 +85,7 @@ class DashboardViewSet(viewsets.ViewSet):
         first_month = month_start - relativedelta(months=CASHFLOW_MONTHS - 1)
 
         def by_month(date_field):
-            rows = (Payment.objects
+            rows = (Payment.objects.in_force()
                     .filter(**{f'{date_field}__gte': first_month, f'{date_field}__lt': next_month_start})
                     .annotate(month=TruncMonth(date_field)).values('month')
                     .annotate(total=Sum('amount')).values_list('month', 'total'))
@@ -113,7 +117,7 @@ class DashboardViewSet(viewsets.ViewSet):
         ]
 
         # 6. Real Collection Alert Data
-        unpaid_qs = Payment.objects.filter(payment_date__isnull=True).select_related('rental__tenant', 'rental__property').order_by('due_date')
+        unpaid_qs = Payment.objects.in_force().filter(payment_date__isnull=True).select_related('rental__tenant', 'rental__property').order_by('due_date')
         overdue_qs = unpaid_qs.filter(due_date__lt=today)
         overdue_count = overdue_qs.count()
         overdue_sum = amount_sum(overdue_qs)
@@ -207,7 +211,7 @@ class DashboardViewSet(viewsets.ViewSet):
         next_month = today + timedelta(days=30)
 
         # 1. Check for payments due in 3 days
-        upcoming_payments = Payment.objects.filter(
+        upcoming_payments = Payment.objects.in_force().filter(
             payment_date__isnull=True,
             due_date__lte=three_days_from_now,
             due_date__gte=today
@@ -224,7 +228,7 @@ class DashboardViewSet(viewsets.ViewSet):
         # 2. Check for rentals expiring in the next month
         expiring_rentals = Rental.objects.filter(active=True, expiration_notified=False).select_related('tenant', 'property')
         for rental in expiring_rentals:
-            end_date = rental.start_date + relativedelta(months=rental.duration_months)
+            end_date = rental.end_date
             if today <= end_date <= next_month:
                 title = "Arriendo por Vencer"
                 msg = f"El contrato de {rental.tenant.name} para {rental.property.street_name} vence el {end_date.strftime('%d/%m/%Y')}."
@@ -235,9 +239,15 @@ class DashboardViewSet(viewsets.ViewSet):
                 rental.save()
 
 class PaymentViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
-    queryset = Payment.objects.all().select_related('rental', 'rental__tenant', 'rental__property').order_by('due_date', 'id')
+    # Número de la cuota dentro de su contrato (1, 2, …): cuántas vencen antes, más uno.
+    _earlier = (Payment.objects.filter(rental=OuterRef('rental'), due_date__lt=OuterRef('due_date'))
+                .order_by().values('rental').annotate(n=Count('id')).values('n'))
+    queryset = (Payment.objects.all()
+                .select_related('rental', 'rental__tenant', 'rental__property', 'rental__property__town')
+                .annotate(installment_number=Coalesce(Subquery(_earlier), 0) + 1)
+                .order_by('due_date', 'rental__property__street_name', 'id'))
     serializer_class = PaymentSerializer
-    filterset_fields = ['rental', 'due_date', 'payment_date']
+    filterset_class = PaymentFilter
     protected_error_message = "No se puede eliminar un pago que ya fue registrado como cobrado."
 
     def perform_update(self, serializer):
@@ -254,8 +264,6 @@ class PropertyTypeViewSet(CatalogViewSet):
     serializer_class = PropertyTypeSerializer
     protected_error_message = "No se puede eliminar el tipo de propiedad porque hay propiedades que lo usan."
 
-from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import filters
 
 class PropertyViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
     queryset = (Property.objects.all().select_related('town', 'property_type', 'landlord', 'town__region')
@@ -299,17 +307,43 @@ class PropertyViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
 
 
 class RentalViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
-    # Más recientes primero: el Dashboard muestra los 5 primeros como "actividad reciente".
+    # Más recientes primero salvo ?ordering= (p. ej. end_date para los que terminan pronto).
+    # Las cuotas vienen precargadas y ordenadas: el serializer arma con ellas el resumen y la grilla.
     queryset = (Rental.objects.all().select_related('property', 'tenant', 'property__town', 'property__landlord')
+                .prefetch_related(Prefetch('payments', queryset=Payment.objects.order_by('due_date', 'id')))
                 .order_by('-created_at', '-id'))
     serializer_class = RentalSerializer
-    filter_backends = [DjangoFilterBackend, SearchFilter]
-    filterset_fields = ['active', 'property', 'tenant']
-    search_fields = ['property__street_name', 'property__town__name', 'tenant__name', 'tenant__surname']
+    filter_backends = [DjangoFilterBackend, SearchFilter, filters.OrderingFilter]
+    filterset_class = RentalFilter
+    search_fields = ['property__street_name', 'property__num1', 'property__town__name',
+                     'tenant__name', 'tenant__surname', 'tenant__rut']
+    ordering_fields = ['created_at', 'start_date', 'end_date', 'ended_on', 'price_clp', 'property__street_name']
     protected_error_message = (
         "No se puede eliminar el contrato porque tiene pagos registrados. "
         "Finalízalo en vez de eliminarlo para conservar el historial de pagos."
     )
+
+    @action(detail=False, methods=['get'])
+    def summary(self, request):
+        """
+        Cantidad y suma mensual de los contratos por estado, para los filtros y el total de Arriendos.
+        Respeta ?search= (no los filtros de estado, que son justamente lo que se cuenta).
+        """
+        queryset = SearchFilter().filter_queryset(request, Rental.objects.all(), self)
+        today = timezone.localdate()
+
+        def totals(qs):
+            return qs.aggregate(count=Count('id'), monthly=Sum('price_clp', default=0))
+
+        upcoming = queryset.with_status(RentalStatus.UPCOMING, today)
+        next_start = upcoming.order_by('start_date').values_list('start_date', flat=True).first()
+        return Response({
+            'active': totals(queryset.filter(active=True)),
+            'ending': totals(queryset.with_status(RentalStatus.ENDING, today)),
+            'upcoming': {**totals(upcoming), 'next_start': next_start.isoformat() if next_start else None},
+            'ended': totals(queryset.filter(active=False)),
+            'all': totals(queryset),
+        })
 
     @staticmethod
     def _lock_property(property_id):
@@ -372,7 +406,12 @@ class RentalViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
                     'active': 'No se puede reactivar el contrato: la propiedad ya tiene otro contrato activo o está inactiva.'
                 })
 
-            rental = serializer.save()
+            # La fecha de finalización se fija al finalizar y se borra al reactivar: así las cuotas
+            # que vencen después de la finalización quedan sin efecto y vuelven si se reactiva.
+            if will_be_active != was_active:
+                rental = serializer.save(ended_on=None if will_be_active else timezone.localdate())
+            else:
+                rental = serializer.save()
             if rental.active != was_active:
                 if rental.active:
                     property_obj.available = False

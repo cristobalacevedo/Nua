@@ -1,4 +1,8 @@
+from datetime import timedelta
+
+from dateutil.relativedelta import relativedelta
 from django.db import models
+from django.db.models import F, Q
 from django.conf import settings
 from core.models import Town
 from people.models import Person
@@ -64,6 +68,34 @@ class Property(TimeStampedModel):
 
 
 
+ENDING_WINDOW_DAYS = 30
+
+
+class RentalStatus(models.TextChoices):
+    CURRENT = 'current', 'Vigente'
+    ENDING = 'ending', 'Por terminar'
+    UPCOMING = 'upcoming', 'Por comenzar'
+    ENDED = 'ended', 'Finalizado'
+
+
+class RentalQuerySet(models.QuerySet):
+    def with_status(self, status, today):
+        """
+        Contratos en un estado, con `today` en la zona del usuario. "Por terminar" incluye los
+        que ya pasaron su término y siguen activos (falta finalizarlos o renovarlos).
+        """
+        window_end = today + timedelta(days=ENDING_WINDOW_DAYS)
+        if status == RentalStatus.ENDED:
+            return self.filter(active=False)
+        if status == RentalStatus.UPCOMING:
+            return self.filter(active=True, start_date__gt=today)
+        if status == RentalStatus.ENDING:
+            return self.filter(active=True, start_date__lte=today, end_date__lte=window_end)
+        if status == RentalStatus.CURRENT:
+            return self.filter(active=True, start_date__lte=today, end_date__gt=window_end)
+        return self.none()
+
+
 class Rental(TimeStampedModel):
     property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name='rentals')
     tenant = models.ForeignKey(Person, on_delete=models.PROTECT, related_name='rentals')
@@ -82,12 +114,51 @@ class Rental(TimeStampedModel):
 
     active = models.BooleanField(default=True, db_index=True)
     expiration_notified = models.BooleanField(default=False, db_index=True)
+    # Término del plazo: inicio + duración en meses (relativedelta, igual que el calendario de
+    # cuotas). Se calcula al guardar; las condiciones del contrato no cambian después de crearlo.
+    end_date = models.DateField(null=True, blank=True, editable=False, db_index=True)
+    # Día en que se finalizó el contrato (null mientras está activo). Las cuotas sin pagar que
+    # vencen desde ese día quedan sin efecto (ver PaymentQuerySet.in_force), pero no se borran.
+    ended_on = models.DateField(null=True, blank=True)
 
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='rentals_created', on_delete=models.SET_NULL, null=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='rentals_updated', on_delete=models.SET_NULL, null=True)
 
+    objects = RentalQuerySet.as_manager()
+
+    def save(self, *args, **kwargs):
+        if self.start_date and self.duration_months:
+            self.end_date = self.start_date + relativedelta(months=self.duration_months)
+        super().save(*args, **kwargs)
+
+    def status_on(self, today):
+        """Estado del contrato con `today` en la zona del usuario (misma regla que RentalQuerySet.with_status)."""
+        if not self.active:
+            return RentalStatus.ENDED
+        if self.start_date > today:
+            return RentalStatus.UPCOMING
+        if self.end_date <= today + timedelta(days=ENDING_WINDOW_DAYS):
+            return RentalStatus.ENDING
+        return RentalStatus.CURRENT
+
     def __str__(self):
         return f"Rental of {self.property} by {self.tenant}"
+
+
+class PaymentQuerySet(models.QuerySet):
+    def in_force(self):
+        """
+        Cuotas que siguen vigentes: excluye las que no se pagaron y vencen desde el día en que se
+        finalizó su contrato. Las pagadas y las vencidas antes de la finalización se mantienen.
+        """
+        return self.exclude(voided_q())
+
+
+def voided_q(prefix=''):
+    """Condición de cuota sin efecto; `prefix` sirve para filtrar desde otra relación (p. ej. 'payments__')."""
+    return (Q(**{f'{prefix}payment_date__isnull': True})
+            & Q(**{f'{prefix}rental__ended_on__isnull': False})
+            & Q(**{f'{prefix}due_date__gte': F(f'{prefix}rental__ended_on')}))
 
 class Payment(TimeStampedModel):
     PAYMENT_METHODS = [
@@ -102,6 +173,14 @@ class Payment(TimeStampedModel):
     amount = models.IntegerField()
     payment_method = models.CharField(max_length=50, choices=PAYMENT_METHODS, null=True, blank=True)
     receipt_pdf = models.FileField(upload_to='receipts/', null=True, blank=True)
+
+    objects = PaymentQuerySet.as_manager()
+
+    @property
+    def voided(self):
+        """Sin pagar y con vencimiento desde la finalización del contrato."""
+        ended_on = self.rental.ended_on
+        return self.payment_date is None and ended_on is not None and self.due_date >= ended_on
 
     def __str__(self):
         return f"Payment for {self.rental} - Due: {self.due_date}"

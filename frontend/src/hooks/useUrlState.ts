@@ -1,5 +1,33 @@
-import { useCallback } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useRef } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+
+/**
+ * Panel lateral guardado en la URL (?arriendo=12): `open` agrega una entrada al historial, así
+ * "atrás" lo cierra; `close` vuelve atrás si se abrió aquí o, si se llegó con el enlace, quita el
+ * parámetro sin salir de la página.
+ */
+export function useUrlPanel(key: string) {
+  const navigate = useNavigate();
+  const [value, push] = useUrlState(key, "", { replace: false });
+  const [, replace] = useUrlState(key, "");
+  const openedHere = useRef(false);
+  const open = useCallback(
+    (next: string | number) => {
+      openedHere.current = true;
+      push(String(next));
+    },
+    [push],
+  );
+  const close = useCallback(() => {
+    if (openedHere.current) {
+      openedHere.current = false;
+      navigate(-1);
+    } else {
+      replace(null);
+    }
+  }, [navigate, replace]);
+  return [value, open, close] as const;
+}
 
 interface UrlStateOptions {
   /**

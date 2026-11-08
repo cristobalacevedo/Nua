@@ -2,7 +2,8 @@ import { z } from "zod";
 import { validateRUT } from "./RUTValidator";
 
 export const personSchema = z.object({
-  rut: z.string()
+  rut: z
+    .string()
     .min(1, "El RUT es obligatorio")
     .refine((val) => validateRUT(val), {
       message: "El RUT no es válido",
@@ -27,11 +28,9 @@ export const personSchema = z.object({
 export type PersonFormData = z.infer<typeof personSchema>;
 
 export const propertySchema = z.object({
-  landlordId: z
-    .union([z.string(), z.number()])
-    .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
-      message: "El propietario es obligatorio",
-    }),
+  landlordId: z.union([z.string(), z.number()]).refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
+    message: "El propietario es obligatorio",
+  }),
   propertyTypeId: z.number().min(1, "El tipo de propiedad es obligatorio"),
   price: z.number().min(1, "El precio debe ser mayor a 0"),
   price_uf: z.number().optional(),
@@ -41,11 +40,9 @@ export const propertySchema = z.object({
   bathQty: z.number().min(0),
   floorQty: z.number().optional(),
   floor: z.number().optional(),
-  regionId: z
-    .union([z.string(), z.number()])
-    .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
-      message: "La región es obligatoria",
-    }),
+  regionId: z.union([z.string(), z.number()]).refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
+    message: "La región es obligatoria",
+  }),
   townId: z.number().min(1, "La comuna es obligatoria"),
   streetName: z.string().min(1, "La dirección es obligatoria"),
   num1: z.string().min(1, "El número es obligatorio"),
@@ -57,30 +54,32 @@ export const propertySchema = z.object({
 
 export type PropertyFormData = z.infer<typeof propertySchema>;
 
+/**
+ * Nuevo contrato (panel de Arriendos). Mismas reglas que RentalSerializer.validate: monto mayor a 0,
+ * al menos un mes y, si hay prorrateo, una primera cuota mayor a 0 y no mayor que el arriendo.
+ */
 export const rentalSchema = z
   .object({
-    propertyId: z
-      .union([z.string(), z.number()])
-      .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
-        message: "Debe seleccionar una propiedad",
-      }),
-    tenantId: z
-      .union([z.string(), z.number()])
-      .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
-        message: "Debe seleccionar un arrendatario",
-      }),
-    priceClp: z.number().min(1, "El valor debe ser mayor a 0"),
-    durationMonths: z.number().min(1, "Mínimo 1 mes"),
-    startDate: z.string().min(1, "Fecha de inicio obligatoria"),
+    propertyId: z.number().nullable(),
+    tenantId: z.number().nullable(),
+    priceClp: z.number().nullable(),
+    durationMonths: z.number().int().min(1, "La duración es de al menos 1 mes."),
+    startDate: z.string(),
+    paymentMethod: z.enum(["Transferencia", "Efectivo", "Cheque", "Otro"]),
     isProrated: z.boolean(),
-    proratedAmount: z.number().optional(),
+    proratedAmount: z.number().nullable(),
   })
-  .refine(
-    (data) => !data.isProrated || (data.proratedAmount !== undefined && data.proratedAmount > 0),
-    {
-      message: "Si el arriendo es prorrateado, el monto proporcional debe ser mayor a 0",
-      path: ["proratedAmount"],
+  .superRefine((data, ctx) => {
+    const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+    if (data.propertyId == null) issue("propertyId", "Elige la propiedad.");
+    if (data.tenantId == null) issue("tenantId", "Elige el arrendatario.");
+    if (!data.priceClp || data.priceClp <= 0) issue("priceClp", "Falta el arriendo mensual.");
+    if (!data.startDate) issue("startDate", "Falta la fecha de inicio.");
+    if (data.isProrated) {
+      if (!data.proratedAmount || data.proratedAmount <= 0) issue("proratedAmount", "Falta el monto de la primera cuota.");
+      else if (data.priceClp && data.proratedAmount > data.priceClp)
+        issue("proratedAmount", "La primera cuota no puede ser mayor que el arriendo mensual.");
     }
-  );
+  });
 
 export type RentalFormData = z.infer<typeof rentalSchema>;

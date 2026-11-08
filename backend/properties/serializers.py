@@ -2,6 +2,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from people.models import PersonType
 from .models import Property, PropertyType, Rental, PropertyImage, Payment, Expense
+from .refs import person_ref, property_ref
 
 class PropertyImageSerializer(serializers.ModelSerializer):
     class Meta:
@@ -93,11 +94,62 @@ class PropertySerializer(serializers.ModelSerializer):
 class RentalSerializer(serializers.ModelSerializer):
     tenant_detail = serializers.SerializerMethodField()
     property_detail = serializers.SerializerMethodField()
+    # Estado y cuotas (B3), calculados con "hoy" en la zona del usuario y con las cuotas precargadas
+    # por RentalViewSet (prefetch ordenado por vencimiento), sin una consulta por contrato.
+    status = serializers.SerializerMethodField()
+    installments = serializers.SerializerMethodField()
+    next_installment = serializers.SerializerMethodField()
+    schedule = serializers.SerializerMethodField()
 
     class Meta:
         model = Rental
         fields = '__all__'
-        read_only_fields = ('created_at', 'updated_at', 'created_by', 'updated_by')
+        read_only_fields = ('created_at', 'updated_at', 'created_by', 'updated_by', 'end_date', 'ended_on')
+
+    def _payments(self, obj):
+        # Con prefetch vienen en orden; si no (p. ej. al crear), se ordenan aquí.
+        return sorted(obj.payments.all(), key=lambda p: (p.due_date, p.id))
+
+    @staticmethod
+    def _voided(obj, payment):
+        return payment.payment_date is None and obj.ended_on is not None and payment.due_date >= obj.ended_on
+
+    def get_status(self, obj):
+        return obj.status_on(timezone.localdate())
+
+    def get_installments(self, obj):
+        """Cuántas cuotas hay pagadas (y cuántas con atraso), atrasadas, por vencer y sin efecto."""
+        today = timezone.localdate()
+        summary = {'total': 0, 'paid': 0, 'paid_late': 0, 'overdue': 0, 'pending': 0, 'voided': 0}
+        for payment in self._payments(obj):
+            summary['total'] += 1
+            if payment.payment_date:
+                summary['paid'] += 1
+                summary['paid_late'] += payment.payment_date > payment.due_date
+            elif self._voided(obj, payment):
+                summary['voided'] += 1
+            elif payment.due_date < today:
+                summary['overdue'] += 1
+            else:
+                summary['pending'] += 1
+        return summary
+
+    def get_next_installment(self, obj):
+        """La primera cuota vigente sin pagar (puede estar atrasada)."""
+        for payment in self._payments(obj):
+            if payment.payment_date is None and not self._voided(obj, payment):
+                return {'id': payment.id, 'due_date': payment.due_date.isoformat(), 'amount': payment.amount}
+        return None
+
+    def get_schedule(self, obj):
+        """Todas las cuotas, para la grilla de la lista y la ficha."""
+        return [{
+            'id': payment.id,
+            'due_date': payment.due_date.isoformat(),
+            'payment_date': payment.payment_date.isoformat() if payment.payment_date else None,
+            'amount': payment.amount,
+            'voided': self._voided(obj, payment),
+        } for payment in self._payments(obj)]
 
     def get_tenant_detail(self, obj):
         if obj.tenant:
@@ -199,10 +251,31 @@ class RentalSerializer(serializers.ModelSerializer):
         return attrs
 
 class PaymentSerializer(serializers.ModelSerializer):
+    # Sin pagar y con vencimiento desde la finalización del contrato: no se cobra (B3).
+    voided = serializers.BooleanField(read_only=True)
+    # Número de la cuota en su contrato; lo anota PaymentViewSet (null al crear una cuota suelta).
+    number = serializers.SerializerMethodField()
+    rental_detail = serializers.SerializerMethodField()
+
     class Meta:
         model = Payment
         fields = '__all__'
         read_only_fields = ('created_at', 'updated_at', 'receipt_pdf')
+
+    def get_number(self, obj):
+        return getattr(obj, 'installment_number', None)
+
+    def get_rental_detail(self, obj):
+        rental = obj.rental
+        return {
+            'id': rental.id,
+            'active': rental.active,
+            'ended_on': rental.ended_on.isoformat() if rental.ended_on else None,
+            'duration_months': rental.duration_months,
+            'payment_method': rental.payment_method,
+            'property': property_ref(rental.property),
+            'tenant': person_ref(rental.tenant),
+        }
 
     # La cuota la genera el contrato (RentalViewSet.perform_create). Después solo se registra
     # o anula el cobro (payment_date, payment_method); no se mueve a otro contrato ni cambia su monto.

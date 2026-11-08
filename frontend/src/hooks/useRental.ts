@@ -1,26 +1,88 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../utils/api";
-import type { Paginated, Payment, Rental } from "../types/api";
+import type { Paginated, PaymentMethod, Rental, RentalSummary } from "../types/api";
 
-/** Un contrato (GET api/rentals/:id/). */
+/** Filtros de la página Arriendos y su traducción a la API. */
+export type RentalFilter = "vigentes" | "terminar" | "finalizados" | "todos";
+
+const FILTER_PARAMS: Record<RentalFilter, Record<string, string | boolean>> = {
+  vigentes: { active: true, ordering: "property__street_name" },
+  terminar: { status: "ending", ordering: "end_date" },
+  finalizados: { active: false, ordering: "-ended_on" },
+  todos: { ordering: "property__street_name" },
+};
+
+export const RENTALS_PAGE_SIZE = 25;
+
+/** Contratos de una página de la lista, con estado, resumen de cuotas y grilla (B3). */
+export function useRentals({ filter, search, page }: { filter: RentalFilter; search: string; page: number }) {
+  return useQuery({
+    queryKey: ["rentals", "list", { filter, search, page }],
+    queryFn: async () =>
+      (
+        await api.get<Paginated<Rental>>("api/rentals/", {
+          params: { ...FILTER_PARAMS[filter], search: search || undefined, page, page_size: RENTALS_PAGE_SIZE },
+        })
+      ).data,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Cantidad y suma mensual por estado (GET api/rentals/summary/), con la misma búsqueda que la lista. */
+export function useRentalSummary(search = "") {
+  return useQuery({
+    queryKey: ["rentals", "summary", search],
+    queryFn: async () => (await api.get<RentalSummary>("api/rentals/summary/", { params: { search: search || undefined } })).data,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Un contrato (GET api/rentals/:id/), con sus cuotas en `schedule`. */
 export function useRental(id: number | null) {
   return useQuery({
-    queryKey: ["rentals", id],
+    queryKey: ["rentals", "detail", id],
     queryFn: async () => (await api.get<Rental>(`api/rentals/${id}/`)).data,
     enabled: id != null,
   });
 }
 
-/** Todas las cuotas de un contrato, de la primera a la última (un contrato no pasa de 1000 meses). */
-export function useRentalPayments(rentalId: number | null) {
-  return useQuery({
-    queryKey: ["payments", { rental: rentalId }],
-    queryFn: async () =>
-      (
-        await api.get<Paginated<Payment>>("api/payments/", {
-          params: { rental: rentalId, page_size: 1000 },
-        })
-      ).data.results,
-    enabled: rentalId != null,
+export interface NewRental {
+  property: number;
+  tenant: number;
+  price_clp: number;
+  duration_months: number;
+  start_date: string;
+  payment_method: PaymentMethod;
+  is_prorated: boolean;
+  prorated_amount: number | null;
+}
+
+/**
+ * Crear, finalizar, reactivar y eliminar contratos. Cada cambio refresca contratos, cuotas,
+ * el Resumen y las listas de propiedades y arrendatarios (cambia qué está disponible).
+ */
+export function useRentalActions() {
+  const queryClient = useQueryClient();
+  const refresh = () =>
+    Promise.all(
+      [["rentals"], ["payments"], ["dashboard"], ["properties-all"], ["tenants-all"]].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    );
+  const setActive = useMutation({
+    mutationFn: async ({ id, active }: { id: number; active: boolean }) =>
+      (await api.patch<Rental>(`api/rentals/${id}/`, { active })).data,
+    onSuccess: refresh,
   });
+  const remove = useMutation({
+    mutationFn: async (id: number) => {
+      await api.delete(`api/rentals/${id}/`);
+    },
+    onSuccess: refresh,
+  });
+  const create = useMutation({
+    mutationFn: async (data: NewRental) => (await api.post<Rental>("api/rentals/", data)).data,
+    onSuccess: refresh,
+  });
+  return { setActive, remove, create };
 }

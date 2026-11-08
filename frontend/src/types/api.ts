@@ -191,6 +191,48 @@ export interface Rental extends Timestamped, Audited {
   payment_method: PaymentMethod;
   active: boolean;
   expiration_notified: boolean;
+  /** Término del plazo: inicio + duración en meses (igual que las cuotas). */
+  end_date: ISODate;
+  /** Día en que se finalizó; null mientras está activo. */
+  ended_on: ISODate | null;
+  /** Estado con "hoy" en la zona del usuario (B3). */
+  status: RentalStatus;
+  installments: InstallmentSummary;
+  /** Primera cuota vigente sin pagar (puede estar atrasada). */
+  next_installment: { id: number; due_date: ISODate; amount: number } | null;
+  /** Todas las cuotas, de la primera a la última. */
+  schedule: ScheduleItem[];
+}
+
+/** current = vigente; ending = termina en 30 días o menos (o ya terminó y sigue activo). */
+export type RentalStatus = "current" | "ending" | "upcoming" | "ended";
+
+export interface InstallmentSummary {
+  total: number;
+  paid: number;
+  /** De las pagadas, cuántas después del vencimiento. */
+  paid_late: number;
+  overdue: number;
+  pending: number;
+  /** Sin pagar y con vencimiento desde la finalización del contrato: no se cobran. */
+  voided: number;
+}
+
+export interface ScheduleItem {
+  id: number;
+  due_date: ISODate;
+  payment_date: ISODate | null;
+  amount: number;
+  voided: boolean;
+}
+
+/** GET api/rentals/summary/?search= : cantidad y suma mensual por estado. */
+export interface RentalSummary {
+  active: { count: number; monthly: number };
+  ending: { count: number; monthly: number };
+  upcoming: { count: number; monthly: number; next_start: ISODate | null };
+  ended: { count: number; monthly: number };
+  all: { count: number; monthly: number };
 }
 
 export interface Payment extends Timestamped {
@@ -202,6 +244,19 @@ export interface Payment extends Timestamped {
   amount: number;
   payment_method: PaymentMethod | null;
   receipt_pdf: string | null;
+  /** Sin pagar y con vencimiento desde la finalización del contrato: no se cobra. */
+  voided: boolean;
+  /** Número de la cuota en su contrato (1, 2, …). */
+  number: number | null;
+  rental_detail: {
+    id: number;
+    active: boolean;
+    ended_on: ISODate | null;
+    duration_months: number;
+    payment_method: PaymentMethod;
+    property: PropertyRef;
+    tenant: PersonRef;
+  };
 }
 
 /** Valores guardados de Expense.category ("Impuestos" se muestra como "Contribuciones"). */

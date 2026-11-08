@@ -64,7 +64,9 @@ describe("rentalSchema Validation", () => {
     priceClp: 450000,
     durationMonths: 12,
     startDate: "2026-11-01",
+    paymentMethod: "Transferencia" as const,
     isProrated: false,
+    proratedAmount: null,
   };
 
   it("validates successfully for standard non-prorated rental", () => {
@@ -92,7 +94,7 @@ describe("rentalSchema Validation", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const fieldErrors = result.error.flatten().fieldErrors;
-      expect(fieldErrors.proratedAmount).toContain("Si el arriendo es prorrateado, el monto proporcional debe ser mayor a 0");
+      expect(fieldErrors.proratedAmount).toContain("Falta el monto de la primera cuota.");
     }
   });
 
@@ -103,5 +105,22 @@ describe("rentalSchema Validation", () => {
     };
     const result = rentalSchema.safeParse(invalidPrice);
     expect(result.success).toBe(false);
+  });
+
+  it("pide propiedad y arrendatario, y una primera cuota no mayor que el arriendo", () => {
+    const result = rentalSchema.safeParse({
+      ...validRental,
+      propertyId: null,
+      tenantId: null,
+      isProrated: true,
+      proratedAmount: 500000,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const fieldErrors = result.error.flatten().fieldErrors;
+      expect(fieldErrors.propertyId).toContain("Elige la propiedad.");
+      expect(fieldErrors.tenantId).toContain("Elige el arrendatario.");
+      expect(fieldErrors.proratedAmount).toContain("La primera cuota no puede ser mayor que el arriendo mensual.");
+    }
   });
 });

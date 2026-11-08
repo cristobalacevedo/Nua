@@ -135,7 +135,7 @@ export function buildPendingItems(pending: DashboardPending, today: string, onOp
           {overdue.previous_months_count
             ? `${capitalize(numberWord(overdue.previous_months_count, { feminine: true }))} ${plural(overdue.previous_months_count, "es", "son")} de meses anteriores. `
             : null}
-          <Link to="/dashboard/arriendos" className={linkClasses}>
+          <Link to="/dashboard/pagos" className={linkClasses}>
             Registrar pagos
           </Link>{" "}
           cuando lleguen las transferencias.

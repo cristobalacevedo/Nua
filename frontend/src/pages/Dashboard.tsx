@@ -1,5 +1,5 @@
-import React, { useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React from "react";
+import { Link } from "react-router-dom";
 import {
   Alert,
   Button,
@@ -30,7 +30,7 @@ import { MovementList } from "../components/dashboard/Movements";
 import { PendingSection } from "../components/dashboard/Pending";
 import { RentalSheet } from "../components/rental/RentalSheet";
 import { useDashboard } from "../hooks/useDashboard";
-import { useUrlState } from "../hooks/useUrlState";
+import { useUrlPanel, useUrlState } from "../hooks/useUrlState";
 import { useUIStore } from "../store/useUIStore";
 import { addDays, dueLabel, formatShortDate, formatWeekdayDate, monthNameFromISO } from "../utils/dates";
 import { formatAddress, formatMoney } from "../utils/formatters";
@@ -68,30 +68,13 @@ export default function Dashboard(): React.ReactElement {
 }
 
 function Summary({ stats }: { stats: DashboardStats }) {
-  const navigate = useNavigate();
   const showPending = useUIStore((s) => s.showCollectionAlert);
   const [filterParam, setFilter] = useUrlState("filtro", "todo");
   const filter: Filter = FILTERS.includes(filterParam as Filter) ? (filterParam as Filter) : "todo";
 
   // La ficha queda en la URL (?arriendo=12): un enlace la abre y "atrás" la cierra.
-  const [rentalParam, openRentalParam] = useUrlState("arriendo", "", {
-    replace: false,
-  });
-  const [, clearRentalParam] = useUrlState("arriendo", "");
-  const openedHere = useRef(false);
+  const [rentalParam, openRental, closeRental] = useUrlPanel("arriendo");
   const rentalId = /^\d+$/.test(rentalParam) ? Number(rentalParam) : null;
-  const openRental = (id: number) => {
-    openedHere.current = true;
-    openRentalParam(String(id));
-  };
-  const closeRental = () => {
-    if (openedHere.current) {
-      openedHere.current = false;
-      navigate(-1);
-    } else {
-      clearRentalParam(null);
-    }
-  };
 
   const { kpis, receivables, today } = stats;
   const month = monthNameFromISO(today);
@@ -128,11 +111,10 @@ function Summary({ stats }: { stats: DashboardStats }) {
         titleId="t-mes"
         actions={
           <>
-            <Link to="/dashboard/arriendos/nuevo" className={cn(linkClasses, "text-sm")}>
+            <Link to="/dashboard/arriendos?nuevo=1" className={cn(linkClasses, "text-sm")}>
               Nuevo arriendo
             </Link>
-            {/* Hasta la fase 4 los pagos se registran desde cada contrato en Arriendos. */}
-            <Link to="/dashboard/arriendos" className={buttonClasses()}>
+            <Link to="/dashboard/pagos" className={buttonClasses()}>
               Registrar pago
             </Link>
           </>
@@ -257,7 +239,15 @@ function Summary({ stats }: { stats: DashboardStats }) {
 
       <div className="mt-16 grid gap-x-12 gap-y-14 lg:grid-cols-12">
         <section className="min-w-0 lg:col-span-8" aria-labelledby="t-mov">
-          <SectionHeader id="t-mov" title="Movimientos" />
+          <SectionHeader
+            id="t-mov"
+            title="Movimientos"
+            aside={
+              <Link to="/dashboard/pagos" className={cn(linkClasses, "text-tinta-2")}>
+                Ver pagos
+              </Link>
+            }
+          />
           <MovementList movements={stats.movements} onOpenRental={openRental} />
         </section>
         <section className="lg:col-span-4" aria-labelledby="t-doce">

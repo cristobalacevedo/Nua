@@ -5,9 +5,9 @@
 
 const WORDS = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"] as const;
 
-/** 2 → "dos"; 1 → "un" o "una" (antes de un sustantivo); 14 → "14". */
-export const numberWord = (n: number, { feminine = false } = {}): string => {
-  if (n === 1) return feminine ? "una" : "un";
+/** 2 → "dos"; 1 → "un" o "una" antes de un sustantivo, "uno" solo (`pronoun`); 14 → "14". */
+export const numberWord = (n: number, { feminine = false, pronoun = false } = {}): string => {
+  if (n === 1) return feminine ? "una" : pronoun ? "uno" : "un";
   return n >= 0 && n <= 10 ? WORDS[n] : String(n);
 };
 

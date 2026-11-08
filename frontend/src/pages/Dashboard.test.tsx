@@ -4,11 +4,15 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import Dashboard from "./Dashboard";
 import { useDashboard } from "../hooks/useDashboard";
-import { useRental, useRentalPayments } from "../hooks/useRental";
-import type { DashboardStats, Payment, Rental } from "../types/api";
+import { useRental } from "../hooks/useRental";
+import { makeRental } from "../test/fixtures";
+import type { DashboardStats } from "../types/api";
 
 vi.mock("../hooks/useDashboard", () => ({ useDashboard: vi.fn() }));
-vi.mock("../hooks/useRental", () => ({ useRental: vi.fn(), useRentalPayments: vi.fn() }));
+vi.mock("../hooks/useRental", () => ({
+  useRental: vi.fn(),
+  useRentalActions: () => ({ setActive: { isPending: false }, remove: { isPending: false } }),
+}));
 
 const uiState = { showCollectionAlert: true };
 vi.mock("../store/useUIStore", () => ({
@@ -21,9 +25,17 @@ const person = (id: number, full_name: string) => ({ id, full_name });
 // Respuesta de api/dashboard-stats/ (B2) con "hoy" = domingo 8 de noviembre de 2026.
 const stats: DashboardStats = {
   kpis: {
-    total_properties: 24, rented_properties: 21, available_properties: 3, occupancy_rate: 87.5, total_tenants: 21,
-    total_landlords: 14, monthly_collection_rate: 70, total_collected: 5890000, total_expected: 8420000,
-    cash_received: 6340000, uf_value: 41290.15,
+    total_properties: 24,
+    rented_properties: 21,
+    available_properties: 3,
+    occupancy_rate: 87.5,
+    total_tenants: 21,
+    total_landlords: 14,
+    monthly_collection_rate: 70,
+    total_collected: 5890000,
+    total_expected: 8420000,
+    cash_received: 6340000,
+    uf_value: 41290.15,
   },
   cashflow_chart: Array.from({ length: 12 }, (_, i) => ({
     period: `${i === 0 ? 2025 : 2026}-${String(i === 0 ? 12 : i).padStart(2, "0")}`,
@@ -35,44 +47,115 @@ const stats: DashboardStats = {
   payment_status_chart: [],
   collection_alert: { type: "info", title: "", count: 0, amount: 0, message: "", next_due_date: null, has_issues: false },
   receivables: [
-    { id: 1, rental_id: 31, due_date: "2026-11-03", amount: 450000, overdue: true, property: place(1, "Av. Italia 1420", "depto 52"), tenant: person(1, "Camila Rojas") },
-    { id: 2, rental_id: 32, due_date: "2026-11-05", amount: 620000, overdue: true, property: place(2, "Los Leones 2270"), tenant: person(2, "Matías Soto") },
-    { id: 3, rental_id: 33, due_date: "2026-11-10", amount: 380000, overdue: false, property: place(3, "Santa Isabel 0185"), tenant: person(3, "Valentina Muñoz") },
-    { id: 4, rental_id: 34, due_date: "2026-11-27", amount: 1080000, overdue: false, property: place(4, "Manuel Montt 960"), tenant: person(4, "Diego Herrera") },
+    {
+      id: 1,
+      rental_id: 31,
+      due_date: "2026-11-03",
+      amount: 450000,
+      overdue: true,
+      property: place(1, "Av. Italia 1420", "depto 52"),
+      tenant: person(1, "Camila Rojas"),
+    },
+    {
+      id: 2,
+      rental_id: 32,
+      due_date: "2026-11-05",
+      amount: 620000,
+      overdue: true,
+      property: place(2, "Los Leones 2270"),
+      tenant: person(2, "Matías Soto"),
+    },
+    {
+      id: 3,
+      rental_id: 33,
+      due_date: "2026-11-10",
+      amount: 380000,
+      overdue: false,
+      property: place(3, "Santa Isabel 0185"),
+      tenant: person(3, "Valentina Muñoz"),
+    },
+    {
+      id: 4,
+      rental_id: 34,
+      due_date: "2026-11-27",
+      amount: 1080000,
+      overdue: false,
+      property: place(4, "Manuel Montt 960"),
+      tenant: person(4, "Diego Herrera"),
+    },
   ],
   pending: {
-    ending_rentals: { count: 2, items: [
-      { rental_id: 35, end_date: "2026-11-21", property: place(5, "Condell 1190"), tenant: person(5, "Ana Pérez") },
-      { rental_id: 36, end_date: "2026-12-03", property: place(6, "Seminario 410"), tenant: person(6, "Luis Vera") },
-    ] },
-    available_properties: { count: 3, items: [{ property: place(7, "Vicuña Mackenna 1650", "depto 803"), available_since: "2026-09-27", days: 42 }] },
+    ending_rentals: {
+      count: 2,
+      items: [
+        { rental_id: 35, end_date: "2026-11-21", property: place(5, "Condell 1190"), tenant: person(5, "Ana Pérez") },
+        { rental_id: 36, end_date: "2026-12-03", property: place(6, "Seminario 410"), tenant: person(6, "Luis Vera") },
+      ],
+    },
+    available_properties: {
+      count: 3,
+      items: [{ property: place(7, "Vicuña Mackenna 1650", "depto 803"), available_since: "2026-09-27", days: 42 }],
+    },
     overdue: { count: 3, amount: 1520000, previous_months_count: 1, previous_months_amount: 450000 },
-    upcoming_rentals: { count: 1, items: [{ rental_id: 37, start_date: "2026-12-01", first_amount: 280000, property: place(8, "Bilbao 2875"), tenant: person(8, "Rocío Díaz") }] },
+    upcoming_rentals: {
+      count: 1,
+      items: [
+        {
+          rental_id: 37,
+          start_date: "2026-12-01",
+          first_amount: 280000,
+          property: place(8, "Bilbao 2875"),
+          tenant: person(8, "Rocío Díaz"),
+        },
+      ],
+    },
   },
   movements: [
-    { type: "payment", date: "2026-11-07", amount: 410000, rental_id: 38, payment_method: "Transferencia", property: place(9, "Marín 560"), tenant: person(9, "Pedro Lagos") },
-    { type: "expense", date: "2026-11-06", amount: 95000, description: "Cambio de calefont", category: "Reparación", property: place(2, "Los Leones 2270") },
-    { type: "rental", date: "2026-11-05", amount: null, rental_id: 37, start_date: "2026-12-01", duration_months: 12, property: place(8, "Bilbao 2875"), tenant: person(8, "Rocío Díaz") },
+    {
+      type: "payment",
+      date: "2026-11-07",
+      amount: 410000,
+      rental_id: 38,
+      payment_method: "Transferencia",
+      property: place(9, "Marín 560"),
+      tenant: person(9, "Pedro Lagos"),
+    },
+    {
+      type: "expense",
+      date: "2026-11-06",
+      amount: 95000,
+      description: "Cambio de calefont",
+      category: "Reparación",
+      property: place(2, "Los Leones 2270"),
+    },
+    {
+      type: "rental",
+      date: "2026-11-05",
+      amount: null,
+      rental_id: 37,
+      start_date: "2026-12-01",
+      duration_months: 12,
+      property: place(8, "Bilbao 2875"),
+      tenant: person(8, "Rocío Díaz"),
+    },
   ],
   today: "2026-11-08",
   timezone: "America/Santiago",
 };
 
-const rental: Rental = {
-  id: 31, property: 1, tenant: 1, price_clp: 450000, duration_months: 3, start_date: "2026-09-03", is_prorated: false,
-  prorated_amount: null, payment_method: "Transferencia", active: true, expiration_notified: false,
-  property_detail: { id: 1, street_name: "Av. Italia", num1: "1420", num2: "depto 52", town_name: "Ñuñoa", landlord: person(20, "Marta Fuentes") },
-  tenant_detail: { id: 1, full_name: "Camila Rojas", rut: "12.345.678-5" },
-  created_at: "", updated_at: "", created_by: null, updated_by: null,
-};
-const payments: Payment[] = [
-  { id: 1, rental: 31, due_date: "2026-09-03", payment_date: "2026-09-03", amount: 450000, payment_method: "Transferencia", receipt_pdf: null, created_at: "", updated_at: "" },
-  { id: 2, rental: 31, due_date: "2026-10-03", payment_date: "2026-10-09", amount: 450000, payment_method: "Transferencia", receipt_pdf: null, created_at: "", updated_at: "" },
-  { id: 3, rental: 31, due_date: "2026-11-03", payment_date: null, amount: 450000, payment_method: null, receipt_pdf: null, created_at: "", updated_at: "" },
-];
+const rental = makeRental();
 
 const mockDashboard = (value: Partial<ReturnType<typeof useDashboard>>) =>
-  vi.mocked(useDashboard).mockReturnValue({ data: undefined, isLoading: false, isError: false, isFetching: false, refetch: vi.fn(), ...value } as never);
+  vi
+    .mocked(useDashboard)
+    .mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+      ...value,
+    } as never);
 
 function Ubicacion() {
   const { search } = useLocation();
@@ -99,7 +182,6 @@ describe("Resumen", () => {
     uiState.showCollectionAlert = true;
     mockDashboard({ data: stats });
     vi.mocked(useRental).mockReturnValue({ data: rental, isLoading: false, isError: false } as never);
-    vi.mocked(useRentalPayments).mockReturnValue({ data: payments, isLoading: false, isError: false } as never);
   });
 
   it("encabeza con la fecha, el mes y la frase con las cifras del mes", () => {
@@ -141,12 +223,16 @@ describe("Resumen", () => {
     expect(cartera).toHaveTextContent("Propietarios14");
 
     const pendientes = screen.getByRole("region", { name: "Pendientes" });
-    expect(pendientes).toHaveTextContent("Dos contratos terminan en las próximas cuatro semanas: Condell 1190 (21 nov) y Seminario 410 (03 dic).");
+    expect(pendientes).toHaveTextContent(
+      "Dos contratos terminan en las próximas cuatro semanas: Condell 1190 (21 nov) y Seminario 410 (03 dic).",
+    );
     expect(pendientes).toHaveTextContent("Vicuña Mackenna 1650, depto 803 lleva 42 días disponible.");
     expect(pendientes).toHaveTextContent("Tres propiedades disponibles en total");
     expect(pendientes).toHaveTextContent("Tres cuotas atrasadas suman $1.520.000.");
     expect(pendientes).toHaveTextContent("Una es de meses anteriores.");
-    expect(pendientes).toHaveTextContent("El contrato de Bilbao 2875 parte el 1 de diciembre.La primera cuota, de $280.000, vence ese día.");
+    expect(pendientes).toHaveTextContent(
+      "El contrato de Bilbao 2875 parte el 1 de diciembre.La primera cuota, de $280.000, vence ese día.",
+    );
 
     const movimientos = screen.getByRole("region", { name: "Movimientos" });
     expect(movimientos).toHaveTextContent("07 novPago de arriendoMarín 560 · Pedro Lagos · transferencia+$410.000");
