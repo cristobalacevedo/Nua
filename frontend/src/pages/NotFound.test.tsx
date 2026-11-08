@@ -13,6 +13,6 @@ describe('NotFound', () => {
     );
     expect(screen.getByText('404')).toBeInTheDocument();
     expect(screen.getByText('Página no encontrada')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Volver al Dashboard/i })).toHaveAttribute('href', '/dashboard');
+    expect(screen.getByRole('link', { name: /Volver al resumen/i })).toHaveAttribute('href', '/dashboard');
   });
 });

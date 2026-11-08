@@ -20,7 +20,7 @@ docker compose exec backend python manage.py test --noinput # 116 tests, deben p
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
 
 ```bash
-cd frontend && npx vitest run          # 78 tests
+cd frontend && npx vitest run          # 88 tests
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
 cd frontend && npx playwright test     # e2e, requiere el stack levantado
 ```
@@ -57,7 +57,8 @@ cd frontend && npx playwright test     # e2e, requiere el stack levantado
   - Zustand: `store/useAuthStore.ts` guarda token y usuario (en localStorage o sessionStorage según "recordarme"); `store/useUIStore.ts` guarda las notificaciones y preferencias.
   - Fetching: TanStack Query solo en algunas vistas (Dashboard, PropertyList, RentalList, `hooks/useCoreData.ts`); el resto usa `api` directo.
 - Formularios: react-hook-form + zod (`utils/schemas.ts`). Formato CLP/RUT en `utils/formatters.ts` y `utils/RUTValidator.ts`.
-- Rutas en español bajo `/dashboard/*` (`App.tsx`): `propiedades/lista`, `arriendos/:id/pagos`, `scoring-ia`, etc. Las páginas usan lazy-load.
+- Rutas en español bajo `/dashboard/*` (`AppRoutes` en `App.tsx`, exportado para tests): `arriendos`, `arriendos/:id/pagos`, `pagos` (por ahora un aviso de "en construcción"), `propiedades`, `personas?tipo=propietarios|arrendatarios`, `gastos`, `riesgo` y `configuracion/:seccion` (`cuenta`, `seguridad`, `preferencias`). Las antiguas (`propiedades/lista`, `personas/propietarios`, `personas/arrendatarios`, `scoring-ia`) redirigen. Las páginas usan lazy-load.
+- Layout: `MainLayout` = `components/layout/AppHeader` (navegación de texto, avisos, tema, `AccountMenu`) + `AppFooter`. Ante un 401, `utils/api.ts` cierra la sesión y manda a `/login?motivo=expirada`; el login muestra el aviso.
 - Gráficos con Recharts.
 
 ### UI: 100% Tailwind (sin MUI)

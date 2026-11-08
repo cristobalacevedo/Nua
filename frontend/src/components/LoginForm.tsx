@@ -1,49 +1,23 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import {
-  AccountBalanceWalletIcon,
-  Alert,
-  ArrowForwardIcon,
-  BusinessIcon,
-  Button,
-  Checkbox,
-  DarkModeIcon,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  ErrorOutlineIcon,
-  IconButton,
-  LightModeIcon,
-  LockOutlinedIcon,
-  PersonOutlineIcon,
-  PsychologyIcon,
-  RefreshIcon,
-  ShieldOutlinedIcon,
-  Spinner,
-  TextField,
-  Tooltip,
-  VisibilityIcon,
-  VisibilityOffIcon,
-  cn,
-} from "./ui";
+import * as z from "zod";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Alert, Button, Checkbox, LeaderRow, Leaders, TextField, cn } from "./ui";
 import { api, apiStatus } from "../utils/api";
 import { useAuthStore, User } from "../store/useAuthStore";
 import { useAppTheme } from "../theme/AppThemeProvider";
 
-// Schema de validación con Zod
+/*
+ * Inicio de sesión con el diseño "Libro" (anexos/mockup/libro/login.html).
+ * La lógica es la de siempre: POST api/auth/login/, decodificar el JWT, setSession con "recordar"
+ * y redirigir si ya hay una sesión vigente.
+ */
+
+// El backend (simplejwt) solo acepta el nombre de usuario, no el correo.
 const loginSchema = z.object({
-  username: z
-    .string()
-    .trim()
-    .min(1, "El usuario o correo es obligatorio")
-    .min(3, "Debe tener al menos 3 caracteres"),
-  password: z
-    .string()
-    .min(1, "La contraseña es obligatoria")
-    .min(4, "La contraseña debe tener al menos 4 caracteres"),
+  username: z.string().trim().min(1, "Escribe tu usuario.").min(3, "El usuario tiene al menos 3 caracteres."),
+  password: z.string().min(1, "Escribe tu contraseña.").min(4, "La contraseña tiene al menos 4 caracteres."),
   rememberMe: z.boolean(),
 });
 
@@ -51,66 +25,72 @@ type LoginFormData = z.infer<typeof loginSchema>;
 
 const STORAGE_REMEMBER_KEY = "nua_remembered_username";
 
+const MESSAGES = {
+  credentials: "Usuario o contraseña incorrectos. Revisa tus datos e intenta de nuevo.",
+  offline: "No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.",
+  unexpected: "No se pudo iniciar sesión por un error inesperado. Intenta de nuevo en unos minutos.",
+  expired: "Tu sesión expiró. Vuelve a ingresar para seguir donde estabas.",
+};
+
+/** Lee el payload de un JWT (sin verificar la firma: eso lo hace el backend). */
+const decodeJwt = (token: string): Record<string, unknown> | null => {
+  try {
+    const base64 = token.split(".")[1]?.replace(/-/g, "+").replace(/_/g, "/");
+    if (!base64) return null;
+    const json = decodeURIComponent(
+      atob(base64)
+        .split("")
+        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+        .join(""),
+    );
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+};
+
 const LoginForm: React.FC = () => {
   const { mode, toggleTheme } = useAppTheme();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
   const setSession = useAuthStore((state) => state.setSession);
   const token = useAuthStore((state) => state.token);
 
-  // Si ya existe sesión activa no expirada, redirigir automáticamente al dashboard
-  useEffect(() => {
-    if (token) {
-      try {
-        const base64Url = token.split(".")[1];
-        if (base64Url) {
-          const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-          const payload = JSON.parse(atob(base64));
-          if (payload.exp && Date.now() >= payload.exp * 1000) {
-            useAuthStore.getState().logout();
-            return;
-          }
-        }
-      } catch {
-        useAuthStore.getState().logout();
-        return;
-      }
-      window.location.href = "/dashboard";
-    }
-  }, [token]);
-
-  // Estados locales
-  const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
   const [apiAvailable, setApiAvailable] = useState<boolean | null>(null);
-  const [checkingApi, setCheckingApi] = useState<boolean>(false);
   const [loginError, setLoginError] = useState<string | null>(null);
-  const [forgotPasswordOpen, setForgotPasswordOpen] = useState<boolean>(false);
+  const sessionExpired = params.get("motivo") === "expirada";
 
-  // Inicializar react-hook-form con Zod
-  const defaultSavedUsername = localStorage.getItem(STORAGE_REMEMBER_KEY) || "";
+  // Con una sesión vigente no tiene sentido ver el login: ir al resumen (o limpiar si expiró).
+  useEffect(() => {
+    if (!token) return;
+    const payload = decodeJwt(token);
+    if (!payload || (typeof payload.exp === "number" && Date.now() >= payload.exp * 1000)) {
+      useAuthStore.getState().logout();
+      return;
+    }
+    navigate("/dashboard", { replace: true });
+  }, [token, navigate]);
+
+  const savedUsername = localStorage.getItem(STORAGE_REMEMBER_KEY) || "";
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
-    defaultValues: {
-      username: defaultSavedUsername,
-      password: "",
-      rememberMe: Boolean(defaultSavedUsername),
-    },
+    defaultValues: { username: savedUsername, password: "", rememberMe: Boolean(savedUsername) },
     mode: "onTouched",
   });
 
-  // Verificación de API status
   const checkAPI = async (): Promise<void> => {
-    setCheckingApi(true);
+    setApiAvailable(null);
     try {
-      const status = await apiStatus();
-      setApiAvailable(status);
+      setApiAvailable(await apiStatus());
     } catch {
       setApiAvailable(false);
-    } finally {
-      setCheckingApi(false);
     }
   };
 
@@ -118,366 +98,189 @@ const LoginForm: React.FC = () => {
     checkAPI();
   }, []);
 
-  // Manejador del login
   const onSubmit = async (data: LoginFormData): Promise<void> => {
     setLoginError(null);
-
-    // Persistencia de recordar usuario
-    if (data.rememberMe) {
-      localStorage.setItem(STORAGE_REMEMBER_KEY, data.username);
-    } else {
-      localStorage.removeItem(STORAGE_REMEMBER_KEY);
-    }
+    if (data.rememberMe) localStorage.setItem(STORAGE_REMEMBER_KEY, data.username);
+    else localStorage.removeItem(STORAGE_REMEMBER_KEY);
 
     try {
       const res = await api.post<{ access: string; refresh: string }>("api/auth/login/", {
         username: data.username,
         password: data.password,
       });
-
-      const token = res.data.access;
-
-      let userProfile: User = {
-        id: 1,
+      const access = res.data.access;
+      const payload = decodeJwt(access);
+      const userProfile: User = {
+        id: (payload?.user_id as number) ?? 0,
         username: data.username,
-        email: "",
+        email: (payload?.email as string) || "",
+        role: payload?.role as string | undefined,
+        timezone: payload?.timezone as string | undefined,
       };
-
-      // Decodificación segura del JWT
-      try {
-        const base64Url = token.split(".")[1];
-        if (base64Url) {
-          const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-          const jsonPayload = decodeURIComponent(
-            atob(base64)
-              .split("")
-              .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-              .join("")
-          );
-          const decoded = JSON.parse(jsonPayload);
-          userProfile = {
-            id: decoded.user_id,
-            username: data.username,
-            email: decoded.email || "",
-            role: decoded.role,
-            timezone: decoded.timezone,
-          };
-        }
-      } catch (decodeErr) {
-        // Fallback si no se puede decodificar payload
-      }
-
-      setSession(token, userProfile, data.rememberMe);
-      api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-      window.location.href = "/dashboard";
-    } catch (err: any) {
-      console.error("Login failure:", err);
-      if (err.response?.data?.detail) {
-        setLoginError(err.response.data.detail);
-      } else if (err.response?.status === 401) {
-        setLoginError("Usuario o contraseña incorrectos. Revisa tus credenciales.");
-      } else if (!err.response) {
-        setLoginError("No se pudo conectar con el servidor. Revisa tu conexión de red.");
-      } else {
-        setLoginError("Ocurrió un error al intentar iniciar sesión. Intenta nuevamente.");
-      }
+      setSession(access, userProfile, data.rememberMe);
+      api.defaults.headers.common["Authorization"] = `Bearer ${access}`;
+      navigate("/dashboard", { replace: true });
+    } catch (err: unknown) {
+      const error = err as { response?: { status?: number; data?: { detail?: string } } };
+      // El 401 de simplejwt llega en inglés ("No active account found…"): se muestra en español.
+      if (error.response?.status === 401) setLoginError(MESSAGES.credentials);
+      else if (!error.response) setLoginError(MESSAGES.offline);
+      else setLoginError(error.response.data?.detail || MESSAGES.unexpected);
     }
   };
 
-  // Autocompletar demo para desarrollo rápido
-  const handleQuickDemoFill = () => {
-    setValue("username", "admin", { shouldValidate: true });
-    setValue("password", "admin", { shouldValidate: true });
-  };
+  const onPasswordKey = (e: React.KeyboardEvent<HTMLInputElement>) => setCapsLock(e.getModifierState?.("CapsLock") ?? false);
+  const passwordField = register("password");
 
-  const brandMark = (size: "lg" | "md") => (
-    <div
-      className={cn(
-        "flex items-center justify-center bg-gradient-to-br from-blue-500 to-blue-700 text-white",
-        size === "lg" ? "h-11 w-11 rounded-xl shadow-lg shadow-blue-500/40" : "h-10 w-10 rounded-[10px] shadow-md shadow-blue-500/35",
-      )}
-    >
-      <BusinessIcon className={size === "lg" ? "h-[26px] w-[26px]" : "h-6 w-6"} />
-    </div>
-  );
-
-  const statusPill = "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold";
+  // Un solo aviso a la vez: el error del intento manda; si no, servidor caído; si no, sesión expirada.
+  const notice: { text: string; severity: "error" | "info" } | null = loginError
+    ? { text: loginError, severity: "error" }
+    : apiAvailable === false
+      ? { text: MESSAGES.offline, severity: "error" }
+      : sessionExpired
+        ? { text: MESSAGES.expired, severity: "info" }
+        : null;
 
   return (
-    <div className="flex min-h-[100dvh] bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-[#090d16] dark:text-slate-100">
-      {/* Panel Izquierdo: Hero Showcase (Desktop md+) */}
+    <div className="flex min-h-screen flex-col bg-papel text-tinta lg:flex-row">
+      {/* Qué es Nua: solo módulos que existen, sin promesas que el sistema no cumple. */}
       <section
-        className={cn(
-          "relative hidden flex-col justify-between overflow-hidden p-12 text-white md:flex md:w-[46%] lg:w-[48%] lg:p-16",
-          "bg-[radial-gradient(ellipse_at_top_left,#1e293b_0%,#0f172a_60%,#020617_100%)]",
-          "dark:bg-[radial-gradient(ellipse_at_top_left,#172554_0%,#0b1120_50%,#030712_100%)]",
-        )}
+        aria-labelledby="t-libro"
+        className="order-2 flex flex-col border-t border-linea px-4 py-12 sm:px-10 lg:order-1 lg:w-[52%] lg:border-r lg:border-t-0 lg:px-16 lg:py-12"
       >
-        {/* Glow ambiental decorativo */}
-        <div className="pointer-events-none absolute -left-[120px] -top-[120px] h-[360px] w-[360px] rounded-full bg-blue-600 opacity-[0.18] blur-[90px]" />
-        <div className="pointer-events-none absolute -bottom-[100px] -right-[100px] h-[300px] w-[300px] rounded-full bg-violet-500 opacity-[0.15] blur-[90px]" />
-
-        {/* Brand Header */}
-        <div className="relative z-[1] flex items-center gap-3">
-          {brandMark("lg")}
-          <div>
-            <p className="text-2xl font-black leading-none tracking-[1px]">NUA</p>
-            <p className="mt-1 text-[0.65rem] font-semibold uppercase tracking-[0.15em] text-white/60">by Praedium</p>
-          </div>
-        </div>
-
-        {/* Hero Copy & SaaS Value Props */}
-        <div className="relative z-[1] my-auto py-8">
-          <span className="mb-6 inline-flex rounded-full border border-blue-300/20 bg-white/10 px-3 py-1 text-xs font-semibold text-blue-300 backdrop-blur-md">
-            Plataforma PropTech v1.0
-          </span>
-          <p className="mb-4 bg-gradient-to-b from-white to-slate-300 bg-clip-text text-5xl font-extrabold leading-[1.15] tracking-tight text-transparent">
-            Gestión Inmobiliaria Inteligente y Rentable.
+        <span className="hidden text-[1.6rem] font-semibold leading-none tracking-[-0.04em] lg:block">nua</span>
+        <div className="lg:my-auto lg:py-16">
+          <h2 id="t-libro" className="max-w-[14ch] text-[2.4rem] font-light leading-[1.05] tracking-[-0.03em] sm:text-5xl lg:text-6xl">
+            El libro de arriendos de tu corredora.
+          </h2>
+          <p className="mt-6 max-w-[38ch] text-lg font-light leading-snug text-tinta-2">
+            Contratos, cuotas, pagos y gastos en un solo lugar, con una estimación del riesgo de atraso antes de firmar.
           </p>
-          <p className="mb-8 max-w-[480px] text-[1.05rem] leading-relaxed text-white/70">
-            Centraliza contratos, automatiza cobros y toma decisiones basadas en datos con scoring de riesgo impulsado por IA.
-          </p>
-
-          {/* Value Highlights */}
-          <ul className="m-0 flex list-none flex-col gap-5 p-0">
-            <li className="flex items-center gap-4">
-              <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] border border-blue-500/30 bg-blue-500/15">
-                <PsychologyIcon className="h-[22px] w-[22px] text-blue-400" />
-              </span>
-              <div>
-                <p className="text-sm font-bold">Scoring Predictivo de Inquilinos</p>
-                <p className="text-xs text-white/60">Evaluación de riesgo crediticio automatizada en segundos.</p>
-              </div>
-            </li>
-            <li className="flex items-center gap-4">
-              <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] border border-emerald-500/30 bg-emerald-500/15">
-                <AccountBalanceWalletIcon className="h-[22px] w-[22px] text-emerald-400" />
-              </span>
-              <div>
-                <p className="text-sm font-bold">Conciliación y Monedas Dinámicas</p>
-                <p className="text-xs text-white/60">Cálculo automático en UF y CLP con actualización diaria.</p>
-              </div>
-            </li>
-          </ul>
+          <Leaders className="mt-10 max-w-md">
+            <LeaderRow label="Arriendos" labelClassName="!text-tinta" valueClassName="text-tinta-2">contratos y cuotas</LeaderRow>
+            <LeaderRow label="Pagos" labelClassName="!text-tinta" valueClassName="text-tinta-2">la cobranza del mes</LeaderRow>
+            <LeaderRow label="Propiedades" labelClassName="!text-tinta" valueClassName="text-tinta-2">cartera, dueños y gastos</LeaderRow>
+            <LeaderRow label="Riesgo" labelClassName="!text-tinta" valueClassName="text-tinta-2">antes de firmar</LeaderRow>
+          </Leaders>
         </div>
-
-        {/* Hero Footer Assurance */}
-        <div className="relative z-[1] flex items-center justify-between border-t border-white/10 pt-6">
-          <div className="flex items-center gap-2">
-            <ShieldOutlinedIcon className="h-[18px] w-[18px] text-emerald-400" />
-            <span className="text-xs font-medium text-white/65">Cifrado bancario TLS 1.3 / AES-256</span>
-          </div>
-          <span className="text-xs text-white/45">© 2026 NUA PropTech</span>
-        </div>
+        <p className="mt-12 text-xs text-tinta-3 lg:mt-0">© 2026 Nua · Gestión de arriendos para corredoras de propiedades</p>
       </section>
 
-      {/* Panel Derecho: Formulario de Inicio de Sesión */}
-      <main className="flex flex-1 flex-col justify-between overflow-y-auto p-6 sm:p-10 md:p-12 lg:p-16">
-        {/* Barra Superior del Formulario: API Status + Theme Toggle */}
-        <div className="mx-auto mb-8 flex w-full max-w-[440px] items-center justify-between md:mb-4">
-          {/* Status Badge Elegante */}
-          <div className="flex items-center">
-            {checkingApi ? (
-              <span className={cn(statusPill, "border-slate-200 bg-black/[0.02] text-slate-500 dark:border-slate-700 dark:bg-white/5 dark:text-slate-400")}>
-                <Spinner label={null} className="h-3 w-3" />
-                Verificando API...
-              </span>
-            ) : apiAvailable === true ? (
-              <Tooltip title="El servidor backend y la API REST responden con normalidad." placement="bottom">
-                <span tabIndex={0} className={cn(statusPill, "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400")}>
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-                  </span>
-                  API en línea
-                </span>
-              </Tooltip>
-            ) : (
-              <Tooltip title="No se pudo contactar al servidor. Haz clic para reintentar." placement="bottom">
-                <button
-                  type="button"
-                  onClick={checkAPI}
-                  className={cn(statusPill, "cursor-pointer border-red-500/30 bg-red-500/10 text-red-600 transition hover:bg-red-500/15 dark:bg-red-500/[0.18] dark:text-red-400")}
-                >
-                  <ErrorOutlineIcon className="h-3.5 w-3.5" />
-                  API no disponible
-                  <RefreshIcon className="h-3.5 w-3.5" />
-                </button>
-              </Tooltip>
-            )}
+      <main className="order-1 flex flex-1 flex-col px-4 py-6 sm:px-10 lg:order-2 lg:px-16 lg:py-12">
+        <div className="flex items-center justify-between gap-4 text-sm">
+          <span className="text-[1.6rem] font-semibold leading-none tracking-[-0.04em] lg:invisible">nua</span>
+          <div className="flex items-center gap-5">
+            <span role="status" aria-live="polite" className={cn("flex items-center gap-2", apiAvailable === false ? "text-ladrillo" : "text-tinta-3")}>
+              {apiAvailable === null ? (
+                "Revisando el servidor…"
+              ) : apiAvailable ? (
+                <>
+                  <span className="h-1.5 w-1.5 rounded-full bg-tinta-2" aria-hidden="true" />
+                  Servidor en línea
+                </>
+              ) : (
+                <>
+                  <span className="h-1.5 w-1.5 rounded-full bg-ladrillo" aria-hidden="true" />
+                  Sin conexión ·
+                  <button type="button" onClick={checkAPI} className="underline decoration-current/40 underline-offset-4 hover:decoration-current">
+                    Reintentar
+                  </button>
+                </>
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="text-tinta-2 underline decoration-linea underline-offset-4 hover:decoration-tinta"
+              aria-label={mode === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+            >
+              {mode === "dark" ? "Claro" : "Oscuro"}
+            </button>
           </div>
-
-          {/* Selector de Modo Claro / Oscuro */}
-          <IconButton
-            label="Alternar tema visual"
-            title={mode === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-            onClick={toggleTheme}
-            size="sm"
-            className="border border-black/10 dark:border-white/15"
-          >
-            {mode === "dark" ? (
-              <LightModeIcon className="text-yellow-400" />
-            ) : (
-              <DarkModeIcon className="text-slate-600" />
-            )}
-          </IconButton>
         </div>
 
-        {/* Tarjeta Central del Formulario */}
-        <div className="mx-auto my-auto w-full max-w-[440px]">
-          {/* Logo móvil (visible solo en xs/sm) */}
-          <div className="mb-6 flex items-center justify-center gap-3 md:hidden">
-            {brandMark("md")}
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12 lg:py-0">
+          <h1 className="text-[2.75rem] font-light leading-none tracking-[-0.035em]">Ingresar</h1>
+          <p className="mt-4 text-sm text-tinta-2">Usa el usuario y la contraseña que te dio el administrador de tu corredora.</p>
+
+          {notice ? (
+            <Alert severity={notice.severity} className="mt-6">
+              {notice.text}
+            </Alert>
+          ) : null}
+
+          <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5" noValidate>
+            <TextField
+              label="Usuario"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="!h-11"
+              error={Boolean(errors.username)}
+              helperText={errors.username?.message}
+              {...register("username")}
+            />
+
             <div>
-              <p className="text-xl font-black leading-none">NUA</p>
-              <p className="mt-1 text-[0.7rem] font-medium text-slate-500 dark:text-slate-400">Gestión Inmobiliaria</p>
-            </div>
-          </div>
-
-          <div
-            className={cn(
-              "rounded-[20px] border border-slate-200/80 bg-white p-6 shadow-[0_10px_30px_-5px_rgba(0,0,0,0.04),0_20px_40px_-15px_rgba(0,0,0,0.07)] backdrop-blur-md sm:p-9",
-              "dark:border-white/[0.08] dark:bg-slate-800/70 dark:shadow-[0_15px_35px_-5px_rgba(0,0,0,0.35)]",
-            )}
-          >
-            {/* Header del Formulario */}
-            <div className="mb-7 text-center sm:text-left">
-              <h1 className="mb-2 text-[1.65rem] font-extrabold tracking-tight text-slate-900 sm:text-[1.9rem] dark:text-white">
-                Iniciar sesión
-              </h1>
-              <p className="text-[0.925rem] text-slate-500 dark:text-slate-400">
-                Ingresa tus credenciales para acceder a la plataforma
-              </p>
-            </div>
-
-            {/* Banner de Error Global */}
-            {loginError && (
-              <Alert severity="error" onClose={() => setLoginError(null)} className="mb-6 animate-fade-in">
-                {loginError}
-              </Alert>
-            )}
-
-            {/* Aviso si API no está disponible */}
-            {apiAvailable === false && (
-              <Alert
-                severity="warning"
-                className="mb-6"
-                action={
-                  <Button variant="ghost" color="warning" size="sm" onClick={checkAPI}>
-                    Reintentar
-                  </Button>
-                }
-              >
-                No hay comunicación con el backend. Puedes intentar ingresar, pero podría fallar.
-              </Alert>
-            )}
-
-            {/* Formulario */}
-            <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
-              {/* Campo Usuario */}
+              <div className="flex items-baseline justify-between">
+                <label htmlFor="login-password" className="mb-1.5 block text-xs text-tinta-3">
+                  Contraseña
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowForgotHelp((v) => !v)}
+                  aria-expanded={showForgotHelp}
+                  aria-controls="ayuda-olvido"
+                  className="mb-1.5 text-xs text-tinta-3 underline decoration-linea underline-offset-4 hover:decoration-tinta"
+                >
+                  ¿La olvidaste?
+                </button>
+              </div>
               <TextField
-                {...register("username")}
-                id="username"
-                label="Usuario o correo"
-                placeholder="ej: admin o usuario@nua.cl"
-                autoComplete="username"
-                autoFocus
-                error={Boolean(errors.username)}
-                helperText={errors.username?.message}
-                disabled={isSubmitting}
-                startAdornment={<PersonOutlineIcon className={errors.username ? "text-red-500" : undefined} />}
-              />
-
-              {/* Campo Contraseña */}
-              <TextField
-                {...register("password")}
-                id="password"
-                label="Contraseña"
+                id="login-password"
                 type={showPassword ? "text" : "password"}
-                placeholder="••••••••"
                 autoComplete="current-password"
+                className="!h-11 pr-20"
                 error={Boolean(errors.password)}
                 helperText={errors.password?.message}
-                disabled={isSubmitting}
-                startAdornment={<LockOutlinedIcon className={errors.password ? "text-red-500" : undefined} />}
+                {...(capsLock ? { "aria-describedby": errors.password ? "login-password-help aviso-mayus" : "aviso-mayus" } : {})}
+                {...passwordField}
+                onKeyDown={onPasswordKey}
+                onKeyUp={onPasswordKey}
                 endAdornment={
-                  <IconButton
-                    label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
-                    onClick={() => setShowPassword(!showPassword)}
-                    size="sm"
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-pressed={showPassword}
+                    aria-label={showPassword ? "Ocultar la contraseña" : "Mostrar la contraseña"}
+                    className="px-2 text-xs text-tinta-2 hover:text-tinta"
                   >
-                    {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
-                  </IconButton>
+                    {showPassword ? "Ocultar" : "Mostrar"}
+                  </button>
                 }
               />
+              {capsLock ? (
+                <p id="aviso-mayus" className="mt-1 text-xs text-tinta-2">
+                  Las mayúsculas están activadas.
+                </p>
+              ) : null}
+              {showForgotHelp ? (
+                <p id="ayuda-olvido" className="mt-3 border-l-2 border-linea pl-3 text-sm text-tinta-2">
+                  Pídele a un administrador de tu corredora (Master o Admin) que la restablezca desde Configuración. Después podrás cambiarla en Seguridad.
+                </p>
+              ) : null}
+            </div>
 
-              {/* Fila de Utilidades: Recordar usuario + Olvidé mi contraseña */}
-              <div className="-mt-1 flex flex-wrap items-center justify-between gap-2">
-                <Checkbox {...register("rememberMe")} label="Recordar usuario" disabled={isSubmitting} />
+            <Checkbox label="Recordar mi usuario en este equipo" {...register("rememberMe")} />
 
-                <button
-                  type="button"
-                  onClick={() => setForgotPasswordOpen(true)}
-                  className="text-sm font-semibold text-blue-600 hover:underline dark:text-blue-400"
-                >
-                  ¿Olvidaste tu contraseña?
-                </button>
-              </div>
+            <Button type="submit" size="lg" fullWidth loading={isSubmitting}>
+              {isSubmitting ? "Ingresando…" : "Ingresar"}
+            </Button>
+          </form>
 
-              {/* Botón de Submit */}
-              <Button
-                type="submit"
-                size="lg"
-                fullWidth
-                loading={isSubmitting}
-                endIcon={<ArrowForwardIcon />}
-                className="mt-1 text-base font-bold shadow-lg shadow-blue-600/30 hover:-translate-y-px hover:shadow-xl hover:shadow-blue-600/40"
-              >
-                {isSubmitting ? "Iniciando sesión..." : "Ingresar a la plataforma"}
-              </Button>
-
-              {/* Helper para demo rápido */}
-              <div className="mt-1 text-center">
-                <button
-                  type="button"
-                  onClick={handleQuickDemoFill}
-                  className="text-xs text-slate-500 opacity-80 hover:underline dark:text-slate-400"
-                >
-                  ¿Credenciales de prueba? Rellenar demo (admin)
-                </button>
-              </div>
-            </form>
-          </div>
-
-          {/* Términos y privacidad */}
-          <p className="mt-6 text-center text-xs leading-snug text-slate-500 dark:text-slate-400">
-            Al ingresar, confirmas la aceptación de las políticas de seguridad y uso de datos de NUA Gestión Inmobiliaria.
-          </p>
-        </div>
-
-        {/* Footer móvil */}
-        <div className="mt-6 text-center md:hidden">
-          <span className="text-xs text-slate-500 dark:text-slate-400">© 2026 NUA PropTech • Cifrado TLS 1.3</span>
+          <p className="mt-8 text-xs leading-relaxed text-tinta-3">Si no marcas «Recordar», la sesión se cierra al cerrar el navegador.</p>
         </div>
       </main>
-
-      {/* Modal / Diálogo: Recuperar Contraseña */}
-      <Dialog open={forgotPasswordOpen} onClose={() => setForgotPasswordOpen(false)} size="xs">
-        <DialogTitle showClose>Recuperación de Contraseña</DialogTitle>
-        <DialogContent>
-          <p className="mb-4 text-[0.95rem] leading-relaxed text-slate-600 dark:text-slate-300">
-            Por razones de seguridad institucional, el restablecimiento de contraseñas es gestionado por el administrador de tu cuenta.
-          </p>
-          <div className="rounded-xl border border-dashed border-slate-300 bg-black/[0.03] p-4 dark:border-slate-700 dark:bg-white/5">
-            <p className="text-sm font-bold text-slate-900 dark:text-white">Soporte NUA PropTech:</p>
-            <p className="text-sm text-slate-600 dark:text-slate-300">soporte@nua-proptech.com</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Horario de atención: Lun a Vie 09:00 - 18:00 CLT</p>
-          </div>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setForgotPasswordOpen(false)}>Entendido</Button>
-        </DialogActions>
-      </Dialog>
     </div>
   );
 };

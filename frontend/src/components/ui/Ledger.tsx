@@ -42,7 +42,7 @@ interface PageIntroProps {
 /** Encabezado de página del Libro: antetítulo, título grande en Light, acciones y frase resumen. */
 export function PageIntro({ eyebrow, title, actions, children, titleId, className }: PageIntroProps) {
   return (
-    <section className={cn("pt-10 sm:pt-14", className)} aria-labelledby={titleId}>
+    <section className={cn("pt-2 sm:pt-6", className)} aria-labelledby={titleId}>
       {eyebrow ? <p className="text-sm text-tinta-3">{eyebrow}</p> : null}
       <div className="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
         <h1 id={titleId} className="text-[2.75rem] font-light leading-none tracking-[-0.035em] text-tinta sm:text-7xl">

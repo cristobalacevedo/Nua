@@ -1,10 +1,50 @@
 import { test, expect } from '@playwright/test';
 
-test('login page loads correctly', async ({ page }) => {
-  // Navigate to the app
-  await page.goto('http://localhost:5173/');
+// Requiere el stack levantado (docker compose up). Usa el usuario de seed_core_data.py, salvo que
+// se definan E2E_USERNAME y E2E_PASSWORD.
+// (El tsconfig del frontend no incluye los tipos de Node; Playwright corre en Node y sí tiene `process`.)
+declare const process: { env: Record<string, string | undefined> };
+const USERNAME = process.env.E2E_USERNAME ?? 'admin';
+const PASSWORD = process.env.E2E_PASSWORD ?? 'admin123';
 
-  // Usually there's a redirect to /login if not authenticated
-  // We can just verify the page title or presence of a specific element
-  await expect(page).toHaveTitle(/.*U.*/i);
+test.describe('login y navegación del Libro', () => {
+  test('ingresa, navega con la cabecera y cierra sesión', async ({ page }) => {
+    await page.goto('/login');
+    await expect(page.getByRole('heading', { name: 'Ingresar' })).toBeVisible();
+    await expect(page.getByText('Servidor en línea')).toBeVisible();
+
+    await page.getByLabel('Usuario', { exact: true }).fill(USERNAME);
+    await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD);
+    await page.getByRole('button', { name: 'Ingresar' }).click();
+
+    await expect(page).toHaveURL(/\/dashboard$/);
+    const nav = page.getByRole('navigation', { name: 'Principal' });
+    await expect(nav.getByRole('link', { name: 'Resumen' })).toHaveAttribute('aria-current', 'page');
+
+    await nav.getByRole('link', { name: 'Arriendos' }).click();
+    await expect(page).toHaveURL(/\/dashboard\/arriendos$/);
+    await expect(nav.getByRole('link', { name: 'Arriendos' })).toHaveAttribute('aria-current', 'page');
+
+    // Las rutas antiguas redirigen a las nuevas.
+    await page.goto('/dashboard/scoring-ia');
+    await expect(page).toHaveURL(/\/dashboard\/riesgo$/);
+
+    await page.getByRole('button', { name: /Cuenta|admin/ }).first().click();
+    await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('con datos incorrectos muestra el error en español', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByLabel('Usuario', { exact: true }).fill('no-existe');
+    await page.getByLabel('Contraseña', { exact: true }).fill('clave-incorrecta');
+    await page.getByRole('button', { name: 'Ingresar' }).click();
+    await expect(page.getByText(/Usuario o contraseña incorrectos/)).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('avisa cuando la sesión expiró', async ({ page }) => {
+    await page.goto('/login?motivo=expirada');
+    await expect(page.getByText(/Tu sesión expiró/)).toBeVisible();
+  });
 });

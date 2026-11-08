@@ -137,7 +137,7 @@ export default function KitPage(): React.ReactElement {
         </div>
       </header>
 
-      <main className="mx-auto max-w-libro px-4 pb-24 sm:px-8">
+      <main className="mx-auto max-w-libro px-4 pb-24 pt-8 sm:px-8">
         <PageIntro
           eyebrow="Guía de estilo · solo en desarrollo"
           title="Kit del Libro"

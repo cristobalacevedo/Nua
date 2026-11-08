@@ -125,7 +125,7 @@ const CreateLandlord: React.FC = () => {
         severity: "success",
       });
       // Mantener isSubmitting bloqueado durante la transición para evitar envíos dobles
-      setTimeout(() => navigate("/dashboard/personas/propietarios"), 1000);
+      setTimeout(() => navigate("/dashboard/personas?tipo=propietarios"), 1000);
     } catch (error: any) {
       isSubmitTriggered.current = false;
       setIsSubmitting(false);
@@ -164,7 +164,7 @@ const CreateLandlord: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <Link to="/dashboard/personas/propietarios" className={buttonClasses({ variant: "ghost", className: "-ml-3 mb-4" })}>
+      <Link to="/dashboard/personas?tipo=propietarios" className={buttonClasses({ variant: "ghost", className: "-ml-3 mb-4" })}>
         <ArrowBackRoundedIcon />
         Volver
       </Link>

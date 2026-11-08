@@ -151,7 +151,7 @@ const DashboardV1: React.FC = () => {
 
         {/* Quick Action Buttons */}
         <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
-          <Link to="/dashboard/scoring-ia" className={buttonClasses({ variant: "outline", color: "neutral" })}>
+          <Link to="/dashboard/riesgo" className={buttonClasses({ variant: "outline", color: "neutral" })}>
             <PsychologyRoundedIcon />
             Simular Scoring IA
           </Link>

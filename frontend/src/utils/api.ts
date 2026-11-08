@@ -27,16 +27,18 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig): InternalAxios
   return config;
 });
 
-// Interceptor para respuestas: Redirigir a login si el token expira o es rechazado (401)
+// Interceptor para respuestas: si el token expira o es rechazado (401), cerrar la sesión y volver al
+// login. Si había sesión, se avisa con ?motivo=expirada para que el login muestre "Tu sesión expiró".
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
       const isAuthUrl = error.config?.url?.includes("api/auth/");
       if (!isAuthUrl) {
+        const hadSession = Boolean(useAuthStore.getState().token);
         useAuthStore.getState().logout();
         if (window.location.pathname !== "/login") {
-          window.location.href = "/login";
+          window.location.href = hadSession ? "/login?motivo=expirada" : "/login";
         }
       }
     }

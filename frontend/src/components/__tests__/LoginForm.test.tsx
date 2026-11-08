@@ -1,130 +1,133 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import LoginForm from "../LoginForm";
 import { AppThemeProvider } from "../../theme/AppThemeProvider";
+import { api, apiStatus } from "../../utils/api";
 
-// Mock de la API
 vi.mock("../../utils/api", () => ({
-  api: {
-    post: vi.fn(),
-    defaults: { headers: { common: {} } },
-  },
-  apiStatus: vi.fn().mockResolvedValue(true),
+  api: { post: vi.fn(), defaults: { headers: { common: {} } } },
+  apiStatus: vi.fn(),
 }));
 
-// Mock del AuthStore
+const setSession = vi.fn();
 vi.mock("../../store/useAuthStore", () => ({
-  useAuthStore: vi.fn((selector) => {
-    const state = {
-      token: null,
-      user: null,
-      setToken: vi.fn(),
-      setUser: vi.fn(),
-      logout: vi.fn(),
-      isAuthenticated: () => false,
-    };
-    return selector(state);
-  }),
+  useAuthStore: Object.assign(
+    vi.fn((selector) => selector({ token: null, user: null, setSession, logout: vi.fn() })),
+    { getState: () => ({ logout: vi.fn() }) },
+  ),
 }));
 
-describe("LoginForm Component (Premium SaaS)", () => {
+// JWT de prueba con los claims que agrega CustomTokenObtainPairSerializer.
+const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
+const fakeJwt = `${b64({ alg: "HS256" })}.${b64({ user_id: 7, role: "MASTER", timezone: "America/Santiago", exp: 4102444800 })}.firma`;
+
+const renderLogin = (url = "/login") =>
+  render(
+    <AppThemeProvider>
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/login" element={<LoginForm />} />
+          <Route path="/dashboard" element={<p>Resumen</p>} />
+        </Routes>
+      </MemoryRouter>
+    </AppThemeProvider>,
+  );
+
+describe("LoginForm (Libro)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    vi.mocked(apiStatus).mockResolvedValue(true);
   });
 
-  const renderComponent = () => {
-    return render(
-      <AppThemeProvider>
-        <LoginForm />
-      </AppThemeProvider>
+  it("muestra el formulario y el estado del servidor", async () => {
+    renderLogin();
+    expect(screen.getByRole("heading", { name: "Ingresar" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Usuario")).toBeInTheDocument();
+    expect(screen.getByLabelText("Contraseña")).toBeInTheDocument();
+    expect(screen.getByLabelText("Recordar mi usuario en este equipo")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ingresar" })).toBeInTheDocument();
+    expect(await screen.findByText("Servidor en línea")).toBeInTheDocument();
+    // Sin las promesas que el sistema no cumple.
+    expect(screen.queryByText(/AES-256/)).not.toBeInTheDocument();
+  });
+
+  it("valida los campos con las reglas del loginSchema", async () => {
+    const user = userEvent.setup();
+    renderLogin();
+    await user.click(screen.getByRole("button", { name: "Ingresar" }));
+    expect(await screen.findByText("Escribe tu usuario.")).toBeInTheDocument();
+    expect(screen.getByText("Escribe tu contraseña.")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Usuario"), "ab");
+    await user.type(screen.getByLabelText("Contraseña"), "12");
+    await user.click(screen.getByRole("button", { name: "Ingresar" }));
+    expect(await screen.findByText("El usuario tiene al menos 3 caracteres.")).toBeInTheDocument();
+    expect(screen.getByText("La contraseña tiene al menos 4 caracteres.")).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("muestra y oculta la contraseña", async () => {
+    const user = userEvent.setup();
+    renderLogin();
+    const clave = screen.getByLabelText("Contraseña") as HTMLInputElement;
+    expect(clave.type).toBe("password");
+    await user.click(screen.getByRole("button", { name: "Mostrar la contraseña" }));
+    expect(clave.type).toBe("text");
+    await user.click(screen.getByRole("button", { name: "Ocultar la contraseña" }));
+    expect(clave.type).toBe("password");
+  });
+
+  it("explica cómo recuperar la contraseña sin diálogos ni correos ficticios", async () => {
+    const user = userEvent.setup();
+    renderLogin();
+    await user.click(screen.getByRole("button", { name: "¿La olvidaste?" }));
+    expect(screen.getByText(/Pídele a un administrador de tu corredora/)).toBeInTheDocument();
+  });
+
+  it("con datos correctos guarda la sesión y va al resumen", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.post).mockResolvedValue({ data: { access: fakeJwt, refresh: "r" } });
+    renderLogin();
+    await user.type(screen.getByLabelText("Usuario"), "cfuentes");
+    await user.type(screen.getByLabelText("Contraseña"), "una-clave");
+    await user.click(screen.getByLabelText("Recordar mi usuario en este equipo"));
+    await user.click(screen.getByRole("button", { name: "Ingresar" }));
+    expect(await screen.findByText("Resumen")).toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledWith("api/auth/login/", { username: "cfuentes", password: "una-clave" });
+    expect(setSession).toHaveBeenCalledWith(
+      fakeJwt,
+      expect.objectContaining({ id: 7, username: "cfuentes", role: "MASTER", timezone: "America/Santiago" }),
+      true,
     );
-  };
-
-  it("renders login elements correctly", async () => {
-    renderComponent();
-
-    // Título y branding
-    expect(screen.getByRole("heading", { name: /Iniciar sesión/i })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Usuario o correo/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Contraseña$/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Ingresar a la plataforma/i })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Recordar usuario/i)).toBeInTheDocument();
-    expect(screen.getByText(/¿Olvidaste tu contraseña\?/i)).toBeInTheDocument();
+    expect(localStorage.getItem("nua_remembered_username")).toBe("cfuentes");
   });
 
-  it("validates required inputs on submit with empty fields", async () => {
-    renderComponent();
-
-    const submitBtn = screen.getByRole("button", { name: /Ingresar a la plataforma/i });
-    fireEvent.click(submitBtn);
-
-    await waitFor(() => {
-      expect(screen.getByText(/El usuario o correo es obligatorio/i)).toBeInTheDocument();
-      expect(screen.getByText(/La contraseña es obligatoria/i)).toBeInTheDocument();
-    });
-  });
-
-  it("validates minimum length for username and password", async () => {
+  it("con un 401 muestra el mensaje en español, no el detalle en inglés de simplejwt", async () => {
     const user = userEvent.setup();
-    renderComponent();
-
-    const usernameInput = screen.getByLabelText(/Usuario o correo/i);
-    const passwordInput = screen.getByLabelText(/^Contraseña$/i);
-
-    await user.type(usernameInput, "ab");
-    await user.type(passwordInput, "12");
-
-    const submitBtn = screen.getByRole("button", { name: /Ingresar a la plataforma/i });
-    await user.click(submitBtn);
-
-    await waitFor(() => {
-      expect(screen.getByText(/Debe tener al menos 3 caracteres/i)).toBeInTheDocument();
-      expect(screen.getByText(/La contraseña debe tener al menos 4 caracteres/i)).toBeInTheDocument();
-    });
+    vi.mocked(api.post).mockRejectedValue({ response: { status: 401, data: { detail: "No active account found with the given credentials" } } });
+    renderLogin();
+    await user.type(screen.getByLabelText("Usuario"), "cfuentes");
+    await user.type(screen.getByLabelText("Contraseña"), "mala-clave");
+    await user.click(screen.getByRole("button", { name: "Ingresar" }));
+    expect(await screen.findByText(/Usuario o contraseña incorrectos/)).toBeInTheDocument();
+    expect(screen.queryByText(/No active account/)).not.toBeInTheDocument();
   });
 
-  it("toggles password visibility when eye icon is clicked", async () => {
+  it("si el servidor no responde lo avisa y permite reintentar", async () => {
     const user = userEvent.setup();
-    renderComponent();
-
-    const passwordInput = screen.getByLabelText(/^Contraseña$/i) as HTMLInputElement;
-    expect(passwordInput.type).toBe("password");
-
-    const toggleBtn = screen.getByRole("button", { name: /Ver contraseña/i });
-    await user.click(toggleBtn);
-
-    expect(passwordInput.type).toBe("text");
-
-    const hideBtn = screen.getByRole("button", { name: /Ocultar contraseña/i });
-    await user.click(hideBtn);
-
-    expect(passwordInput.type).toBe("password");
+    vi.mocked(apiStatus).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    renderLogin();
+    expect(await screen.findByText(/No se pudo conectar con el servidor/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Servidor en línea")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/No se pudo conectar con el servidor/)).not.toBeInTheDocument());
   });
 
-  it("autofills demo credentials when demo button is clicked", async () => {
-    const user = userEvent.setup();
-    renderComponent();
-
-    const demoBtn = screen.getByText(/Rellenar demo \(admin\)/i);
-    await user.click(demoBtn);
-
-    const usernameInput = screen.getByLabelText(/Usuario o correo/i) as HTMLInputElement;
-    const passwordInput = screen.getByLabelText(/^Contraseña$/i) as HTMLInputElement;
-
-    expect(usernameInput.value).toBe("admin");
-    expect(passwordInput.value).toBe("admin");
-  });
-
-  it("opens the forgot password dialog", async () => {
-    const user = userEvent.setup();
-    renderComponent();
-
-    const forgotBtn = screen.getByText(/¿Olvidaste tu contraseña\?/i);
-    await user.click(forgotBtn);
-
-    expect(screen.getByText(/Recuperación de Contraseña/i)).toBeInTheDocument();
-    expect(screen.getByText(/soporte@nua-proptech.com/i)).toBeInTheDocument();
+  it("avisa cuando la sesión expiró (?motivo=expirada)", async () => {
+    renderLogin("/login?motivo=expirada");
+    expect(await screen.findByText(/Tu sesión expiró/)).toBeInTheDocument();
   });
 });

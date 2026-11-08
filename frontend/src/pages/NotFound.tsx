@@ -1,19 +1,20 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { buttonClasses, SearchOffIcon } from "../components/ui";
+import { buttonClasses } from "../components/ui";
 
+/** Página 404 con el estilo del Libro. */
 const NotFound: React.FC = () => {
   return (
-    <div className="flex min-h-[80vh] items-center justify-center p-6">
-      <div className="max-w-md text-center">
-        <SearchOffIcon className="mx-auto mb-4 h-24 w-24 text-slate-300 dark:text-slate-600" />
-        <p className="mb-2 text-7xl font-extrabold tracking-tight text-blue-600 dark:text-blue-400">404</p>
-        <h1 className="mb-2 text-2xl font-bold text-slate-900 dark:text-white">Página no encontrada</h1>
-        <p className="mb-8 text-sm text-slate-500 dark:text-slate-400">
-          Lo sentimos, la página que estás buscando no existe o ha sido movida.
+    // Sin márgenes propios: dentro del layout los pone <main>; fuera, App.tsx lo envuelve.
+    <div className="flex min-h-[60vh] items-center text-tinta">
+      <div className="w-full">
+        <p className="cifra text-sm text-tinta-3">404</p>
+        <h1 className="mt-2 text-[2.75rem] font-light leading-none tracking-[-0.035em] sm:text-7xl">Página no encontrada</h1>
+        <p className="mt-7 max-w-[34em] text-[1.35rem] font-light leading-snug tracking-[-0.01em] text-tinta-2 sm:text-2xl">
+          La dirección no existe o la página cambió de lugar. Revisa el enlace o vuelve al resumen.
         </p>
-        <Link to="/dashboard" className={buttonClasses({ size: "lg" })}>
-          Volver al Dashboard
+        <Link to="/dashboard" className={buttonClasses({ className: "mt-9" })}>
+          Volver al resumen
         </Link>
       </div>
     </div>

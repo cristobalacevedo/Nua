@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   Button,
   Card,
@@ -59,8 +60,14 @@ const PanelHeading: React.FC<{ title: string; description: string }> = ({ title,
   </div>
 );
 
+// Secciones de la URL (/dashboard/configuracion/:seccion) ↔ pestañas, para enlazar desde el menú de cuenta.
+const SECTIONS = ["cuenta", "seguridad", "preferencias"] as const;
+
 const Settings: React.FC = () => {
-  const [tabValue, setTabValue] = useState(0);
+  const { seccion } = useParams<{ seccion?: string }>();
+  const navigate = useNavigate();
+  const tabValue = Math.max(0, SECTIONS.indexOf((seccion ?? "cuenta") as (typeof SECTIONS)[number]));
+  const setTabValue = (index: number) => navigate(`/dashboard/configuracion/${SECTIONS[index]}`, { replace: true });
   const { user, setUser } = useAuthStore();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);

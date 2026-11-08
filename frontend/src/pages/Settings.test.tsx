@@ -1,7 +1,18 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Settings from "./Settings";
+
+// Settings lee la sección de la URL (/dashboard/configuracion/:seccion) y navega al cambiar de pestaña.
+const renderSettings = () =>
+  render(
+    <MemoryRouter initialEntries={["/dashboard/configuracion/cuenta"]}>
+      <Routes>
+        <Route path="/dashboard/configuracion/:seccion" element={<Settings />} />
+      </Routes>
+    </MemoryRouter>,
+  );
 import { api } from "../utils/api";
 
 vi.mock("../utils/api", () => ({
@@ -46,7 +57,7 @@ describe("Settings (perfil y contraseña)", () => {
   });
 
   it("carga el perfil desde api/users/me/ con los nombres de campo de la API", async () => {
-    render(<Settings />);
+    renderSettings();
     await waitFor(() => expect(mockedApi.get).toHaveBeenCalledWith("api/users/me/"));
     expect(await screen.findByDisplayValue("Ana")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Pérez")).toBeInTheDocument();
@@ -54,7 +65,7 @@ describe("Settings (perfil y contraseña)", () => {
 
   it("guarda el perfil enviando first_name y last_name a api/users/me/", async () => {
     const user = userEvent.setup();
-    render(<Settings />);
+    renderSettings();
     const nameInput = await screen.findByDisplayValue("Ana");
     await user.clear(nameInput);
     await user.type(nameInput, "Beatriz");
@@ -71,7 +82,7 @@ describe("Settings (perfil y contraseña)", () => {
 
   it("cambia la contraseña con la clave actual vía api/users/change-password/", async () => {
     const user = userEvent.setup();
-    render(<Settings />);
+    renderSettings();
     await screen.findByDisplayValue("Ana");
     await user.click(screen.getByRole("tab", { name: /Seguridad/i }));
 
@@ -92,7 +103,7 @@ describe("Settings (perfil y contraseña)", () => {
   it("guarda la zona horaria elegida en Preferencias", async () => {
     mockedApi.patch.mockResolvedValueOnce({ data: { timezone: "America/Lima" } });
     const user = userEvent.setup();
-    render(<Settings />);
+    renderSettings();
     await screen.findByDisplayValue("Ana");
     await user.click(screen.getByRole("tab", { name: /Preferencias/i }));
 
@@ -112,7 +123,7 @@ describe("Settings (perfil y contraseña)", () => {
       response: { status: 400, data: { new_password: ["This password is too common."] } },
     });
     const user = userEvent.setup();
-    render(<Settings />);
+    renderSettings();
     await screen.findByDisplayValue("Ana");
     await user.click(screen.getByRole("tab", { name: /Seguridad/i }));
 

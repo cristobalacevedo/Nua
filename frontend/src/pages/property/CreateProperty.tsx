@@ -214,7 +214,7 @@ const CreateProperty: React.FC = () => {
       const res = await api.post(endpoint, payload);
       console.log("Property created successfully:", res.data);
       setSnackbar({ open: true, message: "¡Propiedad creada con éxito!", severity: "success" });
-      setTimeout(() => navigate("/dashboard/propiedades/lista"), 1000);
+      setTimeout(() => navigate("/dashboard/propiedades"), 1000);
     } catch (err: any) {
       console.error("❌ Error al crear propiedad:", err);
       isSubmitTriggered.current = false; // Allow retry on failure
@@ -253,7 +253,7 @@ const CreateProperty: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <Link to="/dashboard/propiedades/lista" className={buttonClasses({ variant: "ghost", className: "-ml-3 mb-4" })}>
+      <Link to="/dashboard/propiedades" className={buttonClasses({ variant: "ghost", className: "-ml-3 mb-4" })}>
         <ArrowBackRoundedIcon />
         Volver
       </Link>
