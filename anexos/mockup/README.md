@@ -26,6 +26,7 @@ Cada página reproduce lo que la plataforma ya hace hoy (rutas de `frontend/src/
 
 | Página | Equivale a | Qué muestra y permite |
 | :--- | :--- | :--- |
+| [`login.html`](libro/login.html) | `LoginForm` | Usuario y contraseña con las reglas del `loginSchema`, mostrar contraseña, aviso de mayúsculas, recordar usuario, estado real del servidor (`api/health/`) y mensajes por caso (datos incorrectos, sin conexión, sesión expirada; se pueden ver con `?estado=`). Sin las promesas del login actual que el sistema no cumple (cifrado AES-256, conciliación). "Cerrar sesión" del menú de cuenta lleva aquí. |
 | [`resumen.html`](libro/resumen.html) | `Dashboard` | Frase del mes, regla recaudado / atrasado / por vencer, cuotas por cobrar, cartera, pendientes, movimientos y recaudación de 12 meses (esperado por vencimiento y recaudado por fecha de pago, como `DashboardViewSet`). |
 | [`arriendos.html`](libro/arriendos.html) | `RentalList` + `CreateRental` | Contratos vigentes, por terminar y finalizados; ficha con cuotas y riesgo; finalizar, reactivar y eliminar con las reglas reales. El formulario de contrato nuevo muestra en vivo las cuotas que se generarán (una por mes, el mismo día de inicio, la primera prorrateable). |
 | [`pagos.html`](libro/pagos.html) | `PaymentList` + `api/payments/` | Cuotas del mes de toda la cartera, con navegación entre meses; registrar pago (fecha y método; el monto es fijo); vista de un contrato con `?arriendo=`. |

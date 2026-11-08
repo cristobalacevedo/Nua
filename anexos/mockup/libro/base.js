@@ -296,7 +296,7 @@ window.Libro = (function () {
       if (e.key === 'Tab') cerrar(false);
     });
     lista.addEventListener('click', (e) => {
-      if (e.target.closest('[data-cerrar-sesion]')) aviso('En el mockup no se cierra la sesión.');
+      if (e.target.closest('[data-cerrar-sesion]')) location.href = 'login.html';
       if (e.target.closest('[role="menuitem"]')) cerrar(false);
     });
     document.addEventListener('click', (e) => { if (abierto() && !e.target.closest('#menu-cuenta, #menu-cuenta-lista')) cerrar(false); });
@@ -431,7 +431,7 @@ window.Libro = (function () {
     if (c) c.outerHTML = cabecera();
     const p = document.getElementById('pie');
     if (p) p.outerHTML = pie();
-    document.getElementById('tema').addEventListener('click', () =>
+    document.getElementById('tema')?.addEventListener('click', () =>
       tema.fijar(document.documentElement.classList.contains('dark') ? 'claro' : 'oscuro'));
     tema.aplicar();
     activarMenu();

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Ingresar</title>
+<!-- Mockup "Libro": inicio de sesión. Reproduce LoginForm.tsx: usuario y contraseña (mismas reglas del
+     loginSchema de zod), mostrar contraseña, recordar usuario, estado del servidor (api/health/),
+     cambio de tema, mensajes de error por caso y ayuda si se olvidó la contraseña.
+     La verificación del servidor es real si el backend local está levantado; el ingreso es simulado.
+     Estados para revisar el diseño: ?estado=error | sin-conexion | expirada -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="base.js"></script>
+</head>
+<body data-pagina="login">
+<div class="flex min-h-screen flex-col lg:flex-row">
+
+  <!-- Columna del libro: qué es Nua, sin promesas que el sistema no cumple -->
+  <section class="order-2 flex flex-col border-t border-linea px-4 py-12 sm:px-10 lg:order-1 lg:w-[52%] lg:border-r lg:border-t-0 lg:px-16 lg:py-12" aria-labelledby="t-libro">
+    <a href="#" class="hidden text-[1.6rem] font-semibold leading-none tracking-[-0.04em] lg:block" aria-label="Nua">nua</a>
+    <div class="lg:my-auto lg:py-16">
+      <h2 id="t-libro" class="max-w-[14ch] text-[2.4rem] font-light leading-[1.05] tracking-[-0.03em] sm:text-5xl lg:text-6xl">El libro de arriendos de tu corredora.</h2>
+      <p class="mt-6 max-w-[38ch] text-lg font-light leading-snug text-tinta-2">Contratos, cuotas, pagos y gastos en un solo lugar, con una estimación del riesgo de atraso antes de firmar.</p>
+      <dl class="mt-10 max-w-md space-y-2.5 text-sm">
+        <div class="renglon"><dt>Arriendos</dt><span class="puntos" aria-hidden="true"></span><dd class="text-tinta-2">contratos y cuotas</dd></div>
+        <div class="renglon"><dt>Pagos</dt><span class="puntos" aria-hidden="true"></span><dd class="text-tinta-2">la cobranza del mes</dd></div>
+        <div class="renglon"><dt>Propiedades</dt><span class="puntos" aria-hidden="true"></span><dd class="text-tinta-2">cartera, dueños y gastos</dd></div>
+        <div class="renglon"><dt>Riesgo</dt><span class="puntos" aria-hidden="true"></span><dd class="text-tinta-2">antes de firmar</dd></div>
+      </dl>
+    </div>
+    <p class="mt-12 text-xs text-tinta-3 lg:mt-0">© 2026 Nua · Gestión de arriendos para corredoras de propiedades</p>
+  </section>
+
+  <!-- Columna del formulario -->
+  <main id="contenido" class="order-1 flex flex-1 flex-col px-4 py-6 sm:px-10 lg:order-2 lg:px-16 lg:py-12">
+    <div class="flex items-center justify-between gap-4 text-sm">
+      <a href="#" class="text-[1.6rem] font-semibold leading-none tracking-[-0.04em] lg:invisible" aria-label="Nua">nua</a>
+      <div class="flex items-center gap-5">
+        <span id="servidor" class="flex items-center gap-2 text-tinta-3" role="status" aria-live="polite">Revisando el servidor…</span>
+        <button id="tema" type="button" class="enlace text-tinta-2">Oscuro</button>
+      </div>
+    </div>
+
+    <div class="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12 lg:py-0">
+      <h1 class="text-[2.75rem] font-light leading-none tracking-[-0.035em]">Ingresar</h1>
+      <p class="mt-4 text-sm text-tinta-2">Usa el usuario y la contraseña que te dio el administrador de tu corredora.</p>
+
+      <div id="aviso-estado" class="mt-6 hidden border-l-2 pl-3 text-sm" role="alert"></div>
+
+      <form id="form-login" class="mt-8 space-y-5" novalidate>
+        <label class="campo">
+          <span class="campo-etiqueta">Usuario</span>
+          <input class="entrada !h-11" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="error-usuario">
+          <span id="error-usuario" class="mt-1 hidden text-xs text-ladrillo"></span>
+        </label>
+        <div class="campo">
+          <div class="flex items-baseline justify-between">
+            <label for="clave" class="campo-etiqueta">Contraseña</label>
+            <button type="button" id="olvido" class="enlace mb-1.5 text-xs text-tinta-3" aria-expanded="false" aria-controls="ayuda-olvido">¿La olvidaste?</button>
+          </div>
+          <div class="relative">
+            <input id="clave" class="entrada !h-11 pr-20" type="password" name="clave" autocomplete="current-password" aria-describedby="error-clave aviso-mayus">
+            <button type="button" id="mostrar" class="absolute inset-y-0 right-0 px-3 text-xs text-tinta-2 hover:text-tinta" aria-pressed="false" aria-label="Mostrar la contraseña">Mostrar</button>
+          </div>
+          <span id="error-clave" class="mt-1 hidden text-xs text-ladrillo"></span>
+          <span id="aviso-mayus" class="mt-1 hidden text-xs text-tinta-2">Las mayúsculas están activadas.</span>
+          <p id="ayuda-olvido" class="mt-3 hidden border-l-2 border-linea pl-3 text-sm text-tinta-2">Pídele a un administrador de tu corredora (Master o Admin) que la restablezca desde Configuración → Equipo. Después podrás cambiarla en Seguridad.</p>
+        </div>
+        <label class="flex items-center gap-3 text-sm"><input type="checkbox" class="casilla" name="recordar"> Recordar mi usuario en este equipo</label>
+        <button type="submit" id="ingresar" class="btn btn-tinta !h-11 w-full">Ingresar</button>
+      </form>
+
+      <p class="mt-8 text-xs leading-relaxed text-tinta-3">Si no marcas «Recordar», la sesión se cierra al cerrar el navegador.</p>
+    </div>
+
+    <!-- Solo en el mockup: para revisar los estados sin tener que provocarlos -->
+    <p class="text-center text-xs text-tinta-3">Mockup · ver estado:
+      <a href="login.html" class="enlace">normal</a> ·
+      <a href="login.html?estado=error" class="enlace">datos incorrectos</a> ·
+      <a href="login.html?estado=sin-conexion" class="enlace">sin conexión</a> ·
+      <a href="login.html?estado=expirada" class="enlace">sesión expirada</a>
+    </p>
+  </main>
+</div>
+
+<script>
+  const { preferencias, parametro } = Libro;
+  const f = document.getElementById('form-login');
+  const estado = parametro('estado');
+  let enLinea = null;
+
+  // ── Mensajes, con los mismos casos que LoginForm.tsx ──
+  const MENSAJES = {
+    error: ['Usuario o contraseña incorrectos. Revisa tus datos e intenta de nuevo.', true],
+    'sin-conexion': ['No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.', true],
+    expirada: ['Tu sesión expiró. Vuelve a ingresar para seguir donde estabas.', false],
+  };
+  function mostrarAviso(clave) {
+    const caja = document.getElementById('aviso-estado');
+    if (!clave) { caja.classList.add('hidden'); return; }
+    const [texto, senal] = MENSAJES[clave];
+    caja.textContent = texto;
+    caja.className = `mt-6 border-l-2 pl-3 text-sm ${senal ? 'border-ladrillo text-ladrillo' : 'border-linea text-tinta-2'}`;
+  }
+
+  // ── Estado del servidor: api/health/ del backend local (como apiStatus en utils/api.ts) ──
+  function pintarServidor() {
+    const s = document.getElementById('servidor');
+    // Como el Alert de LoginForm cuando la API no responde: el aviso aparece sin esperar a que se intente ingresar.
+    const caja = document.getElementById('aviso-estado');
+    if (enLinea && caja.textContent === MENSAJES['sin-conexion'][0]) mostrarAviso(null);
+    if (!enLinea) mostrarAviso('sin-conexion');
+    if (enLinea) {
+      s.className = 'flex items-center gap-2 text-tinta-3';
+      s.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-tinta-2" aria-hidden="true"></span>Servidor en línea';
+    } else {
+      s.className = 'flex items-center gap-2 text-ladrillo';
+      s.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-ladrillo" aria-hidden="true"></span>Sin conexión · <button type="button" class="enlace" id="reintentar">Reintentar</button>';
+      document.getElementById('reintentar').onclick = revisarServidor;
+    }
+  }
+  async function revisarServidor() {
+    const s = document.getElementById('servidor');
+    s.className = 'flex items-center gap-2 text-tinta-3';
+    s.textContent = 'Revisando el servidor…';
+    if (estado === 'sin-conexion') { enLinea = false; pintarServidor(); return; }
+    try {
+      const control = new AbortController();
+      const t = setTimeout(() => control.abort(), 3000);
+      const r = await fetch('http://localhost:8000/api/health/', { signal: control.signal });
+      clearTimeout(t);
+      enLinea = r.ok || [401, 403].includes(r.status);
+    } catch (e) { enLinea = false; }
+    pintarServidor();
+  }
+
+  // ── Validación: reglas del loginSchema de zod ──
+  function error(campo, texto) {
+    const el = document.getElementById(`error-${campo}`), input = f.elements[campo];
+    el.textContent = texto || '';
+    el.classList.toggle('hidden', !texto);
+    input.setAttribute('aria-invalid', String(Boolean(texto)));
+    input.classList.toggle('!border-ladrillo', Boolean(texto));
+  }
+  function validar() {
+    const u = f.elements.usuario.value.trim(), c = f.elements.clave.value;
+    const eu = !u ? 'Escribe tu usuario.' : u.length < 3 ? 'El usuario tiene al menos 3 caracteres.' : '';
+    const ec = !c ? 'Escribe tu contraseña.' : c.length < 4 ? 'La contraseña tiene al menos 4 caracteres.' : '';
+    error('usuario', eu); error('clave', ec);
+    if (eu) f.elements.usuario.focus(); else if (ec) f.elements.clave.focus();
+    return !eu && !ec;
+  }
+  ['usuario', 'clave'].forEach((c) => f.elements[c].addEventListener('input', () => error(c, '')));
+
+  // ── Mostrar contraseña, aviso de mayúsculas y ayuda ──
+  const mostrar = document.getElementById('mostrar');
+  mostrar.addEventListener('click', () => {
+    const visible = f.elements.clave.type === 'password';
+    f.elements.clave.type = visible ? 'text' : 'password';
+    mostrar.textContent = visible ? 'Ocultar' : 'Mostrar';
+    mostrar.setAttribute('aria-pressed', String(visible));
+    mostrar.setAttribute('aria-label', visible ? 'Ocultar la contraseña' : 'Mostrar la contraseña');
+    f.elements.clave.focus();
+  });
+  const mayus = (e) => document.getElementById('aviso-mayus').classList.toggle('hidden', !(e.getModifierState && e.getModifierState('CapsLock')));
+  f.elements.clave.addEventListener('keydown', mayus);
+  f.elements.clave.addEventListener('keyup', mayus);
+  document.getElementById('olvido').addEventListener('click', (e) => {
+    const ayuda = document.getElementById('ayuda-olvido'), abierta = ayuda.classList.toggle('hidden') === false;
+    e.currentTarget.setAttribute('aria-expanded', String(abierta));
+  });
+
+  // ── Recordar usuario (LoginForm guarda solo el usuario; la sesión dura lo que dure el navegador si no se marca) ──
+  const recordado = preferencias.leer('usuario-recordado', '');
+  if (recordado) { f.elements.usuario.value = recordado; f.elements.recordar.checked = true; }
+
+  // ── Ingreso simulado ──
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    mostrarAviso(null);
+    if (!validar()) return;
+    if (f.elements.recordar.checked) preferencias.guardar('usuario-recordado', f.elements.usuario.value.trim());
+    else preferencias.guardar('usuario-recordado', '');
+    const boton = document.getElementById('ingresar');
+    boton.disabled = true;
+    boton.textContent = 'Ingresando…';
+    setTimeout(() => {
+      if (estado === 'error' || estado === 'sin-conexion' || enLinea === false) {
+        boton.disabled = false; boton.textContent = 'Ingresar';
+        mostrarAviso(enLinea === false ? 'sin-conexion' : 'error');
+        f.elements.clave.value = ''; f.elements.clave.focus();
+        return;
+      }
+      location.href = 'resumen.html';
+    }, 900);
+  });
+
+  // ── Estados de ejemplo ──
+  if (estado === 'expirada') mostrarAviso('expirada');
+  if (estado === 'error') {
+    f.elements.usuario.value = 'cfuentes';
+    mostrarAviso('error');
+    error('clave', '');
+  }
+  revisarServidor();
+  (f.elements.usuario.value ? f.elements.clave : f.elements.usuario).focus();
+</script>
+</body>
+</html>

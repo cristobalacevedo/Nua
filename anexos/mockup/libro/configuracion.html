@@ -291,7 +291,7 @@
     aviso('Contraseña actualizada.');
   });
   document.getElementById('ultimo-acceso').innerHTML = usuarioFecha(yo.ultimoAcceso);
-  document.querySelector('main [data-cerrar-sesion]').addEventListener('click', () => aviso('En el mockup no se cierra la sesión.'));
+  document.querySelector('main [data-cerrar-sesion]').addEventListener('click', () => { location.href = 'login.html'; });
 
   // ── Preferencias ──
   const pintarTema = () => {
