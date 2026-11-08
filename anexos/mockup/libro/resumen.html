@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Resumen</title>
+<!-- Mockup "Libro": resumen del mes (Dashboard). Las cifras salen de datos.js con la misma lógica que
+     DashboardViewSet: lo esperado por fecha de vencimiento y lo recaudado por fecha de pago. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+<script src="fichas.js"></script>
+</head>
+<body data-pagina="resumen">
+<div id="cabecera"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+
+  <!-- El mes en una frase -->
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-mes">
+    <p class="text-sm text-tinta-3">Lunes 9 de noviembre de 2026</p>
+    <div class="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+      <h1 id="t-mes" class="titulo-pagina">Noviembre</h1>
+      <div class="flex items-center gap-5">
+        <a href="arriendos.html?nuevo" class="enlace text-sm">Nuevo arriendo</a>
+        <a href="pagos.html" class="btn btn-tinta">Registrar pago</a>
+      </div>
+    </div>
+    <p id="frase" class="frase mt-7"></p>
+
+    <figure class="mt-9">
+      <div id="regla" class="flex h-[3px] w-full" role="img"></div>
+      <dl class="mt-3 grid grid-cols-3 gap-4 text-sm">
+        <div><dt class="flex items-center gap-2 text-tinta-3"><span class="inline-block h-[3px] w-4 bg-tinta"></span>Recaudado</dt><dd id="r-recaudado" class="cifra mt-0.5"></dd></div>
+        <div><dt class="flex items-center gap-2 text-ladrillo"><span class="inline-block h-[3px] w-4 bg-ladrillo"></span>Atrasado</dt><dd id="r-atrasado" class="cifra mt-0.5"></dd></div>
+        <div class="text-right"><dt class="flex items-center justify-end gap-2 text-tinta-3"><span class="inline-block h-px w-4 bg-tinta-3"></span>Por vencer</dt><dd id="r-vencer" class="cifra mt-0.5"></dd></div>
+      </dl>
+    </figure>
+  </section>
+
+  <!-- Por cobrar + columna lateral -->
+  <div class="mt-16 grid gap-x-12 gap-y-14 lg:grid-cols-12">
+    <section class="lg:col-span-8" aria-labelledby="t-cobrar">
+      <div class="titulo-seccion">
+        <h2 id="t-cobrar" class="scroll-mt-6">Por cobrar</h2>
+        <div id="filtros" class="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Filtrar cuotas"></div>
+      </div>
+      <div class="mt-4 overflow-x-auto">
+        <table class="tabla">
+          <caption class="sr-only">Cuotas de noviembre sin pagar. Selecciona una fila para ver la ficha del arriendo.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Vence</th>
+              <th scope="col">Propiedad</th>
+              <th scope="col" class="hidden md:table-cell">Arrendatario</th>
+              <th scope="col" class="hidden sm:table-cell">Riesgo</th>
+              <th scope="col" class="text-right">Monto</th>
+            </tr>
+          </thead>
+          <tbody id="filas"></tbody>
+        </table>
+      </div>
+      <div class="mt-4 flex items-baseline justify-end gap-6 text-sm">
+        <span id="total-etiqueta" class="text-tinta-3"></span>
+        <span id="total-monto" class="cifra border-b-[3px] border-double border-tinta pb-px font-medium"></span>
+      </div>
+    </section>
+
+    <aside class="space-y-14 lg:col-span-4">
+      <section aria-labelledby="t-cartera">
+        <div class="titulo-seccion"><h2 id="t-cartera">Cartera</h2><a href="propiedades.html" class="enlace text-sm text-tinta-2">Ver propiedades</a></div>
+        <dl id="cartera" class="mt-4 space-y-2.5 text-sm"></dl>
+      </section>
+      <section aria-labelledby="t-pendientes">
+        <div class="titulo-seccion"><h2 id="t-pendientes">Pendientes</h2><span id="n-pendientes" class="cifra text-sm text-tinta-3"></span></div>
+        <ol id="pendientes" class="mt-1 text-sm"></ol>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Movimientos + 12 meses -->
+  <div class="mt-16 grid gap-x-12 gap-y-14 lg:grid-cols-12">
+    <section class="lg:col-span-8" aria-labelledby="t-mov">
+      <div class="titulo-seccion"><h2 id="t-mov">Movimientos</h2><a href="pagos.html" class="enlace text-sm text-tinta-2">Ver pagos</a></div>
+      <ol id="movimientos" class="mt-1 text-sm"></ol>
+    </section>
+    <section class="lg:col-span-4" aria-labelledby="t-doce">
+      <div class="titulo-seccion"><h2 id="t-doce">Últimos 12 meses</h2></div>
+      <figure class="mt-6">
+        <div id="barras" class="flex h-32 items-stretch gap-1 border-b border-linea" role="img" aria-label="Recaudado frente a esperado por mes, de diciembre de 2025 a noviembre de 2026"></div>
+        <div id="barras-meses" class="mt-2 flex gap-1 text-[11px] text-tinta-3" aria-hidden="true"></div>
+        <figcaption id="doce-texto" class="mt-5 text-sm leading-relaxed text-tinta-2"></figcaption>
+        <div class="mt-3 flex gap-5 text-xs text-tinta-3" aria-hidden="true">
+          <span class="flex items-center gap-1.5"><span class="inline-block h-2.5 w-1 bg-tinta-2"></span>Recaudado</span>
+          <span class="flex items-center gap-1.5"><span class="inline-block h-px w-3 bg-tinta-3"></span>Esperado</span>
+        </div>
+      </figure>
+    </section>
+  </div>
+</main>
+
+<div id="pie"></div>
+
+<script>
+  const { fecha, clp, mayuscula, plural, riesgo, renglon, panel, filtros, HOY } = Libro;
+  const D = Datos;
+  const MES = fecha.clave(HOY);
+  const suma = (lista, campo = 'monto') => lista.reduce((s, x) => s + x[campo], 0);
+  const enlaceSenal = (href, texto, attrs = '') => `<a href="${href}" ${attrs} class="text-ladrillo underline decoration-ladrillo/40 decoration-1 underline-offset-4 transition-colors hover:decoration-ladrillo">${texto}</a>`;
+
+  // ── El mes ──
+  const cuotas = D.pagosDelMes(MES);
+  const esperado = suma(cuotas), pagadas = cuotas.filter((p) => p.pagado), recaudado = suma(pagadas);
+  const impagas = cuotas.filter((p) => !p.pagado), atrasadas = impagas.filter((p) => D.estadoPago(p) === 'atrasado');
+  const atrasado = suma(atrasadas), porVencer = esperado - recaudado - atrasado;
+  const numeros = ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
+
+  document.getElementById('frase').innerHTML =
+    `Llevas recaudado <span class="text-tinta">${clp(recaudado)}</span> de los ${clp(esperado)} que se esperan este mes. ` +
+    `Quedan ${numeros[impagas.length] || impagas.length} arriendos por cobrar y ${enlaceSenal('#t-cobrar', `${numeros[atrasadas.length]} ya están atrasados`, 'data-ir="atrasados"')}.`;
+
+  const pct = (v) => (v / esperado * 100).toFixed(2) + '%';
+  const regla = document.getElementById('regla');
+  regla.innerHTML = `<span class="bg-tinta" style="width:${pct(recaudado)}"></span><span class="bg-ladrillo" style="width:${pct(atrasado)}"></span>
+    <span class="relative flex-1"><span class="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-linea"></span></span>`;
+  regla.setAttribute('aria-label', `Recaudado ${Math.round(recaudado / esperado * 100)} %, atrasado ${Math.round(atrasado / esperado * 100)} %, por vencer ${Math.round(porVencer / esperado * 100)} % de lo esperado`);
+  document.getElementById('r-recaudado').innerHTML = `${clp(recaudado)} <span class="hidden text-tinta-3 sm:inline">· ${Math.round(recaudado / esperado * 100)}&nbsp;%</span>`;
+  document.getElementById('r-atrasado').textContent = clp(atrasado);
+  document.getElementById('r-vencer').textContent = clp(porVencer);
+
+  // ── Por cobrar ──
+  const FILTROS = {
+    todo: { texto: `Todo ${fecha.mes(MES)}`, incluye: () => true, total: `Total por cobrar en ${fecha.mes(MES)}` },
+    atrasados: { texto: 'Atrasados', incluye: (p) => D.estadoPago(p) === 'atrasado', total: 'Total atrasado' },
+    semana: { texto: 'Esta semana', incluye: (p) => D.estadoPago(p) === 'pendiente' && p.vence <= fecha.sumarDias(HOY, 6), total: 'Total que vence esta semana' },
+  };
+  const porCobrar = [...impagas].sort((a, b) => (a.vence < b.vence ? -1 : 1));
+
+  function filaHTML(p) {
+    const a = D.arriendo(p.arriendo), prop = D.propiedad(a.propiedad), t = D.persona(a.arrendatario);
+    const tarde = D.estadoPago(p) === 'atrasado';
+    return `<tr data-id="${a.id}">
+      <td class="whitespace-nowrap"><div class="cifra ${tarde ? 'text-ladrillo' : ''}">${fecha.corta(p.vence)}</div>
+        <div class="mt-0.5 text-xs ${tarde ? 'text-ladrillo' : 'text-tinta-3'}">${fecha.plazo(p.vence)}</div></td>
+      <td><button type="button" class="text-left decoration-linea underline-offset-4 hover:underline">${prop.direccion}</button>
+        <div class="detalle">${prop.comuna}<span class="md:hidden"> · ${t.nombreCompleto}</span></div></td>
+      <td class="hidden text-tinta-2 md:table-cell">${t.nombreCompleto}</td>
+      <td class="hidden whitespace-nowrap sm:table-cell">${riesgo(a.riesgo.nivel)}</td>
+      <td class="cifra whitespace-nowrap text-right">${clp(p.monto)}</td>
+    </tr>`;
+  }
+  let filtro = 'todo';
+  function pintarCobrar() {
+    const lista = porCobrar.filter(FILTROS[filtro].incluye);
+    document.getElementById('filas').innerHTML = lista.map(filaHTML).join('');
+    document.getElementById('total-etiqueta').textContent = FILTROS[filtro].total;
+    document.getElementById('total-monto').textContent = clp(suma(lista));
+  }
+  const pintarFiltros = () => filtros(document.getElementById('filtros'),
+    Object.entries(FILTROS).map(([clave, f]) => ({ clave, texto: f.texto, cuenta: porCobrar.filter(f.incluye).length })),
+    filtro, (clave) => { filtro = clave; pintarCobrar(); });
+  pintarFiltros();
+  pintarCobrar();
+
+  // ── Cartera ──
+  const props = D.PROPIEDADES, arrendadas = props.filter((p) => !p.disponible);
+  document.getElementById('cartera').innerHTML = [
+    renglon('<span class="text-tinta-2">Propiedades</span>', props.length, 'cifra'),
+    renglon('<span class="text-tinta-2">Arrendadas</span>', arrendadas.length, 'cifra'),
+    renglon('<span class="text-tinta-2">Disponibles</span>', props.length - arrendadas.length, 'cifra'),
+    renglon('<span class="text-tinta-2">Ocupación</span>', `${(arrendadas.length / props.length * 100).toLocaleString('es-CL', { maximumFractionDigits: 1 })}&nbsp;%`, 'cifra'),
+    renglon('<span class="text-tinta-2">Propietarios</span>', D.PROPIETARIOS.length, 'cifra'),
+  ].join('');
+
+  // ── Pendientes: salen de los datos (contratos por vencer, disponibles, atrasos, inicios) ──
+  const terminan = D.ARRIENDOS.filter((a) => D.estadoArriendo(a) === 'por terminar').sort((a, b) => (a.termino < b.termino ? -1 : 1));
+  const disponible = props.filter((p) => p.disponible).sort((a, b) => (a.disponibleDesde < b.disponibleDesde ? -1 : 1))[0];
+  const comienza = D.ARRIENDOS.find((a) => D.estadoArriendo(a) === 'por comenzar');
+  const enlace = (href, texto) => `<a href="${href}" class="enlace">${texto}</a>`;
+  const pendientes = [
+    [`${mayuscula(numeros[terminan.length])} contratos terminan en las próximas cuatro semanas: ${terminan.map((a) => `${enlace(`arriendos.html?arriendo=${a.id}`, D.propiedad(a.propiedad).corta)} (${fecha.corta(a.termino)})`).join(' y ')}.`,
+      'Falta decidir si se renuevan o se publican las propiedades.'],
+    [`${enlace(`propiedades.html?propiedad=${disponible.id}`, disponible.direccion)} lleva ${fecha.dias(disponible.disponibleDesde, HOY)} días disponible.`,
+      `Hay un postulante sin evaluar · ${enlace('riesgo.html', 'Evaluar riesgo')}`],
+    [`${mayuscula(numeros[atrasadas.length])} cuotas atrasadas suman <span class="cifra">${clp(atrasado)}</span>.`,
+      `${enlace('pagos.html', 'Registrar pagos')} cuando lleguen las transferencias.`],
+    [`El contrato de ${enlace(`arriendos.html?arriendo=${comienza.id}`, D.propiedad(comienza.propiedad).corta)} parte el ${fecha.diaMes(comienza.inicio)}.`,
+      `La primera cuota, de <span class="cifra">${clp(comienza.pagos[0].monto)}</span>, vence ese día.`],
+  ];
+  // Preferencia "Recordatorio de cobranza en el resumen" (Configuración → Preferencias).
+  if (!Libro.preferencias.leer('pendientes', true)) document.getElementById('t-pendientes').closest('section').classList.add('hidden');
+  document.getElementById('n-pendientes').textContent = pendientes.length;
+  document.getElementById('pendientes').innerHTML = pendientes.map(([texto, detalle], i) => `
+    <li class="grid grid-cols-[1.25rem_1fr] gap-x-2 border-b border-linea-2 py-3.5 last:border-b-0">
+      <span class="cifra pt-px text-tinta-3">${i + 1}</span>
+      <div><p>${texto}</p><p class="mt-0.5 text-xs text-tinta-3">${detalle}</p></div>
+    </li>`).join('');
+
+  // ── Movimientos: pagos, gastos y contratos de este mes, del más reciente al más antiguo ──
+  const movimientos = [
+    ...D.todosLosPagos().filter((p) => p.pagado && fecha.clave(p.pagado) === MES).map((p) => {
+      const a = D.arriendo(p.arriendo);
+      return { fecha: p.pagado, titulo: 'Pago de arriendo', detalle: `${D.propiedad(a.propiedad).direccion} · ${D.persona(a.arrendatario).nombreCompleto} · ${p.metodo.toLowerCase()}`, monto: `+${clp(p.monto)}`, arriendo: a.id };
+    }),
+    ...D.GASTOS.filter((g) => fecha.clave(g.fecha) === MES).map((g) => ({ fecha: g.fecha, titulo: 'Gasto', detalle: `${g.descripcion} · ${D.propiedad(g.propiedad).direccion}`, monto: `−${clp(g.monto)}` })),
+    ...D.ARRIENDOS.filter((a) => fecha.clave(a.creado) === MES && a.creado !== a.inicio).map((a) => ({ fecha: a.creado, titulo: 'Contrato firmado', detalle: `${D.propiedad(a.propiedad).direccion} · ${D.persona(a.arrendatario).nombreCompleto} · ${a.meses} meses desde el ${fecha.diaMes(a.inicio)}`, monto: null, arriendo: a.id })),
+  ].sort((a, b) => (a.fecha < b.fecha ? 1 : -1)).slice(0, 7);
+  document.getElementById('movimientos').innerHTML = movimientos.map((m) => `
+    <li class="grid grid-cols-[3.75rem_1fr_auto] gap-x-4 border-b border-linea-2 py-3 last:border-b-0">
+      <span class="cifra text-tinta-3">${fecha.corta(m.fecha)}</span>
+      <div><p>${m.arriendo ? `<a href="arriendos.html?arriendo=${m.arriendo}" class="decoration-linea underline-offset-4 hover:underline">${m.titulo}</a>` : m.titulo}</p><p class="detalle">${m.detalle}</p></div>
+      <span class="${m.monto ? 'cifra' : 'text-tinta-3'} text-right">${m.monto || '—'}</span>
+    </li>`).join('');
+
+  // ── Últimos 12 meses: esperado por vencimiento, recaudado por fecha de pago ──
+  const todos = D.todosLosPagos();
+  const meses = Array.from({ length: 12 }, (_, i) => fecha.clave(fecha.sumarMeses(`${MES}-01`, i - 11)));
+  const serie = meses.map((m) => ({
+    m,
+    esperado: suma(todos.filter((p) => fecha.clave(p.vence) === m)),
+    recaudado: suma(todos.filter((p) => p.pagado && fecha.clave(p.pagado) === m)),
+  }));
+  const tope = Math.max(...serie.map((s) => Math.max(s.esperado, s.recaudado))) * 1.06;
+  const alto = (v) => (v / tope * 100).toFixed(2) + '%';
+  const millones = (n) => '$' + (n / 1e6).toLocaleString('es-CL', { maximumFractionDigits: 1 }) + ' millones';
+  document.getElementById('barras').innerHTML = serie.map((s, i) => {
+    const enCurso = i === serie.length - 1;
+    return `<div class="relative flex-1" title="${mayuscula(fecha.mesAnio(s.m))}: recaudado ${millones(s.recaudado)} de ${millones(s.esperado)}${enCurso ? ' (en curso)' : ''}">
+      <span class="absolute inset-x-[15%] h-px bg-tinta-3" style="bottom:${alto(s.esperado)}"></span>
+      <span class="absolute bottom-0 left-1/2 w-[28%] -translate-x-1/2 bg-tinta-2" style="height:${alto(s.recaudado)}"></span>
+      ${enCurso && s.esperado > s.recaudado ? `<span class="absolute left-1/2 w-[28%] -translate-x-1/2 border border-b-0 border-dashed border-tinta-3" style="bottom:${alto(s.recaudado)};height:${alto(s.esperado - s.recaudado)}"></span>` : ''}
+    </div>`;
+  }).join('');
+  document.getElementById('barras-meses').innerHTML = serie.map((s) => `<span class="flex-1 text-center">${fecha.mes(s.m).charAt(0).toUpperCase()}</span>`).join('');
+  const previos = serie.slice(0, -1);
+  const tasa = suma(previos, 'recaudado') / suma(previos, 'esperado') * 100;
+  document.getElementById('doce-texto').innerHTML = `Entre ${fecha.mes(meses[0])} y ${fecha.mes(meses[10])} ` +
+    (tasa >= 99.95 ? 'se recaudó todo lo esperado' : `se recaudó el <span class="text-tinta">${tasa.toLocaleString('es-CL', { maximumFractionDigits: 1 })}&nbsp;%</span> de lo esperado`) +
+    `; la cartera pasó de ${serie[0].esperado ? clp(serie[0].esperado) : '$0'} a ${clp(serie[11].esperado)} al mes. ${mayuscula(fecha.mes(MES))} va en curso.`;
+
+  // ── Eventos ──
+  document.getElementById('filas').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (tr) panel.abrir(Fichas.arriendo(D.arriendo(tr.dataset.id)));
+  });
+  document.querySelector('[data-ir]').addEventListener('click', (e) => {
+    e.preventDefault();
+    filtro = 'atrasados';
+    pintarFiltros();
+    pintarCobrar();
+    document.getElementById('t-cobrar').scrollIntoView({ behavior: 'smooth' });
+  });
+</script>
+</body>
+</html>

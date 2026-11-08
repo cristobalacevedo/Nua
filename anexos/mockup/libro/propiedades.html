@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Propiedades</title>
+<!-- Mockup "Libro": cartera (PropertyList con búsqueda y filtro por tipo), ficha de la propiedad
+     y alta en cuatro pasos como CreateProperty: dirección y tipo, características, propietario y revisión. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+<script src="fichas.js"></script>
+</head>
+<body data-pagina="propiedades">
+<div id="cabecera"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Cartera administrada</p>
+    <div class="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+      <h1 id="t-pagina" class="titulo-pagina">Propiedades</h1>
+      <button type="button" id="nueva" class="btn btn-tinta">Nueva propiedad</button>
+    </div>
+    <p id="frase" class="frase mt-7"></p>
+  </section>
+
+  <section class="mt-14" aria-labelledby="t-lista">
+    <div class="titulo-seccion">
+      <h2 id="t-lista">Cartera</h2>
+      <div id="filtros" class="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Filtrar por estado"></div>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-3">
+      <label class="block w-full sm:w-96"><span class="sr-only">Buscar propiedades</span>
+        <input id="buscar" class="entrada" type="search" placeholder="Buscar por dirección, comuna, propietario o rol"></label>
+      <label class="block w-full sm:w-52"><span class="sr-only">Tipo de propiedad</span>
+        <select id="tipo" class="entrada"><option value="">Todos los tipos</option></select></label>
+    </div>
+    <div class="mt-3 overflow-x-auto">
+      <table class="tabla">
+        <caption class="sr-only">Propiedades de la cartera. Selecciona una fila para ver la ficha.</caption>
+        <thead>
+          <tr>
+            <th scope="col">Dirección</th>
+            <th scope="col" class="hidden md:table-cell">Tipo</th>
+            <th scope="col" class="hidden lg:table-cell">Propietario</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="hidden text-right sm:table-cell">Valor</th>
+          </tr>
+        </thead>
+        <tbody id="filas"></tbody>
+      </table>
+      <p id="vacio" class="hidden py-10 text-center text-sm text-tinta-3">No hay propiedades que coincidan con la búsqueda.</p>
+    </div>
+    <div class="mt-4 flex items-baseline justify-end gap-6 text-sm">
+      <span class="text-tinta-3">Valor total</span>
+      <span id="total" class="cifra border-b-[3px] border-double border-tinta pb-px font-medium"></span>
+    </div>
+  </section>
+</main>
+
+<div id="pie"></div>
+
+<script>
+  const { fecha, clp, uf, plural, panel, aviso, filtros, parametro, renglon } = Libro;
+  const D = Datos;
+  const sinPrefijo = (s) => s.replace(/^Av\.\s*/, '');
+  const PROPIEDADES = [...D.PROPIEDADES].sort((a, b) => sinPrefijo(a.direccion).localeCompare(sinPrefijo(b.direccion), 'es'));
+
+  const disponibles = PROPIEDADES.filter((p) => p.disponible);
+  const masAntigua = [...disponibles].sort((a, b) => (a.disponibleDesde < b.disponibleDesde ? -1 : 1))[0];
+  document.getElementById('frase').innerHTML =
+    `Administras <span class="text-tinta">${PROPIEDADES.length} propiedades</span> de ${D.PROPIETARIOS.length} propietarios. ` +
+    `${PROPIEDADES.length - disponibles.length} están arrendadas y ${disponibles.length} disponibles; ` +
+    `<span class="text-tinta">${masAntigua.corta}</span> lleva ${fecha.dias(masAntigua.disponibleDesde, Libro.HOY)} días sin arrendatario.`;
+
+  // ── Lista ──
+  const FILTROS = {
+    todas: { texto: 'Todas', incluye: () => true },
+    arrendadas: { texto: 'Arrendadas', incluye: (p) => !p.disponible },
+    disponibles: { texto: 'Disponibles', incluye: (p) => p.disponible },
+  };
+  let filtro = 'todas', busqueda = '', tipo = '';
+  document.getElementById('tipo').insertAdjacentHTML('beforeend', D.TIPOS_PROPIEDAD.map((t) => `<option>${t}</option>`).join(''));
+
+  function estadoHTML(p) {
+    if (p.disponible) return `<span>Disponible</span><div class="detalle">${fecha.hace(p.disponibleDesde)}</div>`;
+    const a = D.arriendoVigente(p.id), t = D.persona(a.arrendatario);
+    const cuando = D.estadoArriendo(a) === 'por comenzar' ? `desde el ${fecha.media(a.inicio)}` : `hasta ${fecha.media(a.termino)}`;
+    return `<span class="text-tinta-2">Arrendada</span><div class="detalle">${t.nombreCompleto} · ${cuando}</div>`;
+  }
+
+  function filaHTML(p) {
+    const dueno = D.persona(p.propietario);
+    const resumen = `${p.tipo === 'Departamento' ? 'Depto.' : p.tipo} · <span class="cifra">${p.m2}</span> m² · ${p.dormitorios}D ${p.banos}B`;
+    return `<tr data-id="${p.id}">
+      <td><button type="button" class="text-left decoration-linea underline-offset-4 hover:underline">${p.direccion}</button>
+        <div class="detalle">${p.comuna}<span class="md:hidden"> · ${p.tipo}</span></div></td>
+      <td class="hidden whitespace-nowrap text-tinta-2 md:table-cell">${resumen}<div class="detalle">rol <span class="cifra">${p.rol}</span></div></td>
+      <td class="hidden text-tinta-2 lg:table-cell">${dueno.nombreCompleto}</td>
+      <td>${estadoHTML(p)}</td>
+      <td class="cifra hidden whitespace-nowrap text-right sm:table-cell">${uf(p.valorUF)}</td>
+    </tr>`;
+  }
+
+  function pintar() {
+    const q = busqueda.trim().toLowerCase();
+    const lista = PROPIEDADES.filter(FILTROS[filtro].incluye).filter((p) => !tipo || p.tipo === tipo).filter((p) => {
+      if (!q) return true;
+      const dueno = D.persona(p.propietario);
+      return `${p.direccion} ${p.comuna} ${dueno.nombreCompleto} ${p.rol}`.toLowerCase().includes(q);
+    });
+    document.getElementById('filas').innerHTML = lista.map(filaHTML).join('');
+    document.getElementById('vacio').classList.toggle('hidden', lista.length > 0);
+    document.getElementById('total').textContent = uf(lista.reduce((s, p) => s + p.valorUF, 0));
+  }
+
+  filtros(document.getElementById('filtros'),
+    Object.entries(FILTROS).map(([clave, f]) => ({ clave, texto: f.texto, cuenta: PROPIEDADES.filter(f.incluye).length })),
+    filtro, (clave) => { filtro = clave; pintar(); });
+  document.getElementById('buscar').addEventListener('input', (e) => { busqueda = e.target.value; pintar(); });
+  document.getElementById('tipo').addEventListener('change', (e) => { tipo = e.target.value; pintar(); });
+  document.getElementById('filas').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (tr) panel.abrir(Fichas.propiedad(D.propiedad(tr.dataset.id)));
+  });
+
+  // ── Nueva propiedad: cuatro pasos ──
+  const REGIONES = ['Región de Arica y Parinacota', 'Región de Tarapacá', 'Región de Antofagasta', 'Región de Atacama', 'Región de Coquimbo',
+    'Región de Valparaíso', 'Región Metropolitana de Santiago', "Región del Libertador General Bernardo O'Higgins", 'Región del Maule', 'Región de Ñuble',
+    'Región del Biobío', 'Región de La Araucanía', 'Región de Los Ríos', 'Región de Los Lagos', 'Región de Aysén', 'Región de Magallanes'];
+  const COMUNAS_RM = ['Santiago', 'Providencia', 'Ñuñoa', 'Las Condes', 'Vitacura', 'Lo Barnechea', 'La Reina', 'Macul', 'San Joaquín', 'San Miguel',
+    'Estación Central', 'Independencia', 'Recoleta', 'La Florida', 'Peñalolén', 'Maipú', 'Puente Alto'].sort((a, b) => a.localeCompare(b, 'es'));
+  const PASOS = ['Dirección y tipo', 'Características', 'Propietario', 'Revisión'];
+
+  function formNueva() {
+    const campo = (etiqueta, html, clase = '') => `<label class="campo ${clase}"><span class="campo-etiqueta">${etiqueta}</span>${html}</label>`;
+    const numero = (nombre, etiqueta, valor = '') => campo(etiqueta, `<input class="entrada cifra !text-sm" type="number" min="0" name="${nombre}" value="${valor}">`);
+    const casilla = (nombre, texto) => `<label class="flex items-center gap-2.5 text-sm"><input type="checkbox" class="casilla" name="${nombre}"> ${texto}</label>`;
+    const cuerpo = `
+      <h2 id="panel-titulo" class="text-[1.85rem] font-normal leading-tight tracking-[-0.02em]">Nueva propiedad</h2>
+      <ol id="pasos" class="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-sm">${PASOS.map((p, i) => `<li data-paso="${i}" class="text-tinta-3"><span class="cifra">${i + 1}</span> ${p}</li>`).join('')}</ol>
+      <form id="form-propiedad" class="mt-8" novalidate>
+        <div data-seccion="0" class="space-y-5">
+          <div class="grid grid-cols-2 gap-4">
+            ${campo('Región', `<select class="entrada" name="region">${REGIONES.map((r) => `<option${r.includes('Metropolitana') ? ' selected' : ''}>${r}</option>`).join('')}</select>`)}
+            ${campo('Comuna', `<select class="entrada" name="comuna"><option value="">Elige una comuna</option>${COMUNAS_RM.map((c) => `<option>${c}</option>`).join('')}</select>`)}
+          </div>
+          <div class="grid grid-cols-[1fr_6rem_7rem] gap-4">
+            ${campo('Calle', '<input class="entrada" name="calle" placeholder="Av. Matta">')}
+            ${campo('Número', '<input class="entrada cifra !text-sm" name="numero" placeholder="820">')}
+            ${campo('Depto / Of.', '<input class="entrada cifra !text-sm" name="depto" placeholder="1103">')}
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            ${campo('Tipo de propiedad', `<select class="entrada" name="tipo">${D.TIPOS_PROPIEDAD.map((t) => `<option>${t}</option>`).join('')}</select>`)}
+            ${campo('Rol SII', '<input class="entrada cifra !text-sm" name="rol" placeholder="0498-207">')}
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="campo"><span class="campo-etiqueta">Valor de la propiedad</span>
+              <div class="flex gap-2"><select class="entrada !w-24" name="moneda" aria-label="Moneda"><option>UF</option><option>CLP</option></select>
+              <input class="entrada cifra !text-sm" name="valor" inputmode="decimal" placeholder="2.150" aria-label="Valor"></div></div>
+            ${numero('m2', 'Superficie (m²)')}
+          </div>
+          <p class="text-xs text-tinta-3">El rol SII no puede repetirse. Si ingresas el valor en UF, se muestra también en pesos con la UF del día.</p>
+        </div>
+
+        <div data-seccion="1" class="hidden space-y-6">
+          <div class="grid grid-cols-3 gap-4 sm:grid-cols-5">
+            ${numero('dormitorios', 'Dormitorios', 2)}${numero('banos', 'Baños', 1)}${numero('piso', 'Piso')}${numero('estacionamientos', 'Estac.', 0)}${numero('bodegas', 'Bodegas', 0)}
+          </div>
+          <fieldset><legend class="mb-3 text-sm font-medium">La propiedad tiene</legend>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3">${Object.entries(D.EXTRAS).map(([k, t]) => casilla(`extra-${k}`, t)).join('')}</div></fieldset>
+          <fieldset><legend class="mb-3 text-sm font-medium">El edificio o condominio tiene</legend>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3">${Object.entries(D.EXTRAS_EDIFICIO).map(([k, t]) => casilla(`edif-${k}`, t)).join('')}</div></fieldset>
+        </div>
+
+        <div data-seccion="2" class="hidden space-y-5">
+          ${campo('Propietario', `<select class="entrada" name="propietario"><option value="">Elige un propietario</option>${[...D.PROPIETARIOS].sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es')).map((p) => `<option value="${p.id}">${p.apellidos}, ${p.nombre} · ${p.rut}</option>`).join('')}</select>`)}
+          <p class="text-sm text-tinta-2">¿No está en la lista? <a href="personas.html?nuevo=propietario" class="enlace">Crear propietario</a></p>
+        </div>
+
+        <div data-seccion="3" class="hidden"><dl id="revision" class="space-y-2.5 text-sm"></dl>
+          <p class="mt-6 text-xs text-tinta-3">La propiedad queda disponible para arrendar apenas se crea. Las fotos se agregan desde su ficha.</p></div>
+      </form>`;
+    const pie = `<button type="button" class="btn btn-tinta" data-siguiente>Siguiente</button>
+      <button type="button" class="btn btn-linea hidden" data-atras>Atrás</button>
+      <button type="button" class="enlace ml-auto text-sm text-tinta-2" data-cancelar>Cancelar</button>`;
+
+    panel.abrir({
+      etiqueta: 'Propiedad', cuerpo, pie, ancho: 'ancho',
+      alAbrir(raiz) {
+        const f = raiz.querySelector('#form-propiedad');
+        let paso = 0;
+        const v = (n) => f.elements[n].value.trim();
+        const marcados = (prefijo, mapa) => Object.entries(mapa).filter(([k]) => f.elements[`${prefijo}-${k}`].checked).map(([, t]) => t).join(' · ') || '—';
+        const validar = () => {
+          if (paso === 0) return !v('comuna') ? 'Elige la comuna.' : !v('calle') || !v('numero') ? 'Falta la calle o el número.' : !v('m2') ? 'Falta la superficie.' : '';
+          if (paso === 2) return !v('propietario') ? 'Elige el propietario.' : '';
+          return '';
+        };
+        const mostrar = () => {
+          raiz.querySelectorAll('[data-seccion]').forEach((s) => s.classList.toggle('hidden', Number(s.dataset.seccion) !== paso));
+          raiz.querySelectorAll('[data-paso]').forEach((li) => {
+            const i = Number(li.dataset.paso);
+            li.className = i === paso ? 'text-tinta underline decoration-1 underline-offset-[6px]' : i < paso ? 'text-tinta-2' : 'text-tinta-3';
+          });
+          raiz.querySelector('[data-atras]').classList.toggle('hidden', paso === 0);
+          raiz.querySelector('[data-siguiente]').textContent = paso === PASOS.length - 1 ? 'Crear propiedad' : 'Siguiente';
+          if (paso === 3) {
+            const dueno = D.persona(v('propietario'));
+            const valor = v('valor') ? `${v('moneda') === 'UF' ? 'UF ' : '$'}${v('valor')}` : '—';
+            raiz.querySelector('#revision').innerHTML = [
+              renglon('Dirección', `${v('calle')} ${v('numero')}${v('depto') ? `, depto ${v('depto')}` : ''}`),
+              renglon('Comuna', `${v('comuna')}`),
+              renglon('Tipo', v('tipo')),
+              renglon('Rol SII', v('rol') || '—', 'cifra'),
+              renglon('Valor', valor, 'cifra'),
+              renglon('Superficie', `<span class="cifra">${v('m2')}</span> m²`),
+              renglon('Distribución', `${v('dormitorios') || 0} dorm. · ${v('banos') || 0} baños · ${v('estacionamientos') || 0} estac. · ${v('bodegas') || 0} bodegas`),
+              renglon('Tiene', marcados('extra', D.EXTRAS)),
+              renglon('Edificio', marcados('edif', D.EXTRAS_EDIFICIO)),
+              renglon('Propietario', dueno ? dueno.nombreCompleto : '—'),
+            ].join('');
+          }
+          raiz.querySelector('#panel-cuerpo').scrollTop = 0;
+        };
+        raiz.querySelector('[data-siguiente]').onclick = () => {
+          const error = validar();
+          if (error) { aviso(error); return; }
+          if (paso < PASOS.length - 1) { paso += 1; mostrar(); return; }
+          panel.cerrar();
+          aviso(`Propiedad creada: ${v('calle')} ${v('numero')}.`);
+        };
+        raiz.querySelector('[data-atras]').onclick = () => { paso -= 1; mostrar(); };
+        raiz.querySelector('[data-cancelar]').onclick = panel.cerrar;
+        mostrar();
+      },
+    });
+  }
+  document.getElementById('nueva').addEventListener('click', formNueva);
+
+  pintar();
+  if (parametro('propiedad') && D.propiedad(parametro('propiedad'))) panel.abrir(Fichas.propiedad(D.propiedad(parametro('propiedad'))));
+  else if (parametro('nueva') !== null) formNueva();
+</script>
+</body>
+</html>

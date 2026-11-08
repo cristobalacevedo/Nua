@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Personas</title>
+<!-- Mockup "Libro": propietarios (Landlord) y arrendatarios (Renter) en una sola página, como el modelo
+     Person del backend. Ficha con datos bancarios y formulario con validación de RUT. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+<script src="fichas.js"></script>
+</head>
+<body data-pagina="personas">
+<div id="cabecera"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Propietarios y arrendatarios</p>
+    <div class="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+      <h1 id="t-pagina" class="titulo-pagina">Personas</h1>
+      <div class="flex flex-wrap gap-3">
+        <button type="button" id="nuevo-propietario" class="btn btn-linea">Nuevo propietario</button>
+        <button type="button" id="nuevo-arrendatario" class="btn btn-tinta">Nuevo arrendatario</button>
+      </div>
+    </div>
+    <p id="frase" class="frase mt-7"></p>
+  </section>
+
+  <section class="mt-14" aria-labelledby="t-lista">
+    <div class="titulo-seccion">
+      <h2 id="t-lista">Directorio</h2>
+      <div id="filtros" class="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Tipo de persona"></div>
+    </div>
+    <div class="mt-4">
+      <label class="block w-full sm:w-96"><span class="sr-only">Buscar personas</span>
+        <input id="buscar" class="entrada" type="search" placeholder="Buscar por nombre, RUT o email"></label>
+    </div>
+    <div class="mt-3 overflow-x-auto">
+      <table class="tabla">
+        <caption class="sr-only">Personas del directorio. Selecciona una fila para ver la ficha.</caption>
+        <thead id="cabeza"></thead>
+        <tbody id="filas"></tbody>
+      </table>
+      <p id="vacio" class="hidden py-10 text-center text-sm text-tinta-3">No hay personas que coincidan con la búsqueda.</p>
+    </div>
+  </section>
+</main>
+
+<div id="pie"></div>
+
+<script>
+  const { fecha, clp, plural, panel, filtros, parametro } = Libro;
+  const D = Datos;
+  const porApellido = (a, b) => a.apellidos.localeCompare(b.apellidos, 'es');
+  const PROPIETARIOS = [...D.PROPIETARIOS].sort(porApellido);
+  const ARRENDATARIOS = [...D.ARRENDATARIOS].sort(porApellido);
+  const vigenteDe = (t) => D.arriendosDePersona(t.id).find((a) => a.activo) || null;
+
+  const conContrato = ARRENDATARIOS.filter(vigenteDe);
+  const deudores = conContrato.filter((t) => vigenteDe(t).pagos.some((p) => D.estadoPago(p) === 'atrasado'));
+  document.getElementById('frase').innerHTML =
+    `Tienes <span class="text-tinta">${PROPIETARIOS.length} propietarios</span> y <span class="text-tinta">${ARRENDATARIOS.length} arrendatarios</span>, ` +
+    `${conContrato.length} de ellos con contrato vigente. ` +
+    `${deudores.length === 2 ? 'Dos arrendatarios deben' : plural(deudores.length, 'arrendatario debe', 'arrendatarios deben')} la cuota de ${fecha.mes(Libro.HOY)}.`;
+
+  let tipo = parametro('tipo') === 'arrendatarios' ? 'arrendatarios' : 'propietarios', busqueda = '';
+
+  const CABEZAS = {
+    propietarios: `<tr><th scope="col">Nombre</th><th scope="col" class="hidden sm:table-cell">RUT</th>
+      <th scope="col" class="hidden md:table-cell">Propiedades</th><th scope="col" class="hidden lg:table-cell">Cuenta para liquidaciones</th>
+      <th scope="col" class="text-right">Arriendos al mes</th></tr>`,
+    arrendatarios: `<tr><th scope="col">Nombre</th><th scope="col" class="hidden sm:table-cell">RUT</th>
+      <th scope="col" class="hidden md:table-cell">Arriendo</th><th scope="col">Próxima cuota</th>
+      <th scope="col" class="hidden text-right sm:table-cell">Mensual</th></tr>`,
+  };
+
+  function filaPropietario(per) {
+    const props = D.propiedadesDe(per.id);
+    const vigentes = props.map((p) => D.arriendoVigente(p.id)).filter(Boolean);
+    return `<tr data-id="${per.id}">
+      <td><button type="button" class="text-left decoration-linea underline-offset-4 hover:underline">${per.apellidos}, ${per.nombre}</button><div class="detalle">${per.email}</div></td>
+      <td class="cifra hidden whitespace-nowrap text-tinta-2 sm:table-cell">${per.rut}</td>
+      <td class="hidden text-tinta-2 md:table-cell">${plural(props.length, 'propiedad', 'propiedades')}<div class="detalle">${vigentes.length === props.length ? 'todas arrendadas' : `${vigentes.length} arrendada${vigentes.length === 1 ? '' : 's'}`}</div></td>
+      <td class="hidden text-tinta-2 lg:table-cell">${per.banco}<div class="detalle">${per.tipoCuenta} · <span class="cifra">${per.numeroCuenta}</span></div></td>
+      <td class="cifra whitespace-nowrap text-right">${clp(vigentes.reduce((s, a) => s + a.monto, 0))}</td>
+    </tr>`;
+  }
+
+  function filaArrendatario(per) {
+    const a = vigenteDe(per);
+    let arriendo = '<span class="text-tinta-3">Sin arriendo vigente</span>', proxima = '<span class="text-tinta-3">—</span>', mensual = '—';
+    if (a) {
+      const p = D.propiedad(a.propiedad), c = D.proximaCuota(a), e = c && D.estadoPago(c);
+      arriendo = `${p.direccion}<div class="detalle">${p.comuna}</div>`;
+      proxima = c ? `<span class="cifra ${e === 'atrasado' ? 'text-ladrillo' : ''}">${fecha.corta(c.vence)}</span><div class="detalle ${e === 'atrasado' ? '!text-ladrillo' : ''}">${fecha.plazo(c.vence)}</div>` : proxima;
+      mensual = clp(a.monto);
+    } else {
+      const ultimo = D.arriendosDePersona(per.id)[0];
+      if (ultimo) arriendo += `<div class="detalle">último contrato terminó el ${fecha.media(ultimo.finalizado)}</div>`;
+    }
+    return `<tr data-id="${per.id}">
+      <td><button type="button" class="text-left decoration-linea underline-offset-4 hover:underline">${per.apellidos}, ${per.nombre}</button><div class="detalle">${per.email}</div></td>
+      <td class="cifra hidden whitespace-nowrap text-tinta-2 sm:table-cell">${per.rut}</td>
+      <td class="hidden text-tinta-2 md:table-cell">${arriendo}</td>
+      <td class="whitespace-nowrap">${proxima}</td>
+      <td class="cifra hidden whitespace-nowrap text-right sm:table-cell">${mensual}</td>
+    </tr>`;
+  }
+
+  function pintar() {
+    const q = busqueda.trim().toLowerCase();
+    const lista = (tipo === 'propietarios' ? PROPIETARIOS : ARRENDATARIOS)
+      .filter((p) => !q || `${p.nombreCompleto} ${p.rut} ${p.email}`.toLowerCase().includes(q));
+    document.getElementById('cabeza').innerHTML = CABEZAS[tipo];
+    document.getElementById('filas').innerHTML = lista.map(tipo === 'propietarios' ? filaPropietario : filaArrendatario).join('');
+    document.getElementById('vacio').classList.toggle('hidden', lista.length > 0);
+  }
+
+  const pintarFiltros = () => filtros(document.getElementById('filtros'), [
+    { clave: 'propietarios', texto: 'Propietarios', cuenta: PROPIETARIOS.length },
+    { clave: 'arrendatarios', texto: 'Arrendatarios', cuenta: ARRENDATARIOS.length },
+  ], tipo, (clave) => { tipo = clave; pintar(); });
+  pintarFiltros();
+  document.getElementById('buscar').addEventListener('input', (e) => { busqueda = e.target.value; pintar(); });
+  document.getElementById('filas').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (tr) panel.abrir(Fichas.persona(D.persona(tr.dataset.id)));
+  });
+  document.getElementById('nuevo-propietario').addEventListener('click', () => panel.abrir(Fichas.formPersona('propietario')));
+  document.getElementById('nuevo-arrendatario').addEventListener('click', () => panel.abrir(Fichas.formPersona('arrendatario')));
+
+  // Enlaces desde otras páginas: ?persona=… abre su ficha, ?nuevo=propietario|arrendatario abre el formulario.
+  const enlazada = parametro('persona') && D.persona(parametro('persona'));
+  if (enlazada) { tipo = enlazada.tipo === 'propietario' ? 'propietarios' : 'arrendatarios'; pintarFiltros(); }
+  pintar();
+  if (enlazada) panel.abrir(Fichas.persona(enlazada));
+  else if (['propietario', 'arrendatario'].includes(parametro('nuevo'))) panel.abrir(Fichas.formPersona(parametro('nuevo')));
+</script>
+</body>
+</html>

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Gastos</title>
+<!-- Mockup "Libro": registro de gastos por propiedad (ExpenseList, api/expenses/ con filtros por
+     propiedad y categoría), con boleta o factura adjunta, eliminación y formulario de nuevo gasto. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+<script src="fichas.js"></script>
+</head>
+<body data-pagina="gastos">
+<div id="cabecera"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Mantenciones, reparaciones y otros egresos</p>
+    <div class="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+      <h1 id="t-pagina" class="titulo-pagina">Gastos</h1>
+      <button type="button" id="registrar" class="btn btn-tinta">Registrar gasto</button>
+    </div>
+    <p id="frase" class="frase mt-7"></p>
+  </section>
+
+  <div class="mt-14 grid gap-x-12 gap-y-14 lg:grid-cols-12">
+    <section class="lg:col-span-8" aria-labelledby="t-registro">
+      <div class="titulo-seccion">
+        <h2 id="t-registro">Registro</h2>
+        <div id="filtros" class="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Filtrar por categoría"></div>
+      </div>
+      <div class="mt-4">
+        <label class="block w-full sm:w-80"><span class="sr-only">Propiedad</span>
+          <select id="propiedad" class="entrada"><option value="">Todas las propiedades</option></select></label>
+      </div>
+      <div id="registro"></div>
+      <p id="vacio" class="hidden py-10 text-center text-sm text-tinta-3">No hay gastos con estos filtros.</p>
+      <div class="mt-5 flex items-baseline justify-end gap-6 text-sm">
+        <span class="text-tinta-3">Total</span>
+        <span id="total" class="cifra border-b-[3px] border-double border-tinta pb-px font-medium"></span>
+      </div>
+    </section>
+
+    <aside class="space-y-14 lg:col-span-4">
+      <section aria-labelledby="t-categorias">
+        <div class="titulo-seccion"><h2 id="t-categorias">Por categoría</h2><span class="text-xs text-tinta-3">sep – nov</span></div>
+        <ul id="categorias" class="mt-4 space-y-4 text-sm"></ul>
+      </section>
+      <section aria-labelledby="t-propiedades">
+        <div class="titulo-seccion"><h2 id="t-propiedades">Por propiedad</h2><span class="text-xs text-tinta-3">las cinco con más gasto</span></div>
+        <dl id="por-propiedad" class="mt-4 space-y-2.5 text-sm"></dl>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<div id="pie"></div>
+
+<script>
+  const { fecha, clp, mayuscula, plural, panel, aviso, filtros, renglon, HOY } = Libro;
+  const D = Datos;
+  const GASTOS = D.GASTOS; // se modifica al registrar o eliminar (solo en memoria)
+  let categoria = 'todas', propiedad = '';
+
+  function resumen() {
+    const total = GASTOS.reduce((s, g) => s + g.monto, 0);
+    const delMes = GASTOS.filter((g) => fecha.clave(g.fecha) === fecha.clave(HOY)).reduce((s, g) => s + g.monto, 0);
+    const porCategoria = Object.keys(D.CATEGORIAS).map((c) => ({ c, monto: GASTOS.filter((g) => g.categoria === c).reduce((s, g) => s + g.monto, 0) }))
+      .sort((a, b) => b.monto - a.monto);
+    const mayor = porCategoria[0];
+    document.getElementById('frase').innerHTML =
+      `En ${fecha.mes(HOY)} van <span class="text-tinta">${clp(delMes)}</span> en gastos. Desde septiembre suman <span class="text-tinta">${clp(total)}</span>; ` +
+      `la mayor parte, ${Math.round(mayor.monto / total * 100)} %, se fue en ${D.CATEGORIAS[mayor.c].toLowerCase()}.`;
+
+    document.getElementById('categorias').innerHTML = porCategoria.map(({ c, monto }) => `
+      <li><div class="flex items-baseline justify-between gap-4"><span>${D.CATEGORIAS[c]}</span><span class="cifra">${clp(monto)}</span></div>
+        <div class="mt-1.5 h-[3px] bg-linea-2"><div class="h-full bg-tinta-2" style="width:${(monto / mayor.monto * 100).toFixed(1)}%"></div></div></li>`).join('');
+
+    const porProp = Object.entries(GASTOS.reduce((acc, g) => ({ ...acc, [g.propiedad]: (acc[g.propiedad] || 0) + g.monto }), {}))
+      .sort((a, b) => b[1] - a[1]).slice(0, 5);
+    document.getElementById('por-propiedad').innerHTML = porProp.map(([id, monto]) =>
+      renglon(`<a href="propiedades.html?propiedad=${id}" class="enlace text-tinta">${D.propiedad(id).corta}</a>`, clp(monto), 'cifra')).join('');
+  }
+
+  // ── Registro agrupado por mes ──
+  function filaHTML(g) {
+    const p = D.propiedad(g.propiedad);
+    return `<li data-id="${g.id}" class="grid cursor-pointer grid-cols-[3.75rem_1fr_auto] gap-x-4 border-b border-linea-2 py-3 text-sm transition-colors hover:bg-tinta/[0.03] md:grid-cols-[3.75rem_1fr_8.5rem_4.5rem_6.5rem]">
+      <span class="cifra text-tinta-3">${fecha.corta(g.fecha)}</span>
+      <div><button type="button" class="text-left decoration-linea underline-offset-4 hover:underline">${g.descripcion}</button>
+        <div class="detalle">${p.direccion}<span class="md:hidden"> · ${D.CATEGORIAS[g.categoria]}</span></div></div>
+      <span class="hidden text-tinta-2 md:block">${D.CATEGORIAS[g.categoria]}</span>
+      <span class="hidden text-xs md:block">${g.boleta ? '<span class="text-tinta-2">Boleta</span>' : '<span class="text-tinta-3">Sin boleta</span>'}</span>
+      <span class="cifra text-right">${clp(g.monto)}</span>
+    </li>`;
+  }
+
+  function pintar() {
+    const lista = GASTOS.filter((g) => (categoria === 'todas' || g.categoria === categoria) && (!propiedad || g.propiedad === propiedad))
+      .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+    const meses = [...new Set(lista.map((g) => fecha.clave(g.fecha)))];
+    document.getElementById('registro').innerHTML = meses.map((m) => {
+      const delMes = lista.filter((g) => fecha.clave(g.fecha) === m);
+      return `<div class="mt-8 flex items-baseline justify-between border-b border-linea pb-2">
+          <h3 class="font-medium">${mayuscula(fecha.mesAnio(m))}</h3>
+          <span class="text-sm text-tinta-3">${plural(delMes.length, 'gasto', 'gastos')} · <span class="cifra text-tinta">${clp(delMes.reduce((s, g) => s + g.monto, 0))}</span></span>
+        </div>
+        <ol>${delMes.map(filaHTML).join('')}</ol>`;
+    }).join('');
+    document.getElementById('vacio').classList.toggle('hidden', lista.length > 0);
+    document.getElementById('total').textContent = clp(lista.reduce((s, g) => s + g.monto, 0));
+  }
+
+  function pintarFiltros() {
+    filtros(document.getElementById('filtros'), [
+      { clave: 'todas', texto: 'Todas', cuenta: GASTOS.length },
+      ...Object.entries(D.CATEGORIAS).map(([clave, texto]) => ({ clave, texto, cuenta: GASTOS.filter((g) => g.categoria === clave).length })),
+    ], categoria, (clave) => { categoria = clave; pintar(); });
+  }
+
+  // ── Ficha de un gasto (en el sistema real solo se puede eliminar) ──
+  function ficha(g) {
+    const p = D.propiedad(g.propiedad);
+    panel.abrir({
+      etiqueta: 'Gasto',
+      cuerpo: `
+        <h2 id="panel-titulo" class="text-[1.85rem] font-normal leading-tight tracking-[-0.02em]">${g.descripcion}</h2>
+        <p class="mt-1 text-sm text-tinta-3">${D.CATEGORIAS[g.categoria]} · ${fecha.larga(g.fecha)}</p>
+        <dl class="mt-8 space-y-2.5 text-sm">
+          ${renglon('Propiedad', `<a href="propiedades.html?propiedad=${p.id}" class="enlace">${p.direccion}</a>`)}
+          ${renglon('Propietario', D.persona(p.propietario).nombreCompleto)}
+          ${renglon('Categoría', D.CATEGORIAS[g.categoria])}
+          ${renglon('Fecha', fecha.media(g.fecha), 'cifra')}
+          ${renglon('Monto', clp(g.monto), 'cifra font-medium')}
+        </dl>
+        <div class="mt-10 flex items-baseline justify-between"><h3 class="text-lg font-medium">Boleta o factura</h3></div>
+        ${g.boleta
+          ? `<div class="mt-3 flex aspect-[4/3] items-center justify-center border border-dashed border-linea text-sm text-tinta-3">Imagen de la boleta<br>(${g.id}.jpg)</div>`
+          : '<p class="mt-3 text-sm text-tinta-3">No se adjuntó boleta.</p>'}`,
+      pie: `<button type="button" class="btn btn-peligro" data-eliminar>Eliminar gasto</button>`,
+      alAbrir(raiz) {
+        raiz.querySelector('[data-eliminar]').onclick = () => {
+          const pie = raiz.querySelector('#panel-pie');
+          pie.innerHTML = `<p class="w-full text-sm">¿Eliminar este gasto? No se puede deshacer.</p>
+            <button type="button" class="btn btn-tinta" data-si>Eliminar</button><button type="button" class="btn btn-linea" data-no>Cancelar</button>`;
+          pie.querySelector('[data-no]').onclick = () => ficha(g);
+          pie.querySelector('[data-si]').onclick = () => {
+            GASTOS.splice(GASTOS.indexOf(g), 1);
+            panel.cerrar(); actualizar(); aviso('Gasto eliminado.');
+          };
+        };
+      },
+    });
+  }
+
+  // ── Registrar gasto ──
+  function formulario() {
+    const campo = (etiqueta, html) => `<label class="campo"><span class="campo-etiqueta">${etiqueta}</span>${html}</label>`;
+    const sinPrefijo = (s) => s.replace(/^Av\.\s*/, '');
+    const props = [...D.PROPIEDADES].sort((a, b) => sinPrefijo(a.direccion).localeCompare(sinPrefijo(b.direccion), 'es'));
+    panel.abrir({
+      etiqueta: 'Gasto',
+      cuerpo: `
+        <h2 id="panel-titulo" class="text-[1.85rem] font-normal leading-tight tracking-[-0.02em]">Registrar gasto</h2>
+        <form id="form-gasto" class="mt-8 space-y-5" novalidate>
+          ${campo('Propiedad', `<select class="entrada" name="propiedad"><option value="">Elige una propiedad</option>${props.map((p) => `<option value="${p.id}"${p.id === propiedad ? ' selected' : ''}>${p.direccion} · ${p.comuna}</option>`).join('')}</select>`)}
+          <div class="grid grid-cols-2 gap-4">
+            ${campo('Categoría', `<select class="entrada" name="categoria">${Object.entries(D.CATEGORIAS).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`)}
+            ${campo('Monto', '<input class="entrada cifra !text-sm" name="monto" inputmode="numeric" placeholder="$95.000">')}
+          </div>
+          ${campo('Descripción', '<input class="entrada" name="descripcion" placeholder="Reparación de calefont">')}
+          <div class="grid grid-cols-2 gap-4">
+            ${campo('Fecha', `<input class="entrada cifra !text-sm" type="date" name="fecha" value="${HOY}" max="${HOY}">`)}
+            ${campo('Boleta o factura', '<input class="block w-full pt-2 text-xs text-tinta-2 file:mr-3 file:rounded-sm file:border file:border-linea file:bg-papel file:px-3 file:py-1.5 file:text-xs file:text-tinta" type="file" name="boleta" accept="image/*">')}
+          </div>
+        </form>`,
+      pie: `<button type="submit" form="form-gasto" class="btn btn-tinta">Guardar gasto</button>
+        <button type="button" class="btn btn-linea" data-cancelar>Cancelar</button>`,
+      alAbrir(raiz) {
+        const f = raiz.querySelector('#form-gasto');
+        const numero = () => Number(f.elements.monto.value.replace(/\D/g, '')) || 0;
+        f.elements.monto.addEventListener('blur', () => { f.elements.monto.value = numero() ? clp(numero()) : ''; });
+        raiz.querySelector('[data-cancelar]').onclick = panel.cerrar;
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const falta = !f.elements.propiedad.value ? 'Elige la propiedad.' : !numero() ? 'Falta el monto.' : !f.elements.descripcion.value.trim() ? 'Falta la descripción.' : '';
+          if (falta) { aviso(falta); return; }
+          GASTOS.push({ id: `g${Date.now()}`, fecha: f.elements.fecha.value, propiedad: f.elements.propiedad.value, categoria: f.elements.categoria.value,
+            descripcion: f.elements.descripcion.value.trim(), monto: numero(), boleta: f.elements.boleta.files.length > 0 });
+          panel.cerrar(); actualizar(); aviso(`Gasto registrado: ${clp(numero())}.`);
+        });
+      },
+    });
+  }
+
+  function actualizar() { resumen(); pintarFiltros(); pintar(); }
+
+  const sinPrefijo = (s) => s.replace(/^Av\.\s*/, '');
+  document.getElementById('propiedad').insertAdjacentHTML('beforeend', [...D.PROPIEDADES]
+    .sort((a, b) => sinPrefijo(a.direccion).localeCompare(sinPrefijo(b.direccion), 'es'))
+    .map((p) => `<option value="${p.id}">${p.direccion}</option>`).join(''));
+  document.getElementById('propiedad').addEventListener('change', (e) => { propiedad = e.target.value; pintar(); });
+  document.getElementById('registro').addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-id]');
+    if (li) ficha(GASTOS.find((g) => g.id === li.dataset.id));
+  });
+  document.getElementById('registrar').addEventListener('click', formulario);
+  actualizar();
+</script>
+</body>
+</html>

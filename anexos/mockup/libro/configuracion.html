@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Configuración</title>
+<!-- Mockup "Libro": configuración. "Tu cuenta" reproduce Settings.tsx (Mi cuenta → PATCH api/users/me/,
+     Seguridad → POST api/users/change-password/, Preferencias → recordatorio de cobranza y zona horaria).
+     "Empresa" agrega: datos de la corredora (propuesta: aún no hay modelo de organización), equipo
+     (UserViewSet con las reglas de rango de accounts/permissions.py) y catálogos (IsAdminRoleOrReadOnly). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+<script src="fichas.js"></script>
+</head>
+<body data-pagina="configuracion">
+<div id="cabecera"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Tu cuenta y la de tu empresa</p>
+    <h1 id="t-pagina" class="titulo-pagina mt-2 !text-[2.75rem] sm:!text-7xl">Configuración</h1>
+    <p id="frase" class="frase mt-7"></p>
+  </section>
+
+  <div class="mt-14 grid gap-x-12 gap-y-10 lg:grid-cols-12">
+    <nav class="lg:col-span-3" aria-label="Secciones de configuración">
+      <div class="space-y-4 lg:sticky lg:top-8 lg:space-y-8">
+        <div>
+          <p class="mb-1 text-xs text-tinta-3 lg:mb-2">Tu cuenta</p>
+          <ul class="flex flex-wrap gap-x-5 gap-y-1 text-sm lg:block lg:space-y-1">
+            <li><a href="#cuenta" data-ir="cuenta" class="seccion-enlace">Mi cuenta</a></li>
+            <li><a href="#seguridad" data-ir="seguridad" class="seccion-enlace">Seguridad</a></li>
+            <li><a href="#preferencias" data-ir="preferencias" class="seccion-enlace">Preferencias</a></li>
+          </ul>
+        </div>
+        <div>
+          <p id="nav-empresa" class="mb-1 text-xs text-tinta-3 lg:mb-2">Empresa</p>
+          <ul class="flex flex-wrap gap-x-5 gap-y-1 text-sm lg:block lg:space-y-1">
+            <li><a href="#empresa" data-ir="empresa" class="seccion-enlace">Datos de la empresa</a></li>
+            <li><a href="#equipo" data-ir="equipo" class="seccion-enlace">Equipo</a></li>
+            <li><a href="#catalogos" data-ir="catalogos" class="seccion-enlace">Catálogos</a></li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+
+    <div class="min-w-0 lg:col-span-9">
+
+      <!-- ───────── Mi cuenta (Settings.tsx, pestaña "Mi Cuenta") ───────── -->
+      <section data-seccion="cuenta" aria-labelledby="t-cuenta">
+        <div class="titulo-seccion"><h2 id="t-cuenta">Mi cuenta</h2></div>
+        <p class="mt-3 max-w-[60ch] text-sm text-tinta-2">Tu nombre y tu correo quedan en el historial de cada cambio que haces en la cartera.</p>
+        <form id="form-cuenta" class="mt-8 max-w-xl space-y-5" novalidate>
+          <div class="grid grid-cols-2 gap-4">
+            <label class="campo"><span class="campo-etiqueta">Nombre</span><input class="entrada" name="nombre"></label>
+            <label class="campo"><span class="campo-etiqueta">Apellidos</span><input class="entrada" name="apellidos"></label>
+          </div>
+          <label class="campo"><span class="campo-etiqueta">Correo electrónico</span><input class="entrada" type="email" name="email"></label>
+          <dl id="cuenta-fija" class="space-y-2.5 border-t border-linea pt-5 text-sm"></dl>
+          <div class="pt-2"><button type="submit" class="btn btn-tinta">Guardar cambios</button></div>
+        </form>
+      </section>
+
+      <!-- ───────── Seguridad (Settings.tsx, pestaña "Seguridad") ───────── -->
+      <section data-seccion="seguridad" aria-labelledby="t-seguridad" class="hidden">
+        <div class="titulo-seccion"><h2 id="t-seguridad">Seguridad</h2></div>
+        <p class="mt-3 max-w-[60ch] text-sm text-tinta-2">Cambia tu contraseña. Para confirmar que eres tú, se pide la actual.</p>
+        <form id="form-clave" class="mt-8 max-w-xl space-y-5" novalidate>
+          <label class="campo"><span class="campo-etiqueta">Contraseña actual</span><input class="entrada" type="password" name="actual" autocomplete="current-password"></label>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="campo"><span class="campo-etiqueta">Nueva contraseña</span><input class="entrada" type="password" name="nueva" autocomplete="new-password"></label>
+            <label class="campo"><span class="campo-etiqueta">Repite la nueva contraseña</span><input class="entrada" type="password" name="repetida" autocomplete="new-password"></label>
+          </div>
+          <ul id="reglas-clave" class="space-y-1 text-xs text-tinta-3"></ul>
+          <div class="pt-2"><button type="submit" class="btn btn-tinta">Cambiar contraseña</button></div>
+        </form>
+        <div class="mt-12 max-w-xl">
+          <h3 class="text-lg font-medium">Sesión</h3>
+          <dl class="mt-3 space-y-2.5 text-sm">
+            <div class="renglon"><dt class="text-tinta-3">Duración de la sesión</dt><span class="puntos" aria-hidden="true"></span><dd><span class="cifra">7</span> días</dd></div>
+            <div class="renglon"><dt class="text-tinta-3">Último acceso</dt><span class="puntos" aria-hidden="true"></span><dd id="ultimo-acceso"></dd></div>
+          </dl>
+          <button type="button" class="btn btn-linea mt-5" data-cerrar-sesion>Cerrar sesión</button>
+        </div>
+      </section>
+
+      <!-- ───────── Preferencias (Settings.tsx, pestaña "Preferencias") ───────── -->
+      <section data-seccion="preferencias" aria-labelledby="t-preferencias" class="hidden">
+        <div class="titulo-seccion"><h2 id="t-preferencias">Preferencias</h2></div>
+        <p class="mt-3 max-w-[60ch] text-sm text-tinta-2">Cómo se ve Nua para ti. Estos cambios no afectan al resto del equipo.</p>
+        <div class="mt-8 max-w-2xl divide-y divide-linea-2 border-y border-linea-2">
+          <div class="grid gap-4 py-6 sm:grid-cols-[1fr_auto] sm:items-center">
+            <div><h3 class="font-medium">Tema</h3><p class="mt-1 text-sm text-tinta-3">Con «Sistema», Nua sigue la configuración de tu computador o teléfono.</p></div>
+            <div id="tema-opciones" role="radiogroup" aria-label="Tema" class="flex gap-5 text-sm"></div>
+          </div>
+          <div class="grid gap-4 py-6 sm:grid-cols-[1fr_auto] sm:items-center">
+            <div><h3 id="t-recordatorio" class="font-medium">Recordatorio de cobranza en el resumen</h3>
+              <p class="mt-1 text-sm text-tinta-3">Muestra la lista de pendientes en el resumen: cuotas atrasadas, contratos por terminar, propiedades disponibles y contratos por comenzar.</p></div>
+            <button type="button" id="recordatorio" role="switch" aria-checked="true" aria-labelledby="t-recordatorio"
+              class="group relative h-6 w-11 shrink-0 rounded-full border border-linea transition-colors aria-checked:border-tinta aria-checked:bg-tinta">
+              <span class="absolute left-[3px] top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-tinta-3 transition-all group-aria-checked:left-[21px] group-aria-checked:bg-papel"></span>
+            </button>
+          </div>
+          <div class="grid gap-4 py-6 sm:grid-cols-[1fr_18rem] sm:items-center">
+            <div><h3 class="font-medium">Zona horaria</h3>
+              <p class="mt-1 text-sm text-tinta-3">Define qué día es «hoy» para ti: el mes en curso, las cuotas vencidas y las fechas que se proponen al registrar pagos, gastos y contratos.</p></div>
+            <label><span class="sr-only">Zona horaria</span><select id="zona" class="entrada"></select></label>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────── Datos de la empresa (propuesta: aún no existe en el backend) ───────── -->
+      <section data-seccion="empresa" aria-labelledby="t-empresa" class="hidden">
+        <div class="titulo-seccion"><h2 id="t-empresa">Datos de la empresa</h2><span class="text-xs text-tinta-3">solo Master y Admin pueden editar</span></div>
+        <p class="mt-6 max-w-[64ch] border-l-2 border-linea pl-3 text-sm text-tinta-2">Propuesta: hoy la plataforma no separa la información por corredora y todos los usuarios ven la misma cartera. Esta sección supone el modelo de organización (multi-tenancy) comprometido en el informe.</p>
+        <form id="form-empresa" class="mt-8 max-w-2xl space-y-5" novalidate>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="campo"><span class="campo-etiqueta">Razón social</span><input class="entrada" name="razonSocial"></label>
+            <label class="campo"><span class="campo-etiqueta">Nombre que ven los clientes</span><input class="entrada" name="nombre"></label>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="campo"><span class="campo-etiqueta">RUT de la empresa</span><input class="entrada cifra !text-sm" name="rut"><span id="rut-empresa" class="ayuda block">Se guarda con puntos y guion.</span></label>
+            <label class="campo"><span class="campo-etiqueta">Giro</span><input class="entrada" name="giro"></label>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-[1fr_14rem]">
+            <label class="campo"><span class="campo-etiqueta">Dirección</span><input class="entrada" name="direccion"></label>
+            <label class="campo"><span class="campo-etiqueta">Comuna</span><input class="entrada" name="comuna"></label>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="campo"><span class="campo-etiqueta">Teléfono</span><input class="entrada cifra !text-sm" name="telefono"></label>
+            <label class="campo"><span class="campo-etiqueta">Correo de contacto</span><input class="entrada" type="email" name="email"></label>
+          </div>
+          <fieldset class="space-y-4 border-t border-linea pt-5">
+            <legend class="pr-3 text-sm font-medium">Logo <span class="font-normal text-tinta-3">· aparece en los comprobantes</span></legend>
+            <div class="flex items-center gap-5">
+              <div id="logo" class="flex h-16 w-16 shrink-0 items-center justify-center border border-dashed border-linea text-lg font-semibold tracking-[-0.04em] text-tinta-3">FP</div>
+              <input type="file" accept="image/png,image/svg+xml" class="block text-xs text-tinta-2 file:mr-3 file:rounded-sm file:border file:border-linea file:bg-papel file:px-3 file:py-1.5 file:text-xs file:text-tinta">
+            </div>
+          </fieldset>
+          <fieldset class="space-y-4 border-t border-linea pt-5">
+            <legend class="pr-3 text-sm font-medium">Cuenta para recibir arriendos <span class="font-normal text-tinta-3">· se informa en recordatorios y comprobantes</span></legend>
+            <label class="campo"><span class="campo-etiqueta">Banco</span><select class="entrada" name="banco"></select></label>
+            <div class="grid grid-cols-2 gap-4">
+              <label class="campo"><span class="campo-etiqueta">Tipo de cuenta</span><select class="entrada" name="tipoCuenta"></select></label>
+              <label class="campo"><span class="campo-etiqueta">Número de cuenta</span><input class="entrada cifra !text-sm" name="numeroCuenta"></label>
+            </div>
+          </fieldset>
+          <div class="pt-2"><button type="submit" class="btn btn-tinta">Guardar datos de la empresa</button></div>
+        </form>
+      </section>
+
+      <!-- ───────── Equipo (UserViewSet + reglas de accounts/permissions.py) ───────── -->
+      <section data-seccion="equipo" aria-labelledby="t-equipo" class="hidden">
+        <div class="titulo-seccion"><h2 id="t-equipo">Equipo</h2><button type="button" id="nuevo-usuario" class="btn btn-tinta btn-sm">Agregar usuario</button></div>
+        <p id="equipo-frase" class="mt-3 max-w-[60ch] text-sm text-tinta-2"></p>
+        <div class="relative mt-4 overflow-x-auto">
+          <table class="tabla">
+            <caption class="sr-only">Usuarios del equipo. Selecciona una fila para editar.</caption>
+            <thead><tr>
+              <th scope="col">Nombre</th>
+              <th scope="col" class="hidden sm:table-cell">Usuario</th>
+              <th scope="col">Rol</th>
+              <th scope="col" class="hidden md:table-cell">Zona horaria</th>
+              <th scope="col" class="hidden text-right sm:table-cell">Último acceso</th>
+            </tr></thead>
+            <tbody id="usuarios"></tbody>
+          </table>
+        </div>
+        <div class="mt-12 grid gap-10 md:grid-cols-2">
+          <div>
+            <h3 class="text-lg font-medium">Roles</h3>
+            <dl id="roles" class="mt-3 text-sm"></dl>
+          </div>
+          <div>
+            <h3 class="text-lg font-medium">Reglas</h3>
+            <ul class="mt-3 space-y-2 text-sm text-tinta-2">
+              <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>Solo Master y Admin agregan, editan y eliminan usuarios.</span></li>
+              <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>Un Admin solo modifica cuentas de rango menor al suyo y no puede asignar un rol igual o mayor.</span></li>
+              <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>Nadie puede eliminar su propia cuenta ni cambiar su propio rol.</span></li>
+              <li class="flex gap-2"><span class="text-ladrillo" aria-hidden="true">—</span><span>Hoy los roles no limitan el trabajo con la cartera: cualquier usuario puede crear o editar propiedades, contratos y pagos.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────── Catálogos (IsAdminRoleOrReadOnly) ───────── -->
+      <section data-seccion="catalogos" aria-labelledby="t-catalogos" class="hidden">
+        <div class="titulo-seccion"><h2 id="t-catalogos">Catálogos</h2><span class="text-xs text-tinta-3">solo Master y Admin pueden modificarlos</span></div>
+        <p class="mt-3 max-w-[60ch] text-sm text-tinta-2">Las listas que usan los formularios. El resto del equipo las ve, pero no las cambia.</p>
+        <div class="mt-8 grid gap-x-12 gap-y-12 md:grid-cols-2">
+          <div>
+            <div class="flex items-baseline justify-between gap-4"><h3 class="text-lg font-medium">Tipos de propiedad</h3><span id="n-tipos" class="cifra text-sm text-tinta-3"></span></div>
+            <ul id="tipos" class="mt-3 text-sm"></ul>
+            <form id="form-tipo" class="mt-4 flex gap-2" novalidate>
+              <label class="flex-1"><span class="sr-only">Nuevo tipo de propiedad</span><input class="entrada" name="tipo" placeholder="Nuevo tipo, por ejemplo: Loft"></label>
+              <button type="submit" class="btn btn-linea">Agregar</button>
+            </form>
+          </div>
+          <div class="space-y-12">
+            <div>
+              <div class="flex items-baseline justify-between gap-4"><h3 class="text-lg font-medium">Tipos de cuenta bancaria</h3><span id="n-cuentas" class="cifra text-sm text-tinta-3"></span></div>
+              <ul id="cuentas" class="mt-3 text-sm"></ul>
+            </div>
+            <div>
+              <div class="flex items-baseline justify-between gap-4"><h3 class="text-lg font-medium">Regiones y comunas</h3></div>
+              <p id="regiones" class="mt-3 text-sm text-tinta-2"></p>
+            </div>
+          </div>
+          <div class="md:col-span-2">
+            <div class="flex items-baseline justify-between gap-4"><h3 class="text-lg font-medium">Bancos</h3><span id="n-bancos" class="cifra text-sm text-tinta-3"></span></div>
+            <ul id="bancos" class="mt-3 columns-1 gap-x-12 text-sm sm:columns-2 lg:columns-3"></ul>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<div id="pie"></div>
+
+<script>
+  const { fecha, clp, plural, renglon, panel, aviso, tema, preferencias, rut } = Libro;
+  const D = Datos;
+  const yo = D.usuarioActual(), empresa = D.EMPRESA;
+  const SECCIONES = ['cuenta', 'seguridad', 'preferencias', 'empresa', 'equipo', 'catalogos'];
+
+  document.getElementById('frase').innerHTML =
+    `Entraste como <span class="text-tinta">${yo.nombreCompleto}</span>, ${D.rol(yo.rol).nombre} de ${empresa.nombre}. ` +
+    `Aquí ajustas tu cuenta y, por tu rol, también la empresa, el equipo y los catálogos.`;
+  document.getElementById('nav-empresa').textContent = empresa.nombre;
+
+  // ── Navegación por secciones (#cuenta, #equipo…), como las pestañas de Settings.tsx ──
+  document.head.insertAdjacentHTML('beforeend', `<style type="text/tailwindcss">
+    .seccion-enlace { @apply text-tinta-3 decoration-1 underline-offset-[6px] transition-colors hover:text-tinta lg:-ml-3 lg:block lg:border-l-2 lg:border-transparent lg:py-1 lg:pl-3; }
+    .seccion-enlace[aria-current="true"] { @apply text-tinta underline lg:border-tinta lg:no-underline; }
+  </style>`);
+  function mostrar(seccion) {
+    if (!SECCIONES.includes(seccion)) seccion = 'cuenta';
+    document.querySelectorAll('[data-seccion]').forEach((s) => s.classList.toggle('hidden', s.dataset.seccion !== seccion));
+    document.querySelectorAll('[data-ir]').forEach((a) => a.setAttribute('aria-current', String(a.dataset.ir === seccion)));
+  }
+  window.addEventListener('hashchange', () => { panel.cerrar(); mostrar(location.hash.slice(1)); window.scrollTo(0, 0); });
+  mostrar(location.hash.slice(1));
+
+  const usuarioFecha = (s) => {
+    if (!s || !s.includes(' ')) return 'todavía no ingresa';
+    const [f, h] = s.split(' ');
+    return `${f === Libro.HOY ? 'hoy' : fecha.media(f)}, <span class="cifra">${h}</span>`;
+  };
+
+  // ── Mi cuenta ──
+  const fc = document.getElementById('form-cuenta');
+  fc.elements.nombre.value = yo.nombre; fc.elements.apellidos.value = yo.apellidos; fc.elements.email.value = yo.email;
+  document.getElementById('cuenta-fija').innerHTML = [
+    renglon('Usuario', yo.usuario, 'cifra'),
+    renglon('Rol', `${D.rol(yo.rol).nombre} <span class="text-tinta-3">· no puedes cambiar tu propio rol</span>`),
+    renglon('Último acceso', usuarioFecha(yo.ultimoAcceso)),
+  ].join('');
+  fc.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!fc.elements.nombre.value.trim() || !/^\S+@\S+\.\S+$/.test(fc.elements.email.value)) { aviso('Revisa el nombre y el correo.'); return; }
+    aviso('Cambios guardados.');
+  });
+
+  // ── Seguridad: las reglas de AUTH_PASSWORD_VALIDATORS de Django ──
+  const fk = document.getElementById('form-clave');
+  const reglas = () => {
+    const n = fk.elements.nueva.value, r = fk.elements.repetida.value;
+    const lista = [
+      [n.length >= 8, 'Al menos 8 caracteres.'],
+      [n.length > 0 && !/^\d+$/.test(n), 'No puede ser solo números.'],
+      [n.length > 0 && !n.toLowerCase().includes(yo.nombre.toLowerCase()) && !n.toLowerCase().includes(yo.usuario), 'No puede parecerse a tu nombre, usuario o correo.'],
+      [null, 'No puede ser una contraseña común (se revisa al guardar).'],
+      [n.length > 0 && n === r, 'Las dos contraseñas nuevas coinciden.'],
+    ];
+    document.getElementById('reglas-clave').innerHTML = lista.map(([ok, t]) =>
+      `<li class="flex gap-2"><span class="${ok === true ? 'text-tinta' : 'text-tinta-3'}" aria-hidden="true">${ok === true ? '✓' : '·'}</span><span class="${ok === true ? 'text-tinta-2' : ''}">${t}</span></li>`).join('');
+    return lista.every(([ok]) => ok !== false);
+  };
+  fk.addEventListener('input', reglas);
+  reglas();
+  fk.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!fk.elements.actual.value) { aviso('Falta tu contraseña actual.'); return; }
+    if (!reglas() || !fk.elements.nueva.value) { aviso('La nueva contraseña no cumple las reglas.'); return; }
+    fk.reset(); reglas();
+    aviso('Contraseña actualizada.');
+  });
+  document.getElementById('ultimo-acceso').innerHTML = usuarioFecha(yo.ultimoAcceso);
+  document.querySelector('main [data-cerrar-sesion]').addEventListener('click', () => aviso('En el mockup no se cierra la sesión.'));
+
+  // ── Preferencias ──
+  const pintarTema = () => {
+    const actual = tema.preferencia();
+    document.getElementById('tema-opciones').innerHTML = [['sistema', 'Sistema'], ['claro', 'Claro'], ['oscuro', 'Oscuro']].map(([v, t]) =>
+      `<label class="flex cursor-pointer items-center gap-2"><input type="radio" class="casilla" name="tema" value="${v}"${v === actual ? ' checked' : ''}> ${t}</label>`).join('');
+  };
+  pintarTema();
+  document.getElementById('tema-opciones').addEventListener('change', (e) => tema.fijar(e.target.value));
+  document.addEventListener('libro:tema', pintarTema);
+
+  const interruptor = document.getElementById('recordatorio');
+  interruptor.setAttribute('aria-checked', String(preferencias.leer('pendientes', true)));
+  interruptor.addEventListener('click', () => {
+    const activo = interruptor.getAttribute('aria-checked') !== 'true';
+    interruptor.setAttribute('aria-checked', String(activo));
+    preferencias.guardar('pendientes', activo);
+    aviso(activo ? 'El resumen mostrará los pendientes.' : 'El resumen ya no mostrará los pendientes.');
+  });
+
+  const desfase = (zona) => {
+    try { return new Intl.DateTimeFormat('es-CL', { timeZone: zona, timeZoneName: 'shortOffset' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName').value; }
+    catch (e) { return ''; }
+  };
+  const zona = document.getElementById('zona');
+  zona.innerHTML = D.ZONAS.map((z) => `<option value="${z.valor}"${z.valor === preferencias.leer('zona', yo.zona) ? ' selected' : ''}>${z.texto} · ${desfase(z.valor)}</option>`).join('');
+  zona.addEventListener('change', () => {
+    preferencias.guardar('zona', zona.value);
+    aviso(`Zona horaria actualizada: ${D.ZONAS.find((z) => z.valor === zona.value).texto}`);
+  });
+
+  // ── Datos de la empresa ──
+  const fe = document.getElementById('form-empresa');
+  const opciones = (lista, actual) => lista.map((x) => `<option${x === actual ? ' selected' : ''}>${x}</option>`).join('');
+  fe.elements.banco.innerHTML = opciones(D.BANCOS, empresa.banco);
+  fe.elements.tipoCuenta.innerHTML = opciones(D.TIPOS_CUENTA, empresa.tipoCuenta);
+  ['razonSocial', 'nombre', 'rut', 'giro', 'direccion', 'comuna', 'telefono', 'email', 'numeroCuenta'].forEach((k) => { fe.elements[k].value = empresa[k]; });
+  const revisarRut = (formatear) => {
+    const r = rut.revisar(fe.elements.rut.value), ayuda = document.getElementById('rut-empresa');
+    if (formatear && r.texto) fe.elements.rut.value = r.texto;
+    ayuda.textContent = !r.texto ? 'Se guarda con puntos y guion.' : r.valido ? 'RUT válido.' : 'El dígito verificador no corresponde.';
+    ayuda.className = `ayuda block ${r.texto && !r.valido ? '!text-ladrillo' : ''}`;
+    return r.valido;
+  };
+  fe.elements.rut.addEventListener('input', () => revisarRut(false));
+  fe.elements.rut.addEventListener('blur', () => revisarRut(true));
+  revisarRut(false);
+  fe.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!revisarRut(true)) { aviso('Revisa el RUT de la empresa.'); return; }
+    aviso('Datos de la empresa guardados.');
+  });
+
+  // ── Equipo ──
+  const rango = (u) => D.rol(u.rol).rango;
+  function pintarEquipo() {
+    const usuarios = [...D.USUARIOS].sort((a, b) => rango(b) - rango(a) || a.apellidos.localeCompare(b.apellidos, 'es'));
+    document.getElementById('equipo-frase').textContent =
+      `${plural(usuarios.length, 'persona tiene', 'personas tienen')} acceso a ${empresa.nombre}. Como ${D.rol(yo.rol).nombre}, puedes administrar a ${yo.rol === 'MASTER' ? 'todo el equipo' : 'quienes tienen un rango menor al tuyo'}.`;
+    document.getElementById('usuarios').innerHTML = usuarios.map((u) => {
+      const z = D.ZONAS.find((x) => x.valor === u.zona);
+      return `<tr data-id="${u.id}">
+        <td><button type="button" class="text-left decoration-linea underline-offset-4 hover:underline">${u.nombreCompleto}</button>${u.id === yo.id ? ' <span class="text-xs text-tinta-3">(tú)</span>' : ''}
+          <div class="detalle">${u.email}</div></td>
+        <td class="cifra hidden text-tinta-2 sm:table-cell">${u.usuario}</td>
+        <td class="whitespace-nowrap">${D.rol(u.rol).nombre}</td>
+        <td class="hidden text-tinta-2 md:table-cell">${z ? z.texto.replace(/\s*\(.*\)$/, '') : u.zona}<div class="detalle">${desfase(u.zona)}</div></td>
+        <td class="hidden whitespace-nowrap text-right text-tinta-2 sm:table-cell">${usuarioFecha(u.ultimoAcceso)}</td>
+      </tr>`;
+    }).join('');
+    document.getElementById('roles').innerHTML = D.ROLES.map((r) => `
+      <div class="border-b border-linea-2 py-2.5 last:border-b-0">
+        <dt class="flex items-baseline justify-between gap-3"><span class="font-medium">${r.nombre}</span><span class="text-xs text-tinta-3">rango <span class="cifra">${r.rango}</span></span></dt>
+        <dd class="detalle !text-sm">${r.descripcion}</dd></div>`).join('');
+  }
+
+  function formUsuario(u) {
+    const nuevo = !u, mismo = u && u.id === yo.id;
+    const editable = nuevo || mismo || D.puedeAdministrar(yo, u);
+    const roles = D.ROLES.filter((r) => D.puedeAsignar(yo, r.id) || (u && r.id === u.rol));
+    const campo = (etiqueta, html) => `<label class="campo"><span class="campo-etiqueta">${etiqueta}</span>${html}</label>`;
+    const dis = editable ? '' : ' disabled';
+    panel.abrir({
+      etiqueta: 'Usuario',
+      cuerpo: `
+        <h2 id="panel-titulo" class="text-[1.85rem] font-normal leading-tight tracking-[-0.02em]">${nuevo ? 'Agregar usuario' : u.nombreCompleto}</h2>
+        ${u ? `<p class="mt-1 text-sm text-tinta-3">${D.rol(u.rol).nombre} · último acceso ${usuarioFecha(u.ultimoAcceso)}</p>` : ''}
+        ${!editable ? '<p class="mt-6 border-l-2 border-linea pl-3 text-sm text-tinta-2">Tiene un rango igual o mayor al tuyo: puedes ver su cuenta, pero no modificarla.</p>' : ''}
+        <form id="form-usuario" class="mt-8 space-y-5" novalidate>
+          <div class="grid grid-cols-2 gap-4">
+            ${campo('Nombre', `<input class="entrada" name="nombre" value="${u ? u.nombre : ''}"${dis}>`)}
+            ${campo('Apellidos', `<input class="entrada" name="apellidos" value="${u ? u.apellidos : ''}"${dis}>`)}
+          </div>
+          ${campo('Correo electrónico', `<input class="entrada" type="email" name="email" value="${u ? u.email : ''}" placeholder="nombre@ejemplo.cl"${dis}>`)}
+          <div class="grid grid-cols-2 gap-4">
+            ${campo('Usuario', `<input class="entrada cifra !text-sm" name="usuario" value="${u ? u.usuario : ''}"${dis}>`)}
+            ${campo('Rol', `<select class="entrada" name="rol"${dis || (mismo ? ' disabled' : '')}>${roles.map((r) => `<option value="${r.id}"${u && r.id === u.rol ? ' selected' : r.id === 'USER' && !u ? ' selected' : ''}>${r.nombre}</option>`).join('')}</select>`)}
+          </div>
+          ${mismo ? '<p class="text-xs text-tinta-3">No puedes cambiar tu propio rol.</p>' : ''}
+          ${campo('Zona horaria', `<select class="entrada" name="zona"${dis}>${D.ZONAS.map((z) => `<option value="${z.valor}"${(u ? u.zona : 'America/Santiago') === z.valor ? ' selected' : ''}>${z.texto}</option>`).join('')}</select>`)}
+          ${nuevo ? campo('Contraseña inicial', '<input class="entrada" type="password" name="clave" autocomplete="new-password">') + '<p class="text-xs text-tinta-3">Compártela por un canal seguro; la persona puede cambiarla en Seguridad.</p>' : ''}
+        </form>`,
+      pie: editable
+        ? `<button type="submit" form="form-usuario" class="btn btn-tinta">${nuevo ? 'Agregar' : 'Guardar cambios'}</button>
+           <button type="button" class="btn btn-linea" data-cancelar>Cancelar</button>
+           ${u ? `<button type="button" class="btn btn-peligro ml-auto"${mismo ? ' disabled title="No puedes eliminar tu propia cuenta"' : ' data-eliminar'}>Eliminar</button>` : ''}
+           ${mismo ? '<p class="w-full text-xs text-tinta-3">No puedes eliminar tu propia cuenta.</p>' : ''}`
+        : '<button type="button" class="btn btn-linea" data-cancelar>Cerrar</button>',
+      alAbrir(raiz) {
+        raiz.querySelector('[data-cancelar]').onclick = panel.cerrar;
+        raiz.querySelector('[data-eliminar]')?.addEventListener('click', () => {
+          const pie = raiz.querySelector('#panel-pie');
+          pie.innerHTML = `<p class="w-full text-sm">¿Eliminar a ${u.nombreCompleto}? Perderá el acceso de inmediato.</p>
+            <button type="button" class="btn btn-tinta" data-si>Eliminar</button><button type="button" class="btn btn-linea" data-no>Cancelar</button>`;
+          pie.querySelector('[data-no]').onclick = () => formUsuario(u);
+          pie.querySelector('[data-si]').onclick = () => { D.USUARIOS.splice(D.USUARIOS.indexOf(u), 1); panel.cerrar(); pintarEquipo(); aviso('Usuario eliminado.'); };
+        });
+        raiz.querySelector('#form-usuario').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const f = e.target;
+          if (!f.elements.nombre.value.trim() || !f.elements.usuario.value.trim() || !/^\S+@\S+\.\S+$/.test(f.elements.email.value)) { aviso('Falta el nombre, el usuario o un correo válido.'); return; }
+          if (nuevo && f.elements.clave.value.length < 8) { aviso('La contraseña inicial debe tener al menos 8 caracteres.'); return; }
+          const datos = { nombre: f.elements.nombre.value.trim(), apellidos: f.elements.apellidos.value.trim(), email: f.elements.email.value.trim(),
+            usuario: f.elements.usuario.value.trim(), zona: f.elements.zona.value, rol: f.elements.rol.value };
+          if (nuevo) D.USUARIOS.push({ id: `u${Date.now()}`, ...datos, nombreCompleto: `${datos.nombre} ${datos.apellidos}`, ultimoAcceso: '—' });
+          else Object.assign(u, datos, { nombreCompleto: `${datos.nombre} ${datos.apellidos}`, rol: mismo ? u.rol : datos.rol });
+          panel.cerrar(); pintarEquipo();
+          aviso(nuevo ? `${datos.nombre} ya tiene acceso.` : 'Cambios guardados.');
+        });
+      },
+    });
+  }
+  document.getElementById('usuarios').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (tr) formUsuario(D.USUARIOS.find((u) => u.id === tr.dataset.id));
+  });
+  document.getElementById('nuevo-usuario').addEventListener('click', () => formUsuario(null));
+  pintarEquipo();
+
+  // ── Catálogos ──
+  const tipos = [...D.TIPOS_PROPIEDAD];
+  function pintarTipos() {
+    document.getElementById('n-tipos').textContent = tipos.length;
+    document.getElementById('tipos').innerHTML = tipos.map((t) => {
+      const n = D.PROPIEDADES.filter((p) => p.tipo === t).length;
+      return `<li class="flex items-baseline justify-between gap-4 border-b border-linea-2 py-2.5">
+        <span>${t}</span>
+        <span class="flex items-baseline gap-4"><span class="text-xs text-tinta-3">${n ? plural(n, 'propiedad', 'propiedades') : 'sin uso'}</span>
+          <button type="button" class="text-xs ${n ? 'cursor-not-allowed text-tinta-3/50' : 'enlace text-ladrillo'}" data-quitar="${t}"${n ? ` disabled title="Lo usan ${plural(n, 'propiedad', 'propiedades')}"` : ''}>Quitar</button></span>
+      </li>`;
+    }).join('');
+  }
+  pintarTipos();
+  document.getElementById('tipos').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-quitar]:not([disabled])');
+    if (!b) return;
+    tipos.splice(tipos.indexOf(b.dataset.quitar), 1); pintarTipos(); aviso(`Se quitó «${b.dataset.quitar}».`);
+  });
+  document.getElementById('form-tipo').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = e.target.elements.tipo.value.trim();
+    if (!v) return;
+    if (tipos.some((t) => t.toLowerCase() === v.toLowerCase())) { aviso('Ese tipo ya existe.'); return; }
+    tipos.push(v); e.target.reset(); pintarTipos(); aviso(`Se agregó «${v}».`);
+  });
+  document.getElementById('n-cuentas').textContent = D.TIPOS_CUENTA.length;
+  document.getElementById('cuentas').innerHTML = D.TIPOS_CUENTA.map((t) => `<li class="border-b border-linea-2 py-2.5">${t}</li>`).join('');
+  document.getElementById('regiones').innerHTML =
+    `<span class="cifra">${D.REGIONES_COMUNAS.regiones}</span> regiones y <span class="cifra">${D.REGIONES_COMUNAS.comunas}</span> comunas de Chile, cargadas con los datos iniciales. No se editan desde aquí.`;
+  document.getElementById('n-bancos').textContent = D.BANCOS.length;
+  document.getElementById('bancos').innerHTML = D.BANCOS.map((b) => `<li class="break-inside-avoid border-b border-linea-2 py-2">${b}</li>`).join('');
+</script>
+</body>
+</html>

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Pagos</title>
+<!-- Mockup "Libro": cuotas del mes de toda la cartera (api/payments/ con filtros por fecha),
+     registro de pago (fecha + método, como PaymentList) y la vista de un contrato (arriendos/:id/pagos). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+<script src="fichas.js"></script>
+</head>
+<body data-pagina="pagos">
+<div id="cabecera"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p id="antetitulo" class="text-sm text-tinta-3">Cuotas y pagos recibidos</p>
+    <div class="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+      <h1 id="t-pagina" class="titulo-pagina">Pagos</h1>
+      <nav id="meses" class="flex items-baseline gap-5 text-sm" aria-label="Cambiar de mes"></nav>
+    </div>
+    <p id="frase" class="frase mt-7"></p>
+
+    <figure id="regla" class="mt-9">
+      <div class="flex h-[3px] w-full" role="img" id="regla-barra"></div>
+      <dl class="mt-3 grid grid-cols-3 gap-4 text-sm">
+        <div><dt class="flex items-center gap-2 text-tinta-3"><span class="inline-block h-[3px] w-4 bg-tinta"></span>Recaudado</dt><dd id="r-recaudado" class="cifra mt-0.5"></dd></div>
+        <div><dt class="flex items-center gap-2 text-ladrillo"><span class="inline-block h-[3px] w-4 bg-ladrillo"></span>Atrasado</dt><dd id="r-atrasado" class="cifra mt-0.5"></dd></div>
+        <div class="text-right"><dt class="flex items-center justify-end gap-2 text-tinta-3"><span class="inline-block h-px w-4 bg-tinta-3"></span>Por vencer</dt><dd id="r-vencer" class="cifra mt-0.5"></dd></div>
+      </dl>
+    </figure>
+  </section>
+
+  <section class="mt-14" aria-labelledby="t-lista">
+    <div class="titulo-seccion">
+      <h2 id="t-lista">Cuotas</h2>
+      <div id="filtros" class="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Filtrar cuotas"></div>
+    </div>
+    <div class="relative mt-3 overflow-x-auto">
+      <table class="tabla">
+        <caption class="sr-only">Cuotas del período. Selecciona una fila para ver la ficha del arriendo.</caption>
+        <thead>
+          <tr>
+            <th scope="col" id="col-n" class="hidden w-12">N°</th>
+            <th scope="col">Vence</th>
+            <th scope="col" id="col-propiedad">Propiedad</th>
+            <th scope="col" class="hidden sm:table-cell">Estado</th>
+            <th scope="col" class="text-right">Monto</th>
+            <th scope="col" class="w-px text-right"><span class="sr-only">Acción</span></th>
+          </tr>
+        </thead>
+        <tbody id="filas"></tbody>
+      </table>
+      <p id="vacio" class="hidden py-10 text-center text-sm text-tinta-3">No hay cuotas en este filtro.</p>
+    </div>
+    <div class="mt-4 flex items-baseline justify-end gap-6 text-sm">
+      <span id="total-etiqueta" class="text-tinta-3"></span>
+      <span id="total" class="cifra border-b-[3px] border-double border-tinta pb-px font-medium"></span>
+    </div>
+    <p class="mt-10 max-w-[60ch] text-xs leading-relaxed text-tinta-3">El monto de cada cuota se fija al crear el contrato. Registrar un pago guarda la fecha y el método; desde ese momento el pago no se puede borrar y su comprobante en PDF queda disponible.</p>
+  </section>
+</main>
+
+<div id="pie"></div>
+
+<script>
+  const { fecha, clp, plural, mayuscula, panel, aviso, filtros, parametro, renglon, HOY } = Libro;
+  const D = Datos;
+
+  const arriendoId = parametro('arriendo');
+  const contrato = arriendoId && D.arriendo(arriendoId);
+  const MES_ACTUAL = fecha.clave(HOY);
+  const todos = D.todosLosPagos();
+  const MESES = [...new Set(todos.map((p) => fecha.clave(p.vence)))].sort();
+  let mes = parametro('mes') && MESES.includes(parametro('mes')) ? parametro('mes') : MES_ACTUAL;
+  let filtro = 'todas';
+
+  const cuotasDelPeriodo = () => contrato ? contrato.pagos : todos.filter((p) => fecha.clave(p.vence) === mes)
+    .sort((a, b) => (a.vence === b.vence ? D.propiedad(D.arriendo(a.arriendo).propiedad).direccion.localeCompare(D.propiedad(D.arriendo(b.arriendo).propiedad).direccion, 'es') : a.vence < b.vence ? -1 : 1));
+
+  const FILTROS = {
+    todas: { texto: 'Todas', incluye: () => true, total: 'Total' },
+    cobrar: { texto: 'Por cobrar', incluye: (p) => !p.pagado, total: 'Total por cobrar' },
+    atrasadas: { texto: 'Atrasadas', incluye: (p) => D.estadoPago(p) === 'atrasado', total: 'Total atrasado' },
+    pagadas: { texto: 'Pagadas', incluye: (p) => Boolean(p.pagado), total: 'Total recaudado' },
+  };
+
+  // ── Encabezado: mes o contrato ──
+  function encabezado(cuotas) {
+    const suma = (lista) => lista.reduce((s, p) => s + p.monto, 0);
+    const esperado = suma(cuotas), recaudado = suma(cuotas.filter((p) => p.pagado));
+    const atrasadas = cuotas.filter((p) => D.estadoPago(p) === 'atrasado'), atrasado = suma(atrasadas);
+    const porVencer = esperado - recaudado - atrasado;
+    const frase = document.getElementById('frase');
+
+    if (contrato) {
+      const p = D.propiedad(contrato.propiedad), t = D.persona(contrato.arrendatario);
+      const pendientes = cuotas.filter((x) => D.estadoPago(x) === 'pendiente').length;
+      frase.innerHTML = `<span class="text-tinta">${p.direccion}</span>, arrendado a ${t.nombreCompleto}. ` +
+        `De ${cuotas.length} cuotas hay ${plural(cuotas.filter((x) => x.pagado).length, 'pagada', 'pagadas')}` +
+        `${atrasadas.length ? `, <span class="text-ladrillo">${plural(atrasadas.length, 'atrasada', 'atrasadas')}</span>` : ''} y ${plural(pendientes, 'por vencer', 'por vencer')}.`;
+    } else if (mes < MES_ACTUAL) {
+      const tarde = cuotas.filter((x) => D.estadoPago(x) === 'tarde').length;
+      frase.innerHTML = `En ${fecha.mesAnio(mes)} vencieron ${cuotas.length} cuotas por <span class="text-tinta">${clp(esperado)}</span>. ` +
+        (atrasadas.length ? `Quedan <span class="text-ladrillo">${plural(atrasadas.length, 'impaga', 'impagas')}</span>.` : `Todas están pagadas${tarde ? `, ${plural(tarde, 'con atraso', 'con atraso')}` : ''}.`);
+    } else if (mes > MES_ACTUAL) {
+      frase.innerHTML = `En ${fecha.mesAnio(mes)} vencen ${cuotas.length} cuotas por <span class="text-tinta">${clp(esperado)}</span>.`;
+    } else {
+      frase.innerHTML = `En ${fecha.mes(mes)} se esperan <span class="text-tinta">${clp(esperado)}</span> en ${cuotas.length} cuotas. ` +
+        `Llevas <span class="text-tinta">${clp(recaudado)}</span> recaudado y faltan ${clp(esperado - recaudado)}` +
+        `${atrasadas.length ? `; <a href="#t-lista" data-ir="atrasadas" class="text-ladrillo underline decoration-ladrillo/40 decoration-1 underline-offset-4 hover:decoration-ladrillo">${atrasadas.length === 2 ? 'dos cuotas ya están atrasadas' : plural(atrasadas.length, 'cuota ya está atrasada', 'cuotas ya están atrasadas')}</a>` : ''}.`;
+    }
+
+    const pct = (v) => (esperado ? (v / esperado) * 100 : 0).toFixed(2) + '%';
+    document.getElementById('regla-barra').innerHTML =
+      `<span class="bg-tinta" style="width:${pct(recaudado)}"></span><span class="bg-ladrillo" style="width:${pct(atrasado)}"></span>` +
+      `<span class="relative flex-1"><span class="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-linea"></span></span>`;
+    document.getElementById('regla-barra').setAttribute('aria-label', `Recaudado ${Math.round(recaudado / esperado * 100) || 0} % de lo esperado`);
+    document.getElementById('r-recaudado').innerHTML = `${clp(recaudado)} <span class="hidden text-tinta-3 sm:inline">· ${Math.round(recaudado / esperado * 100) || 0}&nbsp;%</span>`;
+    document.getElementById('r-atrasado').textContent = clp(atrasado);
+    document.getElementById('r-vencer').textContent = clp(porVencer);
+
+    // Navegación de meses o vuelta a la vista general.
+    const nav = document.getElementById('meses');
+    if (contrato) {
+      nav.innerHTML = `<a href="pagos.html" class="enlace text-tinta-2">Todos los pagos</a>
+        <button type="button" class="btn btn-linea" data-ficha>Ficha del arriendo</button>`;
+      nav.querySelector('[data-ficha]').onclick = () => panel.abrir(Fichas.arriendo(contrato));
+    } else {
+      const i = MESES.indexOf(mes);
+      const boton = (clave, texto) => clave
+        ? `<button type="button" class="enlace text-tinta-2" data-mes="${clave}">${texto}</button>`
+        : `<span class="text-tinta-3/50">${texto}</span>`;
+      nav.innerHTML = `${boton(MESES[i - 1], `‹ ${MESES[i - 1] ? fecha.mes(MESES[i - 1]) : ''}`)}
+        <span class="font-medium">${mayuscula(fecha.mesAnio(mes))}</span>
+        ${boton(MESES[i + 1], `${MESES[i + 1] ? fecha.mes(MESES[i + 1]) : ''} ›`)}`;
+      nav.onclick = (e) => { const b = e.target.closest('[data-mes]'); if (b) { mes = b.dataset.mes; pintarTodo(); } };
+    }
+  }
+
+  // ── Tabla ──
+  function estadoHTML(p) {
+    const e = D.estadoPago(p);
+    if (e === 'ok') return `<span class="text-tinta-2">Pagada el <span class="cifra">${fecha.corta(p.pagado)}</span></span><div class="detalle">${p.metodo}</div>`;
+    if (e === 'tarde') return `<span class="text-tinta-2">Pagada el <span class="cifra">${fecha.corta(p.pagado)}</span></span><div class="detalle">${plural(fecha.dias(p.vence, p.pagado), 'día', 'días')} tarde · ${p.metodo}</div>`;
+    if (e === 'atrasado') return `<span class="text-ladrillo">${mayuscula(fecha.plazo(p.vence))}</span><div class="detalle">sin pago registrado</div>`;
+    return `<span>Vence ${fecha.plazo(p.vence)}</span><div class="detalle">${D.arriendo(p.arriendo).metodo}</div>`;
+  }
+
+  function filaHTML(p) {
+    const a = D.arriendo(p.arriendo), prop = D.propiedad(a.propiedad), t = D.persona(a.arrendatario);
+    const e = D.estadoPago(p);
+    const accion = p.pagado
+      ? `<button type="button" class="enlace hidden whitespace-nowrap text-xs text-tinta-2 sm:inline" data-comprobante="${p.id}">Comprobante</button>`
+      : `<button type="button" class="btn btn-linea btn-sm" data-registrar="${p.id}">Registrar<span class="hidden sm:inline">&nbsp;pago</span></button>`;
+    return `<tr data-id="${p.id}">
+      ${contrato ? `<td class="cifra text-tinta-3">${String(p.numero).padStart(2, '0')}</td>` : ''}
+      <td class="whitespace-nowrap"><span class="cifra ${e === 'atrasado' ? 'text-ladrillo' : p.pagado ? 'text-tinta-3' : ''}">${contrato ? fecha.media(p.vence) : fecha.corta(p.vence)}</span>
+        <div class="detalle sm:hidden ${e === 'atrasado' ? '!text-ladrillo' : ''}">${e === 'atrasado' ? fecha.plazo(p.vence) : p.pagado ? 'pagada' : fecha.plazo(p.vence)}</div></td>
+      ${contrato ? '' : `<td class="${p.pagado ? 'text-tinta-2' : ''}">${prop.direccion}<div class="detalle">${prop.comuna} · ${t.nombreCompleto}</div></td>`}
+      <td class="hidden whitespace-nowrap sm:table-cell">${estadoHTML(p)}</td>
+      <td class="cifra whitespace-nowrap text-right ${p.pagado ? 'text-tinta-2' : ''}">${clp(p.monto)}</td>
+      <td class="text-right">${accion}</td>
+    </tr>`;
+  }
+
+  function pintarTabla() {
+    const cuotas = cuotasDelPeriodo().filter(FILTROS[filtro].incluye);
+    document.getElementById('filas').innerHTML = cuotas.map(filaHTML).join('');
+    document.getElementById('vacio').classList.toggle('hidden', cuotas.length > 0);
+    document.getElementById('total-etiqueta').textContent = FILTROS[filtro].total;
+    document.getElementById('total').textContent = clp(cuotas.reduce((s, p) => s + p.monto, 0));
+  }
+
+  function pintarTodo() {
+    const cuotas = cuotasDelPeriodo();
+    encabezado(cuotas);
+    filtros(document.getElementById('filtros'),
+      Object.entries(FILTROS).map(([clave, f]) => ({ clave, texto: f.texto, cuenta: cuotas.filter(f.incluye).length })),
+      filtro, (clave) => { filtro = clave; pintarTabla(); });
+    pintarTabla();
+    if (!contrato) history.replaceState(null, '', mes === MES_ACTUAL ? 'pagos.html' : `pagos.html?mes=${mes}`);
+  }
+
+  // ── Registrar pago ──
+  function registrar(p) {
+    const a = D.arriendo(p.arriendo), prop = D.propiedad(a.propiedad), t = D.persona(a.arrendatario);
+    const e = D.estadoPago(p);
+    panel.abrir({
+      etiqueta: 'Registrar pago',
+      cuerpo: `
+        <h2 id="panel-titulo" class="text-[1.85rem] font-normal leading-tight tracking-[-0.02em]">${prop.direccion}</h2>
+        <p class="mt-1 text-sm text-tinta-3">${prop.comuna} · ${t.nombreCompleto}</p>
+        ${e === 'atrasado' ? `<p class="mt-6 border-l-2 border-ladrillo pl-3 text-sm text-ladrillo">Esta cuota venció el ${fecha.diaMes(p.vence)} y lleva ${fecha.plazo(p.vence)}.</p>` : ''}
+        <dl class="mt-8 space-y-2.5 text-sm">
+          ${renglon('Cuota', `<span class="cifra">${p.numero}</span> de <span class="cifra">${a.meses}</span>`)}
+          ${renglon('Vencimiento', fecha.media(p.vence), 'cifra')}
+          ${renglon('Monto', clp(p.monto), 'cifra font-medium')}
+        </dl>
+        <form id="form-pago" class="mt-8 space-y-5" novalidate>
+          <div class="grid grid-cols-2 gap-4">
+            <label class="campo"><span class="campo-etiqueta">Fecha de pago</span><input class="entrada cifra !text-sm" type="date" name="fecha" value="${HOY}" max="${HOY}"></label>
+            <label class="campo"><span class="campo-etiqueta">Método</span><select class="entrada" name="metodo">${D.METODOS.map((m) => `<option${m === a.metodo ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
+          </div>
+          <p class="text-xs leading-relaxed text-tinta-3">El monto no se edita: es el de la cuota. Después de registrarlo, el pago no se puede borrar.</p>
+        </form>`,
+      pie: `<button type="submit" form="form-pago" class="btn btn-tinta">Registrar ${clp(p.monto)}</button>
+        <button type="button" class="btn btn-linea" data-cancelar>Cancelar</button>`,
+      alAbrir(raiz) {
+        raiz.querySelector('[data-cancelar]').onclick = panel.cerrar;
+        raiz.querySelector('#form-pago').addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          const f = ev.target;
+          if (!f.elements.fecha.value) { aviso('Falta la fecha de pago.'); return; }
+          p.pagado = f.elements.fecha.value;
+          p.metodo = f.elements.metodo.value;
+          panel.cerrar();
+          pintarTodo();
+          aviso(`Pago registrado: ${prop.corta} · ${clp(p.monto)}`);
+        });
+      },
+    });
+  }
+
+  // ── Eventos ──
+  document.getElementById('filas').addEventListener('click', (e) => {
+    const reg = e.target.closest('[data-registrar]');
+    if (reg) { registrar(D.todosLosPagos().find((p) => p.id === reg.dataset.registrar)); return; }
+    if (e.target.closest('[data-comprobante]')) { aviso('En el mockup no se descarga el comprobante.'); return; }
+    const tr = e.target.closest('tr[data-id]');
+    if (tr) panel.abrir(Fichas.arriendo(D.arriendo(D.todosLosPagos().find((p) => p.id === tr.dataset.id).arriendo)));
+  });
+  document.getElementById('frase').addEventListener('click', (e) => {
+    const ir = e.target.closest('[data-ir]');
+    if (!ir) return;
+    e.preventDefault();
+    filtro = ir.dataset.ir;
+    pintarTodo();
+    document.getElementById('t-lista').scrollIntoView({ behavior: 'smooth' });
+  });
+
+  if (contrato) {
+    document.getElementById('antetitulo').textContent = 'Pagos del contrato';
+    document.getElementById('col-n').classList.remove('hidden');
+    document.getElementById('col-propiedad').classList.add('hidden');
+    document.title = `Nua · Pagos de ${D.propiedad(contrato.propiedad).corta}`;
+  }
+  pintarTodo();
+</script>
+</body>
+</html>

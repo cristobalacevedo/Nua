@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Riesgo</title>
+<!-- Mockup "Libro": evaluación de postulantes (ScoringSimulator). Usa los mismos campos que
+     /api/scoring/predict/ y, si el backend local está levantado, le pide el resultado al modelo real.
+     Sin backend, muestra un resultado aproximado con las mismas reglas de factores de ml/services.py. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+<script src="fichas.js"></script>
+</head>
+<body data-pagina="riesgo">
+<div id="cabecera"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Evaluación de postulantes</p>
+    <h1 id="t-pagina" class="titulo-pagina mt-2">Riesgo</h1>
+    <p class="frase mt-7">Antes de firmar, estima qué tan probable es que un postulante se atrase. El modelo usa los datos del arriendo y del postulante; <span class="text-tinta">sirve para apoyar la decisión, no para tomarla.</span></p>
+  </section>
+
+  <div class="mt-14 grid gap-x-12 gap-y-14 lg:grid-cols-12">
+    <section class="lg:col-span-7" aria-labelledby="t-datos">
+      <div class="titulo-seccion">
+        <h2 id="t-datos">Datos</h2>
+        <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-tinta-3">Ejemplos:
+          <button type="button" class="enlace text-tinta-2" data-ejemplo="solido">sólido</button>
+          <button type="button" class="enlace text-tinta-2" data-ejemplo="ajustado">ajustado</button>
+          <button type="button" class="enlace text-tinta-2" data-ejemplo="riesgoso">riesgoso</button>
+        </div>
+      </div>
+      <form id="form-riesgo" class="mt-6 space-y-10" novalidate>
+        <fieldset class="space-y-5">
+          <legend class="mb-4 text-sm font-medium">El arriendo</legend>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="campo"><span class="campo-etiqueta">Región</span><select class="entrada" name="region"></select></label>
+            <label class="campo"><span class="campo-etiqueta">Comuna</span><select class="entrada" name="comuna"></select></label>
+          </div>
+          <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <label class="campo"><span class="campo-etiqueta">Tipo de propiedad</span><select class="entrada" name="tipo_propiedad"><option>Departamento</option><option>Casa</option></select></label>
+            <label class="campo"><span class="campo-etiqueta">Arriendo mensual</span><input class="entrada cifra !text-sm" name="monto_arriendo_clp" inputmode="numeric" data-pesos></label>
+            <label class="campo"><span class="campo-etiqueta">Duración del contrato</span><select class="entrada" name="duracion_meses">
+              <option value="6">6 meses</option><option value="12">12 meses</option><option value="24">24 meses</option><option value="36">36 meses</option></select></label>
+          </div>
+        </fieldset>
+        <fieldset class="space-y-5">
+          <legend class="mb-4 text-sm font-medium">El postulante</legend>
+          <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <label class="campo"><span class="campo-etiqueta">Sueldo líquido</span><input class="entrada cifra !text-sm" name="sueldo_liquido_clp" inputmode="numeric" data-pesos></label>
+            <label class="campo"><span class="campo-etiqueta">Edad</span><input class="entrada cifra !text-sm" type="number" min="18" max="99" name="edad_arrendatario"></label>
+            <label class="campo"><span class="campo-etiqueta">Meses en su empleo</span><input class="entrada cifra !text-sm" type="number" min="0" name="antiguedad_laboral_meses"></label>
+          </div>
+          <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <div class="campo"><span class="campo-etiqueta">Morosidad en DICOM</span>
+              <div class="flex h-10 items-center gap-5 text-sm">
+                <label class="flex items-center gap-2"><input type="radio" class="casilla" name="morosidad_previa_dicom" value="0"> No</label>
+                <label class="flex items-center gap-2"><input type="radio" class="casilla" name="morosidad_previa_dicom" value="1"> Sí</label>
+              </div></div>
+            <label class="campo"><span class="campo-etiqueta">Cuotas con atraso (6 meses)</span><input class="entrada cifra !text-sm" type="number" min="0" max="6" name="atrasos_ultimos_6m"></label>
+            <label class="campo"><span class="campo-etiqueta">Días promedio de atraso</span><input class="entrada cifra !text-sm" type="number" min="0" step="0.5" name="dias_atraso_promedio"></label>
+          </div>
+          <p class="text-xs text-tinta-3">El historial de atrasos es el del postulante en arriendos anteriores. Si no tiene historial, deja 0.</p>
+        </fieldset>
+        <div class="flex items-center gap-4">
+          <button type="submit" id="evaluar" class="btn btn-tinta">Evaluar</button>
+          <span id="estado" class="text-sm text-tinta-3" aria-live="polite"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="lg:col-span-5" aria-labelledby="t-resultado">
+      <div class="lg:sticky lg:top-8">
+        <div class="titulo-seccion"><h2 id="t-resultado">Resultado</h2><span id="fuente" class="text-xs text-tinta-3"></span></div>
+        <div id="resultado" class="mt-2"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div id="pie"></div>
+
+<script>
+  const { clp, mayuscula } = Libro;
+  const API = 'http://localhost:8000/api/scoring/';
+  const f = document.getElementById('form-riesgo');
+
+  // Mismos valores por defecto que ScoringSimulator.tsx; "riesgoso" es el caso de Av. Irarrázaval 2940.
+  const EJEMPLOS = {
+    solido: { region: 'Región Metropolitana de Santiago', comuna: 'Providencia', tipo_propiedad: 'Departamento', monto_arriendo_clp: 650000, sueldo_liquido_clp: 2600000,
+      duracion_meses: 12, edad_arrendatario: 34, antiguedad_laboral_meses: 36, morosidad_previa_dicom: 0, atrasos_ultimos_6m: 0, dias_atraso_promedio: 0 },
+    ajustado: { region: 'Región Metropolitana de Santiago', comuna: 'Santiago', tipo_propiedad: 'Departamento', monto_arriendo_clp: 480000, sueldo_liquido_clp: 1300000,
+      duracion_meses: 12, edad_arrendatario: 29, antiguedad_laboral_meses: 14, morosidad_previa_dicom: 0, atrasos_ultimos_6m: 2, dias_atraso_promedio: 4 },
+    riesgoso: { region: 'Región Metropolitana de Santiago', comuna: 'Ñuñoa', tipo_propiedad: 'Departamento', monto_arriendo_clp: 480000, sueldo_liquido_clp: 1170000,
+      duracion_meses: 12, edad_arrendatario: 27, antiguedad_laboral_meses: 5, morosidad_previa_dicom: 0, atrasos_ultimos_6m: 3, dias_atraso_promedio: 6 },
+  };
+
+  // ── Regiones y comunas: del endpoint real /options/ o, sin backend, solo la RM ──
+  let REGIONES = [{ name: 'Región Metropolitana de Santiago', comunas: ['Las Condes', 'La Reina', 'Macul', 'Maipú', 'Ñuñoa', 'Providencia', 'San Joaquín', 'San Miguel', 'Santiago', 'Vitacura'] }];
+  function pintarComunas(seleccion) {
+    const r = REGIONES.find((x) => x.name === f.elements.region.value) || REGIONES[0];
+    f.elements.comuna.innerHTML = r.comunas.map((c) => `<option${c === seleccion ? ' selected' : ''}>${c}</option>`).join('');
+  }
+  function pintarRegiones(seleccion) {
+    f.elements.region.innerHTML = REGIONES.map((r) => `<option${r.name === seleccion ? ' selected' : ''}>${r.name}</option>`).join('');
+  }
+
+  function cargar(datos) {
+    pintarRegiones(datos.region);
+    pintarComunas(datos.comuna);
+    for (const [k, v] of Object.entries(datos)) {
+      if (k === 'region' || k === 'comuna') continue;
+      if (k === 'morosidad_previa_dicom') { f.querySelector(`[name="${k}"][value="${v}"]`).checked = true; continue; }
+      f.elements[k].value = f.elements[k].dataset.pesos !== undefined ? clp(v) : v;
+    }
+  }
+  const pesos = (n) => Number(String(f.elements[n].value).replace(/\D/g, '')) || 0;
+  const leer = () => ({
+    comuna: f.elements.comuna.value, region: f.elements.region.value, tipo_propiedad: f.elements.tipo_propiedad.value,
+    monto_arriendo_clp: pesos('monto_arriendo_clp'), sueldo_liquido_clp: pesos('sueldo_liquido_clp'),
+    duracion_meses: Number(f.elements.duracion_meses.value), edad_arrendatario: Number(f.elements.edad_arrendatario.value),
+    antiguedad_laboral_meses: Number(f.elements.antiguedad_laboral_meses.value),
+    morosidad_previa_dicom: Number(f.querySelector('[name="morosidad_previa_dicom"]:checked').value),
+    atrasos_ultimos_6m: Number(f.elements.atrasos_ultimos_6m.value), dias_atraso_promedio: Number(f.elements.dias_atraso_promedio.value),
+  });
+
+  // ── Sin backend: aproximación con las reglas de factores y recomendaciones de ml/services.py ──
+  function aproximar(d) {
+    const ratio = d.monto_arriendo_clp / d.sueldo_liquido_clp;
+    const p = Math.min(0.97, Math.max(0.02, 0.04 + Math.max(0, ratio - 0.25) * 1.8 + d.morosidad_previa_dicom * 0.35
+      + d.atrasos_ultimos_6m * 0.12 + Math.min(d.dias_atraso_promedio, 30) * 0.01 + (d.antiguedad_laboral_meses < 6 ? 0.12 : 0)));
+    const score = Math.round((1 - p) * 1000) / 10;
+    const nivel = score >= 70 ? 'Bajo' : score >= 40 ? 'Medio' : 'Alto';
+    const f = [];
+    if (ratio > 0.40) f.push({ severity: 'high', message: `Carga financiera crítica: el canon representa el ${(ratio * 100).toFixed(1)}% del ingreso neto (máx recomendado: 30%).` });
+    else if (ratio > 0.33) f.push({ severity: 'medium', message: `Carga financiera ajustada: el canon representa el ${(ratio * 100).toFixed(1)}% del sueldo.` });
+    if (d.morosidad_previa_dicom) f.push({ severity: 'high', message: 'Registra antecedentes comerciales de morosidad previa (Boletín Comercial / DICOM).' });
+    if (d.atrasos_ultimos_6m >= 2) f.push({ severity: d.atrasos_ultimos_6m >= 3 ? 'high' : 'medium', message: `Historial reciente con ${d.atrasos_ultimos_6m} cuotas pagadas con atraso en los últimos 6 meses.` });
+    if (d.dias_atraso_promedio >= 10) f.push({ severity: 'medium', message: `Días de atraso promedio elevado (${d.dias_atraso_promedio.toFixed(1)} días tras vencimiento).` });
+    if (d.antiguedad_laboral_meses < 6) f.push({ severity: 'medium', message: `Baja estabilidad laboral: solo ${d.antiguedad_laboral_meses} meses de antigüedad en el empleo actual.` });
+    if (!f.length) f.push({ severity: 'low', message: 'Perfil financiero y laboral sólido, sin antecedentes negativos.' });
+    const recomendacion = {
+      Bajo: 'Postulante con excelente solvencia y bajo riesgo de impago. Se sugiere aprobación estándar del contrato.',
+      Medio: 'Riesgo moderado. Se recomienda solicitar codeudor solidario (aval) con ingresos demostrables superiores a 3 veces el arriendo o solicitar doble mes de garantía.',
+      Alto: 'Riesgo crítico de morosidad. Se aconseja rechazar la postulación o exigir un aval altamente calificado sin antecedentes comerciales y con ingresos de al menos 4 veces el valor del arriendo.',
+    }[nivel];
+    return { risk_score: score, delinquency_probability: p, risk_level: nivel, ratio_arriendo_sueldo: ratio, risk_factors: f, recommendation: recomendacion };
+  }
+
+  // ── Resultado ──
+  function pintar(r, real) {
+    const nivel = r.risk_level.toLowerCase(), alto = nivel === 'alto';
+    const score = Math.round(r.risk_score);
+    const ratio = r.ratio_arriendo_sueldo * 100;
+    const pos = (v) => `${Math.min(v, 60) / 60 * 100}%`;
+    document.getElementById('fuente').textContent = real ? 'modelo de morosidad · backend local' : 'aproximación sin conexión al backend';
+    document.getElementById('resultado').innerHTML = `
+      <p class="mt-4 flex items-baseline gap-3">
+        <span class="text-6xl font-light tracking-[-0.03em] ${alto ? 'text-ladrillo' : ''}">${mayuscula(nivel)}</span>
+        <span class="text-sm text-tinta-3">puntaje <span class="cifra">${score}</span> de 100</span>
+      </p>
+      <p class="mt-2 text-sm text-tinta-2">Probabilidad estimada de atraso: <span class="cifra text-tinta">${Math.round(r.delinquency_probability * 100)}&nbsp;%</span></p>
+      <div class="mt-5" aria-hidden="true">
+        <div class="relative h-3">
+          <span class="absolute inset-x-0 top-1/2 h-px bg-linea"></span>
+          <span class="absolute top-0 h-3 w-px bg-linea" style="left:40%"></span>
+          <span class="absolute top-0 h-3 w-px bg-linea" style="left:70%"></span>
+          <span class="absolute -top-1 h-5 w-[3px] -translate-x-1/2 ${alto ? 'bg-ladrillo' : 'bg-tinta'}" style="left:${score}%"></span>
+        </div>
+        <div class="mt-1.5 grid text-[11px] text-tinta-3" style="grid-template-columns:40% 30% 30%"><span>Alto</span><span>Medio</span><span>Bajo</span></div>
+      </div>
+
+      <div class="mt-10 flex items-baseline justify-between gap-4"><h3 class="text-lg font-medium">Carga del arriendo</h3>
+        <span class="cifra ${ratio > 40 ? 'text-ladrillo' : ''}">${ratio.toLocaleString('es-CL', { maximumFractionDigits: 1 })}&nbsp;%</span></div>
+      <p class="mt-1 text-sm text-tinta-3">del sueldo líquido. Lo recomendable es hasta 30 %.</p>
+      <div class="relative mt-4 h-4" aria-hidden="true">
+        <span class="absolute inset-x-0 top-1/2 h-px bg-linea"></span>
+        <span class="absolute left-0 top-1/2 h-[3px] -translate-y-1/2 ${ratio > 40 ? 'bg-ladrillo' : 'bg-tinta-2'}" style="width:${pos(ratio)}"></span>
+        <span class="absolute top-0 h-4 w-px bg-tinta-3" style="left:${pos(30)}"></span>
+        <span class="absolute top-0 h-4 w-px bg-ladrillo/60" style="left:${pos(40)}"></span>
+      </div>
+      <div class="relative mt-1 h-4 text-[11px] text-tinta-3" aria-hidden="true">
+        <span class="absolute -translate-x-1/2" style="left:${pos(30)}">30 %</span>
+        <span class="absolute -translate-x-1/2 text-ladrillo" style="left:${pos(40)}">40 %</span>
+      </div>
+
+      <h3 class="mt-10 text-lg font-medium">Factores</h3>
+      <ul class="mt-3 space-y-2 text-sm text-tinta-2">${r.risk_factors.map((x) =>
+        `<li class="flex gap-2"><span class="${x.severity === 'high' ? 'text-ladrillo' : 'text-tinta-3'}" aria-hidden="true">—</span><span>${x.message}</span></li>`).join('')}</ul>
+
+      <h3 class="mt-10 text-lg font-medium">Recomendación</h3>
+      <p class="mt-3 text-sm leading-relaxed text-tinta-2">${r.recommendation}</p>
+
+      <p class="mt-10 border-t border-linea pt-4 text-xs leading-relaxed text-tinta-3">El modelo se entrenó con datos sintéticos y todavía no alcanza la precisión comprometida.
+        Úsalo como una señal más junto a la liquidación de sueldo, las referencias y el informe comercial.</p>`;
+  }
+
+  async function evaluar() {
+    const datos = leer();
+    if (!datos.monto_arriendo_clp || !datos.sueldo_liquido_clp) { Libro.aviso('Falta el arriendo o el sueldo.'); return; }
+    const estado = document.getElementById('estado');
+    estado.textContent = 'Evaluando…';
+    try {
+      const control = new AbortController();
+      const t = setTimeout(() => control.abort(), 4000);
+      const resp = await fetch(API + 'predict/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos), signal: control.signal });
+      clearTimeout(t);
+      if (!resp.ok) throw new Error(resp.status);
+      pintar(await resp.json(), true);
+    } catch (e) {
+      pintar(aproximar(datos), false);
+    }
+    estado.textContent = '';
+  }
+
+  f.elements.region.addEventListener('change', () => pintarComunas());
+  f.querySelectorAll('[data-pesos]').forEach((i) => i.addEventListener('blur', () => { const n = Number(i.value.replace(/\D/g, '')); i.value = n ? clp(n) : ''; }));
+  f.addEventListener('submit', (e) => { e.preventDefault(); evaluar(); });
+  document.querySelectorAll('[data-ejemplo]').forEach((b) => b.addEventListener('click', () => { cargar(EJEMPLOS[b.dataset.ejemplo]); evaluar(); }));
+
+  (async () => {
+    try {
+      const resp = await fetch(API + 'options/');
+      if (resp.ok) REGIONES = (await resp.json()).regiones;
+    } catch (e) { /* sin backend: queda la lista de la RM */ }
+    cargar(EJEMPLOS.solido);
+    evaluar();
+  })();
+</script>
+</body>
+</html>

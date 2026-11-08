@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Arriendos</title>
+<!-- Mockup "Libro": lista de contratos (RentalList), ficha (detalle + finalizar/reactivar/eliminar)
+     y formulario de nuevo contrato (CreateRental) con la vista previa de las cuotas que genera. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+<script src="fichas.js"></script>
+</head>
+<body data-pagina="arriendos">
+<div id="cabecera"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Contratos de arriendo</p>
+    <div class="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+      <h1 id="t-pagina" class="titulo-pagina">Arriendos</h1>
+      <button type="button" id="nuevo" class="btn btn-tinta">Nuevo arriendo</button>
+    </div>
+    <p id="frase" class="frase mt-7"></p>
+  </section>
+
+  <section class="mt-14" aria-labelledby="t-lista">
+    <div class="titulo-seccion">
+      <h2 id="t-lista">Contratos</h2>
+      <div id="filtros" class="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Filtrar contratos"></div>
+    </div>
+    <div class="mt-4">
+      <label class="block w-full sm:w-96"><span class="sr-only">Buscar contratos</span>
+        <input id="buscar" class="entrada" type="search" placeholder="Buscar por dirección, comuna o arrendatario"></label>
+    </div>
+    <div class="mt-3 overflow-x-auto">
+      <table class="tabla">
+        <caption class="sr-only">Contratos de arriendo. Selecciona una fila para ver la ficha.</caption>
+        <thead>
+          <tr>
+            <th scope="col">Propiedad</th>
+            <th scope="col" class="hidden md:table-cell">Arrendatario</th>
+            <th scope="col" class="hidden lg:table-cell">Cuotas</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="text-right">Mensual</th>
+          </tr>
+        </thead>
+        <tbody id="filas"></tbody>
+      </table>
+      <p id="vacio" class="hidden py-10 text-center text-sm text-tinta-3">No hay contratos que coincidan con la búsqueda.</p>
+    </div>
+    <div class="mt-4 flex items-baseline justify-end gap-6 text-sm">
+      <span id="total-etiqueta" class="text-tinta-3"></span>
+      <span id="total" class="cifra border-b-[3px] border-double border-tinta pb-px font-medium"></span>
+    </div>
+  </section>
+</main>
+
+<div id="pie"></div>
+
+<script>
+  const { fecha, clp, plural, marca, panel, aviso, filtros, parametro } = Libro;
+  const D = Datos;
+
+  const sinPrefijo = (s) => s.replace(/^Av\.\s*/, '');
+  const ARRIENDOS = [...D.ARRIENDOS].sort((a, b) =>
+    sinPrefijo(D.propiedad(a.propiedad).direccion).localeCompare(sinPrefijo(D.propiedad(b.propiedad).direccion), 'es'));
+
+  const vigentes = ARRIENDOS.filter((a) => a.activo);
+  const porTerminar = ARRIENDOS.filter((a) => D.estadoArriendo(a) === 'por terminar');
+  const porComenzar = ARRIENDOS.filter((a) => D.estadoArriendo(a) === 'por comenzar');
+  const mensualVigente = vigentes.reduce((s, a) => s + a.monto, 0);
+
+  document.getElementById('frase').innerHTML =
+    `Tienes <span class="text-tinta">${vigentes.length} contratos vigentes</span> que suman <span class="text-tinta">${clp(mensualVigente)}</span> al mes. ` +
+    `${porTerminar.length === 2 ? 'Dos terminan' : plural(porTerminar.length, 'termina', 'terminan')} en las próximas cuatro semanas` +
+    `${porComenzar.length ? ` y uno parte el ${fecha.diaMes(porComenzar[0].inicio)}` : ''}.`;
+
+  // ── Lista ──
+  const FILTROS = {
+    vigentes: { texto: 'Vigentes', incluye: (a) => a.activo, total: 'Suma mensual de los contratos vigentes' },
+    terminar: { texto: 'Por terminar', incluye: (a) => D.estadoArriendo(a) === 'por terminar', total: 'Suma mensual de los que terminan pronto' },
+    finalizados: { texto: 'Finalizados', incluye: (a) => !a.activo, total: 'Suma mensual que tenían' },
+    todos: { texto: 'Todos', incluye: () => true, total: 'Suma mensual' },
+  };
+  let filtro = 'vigentes', busqueda = '';
+
+  function estadoHTML(a) {
+    const e = D.estadoArriendo(a);
+    const atrasada = a.pagos.find((p) => D.estadoPago(p) === 'atrasado');
+    const lineas = {
+      vigente: () => `<span class="text-tinta-2">Vigente</span><div class="detalle">hasta ${fecha.media(a.termino)}</div>`,
+      'por terminar': () => `<span>Termina ${fecha.plazo(a.termino)}</span><div class="detalle">el ${fecha.media(a.termino)}</div>`,
+      'por comenzar': () => `<span>Parte el ${fecha.media(a.inicio)}</span><div class="detalle">firmado el ${fecha.media(a.creado)}</div>`,
+      finalizado: () => `<span class="text-tinta-3">Finalizado</span><div class="detalle">el ${fecha.media(a.finalizado)}</div>`,
+    }[e]();
+    return lineas + (atrasada ? `<div class="mt-0.5 text-xs text-ladrillo">cuota de ${fecha.mes(atrasada.vence)} atrasada</div>` : '');
+  }
+
+  function cuotasHTML(a) {
+    const pagadas = a.pagos.filter((p) => p.pagado).length;
+    return `<div class="grid w-[118px] grid-cols-12 gap-[2px]" aria-hidden="true">${a.pagos.map((p) => marca(D.estadoPago(p), 'h-2 w-2')).join('')}</div>
+      <div class="detalle"><span class="cifra">${pagadas}</span> de <span class="cifra">${a.meses}</span> pagadas</div>`;
+  }
+
+  function filaHTML(a) {
+    const p = D.propiedad(a.propiedad), t = D.persona(a.arrendatario);
+    const apagado = !a.activo ? 'text-tinta-3' : '';
+    return `<tr data-id="${a.id}">
+      <td><button type="button" class="text-left decoration-linea underline-offset-4 hover:underline ${apagado}" data-abrir="${a.id}">${p.direccion}</button>
+        <div class="detalle">${p.comuna}<span class="md:hidden"> · ${t.nombreCompleto}</span></div></td>
+      <td class="hidden md:table-cell ${apagado || 'text-tinta-2'}">${t.nombreCompleto}<div class="detalle cifra">${t.rut}</div></td>
+      <td class="hidden lg:table-cell">${cuotasHTML(a)}</td>
+      <td class="whitespace-nowrap">${estadoHTML(a)}</td>
+      <td class="cifra whitespace-nowrap text-right ${apagado}">${clp(a.monto)}</td>
+    </tr>`;
+  }
+
+  function pintar() {
+    const q = busqueda.trim().toLowerCase();
+    const lista = ARRIENDOS.filter(FILTROS[filtro].incluye).filter((a) => {
+      if (!q) return true;
+      const p = D.propiedad(a.propiedad), t = D.persona(a.arrendatario);
+      return `${p.direccion} ${p.comuna} ${t.nombreCompleto} ${t.rut}`.toLowerCase().includes(q);
+    });
+    document.getElementById('filas').innerHTML = lista.map(filaHTML).join('');
+    document.getElementById('vacio').classList.toggle('hidden', lista.length > 0);
+    document.getElementById('total-etiqueta').textContent = FILTROS[filtro].total;
+    document.getElementById('total').textContent = clp(lista.reduce((s, a) => s + a.monto, 0));
+  }
+
+  filtros(document.getElementById('filtros'),
+    Object.entries(FILTROS).map(([clave, f]) => ({ clave, texto: f.texto, cuenta: ARRIENDOS.filter(f.incluye).length })),
+    filtro, (clave) => { filtro = clave; pintar(); });
+  document.getElementById('buscar').addEventListener('input', (e) => { busqueda = e.target.value; pintar(); });
+  document.getElementById('filas').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (tr) panel.abrir(Fichas.arriendo(D.arriendo(tr.dataset.id)));
+  });
+
+  // ── Nuevo contrato ──
+  function formNuevo(propiedadId) {
+    const disponibles = D.PROPIEDADES.filter((p) => p.disponible);
+    const libres = D.ARRENDATARIOS.filter((t) => !D.arriendosDePersona(t.id).some((a) => a.activo));
+    const campo = (etiqueta, html, ayuda = '') => `<label class="campo"><span class="campo-etiqueta">${etiqueta}</span>${html}${ayuda}</label>`;
+    const cuerpo = `
+      <h2 id="panel-titulo" class="text-[1.85rem] font-normal leading-tight tracking-[-0.02em]">Nuevo contrato</h2>
+      <form id="form-arriendo" class="mt-8 space-y-5" novalidate>
+        ${campo('Propiedad disponible', `<select class="entrada" name="propiedad"><option value="">Elige una propiedad</option>${disponibles.map((p) =>
+          `<option value="${p.id}"${p.id === propiedadId ? ' selected' : ''}>${p.direccion} · ${p.comuna}</option>`).join('')}</select>`,
+          `<span class="ayuda block">Solo aparecen las ${plural(disponibles.length, 'propiedad', 'propiedades')} sin contrato vigente.</span>`)}
+        ${campo('Arrendatario', `<select class="entrada" name="arrendatario"><option value="">Elige un arrendatario</option>${libres.map((t) =>
+          `<option value="${t.id}">${t.nombreCompleto} · ${t.rut}</option>`).join('')}</select>`,
+          `<span class="ayuda block">¿No está? <a href="personas.html?nuevo=arrendatario" class="enlace">Crear arrendatario</a> · <a href="riesgo.html" class="enlace">Evaluar su riesgo</a> antes de firmar.</span>`)}
+        <div class="grid grid-cols-2 gap-4">
+          ${campo('Arriendo mensual', `<input class="entrada cifra !text-sm" name="monto" inputmode="numeric" placeholder="$450.000">`)}
+          ${campo('Duración', `<select class="entrada" name="meses">${[6, 12, 18, 24, 36].map((m) => `<option value="${m}"${m === 12 ? ' selected' : ''}>${m} meses</option>`).join('')}</select>`)}
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          ${campo('Fecha de inicio', `<input class="entrada cifra !text-sm" type="date" name="inicio" value="2026-12-01">`, '<span class="ayuda block">Las cuotas vencen ese mismo día cada mes.</span>')}
+          ${campo('Método de pago', `<select class="entrada" name="metodo">${D.METODOS.map((m) => `<option>${m}</option>`).join('')}</select>`)}
+        </div>
+        <label class="flex items-center gap-3 text-sm"><input type="checkbox" class="casilla" name="prorrateo"> La primera cuota va prorrateada</label>
+        <div id="campo-prorrateo" class="hidden">${campo('Monto de la primera cuota', `<input class="entrada cifra !text-sm" name="montoProrrateo" inputmode="numeric" placeholder="$260.000">`)}</div>
+      </form>
+
+      <div class="mt-10 flex items-baseline justify-between gap-4"><h3 class="text-lg font-medium">Cuotas que se generarán</h3><span id="resumen-cuotas" class="text-xs text-tinta-3"></span></div>
+      <ol id="vista-cuotas" class="mt-2 text-sm"></ol>
+      <div class="mt-3 flex items-baseline justify-end gap-6 text-sm">
+        <span class="text-tinta-3">Total del contrato</span>
+        <span id="total-contrato" class="cifra border-b-[3px] border-double border-tinta pb-px font-medium">$0</span>
+      </div>
+      <p class="mt-8 text-xs leading-relaxed text-tinta-3">Al crear el contrato la propiedad queda arrendada. Las condiciones no se pueden editar después: para cambiarlas se finaliza el contrato y se crea uno nuevo.</p>`;
+    const pie = `<button type="submit" form="form-arriendo" class="btn btn-tinta">Crear contrato</button>
+      <button type="button" class="btn btn-linea" data-cancelar>Cancelar</button>`;
+
+    panel.abrir({
+      etiqueta: 'Arriendo', cuerpo, pie, ancho: 'ancho',
+      alAbrir(raiz) {
+        const f = raiz.querySelector('#form-arriendo');
+        const numero = (input) => Number(input.value.replace(/\D/g, '')) || 0;
+        const formatear = (input) => { const n = numero(input); input.value = n ? clp(n) : ''; };
+        const actualizar = () => {
+          const monto = numero(f.elements.monto), meses = Number(f.elements.meses.value), inicio = f.elements.inicio.value;
+          const prorrateo = f.elements.prorrateo.checked ? numero(f.elements.montoProrrateo) : 0;
+          raiz.querySelector('#campo-prorrateo').classList.toggle('hidden', !f.elements.prorrateo.checked);
+          const vista = raiz.querySelector('#vista-cuotas');
+          if (!inicio || !monto) {
+            vista.innerHTML = '<li class="border-b border-linea-2 py-3 text-tinta-3">Completa el monto y la fecha de inicio para ver el calendario.</li>';
+            raiz.querySelector('#resumen-cuotas').textContent = '';
+            raiz.querySelector('#total-contrato').textContent = '$0';
+            return;
+          }
+          const cuotas = Array.from({ length: meses }, (_, i) => ({ n: i + 1, vence: fecha.sumarMeses(inicio, i), monto: i === 0 && prorrateo ? prorrateo : monto }));
+          const fila = (c) => `<li class="grid grid-cols-[3rem_1fr_auto] gap-4 border-b border-linea-2 py-2">
+            <span class="cifra text-tinta-3">${String(c.n).padStart(2, '0')}</span><span class="cifra">${fecha.media(c.vence)}</span><span class="cifra text-right">${clp(c.monto)}</span></li>`;
+          const visibles = cuotas.length > 6 ? [...cuotas.slice(0, 3).map(fila), `<li class="border-b border-linea-2 py-2 text-center text-tinta-3">· · ·  ${cuotas.length - 4} cuotas más  · · ·</li>`, fila(cuotas[cuotas.length - 1])] : cuotas.map(fila);
+          vista.innerHTML = visibles.join('');
+          raiz.querySelector('#resumen-cuotas').textContent = `${meses} cuotas · día ${Number(inicio.slice(8))} de cada mes`;
+          raiz.querySelector('#total-contrato').textContent = clp(cuotas.reduce((s, c) => s + c.monto, 0));
+        };
+        f.addEventListener('input', actualizar);
+        f.elements.monto.addEventListener('blur', () => formatear(f.elements.monto));
+        f.elements.montoProrrateo.addEventListener('blur', () => formatear(f.elements.montoProrrateo));
+        raiz.querySelector('[data-cancelar]').onclick = panel.cerrar;
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const falta = !f.elements.propiedad.value ? 'Elige la propiedad.' : !f.elements.arrendatario.value ? 'Elige el arrendatario.'
+            : !numero(f.elements.monto) ? 'Falta el arriendo mensual.' : !f.elements.inicio.value ? 'Falta la fecha de inicio.' : '';
+          if (falta) { aviso(falta); return; }
+          panel.cerrar();
+          aviso(`Contrato creado: se generaron ${f.elements.meses.value} cuotas.`);
+        });
+        actualizar();
+      },
+    });
+  }
+  document.getElementById('nuevo').addEventListener('click', () => formNuevo(''));
+
+  pintar();
+  // Enlaces desde otras páginas: ?arriendo=… abre la ficha, ?nuevo=propiedad abre el formulario.
+  if (parametro('arriendo') && D.arriendo(parametro('arriendo'))) panel.abrir(Fichas.arriendo(D.arriendo(parametro('arriendo'))));
+  else if (parametro('nuevo') !== null) formNuevo(parametro('nuevo'));
+</script>
+</body>
+</html>
