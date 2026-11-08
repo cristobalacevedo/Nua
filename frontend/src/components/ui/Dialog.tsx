@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "./cn";
-import { CloseRoundedIcon } from "./icons";
 
 type DialogSize = "xs" | "sm" | "md" | "lg" | "xl";
 
@@ -83,7 +82,7 @@ export function Dialog({ open, onClose, size = "sm", children, className, disabl
     <DialogContext.Provider value={{ titleId, onClose }}>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
         <div
-          className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm animate-fade-in"
+          className="absolute inset-0 bg-tinta/20 animate-fade-in"
           aria-hidden="true"
           onClick={() => !disableDismiss && onClose()}
         />
@@ -94,8 +93,8 @@ export function Dialog({ open, onClose, size = "sm", children, className, disabl
           aria-labelledby={titleId}
           tabIndex={-1}
           className={cn(
-            "relative flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl outline-none animate-scale-in",
-            "dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100",
+            "relative flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-sm border border-linea bg-hoja text-tinta outline-none animate-scale-in",
+            "shadow-[0_24px_48px_-24px_rgb(0_0_0/0.35)]",
             sizeClasses[size],
             className,
           )}
@@ -122,27 +121,22 @@ interface DialogTitleProps {
 export function DialogTitle({ children, description, icon, actions, showClose, className }: DialogTitleProps) {
   const { titleId, onClose } = useContext(DialogContext);
   return (
-    <div className={cn("flex items-start gap-3 border-b border-slate-100 px-6 py-4 dark:border-slate-800", className)}>
-      {icon ? (
-        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400 [&_svg]:h-5 [&_svg]:w-5">
-          {icon}
-        </div>
-      ) : null}
+    <div className={cn("flex items-start gap-3 border-b border-linea px-6 py-4", className)}>
+      {icon ? <div className="mt-1 shrink-0 text-tinta-3 [&_svg]:h-5 [&_svg]:w-5">{icon}</div> : null}
       <div className="min-w-0 flex-1">
-        <h2 id={titleId} className="text-base font-bold leading-snug text-slate-900 dark:text-white">
+        <h2 id={titleId} className="text-xl font-normal leading-snug tracking-[-0.015em] text-tinta">
           {children}
         </h2>
-        {description ? <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{description}</p> : null}
+        {description ? <p className="mt-0.5 text-sm text-tinta-3">{description}</p> : null}
       </div>
       {actions}
       {showClose && onClose ? (
         <button
           type="button"
-          aria-label="Cerrar"
           onClick={onClose}
-          className="-mr-2 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          className="-mr-1 mt-1 text-sm text-tinta-2 underline decoration-linea underline-offset-4 transition-colors hover:text-tinta hover:decoration-tinta"
         >
-          <CloseRoundedIcon className="h-5 w-5" />
+          Cerrar
         </button>
       ) : null}
     </div>
@@ -157,7 +151,7 @@ export function DialogActions({ children, className }: { children: React.ReactNo
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-4 dark:border-slate-800 dark:bg-slate-900/60",
+        "flex flex-wrap items-center justify-end gap-3 border-t border-linea px-6 py-4",
         className,
       )}
     >

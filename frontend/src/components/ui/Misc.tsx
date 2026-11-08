@@ -1,13 +1,18 @@
 import React, { useId } from "react";
 import { cn } from "./cn";
-import { CheckRoundedIcon, ChevronLeftRoundedIcon, ChevronRightRoundedIcon } from "./icons";
+import { ChevronLeftRoundedIcon, ChevronRightRoundedIcon } from "./icons";
+
+/*
+ * Piezas generales del kit con el estilo "Libro": rayas finas en vez de cajas, jerarquía con la
+ * tipografía, tinta y papel. Las APIs son las mismas que antes para no tocar las páginas.
+ */
 
 /* ------------------------------------------------------------------ */
 /* Card / Divider                                                       */
 /* ------------------------------------------------------------------ */
 
-export const cardClasses =
-  "rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03] dark:border-slate-800 dark:bg-slate-900 dark:shadow-none";
+/** Superficie suave para agrupar contenido. El Libro casi no usa cajas: prefiere rayas y espacio. */
+export const cardClasses = "rounded-sm border border-linea bg-hoja";
 
 /** Contenedor con borde y fondo (reemplaza a Paper/Card). */
 export function Card({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -21,14 +26,14 @@ export function Card({ className, children, ...props }: React.HTMLAttributes<HTM
 export function Divider({ className, label }: { className?: string; label?: React.ReactNode }) {
   if (label) {
     return (
-      <div className={cn("flex items-center gap-3 text-xs font-medium text-slate-400 dark:text-slate-500", className)} role="separator">
-        <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+      <div className={cn("flex items-center gap-3 text-xs text-tinta-3", className)} role="separator">
+        <span className="h-px flex-1 bg-linea" />
         {label}
-        <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+        <span className="h-px flex-1 bg-linea" />
       </div>
     );
   }
-  return <hr className={cn("border-0 border-t border-slate-200 dark:border-slate-800", className)} />;
+  return <hr className={cn("border-0 border-t border-linea", className)} />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -44,24 +49,26 @@ interface PageHeaderProps {
   className?: string;
 }
 
+/** Encabezado compacto de página. Para el encabezado completo del Libro, usa `PageIntro`. */
 export function PageHeader({ title, subtitle, leading, actions, className }: PageHeaderProps) {
   return (
-    <div className={cn("mb-6 flex flex-wrap items-center justify-between gap-4", className)}>
+    <div className={cn("mb-8 flex flex-wrap items-end justify-between gap-4", className)}>
       <div className="flex min-w-0 items-center gap-3">
         {leading}
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{title}</h1>
-          {subtitle ? <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p> : null}
+          <h1 className="text-3xl font-light leading-tight tracking-[-0.025em] text-tinta sm:text-4xl">{title}</h1>
+          {subtitle ? <p className="mt-2 max-w-[60ch] text-sm text-tinta-2">{subtitle}</p> : null}
         </div>
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-3">{actions}</div> : null}
     </div>
   );
 }
 
+/** Subtítulo dentro de un formulario o tarjeta. Para el título de sección con raya, usa `SectionHeader`. */
 export function SectionTitle({ children, icon, className }: { children: React.ReactNode; icon?: React.ReactNode; className?: string }) {
   return (
-    <h3 className={cn("flex items-center gap-2 text-sm font-bold text-blue-700 dark:text-blue-400 [&_svg]:h-5 [&_svg]:w-5", className)}>
+    <h3 className={cn("flex items-center gap-2 text-sm font-medium text-tinta [&_svg]:h-[18px] [&_svg]:w-[18px] [&_svg]:text-tinta-3", className)}>
       {icon}
       {children}
     </h3>
@@ -85,9 +92,9 @@ export function Skeleton({ variant = "text", width, height, className }: Skeleto
       aria-hidden="true"
       style={{ width, height }}
       className={cn(
-        "block animate-pulse bg-slate-200 dark:bg-slate-700/60",
-        variant === "text" && "h-4 rounded",
-        variant === "rounded" && "rounded-lg",
+        "block animate-pulse bg-linea-2",
+        variant === "text" && "h-4 rounded-sm",
+        variant === "rounded" && "rounded-sm",
         variant === "circular" && "rounded-full",
         className,
       )}
@@ -96,39 +103,36 @@ export function Skeleton({ variant = "text", width, height, className }: Skeleto
 }
 
 /* ------------------------------------------------------------------ */
-/* Tabla                                                                */
+/* Tabla (libro contable: sin caja, rayas finas entre filas)             */
 /* ------------------------------------------------------------------ */
 
 type Align = "left" | "center" | "right";
 const alignClass = (a: Align = "left") => (a === "center" ? "text-center" : a === "right" ? "text-right" : "text-left");
 
+/** Envoltorio de la tabla. Ya no dibuja una caja: la tabla se apoya directo en el papel. */
 export function TableContainer({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn(cardClasses, "overflow-hidden", className)}>{children}</div>;
+  return <div className={cn("w-full", className)}>{children}</div>;
 }
 
 export function Table({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className={cn("w-full border-collapse text-sm", className)}>{children}</table>
     </div>
   );
 }
 
 export function THead({ children }: { children: React.ReactNode }) {
-  return (
-    <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
-      {children}
-    </thead>
-  );
+  return <thead className="border-b border-linea text-xs text-tinta-3">{children}</thead>;
 }
 
 export function TBody({ children }: { children: React.ReactNode }) {
-  return <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{children}</tbody>;
+  return <tbody className="[&>tr]:border-b [&>tr]:border-linea-2">{children}</tbody>;
 }
 
 export function TR({ className, children, hover = true, ...props }: React.HTMLAttributes<HTMLTableRowElement> & { hover?: boolean }) {
   return (
-    <tr className={cn(hover && "transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40", className)} {...props}>
+    <tr className={cn(hover && "transition-colors hover:bg-tinta/[0.03]", props.onClick && "cursor-pointer", className)} {...props}>
       {children}
     </tr>
   );
@@ -136,7 +140,7 @@ export function TR({ className, children, hover = true, ...props }: React.HTMLAt
 
 export function TH({ align, className, children, ...props }: React.ThHTMLAttributes<HTMLTableCellElement> & { align?: Align }) {
   return (
-    <th scope="col" className={cn("whitespace-nowrap px-4 py-3 font-semibold", alignClass(align), className)} {...props}>
+    <th scope="col" className={cn("whitespace-nowrap py-2 pr-4 font-normal last:pr-0", alignClass(align), className)} {...props}>
       {children}
     </th>
   );
@@ -144,7 +148,7 @@ export function TH({ align, className, children, ...props }: React.ThHTMLAttribu
 
 export function TD({ align, className, children, ...props }: React.TdHTMLAttributes<HTMLTableCellElement> & { align?: Align }) {
   return (
-    <td className={cn("px-4 py-3 align-middle text-slate-700 dark:text-slate-300", alignClass(align), className)} {...props}>
+    <td className={cn("py-3.5 pr-4 align-top text-tinta last:pr-0", alignClass(align), className)} {...props}>
       {children}
     </td>
   );
@@ -153,7 +157,7 @@ export function TD({ align, className, children, ...props }: React.TdHTMLAttribu
 export function TableEmptyRow({ colSpan, children }: { colSpan: number; children: React.ReactNode }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+      <td colSpan={colSpan} className="py-10 text-center text-sm text-tinta-3">
         {children}
       </td>
     </tr>
@@ -179,18 +183,18 @@ export function Pagination({ page, count, rowsPerPage, onPageChange, className }
   const to = Math.min(count, (page + 1) * rowsPerPage);
   const lastPage = Math.max(0, Math.ceil(count / rowsPerPage) - 1);
   const btn =
-    "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 disabled:pointer-events-none disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800";
+    "inline-flex h-7 w-7 items-center justify-center rounded-sm border border-linea text-tinta-2 transition-colors hover:border-tinta hover:text-tinta disabled:pointer-events-none disabled:opacity-40";
   return (
-    <div className={cn("flex items-center justify-end gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400", className)}>
+    <div className={cn("flex items-center justify-end gap-3 pt-3 text-xs text-tinta-3", className)}>
       <span>
-        {from}–{to} de {count}
+        <span className="cifra">{from}</span>–<span className="cifra">{to}</span> de <span className="cifra">{count}</span>
       </span>
       <div className="flex items-center gap-1.5">
         <button type="button" className={btn} aria-label="Página anterior" disabled={page <= 0} onClick={() => onPageChange(page - 1)}>
-          <ChevronLeftRoundedIcon className="h-5 w-5" />
+          <ChevronLeftRoundedIcon className="h-4 w-4" />
         </button>
         <button type="button" className={btn} aria-label="Página siguiente" disabled={page >= lastPage} onClick={() => onPageChange(page + 1)}>
-          <ChevronRightRoundedIcon className="h-5 w-5" />
+          <ChevronRightRoundedIcon className="h-4 w-4" />
         </button>
       </div>
     </div>
@@ -198,38 +202,25 @@ export function Pagination({ page, count, rowsPerPage, onPageChange, className }
 }
 
 /* ------------------------------------------------------------------ */
-/* Stepper                                                              */
+/* Stepper: pasos numerados en texto, el actual subrayado                */
 /* ------------------------------------------------------------------ */
 
 export function Stepper({ steps, activeStep, className }: { steps: string[]; activeStep: number; className?: string }) {
   return (
-    <ol className={cn("m-0 flex list-none items-center gap-2 p-0", className)}>
+    <ol className={cn("m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-sm", className)}>
       {steps.map((label, i) => {
         const done = i < activeStep;
         const current = i === activeStep;
         return (
-          <li key={label} className={cn("flex items-center gap-2", i < steps.length - 1 && "flex-1")} aria-current={current ? "step" : undefined}>
-            <span
-              className={cn(
-                "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors",
-                done && "bg-blue-600 text-white dark:bg-blue-500",
-                current && "bg-blue-600 text-white ring-4 ring-blue-500/20 dark:bg-blue-500",
-                !done && !current && "bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
-              )}
-            >
-              {done ? <CheckRoundedIcon className="h-4 w-4" /> : i + 1}
-            </span>
-            <span
-              className={cn(
-                "hidden whitespace-nowrap text-xs font-semibold sm:inline",
-                current ? "text-slate-900 dark:text-white" : done ? "text-slate-700 dark:text-slate-300" : "text-slate-400 dark:text-slate-500",
-              )}
-            >
-              {label}
-            </span>
-            {i < steps.length - 1 ? (
-              <span className={cn("mx-1 h-0.5 min-w-4 flex-1 rounded-full", done ? "bg-blue-600 dark:bg-blue-500" : "bg-slate-200 dark:bg-slate-800")} />
-            ) : null}
+          <li
+            key={label}
+            aria-current={current ? "step" : undefined}
+            className={cn(
+              current ? "text-tinta underline decoration-1 underline-offset-[6px]" : done ? "text-tinta-2" : "text-tinta-3",
+            )}
+          >
+            <span className="cifra">{i + 1}</span> {label}
+            {done ? <span className="sr-only"> (completado)</span> : null}
           </li>
         );
       })}
@@ -238,7 +229,7 @@ export function Stepper({ steps, activeStep, className }: { steps: string[]; act
 }
 
 /* ------------------------------------------------------------------ */
-/* Tabs                                                                 */
+/* Tabs: texto subrayado (horizontal) o raya a la izquierda (vertical)   */
 /* ------------------------------------------------------------------ */
 
 export interface TabItem<V extends string | number> {
@@ -274,10 +265,7 @@ export function Tabs<V extends string | number>({ value, onChange, items, classN
     <div
       role="tablist"
       aria-orientation={orientation}
-      className={cn(
-        vertical ? "flex flex-col gap-1 p-2" : "flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800",
-        className,
-      )}
+      className={cn(vertical ? "flex flex-col gap-1" : "flex flex-wrap gap-x-5 gap-y-1 text-sm", className)}
     >
       {items.map((item, i) => {
         const selected = item.value === value;
@@ -293,20 +281,16 @@ export function Tabs<V extends string | number>({ value, onChange, items, classN
             onClick={() => onChange(item.value)}
             onKeyDown={(e) => move(e, i)}
             className={cn(
-              "inline-flex items-center gap-2 whitespace-nowrap text-sm font-semibold transition-colors [&_svg]:h-[18px] [&_svg]:w-[18px]",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50",
+              "inline-flex items-center gap-2 whitespace-nowrap text-sm transition-colors [&_svg]:h-[18px] [&_svg]:w-[18px]",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tinta/50 focus-visible:ring-offset-2 focus-visible:ring-offset-papel",
               vertical
                 ? cn(
-                    "w-full rounded-xl px-3 py-2.5 text-left",
-                    selected
-                      ? "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white",
+                    "-ml-3 w-full border-l-2 py-1 pl-3 text-left",
+                    selected ? "border-tinta text-tinta" : "border-transparent text-tinta-3 hover:text-tinta",
                   )
                 : cn(
-                    "-mb-px border-b-2 px-4 py-3",
-                    selected
-                      ? "border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400"
-                      : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200",
+                    "decoration-1 underline-offset-[6px]",
+                    selected ? "text-tinta underline" : "text-tinta-3 hover:text-tinta",
                   ),
             )}
           >
@@ -352,9 +336,9 @@ export function Tooltip({ title, children, placement = "top", className }: Toolt
         id={id}
         role="tooltip"
         className={cn(
-          "pointer-events-none absolute z-[60] w-max max-w-[260px] rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium leading-snug text-white opacity-0 shadow-lg transition-opacity duration-150",
+          "pointer-events-none absolute z-[60] w-max max-w-[260px] rounded-sm bg-tinta px-2.5 py-1.5 text-xs leading-snug text-papel opacity-0 transition-opacity duration-150",
           // Solo con hover o foco de teclado: tras un clic no queda pegado.
-          "group-hover/tooltip:opacity-100 group-has-[:focus-visible]/tooltip:opacity-100 dark:bg-slate-700",
+          "group-hover/tooltip:opacity-100 group-has-[:focus-visible]/tooltip:opacity-100",
           placements[placement],
         )}
       >
@@ -376,11 +360,11 @@ export function LinearProgress({ value, className, barClassName }: { value?: num
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={indeterminate ? undefined : Math.round(value)}
-      className={cn("relative h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800", className)}
+      className={cn("relative h-[3px] w-full overflow-hidden bg-linea-2", className)}
     >
       <div
         className={cn(
-          "h-full rounded-full bg-blue-600 transition-[width] duration-500 dark:bg-blue-500",
+          "h-full bg-tinta-2 transition-[width] duration-500",
           indeterminate && "absolute w-1/3 animate-indeterminate",
           barClassName,
         )}
@@ -408,22 +392,20 @@ interface SliderProps {
 export function Slider({ value, onChange, min = 0, max = 100, step = 1, label, valueLabel, marks, disabled, className, color = "primary" }: SliderProps) {
   const id = useId();
   const pct = ((value - min) / (max - min || 1)) * 100;
-  const fill = color === "danger" ? "#dc2626" : "#2563eb";
+  const fill = color === "danger" ? "rgb(var(--ladrillo))" : "rgb(var(--tinta))";
   return (
     <div className={cn("w-full", className)}>
       {label || valueLabel ? (
         <div className="mb-2 flex items-center justify-between gap-2">
           {label ? (
-            <label htmlFor={id} className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <label htmlFor={id} className="text-xs text-tinta-3">
               {label}
             </label>
           ) : (
             <span />
           )}
           {valueLabel ? (
-            <span className={cn("text-xs font-bold", color === "danger" ? "text-red-600 dark:text-red-400" : "text-blue-600 dark:text-blue-400")}>
-              {valueLabel}
-            </span>
+            <span className={cn("cifra text-xs", color === "danger" ? "text-ladrillo" : "text-tinta")}>{valueLabel}</span>
           ) : null}
         </div>
       ) : null}
@@ -440,7 +422,7 @@ export function Slider({ value, onChange, min = 0, max = 100, step = 1, label, v
         className={cn("nua-range w-full", color === "danger" && "nua-range-danger")}
       />
       {marks?.length ? (
-        <div className="mt-1 flex justify-between text-[10px] font-medium text-slate-400 dark:text-slate-500">
+        <div className="mt-1 flex justify-between text-[11px] text-tinta-3">
           {marks.map((m) => (
             <span key={m.value}>{m.label}</span>
           ))}

@@ -8,21 +8,21 @@ import { KeyboardArrowDownRoundedIcon } from "./icons";
 
 export type FieldSize = "sm" | "md";
 
-export const labelClasses =
-  "mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300";
+export const labelClasses = "mb-1.5 block text-xs text-tinta-3";
 
 /** Asterisco de obligatorio como pseudo-elemento: no altera el texto accesible de la etiqueta. */
-const requiredMark = "after:ml-0.5 after:text-red-500 after:content-['*']";
+const requiredMark = "after:ml-0.5 after:text-ladrillo after:content-['*']";
 
+/** Campo del "Libro": borde fino sobre papel; al enfocar, el borde pasa a tinta. Sin sombras. */
 export function inputClasses({ error, size = "md", className }: { error?: boolean; size?: FieldSize; className?: string } = {}) {
   return cn(
-    "w-full rounded-xl border bg-white text-slate-900 shadow-sm outline-none transition",
-    "placeholder:text-slate-400 dark:bg-slate-900/60 dark:text-slate-100 dark:placeholder:text-slate-500",
-    "focus:ring-4 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 dark:disabled:bg-slate-800/60",
+    "w-full rounded-sm border bg-papel text-tinta outline-none transition-colors",
+    "placeholder:text-tinta-3/70",
+    "disabled:cursor-not-allowed disabled:bg-linea-2/40 disabled:text-tinta-3",
     error
-      ? "border-red-500 focus:border-red-500 focus:ring-red-500/15 dark:border-red-500/80"
-      : "border-slate-300 hover:border-slate-400 focus:border-blue-500 focus:ring-blue-500/15 dark:border-slate-700 dark:hover:border-slate-600 dark:focus:border-blue-400",
-    size === "sm" ? "h-9 px-3 text-sm" : "h-11 px-3.5 text-sm",
+      ? "border-ladrillo focus:border-ladrillo focus:ring-1 focus:ring-ladrillo"
+      : "border-linea hover:border-tinta-3 focus:border-tinta focus:ring-1 focus:ring-tinta",
+    size === "sm" ? "h-9 px-3 text-sm" : "h-10 px-3 text-sm",
     className,
   );
 }
@@ -50,7 +50,7 @@ export function FieldShell({ id, label, helperText, error, required, className, 
       {helperText ? (
         <p
           id={`${id}-help`}
-          className={cn("mt-1.5 text-xs", error ? "text-red-600 dark:text-red-400" : "text-slate-500 dark:text-slate-400")}
+          className={cn("mt-1 text-xs", error ? "text-ladrillo" : "text-tinta-3")}
         >
           {helperText}
         </p>
@@ -109,7 +109,7 @@ export const TextField = React.forwardRef<HTMLInputElement | HTMLTextAreaElement
       control = (
         <div className="relative">
           {startAdornment ? (
-            <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500 [&_svg]:h-5 [&_svg]:w-5">
+            <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-tinta-3 [&_svg]:h-5 [&_svg]:w-5">
               {startAdornment}
             </span>
           ) : null}
@@ -124,7 +124,7 @@ export const TextField = React.forwardRef<HTMLInputElement | HTMLTextAreaElement
             {...props}
           />
           {endAdornment ? (
-            <span className="absolute inset-y-0 right-0 flex items-center pr-2 text-slate-400 dark:text-slate-500">
+            <span className="absolute inset-y-0 right-0 flex items-center pr-2 text-tinta-3">
               {endAdornment}
             </span>
           ) : null}
@@ -180,7 +180,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             ) : null}
             {children}
           </select>
-          <KeyboardArrowDownRoundedIcon className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+          <KeyboardArrowDownRoundedIcon className="pointer-events-none absolute right-2.5 top-1/2 h-5 w-5 -translate-y-1/2 text-tinta-3" />
         </div>
       </FieldShell>
     );

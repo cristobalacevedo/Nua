@@ -59,8 +59,8 @@ export function Menu({ anchorEl, open, onClose, children, align = "left", classN
       aria-label={aria["aria-label"]}
       style={{ top: pos.top, bottom: pos.bottom, left: pos.left, right: pos.right, maxHeight: pos.maxHeight }}
       className={cn(
-        "fixed z-[60] min-w-[180px] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 text-slate-800 shadow-2xl shadow-slate-900/15 animate-fade-in",
-        "dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100",
+        "fixed z-[60] min-w-[180px] overflow-y-auto rounded-sm border border-linea bg-hoja py-1 text-sm text-tinta animate-fade-in",
+        "shadow-[0_8px_24px_-12px_rgb(0_0_0/0.25)]",
         className,
       )}
     >
@@ -81,10 +81,10 @@ export function MenuItem({ icon, danger, className, children, ...props }: MenuIt
       type="button"
       role="menuitem"
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors focus:outline-none [&_svg]:h-[18px] [&_svg]:w-[18px]",
+        "flex w-full items-center gap-2.5 px-4 py-1.5 text-left text-sm transition-colors focus:outline-none [&_svg]:h-[18px] [&_svg]:w-[18px]",
         danger
-          ? "text-red-600 hover:bg-red-50 focus:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10 dark:focus:bg-red-500/10"
-          : "hover:bg-slate-100 focus:bg-slate-100 dark:hover:bg-slate-800 dark:focus:bg-slate-800",
+          ? "text-ladrillo hover:bg-ladrillo/[0.06] focus:bg-ladrillo/[0.08]"
+          : "text-tinta-2 hover:bg-tinta/[0.04] hover:text-tinta focus:bg-tinta/[0.06] focus:text-tinta",
         className,
       )}
       {...props}

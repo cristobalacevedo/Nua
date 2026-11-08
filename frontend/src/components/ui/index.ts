@@ -3,7 +3,7 @@
  * Reemplaza a Material UI: importa desde "components/ui" en vez de "@mui/*".
  */
 export { cn } from "./cn";
-export { Button, IconButton, buttonClasses, iconButtonClasses } from "./Button";
+export { Button, IconButton, buttonClasses, iconButtonClasses, focusRing } from "./Button";
 export type { ButtonProps, ButtonColor, ButtonVariant } from "./Button";
 export { Spinner, LoadingBlock } from "./Spinner";
 export { TextField, Select, FieldShell, inputClasses, labelClasses } from "./Field";
@@ -37,4 +37,17 @@ export {
   LinearProgress,
   Slider,
 } from "./Misc";
+// Piezas propias del rediseño "Libro" (anexos/mockup/libro/).
+export { Cifra, Money, PageIntro, Highlight, SectionHeader, TotalLine, Leaders, LeaderRow, MonthRuler } from "./Ledger";
+export { FilterTabs } from "./FilterTabs";
+export type { FilterOption } from "./FilterTabs";
+export { SidePanel } from "./SidePanel";
+export type { SidePanelProps } from "./SidePanel";
+export { ToastProvider, useToast } from "./Toast";
+export { RutField } from "./RutField";
+export { MoneyField } from "./MoneyField";
+export { RiskMeter, RiskScale, toRiskLevel, riskLevelFromScore } from "./Risk";
+export type { RiskLevel } from "./Risk";
+export { InstallmentGrid, InstallmentMark, InstallmentLegend } from "./Installments";
+export type { InstallmentItem } from "./Installments";
 export * from "./icons";

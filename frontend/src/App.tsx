@@ -22,6 +22,7 @@ const RentalList = lazy(() => import("./pages/rental/RentalList.tsx"));
 const PaymentList = lazy(() => import("./pages/rental/PaymentList.tsx"));
 const Settings = lazy(() => import("./pages/Settings.tsx"));
 const ScoringSimulator = lazy(() => import("./pages/scoring/ScoringSimulator.tsx"));
+const KitPage = lazy(() => import("./pages/dev/KitPage.tsx"));
 
 interface PrivateRouteProps {
   children: React.ReactNode;
@@ -58,7 +59,7 @@ function PrivateRoute({ children }: PrivateRouteProps) {
 // Fallback loader while page components are fetched
 const PageLoader = () => (
   <div className="flex min-h-[50vh] items-center justify-center">
-    <Spinner label="Cargando página" className="h-9 w-9 text-blue-600 dark:text-blue-400" />
+    <Spinner label="Cargando página" className="h-8 w-8 text-tinta-3" />
   </div>
 );
 
@@ -69,6 +70,18 @@ export default function App(): React.ReactElement {
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" />} />
           <Route path="/login" element={<LoginForm />} />
+
+          {/* Guía de estilo del kit "Libro": solo en desarrollo, no llega al build de producción. */}
+          {import.meta.env.DEV ? (
+            <Route
+              path="/dev/kit"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <KitPage />
+                </Suspense>
+              }
+            />
+          ) : null}
 
           {/* Protected routes */}
           <Route

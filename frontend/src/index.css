@@ -49,30 +49,30 @@
 @layer components {
   /* Deslizador (input type="range") del kit UI: pista rellena hasta el valor actual. */
   .nua-range {
-    @apply h-1.5 cursor-pointer appearance-none rounded-full bg-slate-200 dark:bg-slate-700;
-    background-image: linear-gradient(theme("colors.blue.600"), theme("colors.blue.600"));
+    @apply h-[3px] cursor-pointer appearance-none bg-linea;
+    background-image: linear-gradient(rgb(var(--tinta)), rgb(var(--tinta)));
     background-repeat: no-repeat;
   }
   .nua-range:disabled {
     @apply cursor-not-allowed opacity-50;
   }
   .nua-range::-webkit-slider-thumb {
-    @apply h-4 w-4 appearance-none rounded-full border-2 border-white bg-blue-600 shadow-md transition-transform;
+    @apply h-4 w-4 appearance-none rounded-full border-2 border-papel bg-tinta transition-transform;
   }
   .nua-range::-webkit-slider-thumb:hover {
     transform: scale(1.15);
   }
   .nua-range::-moz-range-thumb {
-    @apply h-4 w-4 rounded-full border-2 border-white bg-blue-600 shadow-md;
+    @apply h-4 w-4 rounded-full border-2 border-papel bg-tinta;
   }
   .nua-range-danger::-webkit-slider-thumb {
-    @apply bg-red-600;
+    @apply bg-ladrillo;
   }
   .nua-range-danger::-moz-range-thumb {
-    @apply bg-red-600;
+    @apply bg-ladrillo;
   }
   .nua-range:focus-visible {
-    @apply outline-none ring-4 ring-blue-500/20;
+    @apply outline-none ring-2 ring-tinta/50 ring-offset-4 ring-offset-papel;
   }
 }
 

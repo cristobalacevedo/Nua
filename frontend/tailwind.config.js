@@ -49,6 +49,11 @@ export default {
           from: { opacity: "0", transform: "translateY(12px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
+        // Panel lateral del Libro (SidePanel).
+        "slide-in-right": {
+          from: { transform: "translateX(100%)" },
+          to: { transform: "translateX(0)" },
+        },
         indeterminate: {
           from: { left: "-35%" },
           to: { left: "100%" },
@@ -59,6 +64,7 @@ export default {
         "scale-in": "scale-in 180ms cubic-bezier(0.16, 1, 0.3, 1)",
         "slide-down": "slide-down 220ms cubic-bezier(0.16, 1, 0.3, 1)",
         "slide-up": "slide-up 350ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "slide-in-right": "slide-in-right 200ms ease-out",
         indeterminate: "indeterminate 1.2s ease-in-out infinite",
       },
     },

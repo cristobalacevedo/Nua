@@ -10,7 +10,7 @@ interface SpinnerProps {
 export function Spinner({ className, label = "Cargando" }: SpinnerProps) {
   return (
     <svg
-      className={cn("animate-spin", className ?? "h-6 w-6 text-blue-600 dark:text-blue-400")}
+      className={cn("animate-spin", className ?? "h-6 w-6 text-tinta-3")}
       viewBox="0 0 24 24"
       fill="none"
       role={label ? "status" : undefined}
@@ -27,7 +27,7 @@ export function Spinner({ className, label = "Cargando" }: SpinnerProps) {
 export function LoadingBlock({ className, label = "Cargando" }: { className?: string; label?: string }) {
   return (
     <div className={cn("flex items-center justify-center p-8", className)}>
-      <Spinner label={label} className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+      <Spinner label={label} className="h-7 w-7 text-tinta-3" />
     </div>
   );
 }

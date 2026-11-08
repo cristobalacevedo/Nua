@@ -19,7 +19,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
       <label
         htmlFor={inputId}
         className={cn(
-          "inline-flex select-none items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200",
+          "inline-flex select-none items-start gap-2.5 text-sm text-tinta",
           disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
           containerClassName,
         )}
@@ -30,8 +30,8 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
           type="checkbox"
           disabled={disabled}
           className={cn(
-            "mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-blue-600 dark:accent-blue-500",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
+            "mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded-sm accent-tinta",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tinta/50 focus-visible:ring-offset-2 focus-visible:ring-offset-papel",
             className,
           )}
           {...props}
@@ -39,7 +39,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
         {label || description ? (
           <span className="leading-snug">
             {label}
-            {description ? <span className="block text-xs text-slate-500 dark:text-slate-400">{description}</span> : null}
+            {description ? <span className="block text-xs text-tinta-3">{description}</span> : null}
           </span>
         ) : null}
       </label>
@@ -66,8 +66,8 @@ export const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
     const text =
       label || description ? (
         <span className="leading-snug">
-          {label ? <span className="text-sm font-medium text-slate-800 dark:text-slate-100">{label}</span> : null}
-          {description ? <span className="block text-xs text-slate-500 dark:text-slate-400">{description}</span> : null}
+          {label ? <span className="text-sm font-medium text-tinta">{label}</span> : null}
+          {description ? <span className="block text-xs text-tinta-3">{description}</span> : null}
         </span>
       ) : null;
     return (
@@ -82,13 +82,15 @@ export const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
       >
         <span className="relative inline-flex h-6 w-11 shrink-0">
           <input ref={ref} id={inputId} type="checkbox" role="switch" disabled={disabled} className={cn("peer sr-only", className)} {...props} />
+          {/* Apagado: pista con borde fino y perilla gris. Encendido: pista en tinta (o ladrillo) y perilla papel. */}
           <span
             className={cn(
-              "absolute inset-0 rounded-full bg-slate-300 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500/50 peer-focus-visible:ring-offset-2 dark:bg-slate-700",
-              color === "danger" ? "peer-checked:bg-red-600 dark:peer-checked:bg-red-500" : "peer-checked:bg-blue-600 dark:peer-checked:bg-blue-500",
+              "absolute inset-0 rounded-full border border-linea transition-colors",
+              "peer-focus-visible:ring-2 peer-focus-visible:ring-tinta/50 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-papel",
+              color === "danger" ? "peer-checked:border-ladrillo peer-checked:bg-ladrillo" : "peer-checked:border-tinta peer-checked:bg-tinta",
             )}
           />
-          <span className="pointer-events-none absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5" />
+          <span className="pointer-events-none absolute left-1 top-1 h-4 w-4 rounded-full bg-tinta-3 transition-transform peer-checked:translate-x-5 peer-checked:bg-papel" />
         </span>
         {text}
       </label>

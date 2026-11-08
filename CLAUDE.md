@@ -20,7 +20,7 @@ docker compose exec backend python manage.py test --noinput # 116 tests, deben p
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
 
 ```bash
-cd frontend && npx vitest run          # 63 tests
+cd frontend && npx vitest run          # 78 tests
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
 cd frontend && npx playwright test     # e2e, requiere el stack levantado
 ```
@@ -67,11 +67,14 @@ cd frontend && npx playwright test     # e2e, requiere el stack levantado
 - Íconos: `components/ui/icons.tsx`, SVG en línea con los trazados de Material Icons (Apache 2.0). Para uno nuevo, copiar su `d` y usar `createIcon`.
 - No hay `tailwind-merge`: para sobrescribir una clase base del kit usa el modificador `!` (p. ej. `!p-0`).
 - Dark mode: Tailwind `darkMode: "class"`; `theme/AppThemeProvider.tsx` maneja la preferencia `system` / `light` / `dark` (con `system` sigue al sistema operativo; se guarda en `localStorage.themeMode`, sin valor = `system`), pone la clase `dark` en `<html>` y `index.html` la aplica antes del primer render.
-- Rediseño "Libro" en curso (plan en `anexos/plan-frontend-libro.md`, mockup en `anexos/mockup/libro/`). Fase 0 lista:
-  - Tokens como variables CSS en `src/index.css` (`papel`, `hoja`, `tinta`/`tinta-2`/`tinta-3`, `linea`/`linea-2`, `ladrillo`), redefinidas bajo `html.dark`. En Tailwind: `bg-papel`, `text-tinta-2`, `border-linea`, etc. El ladrillo es el único color de señal (atrasos, riesgo alto).
+- Rediseño "Libro" en curso (plan en `anexos/plan-frontend-libro.md`, mockup en `anexos/mockup/libro/`). Fases 0 y 1 listas:
+  - Tokens como variables CSS en `src/index.css` (`papel`, `hoja`, `tinta`/`tinta-2`/`tinta-3`, `linea`/`linea-2`, `ladrillo`), redefinidas bajo `html.dark`. En Tailwind: `bg-papel`, `text-tinta-2`, `border-linea`, etc. El ladrillo es el único color de señal (atrasos, riesgo alto). **No usar `slate-*`, `blue-*` ni otros colores de Tailwind en código nuevo.**
   - Fuentes autoalojadas: Reddit Sans (`font-sans`) y Reddit Mono (`font-mono`), importadas en `main.tsx`. La clase `.cifra` (mono + cifras tabulares) va solo en números puros.
-  - Fechas del Libro en `utils/dates.ts` (`formatShortDate`, `formatMediumDate`, `addMonths` igual a relativedelta, `dueLabel`, `daysAgoLabel`; reciben "hoy" como parámetro) y `formatMoney` en `utils/formatters.ts`.
+  - Fechas del Libro en `utils/dates.ts` (`formatShortDate`, `formatMediumDate`, `addMonths` igual a relativedelta, `dueLabel`, `daysAgoLabel`; reciben "hoy" como parámetro), `formatMoney` en `utils/formatters.ts` y `paymentStatus` en `utils/installments.ts`.
   - Tipos de las respuestas de la API en `src/types/api.ts`.
+  - El kit existente tiene el estilo del Libro con la misma API: los colores `primary`/`secondary`/`neutral`/`success` se ven en tinta y `danger`/`warning` en ladrillo. `Alert` es una nota con raya a la izquierda; `TableContainer` ya no dibuja caja.
+  - Componentes nuevos (también en `components/ui`): `PageIntro` + `Highlight`, `SectionHeader`, `FilterTabs`, `TotalLine`, `Leaders`/`LeaderRow`, `MonthRuler`, `Money`/`Cifra`, `RiskMeter`/`RiskScale`, `InstallmentGrid`/`InstallmentLegend`, `SidePanel` (fichas y formularios, con foco atrapado), `RutField`, `MoneyField` y `ToastProvider`/`useToast` (ya montado en `main.tsx`). Estado en la URL con `hooks/useUrlState.ts`.
+  - Guía de estilo en `/dev/kit` (`pages/dev/KitPage.tsx`), solo en desarrollo.
 - `npx tsc --noEmit` pasa sin errores.
 
 ## Convenciones
