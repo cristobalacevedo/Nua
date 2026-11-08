@@ -93,6 +93,31 @@ class CoreAPITests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data.get('status'), 'ok')
 
+    def test_uf_value_requires_auth_and_is_cached(self):
+        from unittest import mock
+        from django.core.cache import cache
+
+        cache.clear()
+        self.assertEqual(APIClient().get(reverse('uf_value')).status_code, status.HTTP_401_UNAUTHORIZED)
+        with mock.patch('core.uf_utils.get_uf_value', return_value=40628.14) as fetch:
+            first = self.client.get(reverse('uf_value'))
+            second = self.client.get(reverse('uf_value'))
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(first.data['value'], 40628.14)
+        self.assertEqual(second.data, first.data)
+        self.assertEqual(fetch.call_count, 1)
+
+    def test_uf_value_is_null_when_the_api_fails(self):
+        from unittest import mock
+        import requests
+        from django.core.cache import cache
+
+        cache.clear()
+        with mock.patch('core.uf_utils.requests.get', side_effect=requests.ConnectionError('sin red')):
+            response = self.client.get(reverse('uf_value'))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIsNone(response.data['value'])
+
     def test_notifications_endpoints(self):
         # List
         response = self.client.get(reverse('notification-list'))

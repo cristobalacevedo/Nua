@@ -9,6 +9,18 @@ import { formatMoney } from "../../utils/formatters";
  */
 
 /* ------------------------------------------------------------------ */
+/* Enlaces                                                              */
+/* ------------------------------------------------------------------ */
+
+/** Enlace del Libro: subrayado fino en `linea` que se oscurece al pasar el puntero. Sirve para <a>, <Link> y <button>. */
+export const linkClasses =
+  "underline decoration-linea decoration-1 underline-offset-4 transition-colors hover:decoration-tinta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tinta/50 focus-visible:ring-offset-2 focus-visible:ring-offset-papel";
+
+/** Enlace que pide atención (atrasos): en ladrillo. */
+export const signalLinkClasses =
+  "text-ladrillo underline decoration-ladrillo/40 decoration-1 underline-offset-4 transition-colors hover:decoration-ladrillo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ladrillo/50 focus-visible:ring-offset-2 focus-visible:ring-offset-papel";
+
+/* ------------------------------------------------------------------ */
 /* Números                                                              */
 /* ------------------------------------------------------------------ */
 

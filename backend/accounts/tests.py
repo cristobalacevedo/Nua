@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
@@ -337,7 +339,9 @@ class UserTimezoneTests(TestCase):
         claims = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))
         self.assertEqual(claims['timezone'], 'UTC')
 
-    def test_dashboard_month_follows_user_timezone(self):
+    # El resumen incluye la UF de mindicador.cl: se simula para no depender de la red.
+    @mock.patch('core.uf_utils.get_uf_value', return_value=None)
+    def test_dashboard_month_follows_user_timezone(self, _get_uf_value):
         santiago = self.jwt_client('cl', 'Cl1ente!pass')
         utc = self.jwt_client('utc', 'Utc!pass123')
         # 02:00 UTC del 1 de diciembre: en Santiago (UTC-3) todavía es 30 de noviembre.

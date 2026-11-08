@@ -14,13 +14,13 @@ docker compose exec backend python seed_core_data.py        # regiones/comunas/b
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 116 tests, deben pasar
+docker compose exec backend python manage.py test --noinput # 126 tests, deben pasar
 ```
 
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
 
 ```bash
-cd frontend && npx vitest run          # 88 tests
+cd frontend && npx vitest run          # 101 tests
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
 cd frontend && npx playwright test     # e2e, requiere el stack levantado
 ```
@@ -35,9 +35,9 @@ cd frontend && npx playwright test     # e2e, requiere el stack levantado
 | App | Contenido |
 |---|---|
 | `accounts` | `User` custom (`AUTH_USER_MODEL`) con `role` (MASTER/ADMIN/SUPERUSER/USER/GUEST) y `timezone` (IANA, por defecto `America/Santiago`); login JWT en `/api/auth/login/`. La zona del usuario se activa en cada petición (`accounts/authentication.py`), así `timezone.localdate()` es "hoy" para ese usuario |
-| `core` | Country/Region/Town, Bank, BankAccountType, Notification; validador de RUT y `format_rut` (formato canónico "12.345.678-5") en `core/utils.py` y `core/validators.py`; `uf_utils.get_uf_value()` (mindicador.cl); meses en español en `core/dates.py` |
+| `core` | Country/Region/Town, Bank, BankAccountType, Notification; validador de RUT y `format_rut` (formato canónico "12.345.678-5") en `core/utils.py` y `core/validators.py`; `uf_utils.get_cached_uf_value()` (UF de mindicador.cl con caché diaria; `GET /api/uf/`); meses en español en `core/dates.py` |
 | `people` | `Person` único, diferenciado por `type` (`PersonType`: `landlord`, `tenant`, `broker`, `doorman`, `admin`); el RUT se guarda en formato canónico y es único por tipo (constraint en BD). `/api/landlords/` y `/api/tenants/` fijan su tipo y no aceptan otro |
-| `properties` | Property, Rental, Payment, Expense, PropertyImage; `DashboardViewSet` con los KPIs |
+| `properties` | Property, Rental, Payment, Expense, PropertyImage; `DashboardViewSet` (`/api/dashboard-stats/`) con los KPIs, 12 meses de flujo, UF y el resumen del mes de `properties/dashboard.py` (cuotas por cobrar, pendientes y movimientos) |
 | `ml` | `ScoringService` (singleton, carga `ml/models/*.pkl`) y endpoints `/api/scoring/predict/` y `/options/` |
 
 - Todos los modelos heredan `core.models_base.TimeStampedModel`: `created_at`, `updated_at` y auditoría con `django-simple-history`.
@@ -55,11 +55,11 @@ cd frontend && npx playwright test     # e2e, requiere el stack levantado
 - `utils/api.ts`: instancia axios con `baseURL = VITE_API_URL` (termina en `/`), así que las rutas se escriben **sin** slash inicial (`api.get("api/properties/")`). Los interceptores agregan el Bearer y, ante un 401, hacen logout y redirigen a `/login`.
 - Estado:
   - Zustand: `store/useAuthStore.ts` guarda token y usuario (en localStorage o sessionStorage según "recordarme"); `store/useUIStore.ts` guarda las notificaciones y preferencias.
-  - Fetching: TanStack Query solo en algunas vistas (Dashboard, PropertyList, RentalList, `hooks/useCoreData.ts`); el resto usa `api` directo.
+  - Fetching: TanStack Query con un hook por recurso en `hooks/` (`useDashboard`/`useUf`, `useRental`/`useRentalPayments`, `useMe`, `useCoreData`); las páginas que aún no pasan al Libro usan `api` directo.
 - Formularios: react-hook-form + zod (`utils/schemas.ts`). Formato CLP/RUT en `utils/formatters.ts` y `utils/RUTValidator.ts`.
 - Rutas en español bajo `/dashboard/*` (`AppRoutes` en `App.tsx`, exportado para tests): `arriendos`, `arriendos/:id/pagos`, `pagos` (por ahora un aviso de "en construcción"), `propiedades`, `personas?tipo=propietarios|arrendatarios`, `gastos`, `riesgo` y `configuracion/:seccion` (`cuenta`, `seguridad`, `preferencias`). Las antiguas (`propiedades/lista`, `personas/propietarios`, `personas/arrendatarios`, `scoring-ia`) redirigen. Las páginas usan lazy-load.
 - Layout: `MainLayout` = `components/layout/AppHeader` (navegación de texto, avisos, tema, `AccountMenu`) + `AppFooter`. Ante un 401, `utils/api.ts` cierra la sesión y manda a `/login?motivo=expirada`; el login muestra el aviso.
-- Gráficos con Recharts.
+- Gráficos: los del Libro son CSS (`components/dashboard/CashflowBars.tsx`). Recharts solo queda en `DashboardV1.tsx` (`/dashboard/v1`), que se elimina en la fase 8.
 
 ### UI: 100% Tailwind (sin MUI)
 
@@ -68,7 +68,7 @@ cd frontend && npx playwright test     # e2e, requiere el stack levantado
 - Íconos: `components/ui/icons.tsx`, SVG en línea con los trazados de Material Icons (Apache 2.0). Para uno nuevo, copiar su `d` y usar `createIcon`.
 - No hay `tailwind-merge`: para sobrescribir una clase base del kit usa el modificador `!` (p. ej. `!p-0`).
 - Dark mode: Tailwind `darkMode: "class"`; `theme/AppThemeProvider.tsx` maneja la preferencia `system` / `light` / `dark` (con `system` sigue al sistema operativo; se guarda en `localStorage.themeMode`, sin valor = `system`), pone la clase `dark` en `<html>` y `index.html` la aplica antes del primer render.
-- Rediseño "Libro" en curso (plan en `anexos/plan-frontend-libro.md`, mockup en `anexos/mockup/libro/`). Fases 0 y 1 listas:
+- Rediseño "Libro" en curso (plan en `anexos/plan-frontend-libro.md`, mockup en `anexos/mockup/libro/`). Fases 0 a 3 listas:
   - Tokens como variables CSS en `src/index.css` (`papel`, `hoja`, `tinta`/`tinta-2`/`tinta-3`, `linea`/`linea-2`, `ladrillo`), redefinidas bajo `html.dark`. En Tailwind: `bg-papel`, `text-tinta-2`, `border-linea`, etc. El ladrillo es el único color de señal (atrasos, riesgo alto). **No usar `slate-*`, `blue-*` ni otros colores de Tailwind en código nuevo.**
   - Fuentes autoalojadas: Reddit Sans (`font-sans`) y Reddit Mono (`font-mono`), importadas en `main.tsx`. La clase `.cifra` (mono + cifras tabulares) va solo en números puros.
   - Fechas del Libro en `utils/dates.ts` (`formatShortDate`, `formatMediumDate`, `addMonths` igual a relativedelta, `dueLabel`, `daysAgoLabel`; reciben "hoy" como parámetro), `formatMoney` en `utils/formatters.ts` y `paymentStatus` en `utils/installments.ts`.
@@ -76,6 +76,7 @@ cd frontend && npx playwright test     # e2e, requiere el stack levantado
   - El kit existente tiene el estilo del Libro con la misma API: los colores `primary`/`secondary`/`neutral`/`success` se ven en tinta y `danger`/`warning` en ladrillo. `Alert` es una nota con raya a la izquierda; `TableContainer` ya no dibuja caja.
   - Componentes nuevos (también en `components/ui`): `PageIntro` + `Highlight`, `SectionHeader`, `FilterTabs`, `TotalLine`, `Leaders`/`LeaderRow`, `MonthRuler`, `Money`/`Cifra`, `RiskMeter`/`RiskScale`, `InstallmentGrid`/`InstallmentLegend`, `SidePanel` (fichas y formularios, con foco atrapado), `RutField`, `MoneyField` y `ToastProvider`/`useToast` (ya montado en `main.tsx`). Estado en la URL con `hooks/useUrlState.ts`.
   - Guía de estilo en `/dev/kit` (`pages/dev/KitPage.tsx`), solo en desarrollo.
+  - Resumen (`pages/Dashboard.tsx`, fase 3): secciones en `components/dashboard/`, ficha de arriendo en `components/rental/RentalSheet.tsx` (se abre con `?arriendo=ID`; "atrás" la cierra). Enlaces con `linkClasses`/`signalLinkClasses` del kit y frases con `utils/text.ts` (`countWords`: "dos arriendos", "una cuota").
 - `npx tsc --noEmit` pasa sin errores.
 
 ## Convenciones
@@ -91,7 +92,8 @@ Están comprometidas en el informe académico, pero aún no existen en el códig
 
 - **Multi-tenancy aislado (objetivo general):** no hay modelo de organización/corredora y los querysets no filtran por tenant, así que todos los usuarios ven todos los datos.
 - **Celery:** no está instalado (ni Redis en compose). Quedaron desactivados la generación de comprobantes PDF (`PaymentViewSet.perform_update`) y `scan_for_notifications` (`DashboardViewSet`).
-- **UF:** el dashboard devuelve `uf_value = 0` (placeholder). El frontend llama a mindicador.cl directamente desde `CreateProperty`/`EditPropertyDialog`.
+- **UF:** el backend ya la entrega (`dashboard-stats` y `/api/uf/`, con caché diaria; `null` si mindicador.cl no responde), pero `CreateProperty`/`EditPropertyDialog` todavía llaman a mindicador.cl desde el navegador (se cambia en la fase 5).
+- **Contratos finalizados antes de tiempo:** sus cuotas futuras sin pagar no se borran y siguen contando como esperadas, por cobrar y atrasadas en el Resumen. No hay fecha de finalización en `Rental` (plan: B3, fase 4).
 - **Funcionalidades pendientes:**
   - Conciliación bancaria / carga de cartolas.
   - Generación de contratos PDF.

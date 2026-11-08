@@ -340,17 +340,42 @@ class DashboardKpiTests(TestCase):
     """Regresión de B10/B11: tasa de cobranza > 100 %, meses en inglés, montos por estado y "hoy" en UTC."""
 
     def setUp(self):
+        from unittest import mock
+        from django.core.cache import cache
+
+        # La UF se pide a mindicador.cl: en los tests se simula y se limpia la caché diaria.
+        cache.clear()
+        uf_patch = mock.patch('core.uf_utils.get_uf_value', return_value=40628.14)
+        self.get_uf_value = uf_patch.start()
+        self.addCleanup(uf_patch.stop)
+
         self.client = APIClient()
         self.client.force_authenticate(user=User.objects.create_user(username='broker', password='Br0ker!pass'))
-        common = dict(email='p@ex.com', bank=Bank.objects.create(name='Banco'),
-                      bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1')
-        landlord = Person.objects.create(rut='11111111-1', name='LL', surname='A', type='landlord', **common)
-        self.tenant = Person.objects.create(rut='12345678-5', name='TT', surname='B', type='tenant', **common)
-        self.property = Property.objects.create(street_name='Calle', num1='1', town=Town.objects.create(name='S'),
-                                                landlord=landlord, property_type=PropertyType.objects.create(name='Casa'),
-                                                size=50, available=False)
+        self.common = dict(email='p@ex.com', bank=Bank.objects.create(name='Banco'),
+                           bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1')
+        self.landlord = Person.objects.create(rut='11111111-1', name='LL', surname='A', type='landlord', **self.common)
+        self.tenant = Person.objects.create(rut='12345678-5', name='TT', surname='B', type='tenant', **self.common)
+        self.town = Town.objects.create(name='S')
+        self.property_type = PropertyType.objects.create(name='Casa')
+        self.property = self.make_property('Calle', '1', available=False)
         self.rental = Rental.objects.create(property=self.property, tenant=self.tenant, price_clp=100000,
                                             duration_months=12, start_date=date(2026, 5, 1))
+        self.set_created(self.rental, 2026, 4, 20, 15, 0)  # firmado en abril: no es un movimiento del mes
+
+    def make_property(self, street, number, **kw):
+        return Property.objects.create(street_name=street, num1=number, town=self.town, landlord=self.landlord,
+                                       property_type=self.property_type, size=50, **kw)
+
+    def make_rental(self, prop, start, months, tenant_rut='13579246-K', **kw):
+        tenant = Person.objects.create(rut=tenant_rut, name='Otro', surname='C', type='tenant', **self.common)
+        return Rental.objects.create(property=prop, tenant=tenant, price_clp=200000, duration_months=months,
+                                     start_date=start, **kw)
+
+    @staticmethod
+    def set_created(obj, *utc_args):
+        from datetime import datetime, timezone as dt_timezone
+        type(obj).objects.filter(pk=obj.pk).update(created_at=datetime(*utc_args, tzinfo=dt_timezone.utc),
+                                                   updated_at=datetime(*utc_args, tzinfo=dt_timezone.utc))
 
     def pay(self, due, amount, paid_on=None):
         return Payment.objects.create(rental=self.rental, due_date=due, amount=amount, payment_date=paid_on)
@@ -392,9 +417,116 @@ class DashboardKpiTests(TestCase):
     def test_cashflow_months_are_in_latin_american_spanish(self):
         self.pay(date(2026, 8, 5), 100000, paid_on=date(2026, 8, 6))
         chart = self.stats_at(2026, 8, 15, 15, 0)['cashflow_chart']
-        self.assertEqual([m['month'] for m in chart], ['Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago'])
-        self.assertEqual([m['period'] for m in chart][-1], '2026-08')
+        self.assertEqual([m['month'] for m in chart],
+                         ['Sep', 'Oct', 'Nov', 'Dic', 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago'])
+        self.assertEqual((chart[0]['period'], chart[-1]['period']), ('2025-09', '2026-08'))
         self.assertEqual((chart[-1]['expected'], chart[-1]['collected']), (100000, 100000))
+
+    def test_cashflow_covers_twelve_months_by_due_and_payment_date(self):
+        self.pay(date(2025, 12, 5), 100000, paid_on=date(2026, 1, 3))   # vence en dic, se cobra en ene
+        self.pay(date(2025, 11, 5), 999999, paid_on=date(2025, 11, 5))  # fuera de la ventana
+        chart = self.stats_at(2026, 11, 15, 15, 0)['cashflow_chart']
+        self.assertEqual(len(chart), 12)
+        by_period = {m['period']: (m['expected'], m['collected']) for m in chart}
+        self.assertEqual(by_period['2025-12'], (100000, 0))
+        self.assertEqual(by_period['2026-01'], (0, 100000))
+        self.assertNotIn('2025-11', by_period)
+
+    def test_uf_value_is_cached_per_day_and_null_when_unavailable(self):
+        first = self.stats_at(2026, 11, 15, 15, 0)['kpis']['uf_value']
+        self.stats_at(2026, 11, 15, 18, 0)
+        self.assertEqual(first, 40628.14)
+        self.assertEqual(self.get_uf_value.call_count, 1)  # la segunda petición del día usa la caché
+
+        self.get_uf_value.return_value = None               # mindicador.cl no responde
+        self.assertIsNone(self.stats_at(2026, 11, 16, 15, 0)['kpis']['uf_value'])
+
+    def test_portfolio_counts(self):
+        self.make_property('Otra', '2')
+        kpis = self.stats_at(2026, 11, 15, 15, 0)['kpis']
+        self.assertEqual((kpis['total_properties'], kpis['rented_properties'], kpis['available_properties']), (2, 1, 1))
+        self.assertEqual((kpis['total_landlords'], kpis['total_tenants']), (1, 1))
+
+    def test_receivables_are_the_unpaid_installments_due_this_month(self):
+        self.property.num2 = 'Depto 52'
+        self.property.save()
+        self.pay(date(2026, 11, 5), 100000, paid_on=date(2026, 11, 5))  # pagada: no aparece
+        late = self.pay(date(2026, 11, 10), 200000)
+        upcoming = self.pay(date(2026, 11, 25), 300000)
+        self.pay(date(2026, 10, 10), 400000)                              # de octubre: va en pendientes
+        self.pay(date(2026, 12, 1), 500000)                               # de diciembre: no aparece
+
+        receivables = self.stats_at(2026, 11, 15, 15, 0)['receivables']
+        self.assertEqual([(r['id'], r['due_date'], r['amount'], r['overdue']) for r in receivables],
+                         [(late.id, '2026-11-10', 200000, True), (upcoming.id, '2026-11-25', 300000, False)])
+        self.assertEqual(receivables[0]['rental_id'], self.rental.id)
+        self.assertEqual(receivables[0]['property'],
+                         {'id': self.property.id, 'address': 'Calle 1', 'unit': 'Depto 52', 'town': 'S'})
+        self.assertEqual(receivables[0]['tenant'], {'id': self.tenant.id, 'full_name': 'TT B'})
+
+    def test_pending_overdue_includes_previous_months(self):
+        self.pay(date(2026, 11, 10), 200000)
+        self.pay(date(2026, 10, 10), 400000)
+        self.pay(date(2026, 11, 20), 300000)  # todavía no vence
+        overdue = self.stats_at(2026, 11, 15, 15, 0)['pending']['overdue']
+        self.assertEqual(overdue, {'count': 2, 'amount': 600000,
+                                   'previous_months_count': 1, 'previous_months_amount': 400000})
+
+    def test_pending_ending_and_upcoming_rentals(self):
+        # Termina el 1 dic (inicio 1 jun + 6 meses): dentro de los 30 días desde el 15 nov.
+        ending = self.make_rental(self.make_property('Fin', '3', available=False), date(2026, 6, 1), 6)
+        # Termina el 1 feb: fuera de la ventana.
+        self.make_rental(self.make_property('Lejos', '4', available=False), date(2026, 2, 1), 12, tenant_rut='9876543-3')
+        # Finalizado: no cuenta aunque su término caiga en la ventana.
+        self.make_rental(self.make_property('Viejo', '5'), date(2026, 6, 10), 6, tenant_rut='7654321-6', active=False)
+        starting = self.make_rental(self.make_property('Nuevo', '6', available=False), date(2026, 12, 3), 12,
+                                    tenant_rut='5126663-3', is_prorated=True, prorated_amount=50000)
+        Payment.objects.create(rental=starting, due_date=date(2027, 1, 3), amount=200000)
+        Payment.objects.create(rental=starting, due_date=date(2026, 12, 3), amount=50000)
+
+        pending = self.stats_at(2026, 11, 15, 15, 0)['pending']
+        self.assertEqual(pending['ending_rentals']['count'], 1)
+        item = pending['ending_rentals']['items'][0]
+        self.assertEqual((item['rental_id'], item['end_date'], item['property']['address']),
+                         (ending.id, '2026-12-01', 'Fin 3'))
+        self.assertEqual(pending['upcoming_rentals']['count'], 1)
+        item = pending['upcoming_rentals']['items'][0]
+        self.assertEqual((item['rental_id'], item['start_date'], item['first_amount']),
+                         (starting.id, '2026-12-03', 50000))
+
+    def test_pending_available_properties_since_last_finished_rental(self):
+        never_rented = self.make_property('Sola', '7')
+        self.set_created(never_rented, 2026, 10, 1, 15, 0)
+        freed = self.make_property('Libre', '8')
+        self.set_created(freed, 2026, 1, 1, 15, 0)
+        finished = self.make_rental(freed, date(2026, 1, 5), 12, active=False)
+        self.set_created(finished, 2026, 9, 20, 2, 0)  # 23:00 del 19 sept en Santiago
+        self.make_property('Inactiva', '9', active=False)
+
+        group = self.stats_at(2026, 11, 15, 15, 0)['pending']['available_properties']
+        self.assertEqual(group['count'], 2)
+        self.assertEqual([(i['property']['id'], i['available_since'], i['days']) for i in group['items']],
+                         [(freed.id, '2026-09-19', 57), (never_rented.id, '2026-10-01', 45)])
+
+    def test_movements_of_the_month_newest_first(self):
+        Payment.objects.create(rental=self.rental, due_date=date(2026, 10, 5), amount=100000,
+                               payment_date=date(2026, 11, 3), payment_method='Efectivo')
+        self.pay(date(2026, 10, 5), 100000, paid_on=date(2026, 10, 6))  # de octubre: no aparece
+        Expense.objects.create(property=self.property, description='Gasfiter', category='Reparación',
+                               amount=35000, date=date(2026, 11, 7))
+        signed = self.make_rental(self.make_property('Nuevo', '6', available=False), date(2026, 12, 1), 12)
+        self.set_created(signed, 2026, 11, 10, 2, 0)  # 23:00 del 9 nov en Santiago
+
+        movements = self.stats_at(2026, 11, 15, 15, 0)['movements']
+        self.assertEqual([(m['type'], m['date']) for m in movements],
+                         [('rental', '2026-11-09'), ('expense', '2026-11-07'), ('payment', '2026-11-03')])
+        rental, expense, payment = movements
+        self.assertEqual((rental['rental_id'], rental['duration_months'], rental['start_date'], rental['amount']),
+                         (signed.id, 12, '2026-12-01', None))
+        self.assertEqual((expense['description'], expense['amount'], expense['property']['address']),
+                         ('Gasfiter', 35000, 'Calle 1'))
+        self.assertEqual((payment['amount'], payment['payment_method'], payment['tenant']['full_name']),
+                         (100000, 'Efectivo', 'TT B'))
 
     def test_month_boundary_uses_chile_time_by_default(self):
         self.pay(date(2026, 11, 30), 100000)

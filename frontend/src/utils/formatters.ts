@@ -74,3 +74,7 @@ export const formatMoney = (val: number | null | undefined): string => {
   const formatted = `$${Math.abs(num).toLocaleString("es-CL")}`;
   return num < 0 ? `−${formatted}` : formatted;
 };
+
+/** Dirección para mostrar: "Av. Italia 1420" o, con depto u oficina, "Av. Italia 1420, depto 52". */
+export const formatAddress = (place: { address: string; unit?: string | null }): string =>
+  place.unit ? `${place.address}, ${place.unit}` : place.address;

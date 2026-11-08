@@ -7,7 +7,7 @@ from rest_framework.routers import DefaultRouter
 from accounts.views import UserViewSet, CustomTokenObtainPairView
 from core.views import (
     CountryViewSet, RegionViewSet, TownViewSet, BankViewSet, 
-    BankAccountTypeViewSet, NotificationViewSet, health_check
+    BankAccountTypeViewSet, NotificationViewSet, health_check, uf_value
 )
 from people.views import PersonViewSet, LandlordViewSet, TenantViewSet
 from properties.views import (
@@ -48,6 +48,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, Spec
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/health/', health_check, name='health_check'),
+    path('api/uf/', uf_value, name='uf_value'),
     path('api/auth/login/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('api/scoring/', include('ml.urls')),

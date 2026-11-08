@@ -7,14 +7,16 @@ import { AppRoutes } from "../../App";
 import { AppThemeProvider } from "../../theme/AppThemeProvider";
 import { useAuthStore } from "../../store/useAuthStore";
 
-// API simulada: perfil propio y sin avisos.
+// API simulada: perfil propio, UF del día y sin avisos.
 vi.mock("../../utils/api", () => ({
   api: {
     get: vi.fn((url: string) =>
       Promise.resolve({
         data: url.includes("users/me")
           ? { id: 1, username: "cfuentes", email: "carla@ejemplo.cl", first_name: "Carla", last_name: "Fuentes", role: "MASTER", timezone: "America/Santiago" }
-          : [],
+          : url.includes("api/uf/")
+            ? { date: "2026-11-08", value: 41290.15 }
+            : [],
       }),
     ),
     post: vi.fn(() => Promise.resolve({ data: {} })),
@@ -67,6 +69,8 @@ describe("cabecera del Libro", () => {
       expect(screen.getByRole("link", { name: nombre })).toBeInTheDocument();
     }
     expect(nav.querySelector('[aria-current="page"]')).toHaveTextContent("Resumen");
+    // La UF de hoy viene de api/uf/ (caché diaria en el backend).
+    expect(await screen.findByText("UF $41.290,15")).toBeInTheDocument();
   });
 
   it("el menú de cuenta se abre con el teclado, enlaza a Configuración y Escape lo cierra", async () => {

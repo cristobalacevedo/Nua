@@ -169,7 +169,15 @@ export type PaymentMethod = "Transferencia" | "Efectivo" | "Cheque" | "Otro";
 export interface Rental extends Timestamped, Audited {
   id: number;
   property: number;
-  property_detail: { id: number; street_name: string; num1: string; town_name: string } | null;
+  property_detail: {
+    id: number;
+    street_name: string;
+    num1: string;
+    /** Depto u oficina; "" si no tiene. */
+    num2: string;
+    town_name: string;
+    landlord: PersonRef | null;
+  } | null;
   tenant: number;
   tenant_detail: { id: number; full_name: string; rut: string } | null;
   /** Arriendo mensual. Inmutable después de crear el contrato. */
@@ -212,20 +220,94 @@ export interface Expense extends Timestamped {
 
 // ── Resumen (DashboardViewSet, GET api/dashboard-stats/) ──────────────────────────────────────
 
+/** Persona en una respuesta resumida (properties/dashboard.py). */
+export interface PersonRef {
+  id: number;
+  full_name: string;
+}
+
+/** Propiedad en una respuesta resumida: calle y número, depto u oficina aparte ("" si no hay). */
+export interface PropertyRef {
+  id: number;
+  address: string;
+  unit: string;
+  town: string;
+}
+
+/** Cuota del mes sin pagar. */
+export interface Receivable {
+  id: number;
+  rental_id: number;
+  due_date: ISODate;
+  amount: number;
+  /** Venció antes de hoy. */
+  overdue: boolean;
+  property: PropertyRef;
+  tenant: PersonRef;
+}
+
+/** Grupo de pendientes: el total y los primeros cinco. */
+export interface PendingGroup<T> {
+  count: number;
+  items: T[];
+}
+
+export interface DashboardPending {
+  /** Contratos vigentes que terminan en 30 días o menos (o ya terminaron sin finalizarse). */
+  ending_rentals: PendingGroup<{ rental_id: number; end_date: ISODate; property: PropertyRef; tenant: PersonRef }>;
+  /** Propiedades disponibles, la que lleva más tiempo primero. */
+  available_properties: PendingGroup<{ property: PropertyRef; available_since: ISODate; days: number }>;
+  /** Todas las cuotas vencidas sin pagar, también de meses anteriores. */
+  overdue: { count: number; amount: number; previous_months_count: number; previous_months_amount: number };
+  /** Contratos vigentes que todavía no comienzan. */
+  upcoming_rentals: PendingGroup<{
+    rental_id: number;
+    start_date: ISODate;
+    first_amount: number | null;
+    property: PropertyRef;
+    tenant: PersonRef;
+  }>;
+}
+
+export type Movement =
+  | {
+      type: "payment";
+      date: ISODate;
+      amount: number;
+      rental_id: number;
+      payment_method: PaymentMethod | "";
+      property: PropertyRef;
+      tenant: PersonRef;
+    }
+  | { type: "expense"; date: ISODate; amount: number; description: string; category: ExpenseCategory; property: PropertyRef }
+  | {
+      type: "rental";
+      date: ISODate;
+      amount: null;
+      rental_id: number;
+      start_date: ISODate;
+      duration_months: number;
+      property: PropertyRef;
+      tenant: PersonRef;
+    };
+
 export interface DashboardStats {
   kpis: {
     total_properties: number;
+    rented_properties: number;
+    available_properties: number;
     /** Porcentaje con un decimal, p. ej. 87.5. */
     occupancy_rate: number;
     total_tenants: number;
+    total_landlords: number;
     monthly_collection_rate: number;
     total_collected: number;
     total_expected: number;
     cash_received: number;
-    /** Hoy siempre 0: el valor de la UF todavía no se calcula en el backend. */
-    uf_value: number;
+    /** UF de hoy (mindicador.cl, caché diaria); null si la API externa no respondió. */
+    uf_value: number | null;
   };
-  /** Últimos meses: esperado por fecha de vencimiento, recaudado por fecha de pago. */
+  /** Últimos 12 meses: esperado por fecha de vencimiento, recaudado por fecha de pago. */
   cashflow_chart: { period: string; month: string; expected: number; collected: number }[];
   occupancy_chart: { name: "Arrendadas" | "Disponibles"; value: number }[];
   payment_status_chart: { name: "Pagados" | "Pendientes" | "Vencidos"; value: number; amount: number }[];
@@ -238,9 +320,20 @@ export interface DashboardStats {
     next_due_date: string | null;
     has_issues: boolean;
   };
+  /** Cuotas del mes sin pagar, de la que vence primero a la última. */
+  receivables: Receivable[];
+  pending: DashboardPending;
+  /** Pagos, gastos y contratos firmados este mes; los ocho más recientes. */
+  movements: Movement[];
   /** "Hoy" con el que se calcularon los datos, en la zona del usuario. */
   today: ISODate;
   timezone: string;
+}
+
+/** GET api/uf/ */
+export interface UfValue {
+  date: ISODate;
+  value: number | null;
 }
 
 // ── Cuentas (accounts) ────────────────────────────────────────────────────────────────────────

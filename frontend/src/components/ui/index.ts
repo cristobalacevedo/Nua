@@ -38,7 +38,19 @@ export {
   Slider,
 } from "./Misc";
 // Piezas propias del rediseño "Libro" (anexos/mockup/libro/).
-export { Cifra, Money, PageIntro, Highlight, SectionHeader, TotalLine, Leaders, LeaderRow, MonthRuler } from "./Ledger";
+export {
+  Cifra,
+  Money,
+  PageIntro,
+  Highlight,
+  SectionHeader,
+  TotalLine,
+  Leaders,
+  LeaderRow,
+  MonthRuler,
+  linkClasses,
+  signalLinkClasses,
+} from "./Ledger";
 export { FilterTabs } from "./FilterTabs";
 export type { FilterOption } from "./FilterTabs";
 export { SidePanel } from "./SidePanel";

@@ -114,7 +114,13 @@ class RentalSerializer(serializers.ModelSerializer):
                 'id': obj.property.id,
                 'street_name': obj.property.street_name,
                 'num1': obj.property.num1,
-                'town_name': obj.property.town.name if obj.property.town else "N/A"
+                'num2': obj.property.num2 or '',
+                'town_name': obj.property.town.name if obj.property.town else "N/A",
+                # La ficha del arriendo muestra el propietario sin otra consulta.
+                'landlord': {
+                    'id': obj.property.landlord_id,
+                    'full_name': f"{obj.property.landlord.name} {obj.property.landlord.surname}".strip(),
+                } if obj.property.landlord_id else None,
             }
         return None
 

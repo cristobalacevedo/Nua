@@ -1,85 +1,212 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { useQuery } from "@tanstack/react-query";
 import Dashboard from "./Dashboard";
+import { useDashboard } from "../hooks/useDashboard";
+import { useRental, useRentalPayments } from "../hooks/useRental";
+import type { DashboardStats, Payment, Rental } from "../types/api";
 
-vi.mock("@tanstack/react-query", () => ({ useQuery: vi.fn() }));
-
-vi.mock("../utils/api", () => ({ api: { get: vi.fn() } }));
+vi.mock("../hooks/useDashboard", () => ({ useDashboard: vi.fn() }));
+vi.mock("../hooks/useRental", () => ({ useRental: vi.fn(), useRentalPayments: vi.fn() }));
 
 const uiState = { showCollectionAlert: true };
 vi.mock("../store/useUIStore", () => ({
   useUIStore: vi.fn((selector?: (s: typeof uiState) => unknown) => (selector ? selector(uiState) : uiState)),
 }));
 
-const logout = vi.fn();
-vi.mock("../store/useAuthStore", () => ({
-  useAuthStore: Object.assign(vi.fn(), { getState: () => ({ logout }) }),
-}));
+const place = (id: number, address: string, unit = "", town = "Ñuñoa") => ({ id, address, unit, town });
+const person = (id: number, full_name: string) => ({ id, full_name });
 
-const mockedUseQuery = vi.mocked(useQuery);
-
-const renderDashboard = () =>
-  render(
-    <MemoryRouter>
-      <Dashboard />
-    </MemoryRouter>
-  );
-
-// Respuesta de api/dashboard-stats/ tal como la entrega el backend.
-const stats = {
+// Respuesta de api/dashboard-stats/ (B2) con "hoy" = domingo 8 de noviembre de 2026.
+const stats: DashboardStats = {
   kpis: {
-    total_properties: 2, occupancy_rate: 50, total_tenants: 1, monthly_collection_rate: 16.7,
-    total_collected: 100000, total_expected: 600000, cash_received: 500000, uf_value: 0,
+    total_properties: 24, rented_properties: 21, available_properties: 3, occupancy_rate: 87.5, total_tenants: 21,
+    total_landlords: 14, monthly_collection_rate: 70, total_collected: 5890000, total_expected: 8420000,
+    cash_received: 6340000, uf_value: 41290.15,
   },
-  cashflow_chart: [
-    { period: "2026-06", month: "Jun", expected: 0, collected: 0 },
-    { period: "2026-11", month: "Nov", expected: 600000, collected: 500000 },
+  cashflow_chart: Array.from({ length: 12 }, (_, i) => ({
+    period: `${i === 0 ? 2025 : 2026}-${String(i === 0 ? 12 : i).padStart(2, "0")}`,
+    month: "x",
+    expected: 1000000,
+    collected: i === 11 ? 500000 : 1000000,
+  })),
+  occupancy_chart: [],
+  payment_status_chart: [],
+  collection_alert: { type: "info", title: "", count: 0, amount: 0, message: "", next_due_date: null, has_issues: false },
+  receivables: [
+    { id: 1, rental_id: 31, due_date: "2026-11-03", amount: 450000, overdue: true, property: place(1, "Av. Italia 1420", "depto 52"), tenant: person(1, "Camila Rojas") },
+    { id: 2, rental_id: 32, due_date: "2026-11-05", amount: 620000, overdue: true, property: place(2, "Los Leones 2270"), tenant: person(2, "Matías Soto") },
+    { id: 3, rental_id: 33, due_date: "2026-11-10", amount: 380000, overdue: false, property: place(3, "Santa Isabel 0185"), tenant: person(3, "Valentina Muñoz") },
+    { id: 4, rental_id: 34, due_date: "2026-11-27", amount: 1080000, overdue: false, property: place(4, "Manuel Montt 960"), tenant: person(4, "Diego Herrera") },
   ],
-  occupancy_chart: [{ name: "Arrendadas", value: 1 }, { name: "Disponibles", value: 1 }],
-  payment_status_chart: [
-    { name: "Pagados", value: 1, amount: 100000 },
-    { name: "Pendientes", value: 1, amount: 300000 },
-    { name: "Vencidos", value: 1, amount: 200000 },
-  ],
-  collection_alert: {
-    type: "warning", title: "Recordatorio de Cobranza", count: 1, amount: 200000,
-    message: "Existen 1 cuota vencida.", next_due_date: "10/11/2026", has_issues: true,
+  pending: {
+    ending_rentals: { count: 2, items: [
+      { rental_id: 35, end_date: "2026-11-21", property: place(5, "Condell 1190"), tenant: person(5, "Ana Pérez") },
+      { rental_id: 36, end_date: "2026-12-03", property: place(6, "Seminario 410"), tenant: person(6, "Luis Vera") },
+    ] },
+    available_properties: { count: 3, items: [{ property: place(7, "Vicuña Mackenna 1650", "depto 803"), available_since: "2026-09-27", days: 42 }] },
+    overdue: { count: 3, amount: 1520000, previous_months_count: 1, previous_months_amount: 450000 },
+    upcoming_rentals: { count: 1, items: [{ rental_id: 37, start_date: "2026-12-01", first_amount: 280000, property: place(8, "Bilbao 2875"), tenant: person(8, "Rocío Díaz") }] },
   },
-  today: "2026-11-15",
+  movements: [
+    { type: "payment", date: "2026-11-07", amount: 410000, rental_id: 38, payment_method: "Transferencia", property: place(9, "Marín 560"), tenant: person(9, "Pedro Lagos") },
+    { type: "expense", date: "2026-11-06", amount: 95000, description: "Cambio de calefont", category: "Reparación", property: place(2, "Los Leones 2270") },
+    { type: "rental", date: "2026-11-05", amount: null, rental_id: 37, start_date: "2026-12-01", duration_months: 12, property: place(8, "Bilbao 2875"), tenant: person(8, "Rocío Díaz") },
+  ],
+  today: "2026-11-08",
   timezone: "America/Santiago",
 };
 
-describe("Dashboard", () => {
-  beforeEach(() => vi.clearAllMocks());
+const rental: Rental = {
+  id: 31, property: 1, tenant: 1, price_clp: 450000, duration_months: 3, start_date: "2026-09-03", is_prorated: false,
+  prorated_amount: null, payment_method: "Transferencia", active: true, expiration_notified: false,
+  property_detail: { id: 1, street_name: "Av. Italia", num1: "1420", num2: "depto 52", town_name: "Ñuñoa", landlord: person(20, "Marta Fuentes") },
+  tenant_detail: { id: 1, full_name: "Camila Rojas", rut: "12.345.678-5" },
+  created_at: "", updated_at: "", created_by: null, updated_by: null,
+};
+const payments: Payment[] = [
+  { id: 1, rental: 31, due_date: "2026-09-03", payment_date: "2026-09-03", amount: 450000, payment_method: "Transferencia", receipt_pdf: null, created_at: "", updated_at: "" },
+  { id: 2, rental: 31, due_date: "2026-10-03", payment_date: "2026-10-09", amount: 450000, payment_method: "Transferencia", receipt_pdf: null, created_at: "", updated_at: "" },
+  { id: 3, rental: 31, due_date: "2026-11-03", payment_date: null, amount: 450000, payment_method: null, receipt_pdf: null, created_at: "", updated_at: "" },
+];
 
-  it("el botón de cerrar sesión funciona cuando fallan las estadísticas", async () => {
-    mockedUseQuery.mockReturnValue({ data: undefined, isLoading: false, error: new Error("401") } as any);
-    renderDashboard();
+const mockDashboard = (value: Partial<ReturnType<typeof useDashboard>>) =>
+  vi.mocked(useDashboard).mockReturnValue({ data: undefined, isLoading: false, isError: false, isFetching: false, refetch: vi.fn(), ...value } as never);
 
-    expect(screen.getByText(/No se pudieron sincronizar las estadísticas/)).toBeInTheDocument();
-    // Antes lanzaba "ReferenceError: useAuthStore is not defined" (faltaba el import).
-    await userEvent.click(screen.getByRole("button", { name: /Cerrar Sesión e Iniciar Nuevamente/ }));
-    expect(logout).toHaveBeenCalledTimes(1);
+function Ubicacion() {
+  const { search } = useLocation();
+  return <span data-testid="ubicacion">{search}</span>;
+}
+
+const renderDashboard = (url = "/dashboard") =>
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route path="/dashboard" element={<Dashboard />} />
+      </Routes>
+      <Ubicacion />
+    </MemoryRouter>,
+  );
+
+const tabla = () => screen.getByRole("table");
+const filas = () => within(tabla()).getAllByRole("row").slice(1);
+
+describe("Resumen", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Element.prototype.scrollIntoView = vi.fn(); // jsdom no lo implementa
+    uiState.showCollectionAlert = true;
+    mockDashboard({ data: stats });
+    vi.mocked(useRental).mockReturnValue({ data: rental, isLoading: false, isError: false } as never);
+    vi.mocked(useRentalPayments).mockReturnValue({ data: payments, isLoading: false, isError: false } as never);
   });
 
-  it("muestra el monto de cada estado de cuota y la fecha y zona horaria de los datos", () => {
-    mockedUseQuery.mockImplementation(((options: { queryKey: string[] }) =>
-      options.queryKey[0] === "dashboard-stats-v2"
-        ? { data: stats, isLoading: false, error: null }
-        : { data: [], isLoading: false, error: null }) as any);
+  it("encabeza con la fecha, el mes y la frase con las cifras del mes", () => {
     renderDashboard();
+    expect(screen.getByText("Domingo 8 de noviembre de 2026")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Noviembre" })).toBeInTheDocument();
+    const frase = screen.getByText(/Llevas recaudado/).closest("p")!;
+    expect(frase).toHaveTextContent(
+      "Llevas recaudado $5.890.000 de los $8.420.000 que se esperan este mes. Quedan cuatro arriendos por cobrar y dos ya están atrasados.",
+    );
+    // La regla reparte lo esperado: atrasado = cuotas vencidas del mes, por vencer = el resto.
+    expect(screen.getByRole("img", { name: /Recaudado 70 %, atrasado 13 %, por vencer 17 %/ })).toBeInTheDocument();
+  });
 
-    expect(screen.getByText(/Datos al 15-11-2026 · zona horaria America\/Santiago/)).toBeInTheDocument();
-    // Antes: pendientes siempre "$0" y vencidas con el total esperado del mes.
-    expect(screen.getByText("1 Pagadas").parentElement).toHaveTextContent("($100.000)");
-    expect(screen.getByText("1 Pendientes").parentElement).toHaveTextContent("($300.000)");
-    expect(screen.getByText("1 Vencidas").parentElement).toHaveTextContent("($200.000)");
-    // El cumplimiento se calcula por monto y coincide con la tasa de la tarjeta (100.000 / 600.000).
-    expect(screen.getByText(/16\.7% de cumplimiento/)).toBeInTheDocument();
-    // La leyenda del flujo de caja usa lo cobrado en el mes (incluye cuotas atrasadas).
-    expect(screen.getByText(/Recaudado Efectivo \(\$500\.000\)/)).toBeInTheDocument();
+  it("lista lo que falta cobrar del mes y filtra atrasados y esta semana", async () => {
+    renderDashboard();
+    expect(filas()).toHaveLength(4);
+    expect(filas()[0]).toHaveTextContent("03 nov5 días de atrasoAv. Italia 1420, depto 52");
+    expect(screen.getByText("Total por cobrar en noviembre").nextSibling).toHaveTextContent("$2.530.000");
+
+    await userEvent.click(screen.getByRole("button", { name: "Esta semana 1" }));
+    expect(filas()).toHaveLength(1);
+    expect(filas()[0]).toHaveTextContent("Santa Isabel 0185");
+    expect(screen.getByText("Total que vence esta semana").nextSibling).toHaveTextContent("$380.000");
+    expect(screen.getByTestId("ubicacion")).toHaveTextContent("?filtro=semana");
+
+    // El enlace de la frase aplica el filtro de atrasados.
+    await userEvent.click(screen.getByRole("button", { name: "dos ya están atrasados" }));
+    expect(filas()).toHaveLength(2);
+    expect(screen.getByText("Total atrasado").nextSibling).toHaveTextContent("$1.070.000");
+    expect(screen.getByRole("button", { name: "Atrasados 2" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("muestra la cartera, los pendientes y los movimientos del mes", () => {
+    renderDashboard();
+    const cartera = screen.getByRole("region", { name: "Cartera" });
+    expect(cartera).toHaveTextContent("Propiedades24");
+    expect(cartera).toHaveTextContent("Ocupación87,5 %");
+    expect(cartera).toHaveTextContent("Propietarios14");
+
+    const pendientes = screen.getByRole("region", { name: "Pendientes" });
+    expect(pendientes).toHaveTextContent("Dos contratos terminan en las próximas cuatro semanas: Condell 1190 (21 nov) y Seminario 410 (03 dic).");
+    expect(pendientes).toHaveTextContent("Vicuña Mackenna 1650, depto 803 lleva 42 días disponible.");
+    expect(pendientes).toHaveTextContent("Tres propiedades disponibles en total");
+    expect(pendientes).toHaveTextContent("Tres cuotas atrasadas suman $1.520.000.");
+    expect(pendientes).toHaveTextContent("Una es de meses anteriores.");
+    expect(pendientes).toHaveTextContent("El contrato de Bilbao 2875 parte el 1 de diciembre.La primera cuota, de $280.000, vence ese día.");
+
+    const movimientos = screen.getByRole("region", { name: "Movimientos" });
+    expect(movimientos).toHaveTextContent("07 novPago de arriendoMarín 560 · Pedro Lagos · transferencia+$410.000");
+    expect(movimientos).toHaveTextContent("06 novGastoCambio de calefont · Los Leones 2270−$95.000");
+    expect(movimientos).toHaveTextContent("Contrato firmadoBilbao 2875 · Rocío Díaz · 12 meses desde el 1 de diciembre—");
+
+    expect(screen.getByRole("img", { name: /de diciembre de 2025 a noviembre de 2026/ })).toBeInTheDocument();
+    expect(screen.getByText(/se recaudó todo lo esperado/)).toBeInTheDocument();
+  });
+
+  it("oculta los pendientes si la preferencia está apagada", () => {
+    uiState.showCollectionAlert = false;
+    renderDashboard();
+    expect(screen.queryByRole("region", { name: "Pendientes" })).not.toBeInTheDocument();
+  });
+
+  it("abre la ficha del arriendo desde la tabla y la deja en la URL", async () => {
+    renderDashboard();
+    await userEvent.click(screen.getByRole("button", { name: "Av. Italia 1420, depto 52" }));
+
+    expect(screen.getByTestId("ubicacion")).toHaveTextContent("?arriendo=31");
+    expect(useRental).toHaveBeenLastCalledWith(31);
+    const ficha = screen.getByRole("dialog");
+    expect(within(ficha).getByRole("heading", { name: "Av. Italia 1420, depto 52" })).toBeInTheDocument();
+    expect(ficha).toHaveTextContent("La cuota de noviembre venció el 3 de noviembre y lleva 5 días de atraso.");
+    expect(ficha).toHaveTextContent("PropietarioMarta Fuentes");
+    expect(ficha).toHaveTextContent("Contrato3 sep 2026 – 3 dic 2026");
+    expect(ficha).toHaveTextContent("2 de 3 pagadas · 1 con atraso · 1 impaga");
+    expect(within(ficha).getByLabelText("Cuota 2, 3 oct 2026: pagada con atraso")).toBeInTheDocument();
+    expect(within(ficha).getByRole("link", { name: "Ver pagos" })).toHaveAttribute("href", "/dashboard/arriendos/31/pagos");
+
+    await userEvent.click(within(ficha).getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("ubicacion")).toHaveTextContent(/^$/);
+  });
+
+  it("un enlace con ?arriendo= abre la ficha directamente y al cerrarla queda el resumen", async () => {
+    renderDashboard("/dashboard?arriendo=31&filtro=atrasados");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("ubicacion")).toHaveTextContent("?filtro=atrasados");
+  });
+
+  it("dice cuando no hay cuotas en el mes", () => {
+    mockDashboard({
+      data: { ...stats, kpis: { ...stats.kpis, total_expected: 0, total_collected: 0 }, receivables: [], movements: [] },
+    });
+    renderDashboard();
+    expect(screen.getByText("No hay cuotas que venzan este mes.")).toBeInTheDocument();
+    expect(screen.getByText("No quedan cuotas por cobrar en noviembre.")).toBeInTheDocument();
+    expect(screen.getByText("Todavía no hay movimientos este mes.")).toBeInTheDocument();
+  });
+
+  it("si falla la carga ofrece reintentar", async () => {
+    const refetch = vi.fn();
+    mockDashboard({ isError: true, refetch });
+    renderDashboard();
+    expect(screen.getByText("No se pudo cargar el resumen")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   formatShortDate, formatMediumDate, formatLongDate, formatDayMonth,
-  addMonths, addDays, daysBetween, dueLabel, daysAgoLabel,
+  addMonths, addDays, daysBetween, dueLabel, daysAgoLabel, formatWeekdayDate, monthNameFromISO,
 } from "./dates";
-import { formatMoney } from "./formatters";
+import { formatAddress, formatMoney } from "./formatters";
 
 describe("formatos de fecha del Libro", () => {
   it("formatea fechas ISO sin pasar por UTC", () => {
@@ -74,5 +74,23 @@ describe("formatMoney", () => {
     expect(formatMoney(null)).toBe("$0");
     expect(formatMoney(-95000)).toBe("−$95.000");
     expect(formatMoney(480000.6)).toBe("$480.001");
+  });
+});
+
+describe("fechas y direcciones del Resumen", () => {
+  it("antetítulo con el día de la semana", () => {
+    expect(formatWeekdayDate("2026-11-09")).toBe("Lunes 9 de noviembre de 2026");
+    expect(formatWeekdayDate("2026-11-08")).toBe("Domingo 8 de noviembre de 2026");
+    expect(formatWeekdayDate("2027-01-06")).toBe("Miércoles 6 de enero de 2027");
+  });
+
+  it("nombre del mes desde una fecha o un período", () => {
+    expect(monthNameFromISO("2026-09-15")).toBe("septiembre");
+    expect(monthNameFromISO("2026-12")).toBe("diciembre");
+  });
+
+  it("dirección con el depto u oficina si lo hay", () => {
+    expect(formatAddress({ address: "Av. Italia 1420", unit: "depto 52" })).toBe("Av. Italia 1420, depto 52");
+    expect(formatAddress({ address: "Los Leones 2270", unit: "" })).toBe("Los Leones 2270");
   });
 });

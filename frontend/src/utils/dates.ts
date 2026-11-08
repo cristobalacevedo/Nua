@@ -163,3 +163,15 @@ export const daysAgoLabel = (iso: string, todayISO: string): string => {
   if (days <= 0) return "hoy";
   return days === 1 ? "hace 1 día" : `hace ${days} días`;
 };
+
+export const WEEKDAYS_ES = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"] as const;
+
+/** "2026-11-09" → "Lunes 9 de noviembre de 2026" (antetítulo del Resumen). */
+export const formatWeekdayDate = (iso: string): string => {
+  const { y, m, d } = parseISODate(iso);
+  const weekday = WEEKDAYS_ES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${d} de ${MONTHS_ES[m - 1]} de ${y}`;
+};
+
+/** "2026-11" o "2026-11-09" → "noviembre". */
+export const monthNameFromISO = (iso: string): string => MONTHS_ES[Number(iso.slice(5, 7)) - 1] ?? iso;

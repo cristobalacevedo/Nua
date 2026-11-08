@@ -17,8 +17,12 @@ from django.utils import timezone
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
 from core.dates import month_bounds, month_short_es
+from core.uf_utils import get_cached_uf_value
 
+from .dashboard import month_movements, month_receivables, pending_items
 from .utils import generate_payment_receipt
+
+CASHFLOW_MONTHS = 12
 
 # Todos los listados paginados llevan un orden total (con id como desempate). Sin él,
 # PostgreSQL no garantiza el orden entre consultas y la paginación repite u omite filas.
@@ -36,6 +40,7 @@ class DashboardViewSet(viewsets.ViewSet):
 
     def list(self, request):
         from django.db.models import Count, Q, Sum
+        from django.db.models.functions import TruncMonth
 
         # "Hoy" en la zona horaria del usuario, que se activa al autenticar
         # (accounts/timezones.py). Define el mes en curso y qué cuotas están vencidas.
@@ -71,15 +76,27 @@ class DashboardViewSet(viewsets.ViewSet):
         cash_received = amount_sum(Payment.objects.filter(payment_date__gte=month_start,
                                                           payment_date__lt=next_month_start))
 
-        # 3. Flujo de caja de los últimos 6 meses: esperado por vencimiento, cobrado por fecha de pago.
+        # 3. Flujo de caja de los últimos 12 meses: esperado por vencimiento, cobrado por fecha de
+        # pago. Dos consultas agrupadas por mes en vez de dos por mes.
+        first_month = month_start - relativedelta(months=CASHFLOW_MONTHS - 1)
+
+        def by_month(date_field):
+            rows = (Payment.objects
+                    .filter(**{f'{date_field}__gte': first_month, f'{date_field}__lt': next_month_start})
+                    .annotate(month=TruncMonth(date_field)).values('month')
+                    .annotate(total=Sum('amount')).values_list('month', 'total'))
+            return {month.strftime('%Y-%m'): total for month, total in rows}
+
+        expected_by_month, collected_by_month = by_month('due_date'), by_month('payment_date')
         cashflow_data = []
-        for i in range(5, -1, -1):
-            start, end = month_bounds(today - relativedelta(months=i))
+        for i in range(CASHFLOW_MONTHS):
+            start = first_month + relativedelta(months=i)
+            period = start.strftime('%Y-%m')
             cashflow_data.append({
-                'period': start.strftime('%Y-%m'),
+                'period': period,
                 'month': month_short_es(start.month),
-                'expected': amount_sum(Payment.objects.filter(due_date__gte=start, due_date__lt=end)),
-                'collected': amount_sum(Payment.objects.filter(payment_date__gte=start, payment_date__lt=end)),
+                'expected': expected_by_month.get(period, 0),
+                'collected': collected_by_month.get(period, 0),
             })
 
         # 4. Occupancy Pie Chart
@@ -153,23 +170,29 @@ class DashboardViewSet(viewsets.ViewSet):
         # Trigger Notification Scan on dashboard load
         # self.scan_for_notifications(request.user) # Moved to background task (Phase 2)
 
-        uf_now = 0 # Placeholder
-
         return Response({
             'kpis': {
                 'total_properties': total_properties,
+                'rented_properties': rented_properties,
+                'available_properties': total_properties - rented_properties,
                 'occupancy_rate': round((rented_properties / total_properties * 100), 1) if total_properties > 0 else 0,
                 'total_tenants': total_tenants,
+                'total_landlords': Person.objects.filter(type='landlord').count(),
                 'monthly_collection_rate': round((total_collected / total_expected * 100), 1) if total_expected > 0 else 0,
                 'total_collected': total_collected,
                 'total_expected': total_expected,
                 'cash_received': cash_received,
-                'uf_value': uf_now
+                # De mindicador.cl con caché diaria; None si la API no respondió.
+                'uf_value': get_cached_uf_value(today),
             },
             'cashflow_chart': cashflow_data,
             'occupancy_chart': occupancy_data,
             'payment_status_chart': payment_status_data,
             'collection_alert': collection_alert,
+            # Resumen del Libro: cuotas del mes sin pagar, pendientes y movimientos del mes.
+            'receivables': month_receivables(today, month_start, next_month_start),
+            'pending': pending_items(today, month_start),
+            'movements': month_movements(month_start, next_month_start),
             # Con qué "hoy" y en qué zona horaria se calcularon los datos.
             'today': today.isoformat(),
             'timezone': timezone.get_current_timezone_name(),
@@ -277,7 +300,8 @@ class PropertyViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
 
 class RentalViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
     # Más recientes primero: el Dashboard muestra los 5 primeros como "actividad reciente".
-    queryset = Rental.objects.all().select_related('property', 'tenant', 'property__town').order_by('-created_at', '-id')
+    queryset = (Rental.objects.all().select_related('property', 'tenant', 'property__town', 'property__landlord')
+                .order_by('-created_at', '-id'))
     serializer_class = RentalSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter]
     filterset_fields = ['active', 'property', 'tenant']

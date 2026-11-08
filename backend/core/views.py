@@ -2,12 +2,14 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from django.utils import timezone
 from .models import Country, Region, Town, Bank, BankAccountType, Notification
 from .serializers import (
     CountrySerializer, RegionSerializer, TownSerializer,
     BankSerializer, BankAccountTypeSerializer, NotificationSerializer
 )
 from .viewsets import CatalogViewSet
+from .uf_utils import get_cached_uf_value
 
 class CountryViewSet(CatalogViewSet):
     queryset = Country.objects.all()
@@ -69,3 +71,13 @@ def health_check(request):
     Public health check endpoint for uptime monitoring and frontend connectivity verification.
     """
     return Response({'status': 'ok'})
+
+
+@api_view(['GET'])
+def uf_value(request):
+    """
+    Valor de la UF de hoy (en la zona del usuario), desde mindicador.cl con caché diaria.
+    `value` es null si la API externa no respondió. Lo usa la cabecera del frontend.
+    """
+    today = timezone.localdate()
+    return Response({'date': today.isoformat(), 'value': get_cached_uf_value(today)})
