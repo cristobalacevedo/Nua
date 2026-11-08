@@ -5,9 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ΝUΛ  by Praedium</title>
     <script>
-      // Aplica el modo oscuro guardado antes del primer render para evitar el destello claro.
+      // Aplica el tema antes del primer render para evitar el destello (misma regla que AppThemeProvider):
+      // "dark" o "light" guardados mandan; sin valor guardado, se sigue al sistema operativo.
       try {
-        if (localStorage.getItem("themeMode") === "dark") document.documentElement.classList.add("dark");
+        var tema = localStorage.getItem("themeMode");
+        if (tema === "dark" || (tema !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.classList.add("dark");
+        }
       } catch (e) {}
     </script>
   </head>

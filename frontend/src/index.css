@@ -3,14 +3,46 @@
 @tailwind utilities;
 
 @layer base {
-  html {
+  /* Tokens del "Libro" en canales RGB (los usa tailwind.config.js con <alpha-value>).
+     Papel cálido y tinta casi negra; el ladrillo es el único color de señal: atrasos y riesgo alto. */
+  :root {
+    --papel: 245 242 234;    /* fondo */
+    --hoja: 250 248 243;     /* paneles y menús */
+    --tinta: 29 28 25;       /* texto principal */
+    --tinta-2: 78 74 67;     /* texto secundario */
+    --tinta-3: 111 106 95;   /* etiquetas y cosas resueltas (contraste 4,8:1 sobre papel) */
+    --linea: 219 213 200;    /* rayas */
+    --linea-2: 232 227 216;  /* rayas suaves entre filas */
+    --ladrillo: 164 64 40;   /* señal */
     color-scheme: light;
   }
   html.dark {
+    --papel: 22 21 18;
+    --hoja: 30 29 25;
+    --tinta: 236 231 220;
+    --tinta-2: 186 179 165;
+    --tinta-3: 140 134 122;
+    --linea: 56 53 46;
+    --linea-2: 42 40 35;
+    --ladrillo: 226 125 96;
     color-scheme: dark;
   }
   body {
-    @apply bg-slate-50 font-sans text-slate-900 antialiased dark:bg-[#0b0f19] dark:text-slate-100;
+    @apply bg-papel font-sans text-tinta antialiased;
+  }
+  ::selection {
+    background: rgb(var(--ladrillo) / 0.18);
+  }
+}
+
+@layer components {
+  /* Números puros (montos, fechas en tablas, RUT, conteos) en Reddit Mono con cifras tabulares.
+     El texto mixto, como "día 3 de cada mes", queda en la sans. */
+  .cifra {
+    @apply font-mono;
+    font-size: 0.93em;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
   }
 }
 

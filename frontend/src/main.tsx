@@ -3,6 +3,9 @@ import ReactDOM from "react-dom/client";
 import App from "./App.tsx";
 import { AppThemeProvider } from "./theme/AppThemeProvider.tsx";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+// Fuentes autoalojadas (OFL): sin pedirlas a Google Fonts en producción.
+import "@fontsource-variable/reddit-sans";
+import "@fontsource-variable/reddit-mono";
 import "./index.css";
 
 const queryClient = new QueryClient();

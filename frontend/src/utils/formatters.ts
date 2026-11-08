@@ -63,3 +63,14 @@ export const parseUF = (valStr: string): { displayVal: string; num: number } => 
   const num = parsedNum ? Number(parsedNum) : 0;
   return { displayVal, num };
 };
+
+/**
+ * Monto en pesos para mostrar: 8420000 -> "$8.420.000", 0 -> "$0", -95000 -> "−$95.000".
+ * A diferencia de formatCLP (pensado para inputs), siempre devuelve un valor con signo peso.
+ * El negativo usa el signo de resta tipográfico (U+2212), que alinea con los dígitos.
+ */
+export const formatMoney = (val: number | null | undefined): string => {
+  const num = Math.round(Number(val) || 0);
+  const formatted = `$${Math.abs(num).toLocaleString("es-CL")}`;
+  return num < 0 ? `−${formatted}` : formatted;
+};

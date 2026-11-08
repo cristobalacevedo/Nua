@@ -72,3 +72,94 @@ export const TIMEZONE_OPTIONS: { value: string; label: string }[] = [
 ];
 
 export const DEFAULT_TIMEZONE = "America/Santiago";
+
+// ── Fechas del "Libro" ──────────────────────────────────────────────────────────────────────────
+// Trabajan con fechas ISO "AAAA-MM-DD" como texto, sin pasar por Date en UTC, y reciben "hoy"
+// como parámetro (calcúlalo con toLocalISODate(new Date(), user.timezone)) para no depender del reloj.
+
+/** Abreviaturas en minúscula para fechas dentro de texto o tablas: "03 nov", "3 abr 2026". */
+export const MONTHS_ES_ABBR = [
+  "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic",
+] as const;
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})/;
+
+const parseISODate = (iso: string): { y: number; m: number; d: number } => {
+  const match = ISO_DATE.exec(iso ?? "");
+  if (!match) throw new RangeError(`Fecha ISO inválida: "${iso}"`);
+  return { y: Number(match[1]), m: Number(match[2]), d: Number(match[3]) };
+};
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const toISO = (y: number, m: number, d: number) => `${y}-${pad2(m)}-${pad2(d)}`;
+const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+/** "2026-11-03" → "03 nov" (columnas de tablas). */
+export const formatShortDate = (iso: string): string => {
+  const { m, d } = parseISODate(iso);
+  return `${pad2(d)} ${MONTHS_ES_ABBR[m - 1]}`;
+};
+
+/** "2026-04-03" → "3 abr 2026" (vigencias de contratos, fichas). */
+export const formatMediumDate = (iso: string): string => {
+  const { y, m, d } = parseISODate(iso);
+  return `${d} ${MONTHS_ES_ABBR[m - 1]} ${y}`;
+};
+
+/** "2026-11-03" → "3 de noviembre de 2026". */
+export const formatLongDate = (iso: string): string => {
+  const { y, m, d } = parseISODate(iso);
+  return `${d} de ${MONTHS_ES[m - 1]} de ${y}`;
+};
+
+/** "2026-11-03" → "3 de noviembre" (en frases, cuando el año se entiende). */
+export const formatDayMonth = (iso: string): string => {
+  const { m, d } = parseISODate(iso);
+  return `${d} de ${MONTHS_ES[m - 1]}`;
+};
+
+/**
+ * Suma meses como relativedelta(months=n) del backend, que genera las cuotas de un contrato:
+ * si el día no existe en el mes de destino, usa el último día ("2026-01-31" + 1 → "2026-02-28").
+ */
+export const addMonths = (iso: string, months: number): string => {
+  const { y, m, d } = parseISODate(iso);
+  const index = y * 12 + (m - 1) + months;
+  const ty = Math.floor(index / 12);
+  const tm = (index % 12) + 1;
+  return toISO(ty, tm, Math.min(d, daysInMonth(ty, tm)));
+};
+
+/** Suma (o resta) días a una fecha ISO. */
+export const addDays = (iso: string, days: number): string => {
+  const { y, m, d } = parseISODate(iso);
+  const date = new Date(Date.UTC(y, m - 1, d + days));
+  return toISO(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+};
+
+/** Días desde `from` hasta `to` (positivo si `to` es posterior). */
+export const daysBetween = (from: string, to: string): number => {
+  const a = parseISODate(from);
+  const b = parseISODate(to);
+  return Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 86_400_000);
+};
+
+/**
+ * Plazo de un vencimiento respecto de hoy:
+ * "6 días de atraso", "1 día de atraso", "hoy", "mañana", "en 3 días".
+ */
+export const dueLabel = (dueISO: string, todayISO: string): string => {
+  const late = daysBetween(dueISO, todayISO);
+  if (late > 1) return `${late} días de atraso`;
+  if (late === 1) return "1 día de atraso";
+  if (late === 0) return "hoy";
+  if (late === -1) return "mañana";
+  return `en ${-late} días`;
+};
+
+/** Tiempo transcurrido: "hoy", "hace 1 día", "hace 23 días". */
+export const daysAgoLabel = (iso: string, todayISO: string): string => {
+  const days = daysBetween(iso, todayISO);
+  if (days <= 0) return "hoy";
+  return days === 1 ? "hace 1 día" : `hace ${days} días`;
+};
