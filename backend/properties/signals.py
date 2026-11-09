@@ -1,8 +1,8 @@
 from django.db.models import ProtectedError
-from django.db.models.signals import pre_delete
+from django.db.models.signals import post_delete, pre_delete
 from django.dispatch import receiver
 
-from .models import Payment
+from .models import Expense, Payment, PropertyImage
 
 
 @receiver(pre_delete, sender=Payment)
@@ -18,3 +18,15 @@ def prevent_deleting_collected_payments(sender, instance, **kwargs):
             "No se puede eliminar un pago que ya fue registrado como cobrado.",
             {instance},
         )
+
+
+@receiver(post_delete, sender=Expense)
+@receiver(post_delete, sender=PropertyImage)
+def delete_uploaded_file(sender, instance, **kwargs):
+    """
+    Al eliminar un gasto o una foto se borra también su archivo (boleta o imagen), para no dejar
+    archivos huérfanos en media/. Va en post_delete: solo si el borrado de la fila se concretó.
+    """
+    field = instance.invoice_image if sender is Expense else instance.image
+    if field:
+        field.delete(save=False)

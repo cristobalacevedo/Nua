@@ -62,7 +62,17 @@ class ScoringServiceTestCase(TestCase):
 
 class ScoringAPITestCase(TestCase):
     def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        # El scoring ya no es AllowAny: requiere sesión.
         self.client = APIClient()
+        self.client.force_authenticate(user=get_user_model().objects.create_user(username='broker', password='Br0ker!pass'))
+
+    def test_scoring_requires_authentication(self):
+        anonymous = APIClient()
+        self.assertEqual(anonymous.get(reverse('ml:scoring-options')).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(anonymous.post(reverse('ml:scoring-predict'), {}, format='json').status_code,
+                         status.HTTP_401_UNAUTHORIZED)
 
     def test_options_endpoint(self):
         url = reverse('ml:scoring-options')

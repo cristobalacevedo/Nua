@@ -330,13 +330,24 @@ class PaymentSerializer(serializers.ModelSerializer):
 
 class ExpenseSerializer(serializers.ModelSerializer):
     property_name = serializers.CharField(source='property.street_name', read_only=True)
+    # Dirección, comuna y propietario de la propiedad, para la lista y la ficha del gasto.
+    property_detail = serializers.SerializerMethodField()
 
     class Meta:
         model = Expense
         fields = '__all__'
         read_only_fields = ('created_at', 'updated_at')
 
+    def get_property_detail(self, obj):
+        prop = obj.property
+        return {**property_ref(prop), 'landlord': person_ref(prop.landlord) if prop.landlord_id else None}
+
     def validate_amount(self, value):
         if value <= 0:
             raise serializers.ValidationError('El monto del gasto debe ser mayor a 0 CLP.')
+        return value
+
+    def validate_date(self, value):
+        if value > timezone.localdate():
+            raise serializers.ValidationError('La fecha del gasto no puede ser futura.')
         return value

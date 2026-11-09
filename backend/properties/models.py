@@ -226,3 +226,30 @@ class PropertyImage(TimeStampedModel):
 
     def __str__(self):
         return f"Image for {self.property}"
+
+
+class RiskAssessment(TimeStampedModel):
+    """
+    Evaluación de riesgo de morosidad guardada (B7): las entradas que se usaron, el resultado del
+    modelo y su versión, para que quede la trazabilidad de qué se sabía al firmar. Se crea desde la
+    página Riesgo (con el arrendatario y, opcional, su contrato) y, al crear un contrato, la última
+    evaluación sin contrato de ese arrendatario se le asocia.
+    """
+    person = models.ForeignKey(Person, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_assessments')
+    rental = models.ForeignKey(Rental, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_assessments')
+    inputs = models.JSONField()
+    score = models.FloatField()
+    probability = models.FloatField()
+    level = models.CharField(max_length=10)
+    rent_to_income = models.FloatField()
+    factors = models.JSONField(default=list)
+    recommendation = models.TextField()
+    model_version = models.CharField(max_length=100)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='risk_assessments_created',
+                                   on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        ordering = ('-created_at', '-id')
+
+    def __str__(self):
+        return f"Riesgo {self.level} ({self.score:.0f}) de {self.person or 'postulante'}"

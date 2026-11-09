@@ -8,7 +8,7 @@ from core.viewsets import CatalogViewSet, ProtectedDestroyMixin
 from people.models import Person
 from rest_framework.exceptions import ValidationError
 from .filters import PaymentFilter, RentalFilter
-from .models import Property, PropertyType, Rental, RentalStatus, PropertyImage, Payment, Expense
+from .models import Property, PropertyType, Rental, RentalStatus, PropertyImage, Payment, Expense, RiskAssessment
 from .serializers import (
     PropertySerializer, PropertyTypeSerializer, RentalSerializer, PropertyImageSerializer,
     PaymentSerializer, ExpenseSerializer
@@ -32,9 +32,12 @@ CASHFLOW_MONTHS = 12
 # PostgreSQL no garantiza el orden entre consultas y la paginación repite u omite filas.
 
 class ExpenseViewSet(viewsets.ModelViewSet):
-    queryset = Expense.objects.all().select_related('property').order_by('-date', '-id')
+    queryset = (Expense.objects.all().select_related('property__town', 'property__landlord')
+                .order_by('-date', '-id'))
     serializer_class = ExpenseSerializer
-    filterset_fields = ['property', 'category']
+    # B6: rango de fechas (?date__gte=&date__lte=) además de propiedad y categoría. Los agregados
+    # por categoría y por propiedad se calculan en el cliente mientras el volumen sea bajo.
+    filterset_fields = {'property': ['exact'], 'category': ['exact'], 'date': ['exact', 'gte', 'lte', 'lt']}
 
 class DashboardViewSet(viewsets.ViewSet):
     """
@@ -433,6 +436,16 @@ class RentalViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
             Payment.objects.bulk_create(payments_to_create)
             property_obj.mark_available(False)
             property_obj.save()
+
+            # B7: la última evaluación de riesgo del arrendatario que todavía no tiene contrato
+            # (de los últimos 180 días) queda asociada a este contrato y aparece en su ficha.
+            assessment = (RiskAssessment.objects
+                          .filter(person=rental.tenant, rental__isnull=True,
+                                  created_at__gte=timezone.now() - timedelta(days=180))
+                          .order_by('-created_at').first())
+            if assessment:
+                assessment.rental = rental
+                assessment.save(update_fields=['rental', 'updated_at'])
 
     def perform_update(self, serializer):
         # Las condiciones del contrato son inmutables (ver RentalSerializer); aquí solo

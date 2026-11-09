@@ -9,6 +9,7 @@ import { makeRental } from "../test/fixtures";
 import type { DashboardStats } from "../types/api";
 
 vi.mock("../hooks/useDashboard", () => ({ useDashboard: vi.fn() }));
+vi.mock("../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
 vi.mock("../hooks/useRental", () => ({
   useRental: vi.fn(),
   useRentalActions: () => ({ setActive: { isPending: false }, remove: { isPending: false } }),
@@ -55,6 +56,7 @@ const stats: DashboardStats = {
       overdue: true,
       property: place(1, "Av. Italia 1420", "depto 52"),
       tenant: person(1, "Camila Rojas"),
+      risk_level: "Alto",
     },
     {
       id: 2,
@@ -64,6 +66,7 @@ const stats: DashboardStats = {
       overdue: true,
       property: place(2, "Los Leones 2270"),
       tenant: person(2, "Matías Soto"),
+      risk_level: "Medio",
     },
     {
       id: 3,
@@ -73,6 +76,7 @@ const stats: DashboardStats = {
       overdue: false,
       property: place(3, "Santa Isabel 0185"),
       tenant: person(3, "Valentina Muñoz"),
+      risk_level: null,
     },
     {
       id: 4,
@@ -82,6 +86,7 @@ const stats: DashboardStats = {
       overdue: false,
       property: place(4, "Manuel Montt 960"),
       tenant: person(4, "Diego Herrera"),
+      risk_level: "Bajo",
     },
   ],
   pending: {
@@ -200,6 +205,9 @@ describe("Resumen", () => {
     renderDashboard();
     expect(filas()).toHaveLength(4);
     expect(filas()[0]).toHaveTextContent("03 nov5 días de atrasoAv. Italia 1420, depto 52");
+    // B7: el nivel de la evaluación guardada; sin evaluación, una raya.
+    expect(filas()[0]).toHaveTextContent("Alto");
+    expect(filas()[2]).toHaveTextContent("—");
     expect(screen.getByText("Total por cobrar en noviembre").nextSibling).toHaveTextContent("$2.530.000");
 
     await userEvent.click(screen.getByRole("button", { name: "Esta semana 1" }));

@@ -78,7 +78,11 @@ export function useRentalActions() {
     mutationFn: async (id: number) => {
       await api.delete(`api/rentals/${id}/`);
     },
-    onSuccess: refresh,
+    // La ficha del contrato eliminado sale del caché: si se volviera a pedir, sería un 404.
+    onSuccess: (_, id) => {
+      queryClient.removeQueries({ queryKey: ["rentals", "detail", id] });
+      return refresh();
+    },
   });
   const create = useMutation({
     mutationFn: async (data: NewRental) => (await api.post<Rental>("api/rentals/", data)).data,

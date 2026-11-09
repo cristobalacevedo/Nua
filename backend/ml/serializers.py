@@ -1,4 +1,7 @@
 from rest_framework import serializers
+from people.models import PersonType
+from properties.models import RiskAssessment
+from properties.refs import person_ref
 from .services import DEFAULT_COMUNA, ScoringService
 
 class ScoringInputSerializer(serializers.Serializer):
@@ -48,3 +51,51 @@ class ScoringOutputSerializer(serializers.Serializer):
     risk_factors = RiskFactorSerializer(many=True)
     recommendation = serializers.CharField()
     evaluated_features = serializers.DictField()
+
+
+class RiskAssessmentSerializer(serializers.ModelSerializer):
+    """
+    Evaluación guardada (B7). Al crearla se envían las entradas del modelo y, opcionalmente, el
+    arrendatario y su contrato; el resultado lo calcula el backend (no se confía en el cliente).
+    """
+    inputs = ScoringInputSerializer()
+    person_detail = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RiskAssessment
+        fields = ('id', 'person', 'person_detail', 'rental', 'inputs', 'score', 'probability', 'level',
+                  'rent_to_income', 'factors', 'recommendation', 'model_version', 'created_at', 'created_by')
+        read_only_fields = ('score', 'probability', 'level', 'rent_to_income', 'factors', 'recommendation',
+                            'model_version', 'created_at', 'created_by')
+
+    def get_person_detail(self, obj):
+        return person_ref(obj.person) if obj.person_id else None
+
+    def validate(self, attrs):
+        person, rental = attrs.get('person'), attrs.get('rental')
+        if person is not None and person.type != PersonType.TENANT:
+            raise serializers.ValidationError({'person': 'La evaluación se guarda en la ficha de un arrendatario.'})
+        if rental is not None:
+            if person is None:
+                attrs['person'] = rental.tenant
+            elif rental.tenant_id != person.id:
+                raise serializers.ValidationError({'rental': 'El contrato no es de ese arrendatario.'})
+        return attrs
+
+    def create(self, validated_data):
+        inputs = dict(validated_data.pop('inputs'))
+        service = ScoringService.get_instance()
+        result = service.predict(inputs)
+        request = self.context.get('request')
+        return RiskAssessment.objects.create(
+            inputs=inputs,
+            score=float(result['risk_score']),
+            probability=float(result['delinquency_probability']),
+            level=result['risk_level'],
+            rent_to_income=float(result['ratio_arriendo_sueldo']),
+            factors=result['risk_factors'],
+            recommendation=result['recommendation'],
+            model_version=service.model_version,
+            created_by=request.user if request and request.user.is_authenticated else None,
+            **validated_data,
+        )

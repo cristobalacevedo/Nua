@@ -24,6 +24,8 @@ import {
   cn,
   linkClasses,
   signalLinkClasses,
+  RiskMeter,
+  toRiskLevel,
 } from "../components/ui";
 import { CashflowBars } from "../components/dashboard/CashflowBars";
 import { MovementList } from "../components/dashboard/Movements";
@@ -159,6 +161,7 @@ function Summary({ stats }: { stats: DashboardStats }) {
                   <TH>Vence</TH>
                   <TH>Propiedad</TH>
                   <TH className="hidden md:table-cell">Arrendatario</TH>
+                  <TH className="hidden sm:table-cell">Riesgo</TH>
                   <TH align="right">Monto</TH>
                 </tr>
               </THead>
@@ -186,13 +189,16 @@ function Summary({ stats }: { stats: DashboardStats }) {
                         </div>
                       </TD>
                       <TD className="hidden text-tinta-2 md:table-cell">{r.tenant.full_name}</TD>
+                      <TD className="hidden whitespace-nowrap sm:table-cell">
+                        {r.risk_level ? <RiskMeter level={toRiskLevel(r.risk_level)} /> : <span className="text-tinta-3">—</span>}
+                      </TD>
                       <TD align="right" className="whitespace-nowrap">
                         <Money amount={r.amount} />
                       </TD>
                     </TR>
                   ))
                 ) : (
-                  <TableEmptyRow colSpan={4}>{empty[filter]}</TableEmptyRow>
+                  <TableEmptyRow colSpan={5}>{empty[filter]}</TableEmptyRow>
                 )}
               </TBody>
             </Table>

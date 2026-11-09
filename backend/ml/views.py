@@ -1,17 +1,16 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework import mixins, status, viewsets
 from drf_spectacular.utils import extend_schema
-from .serializers import ScoringInputSerializer, ScoringOutputSerializer
+from properties.models import RiskAssessment
+from .serializers import RiskAssessmentSerializer, ScoringInputSerializer, ScoringOutputSerializer
 from .services import ScoringService
 
 class ScoringPredictView(APIView):
     """
     Endpoint para calcular el Scoring de Riesgo de Morosidad con IA (LightGBM).
+    Requiere sesión (permiso por defecto de DRF); antes era AllowAny.
     """
-    # Permitir tanto acceso autenticado como de prueba
-    permission_classes = [AllowAny]
 
     @extend_schema(
         request=ScoringInputSerializer,
@@ -37,7 +36,6 @@ class ScoringOptionsView(APIView):
     """
     Retorna opciones de configuración, regiones y comunas completas de Chile y perfiles de prueba.
     """
-    permission_classes = [AllowAny]
 
     def get(self, request):
         import os
@@ -127,3 +125,14 @@ class ScoringOptionsView(APIView):
             "presets": presets
         })
 
+
+
+class RiskAssessmentViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin,
+                            mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    """
+    Evaluaciones de riesgo guardadas (B7): ?person= y ?rental= para las fichas, de la más reciente
+    a la más antigua. No se editan: si cambian los datos, se evalúa de nuevo.
+    """
+    queryset = RiskAssessment.objects.select_related('person').order_by('-created_at', '-id')
+    serializer_class = RiskAssessmentSerializer
+    filterset_fields = ['person', 'rental']

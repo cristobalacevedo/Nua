@@ -124,7 +124,11 @@ export function usePropertyActions() {
     mutationFn: async (id: number) => {
       await api.delete(`api/properties/${id}/`);
     },
-    onSuccess: refresh,
+    // La ficha de la propiedad eliminada sale del caché: si se volviera a pedir, sería un 404.
+    onSuccess: (_, id) => {
+      queryClient.removeQueries({ queryKey: ["properties", "detail", id] });
+      return refresh();
+    },
   });
   const addImages = useMutation({
     mutationFn: async ({ propertyId, files }: { propertyId: number; files: File[] }) => {
@@ -146,4 +150,15 @@ export function usePropertyActions() {
     onSuccess: refresh,
   });
   return { create, update, remove, addImages, removeImage };
+}
+
+/** Todas las propiedades, para elegir una en un formulario (gastos). */
+export function usePropertyOptions(enabled = true) {
+  return useQuery({
+    queryKey: ["properties", "options"],
+    queryFn: async () =>
+      (await api.get<Paginated<Property>>("api/properties/", { params: { ordering: "street_name", page_size: 1000 } })).data
+        .results,
+    enabled,
+  });
 }

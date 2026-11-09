@@ -8,6 +8,7 @@ import { useLandlordProperties } from "../../hooks/useProperties";
 import { makeRental } from "../../test/fixtures";
 import type { Person } from "../../types/api";
 
+vi.mock("../../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
 vi.mock("../../hooks/useMe", () => ({ useToday: () => "2026-11-09" }));
 vi.mock("../../hooks/useCoreData", () => ({
   useBanks: () => ({

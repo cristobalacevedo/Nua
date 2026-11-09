@@ -22,15 +22,8 @@ import { daysAgoLabel, formatDayMonth, formatLongDate, formatMediumDate } from "
 import { RENTAL_STATUS_LABEL } from "../../utils/installments";
 import { BUILDING_EXTRAS, PROPERTY_EXTRAS, formatUfValue, propertyAddress, propertyValue } from "../../utils/property";
 import { plural } from "../../utils/text";
-import type { ExpenseCategory, Property } from "../../types/api";
-
-const CATEGORY_LABEL: Record<ExpenseCategory, string> = {
-  Mantenimiento: "Mantenimiento",
-  Reparación: "Reparación",
-  Impuestos: "Contribuciones",
-  Seguros: "Seguros",
-  Otros: "Otros",
-};
+import { categoryLabel } from "../../utils/expenses";
+import type { Property } from "../../types/api";
 
 export const personLink = (kind: "propietarios" | "arrendatarios", id: number) =>
   `/dashboard/personas?tipo=${kind}&persona=${id}`;
@@ -288,7 +281,7 @@ function PropertyDetails({ property, today }: { property: Property; today: strin
               <span>
                 {e.description}
                 <span className="mt-0.5 block text-xs text-tinta-3">
-                  {formatMediumDate(e.date)} · {CATEGORY_LABEL[e.category] ?? e.category}
+                  {formatMediumDate(e.date)} · {categoryLabel(e.category)}
                 </span>
               </span>
               <Money amount={e.amount} />

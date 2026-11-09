@@ -12,11 +12,11 @@ const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
 const DashboardV1 = lazy(() => import("./pages/DashboardV1.tsx"));
 const PeoplePage = lazy(() => import("./pages/person/PeoplePage.tsx"));
 const PropertiesPage = lazy(() => import("./pages/property/PropertiesPage.tsx"));
-const ExpenseList = lazy(() => import("./pages/property/ExpenseList.tsx"));
+const ExpensesPage = lazy(() => import("./pages/expense/ExpensesPage.tsx"));
 const RentalsPage = lazy(() => import("./pages/rental/RentalsPage.tsx"));
 const PaymentsPage = lazy(() => import("./pages/rental/PaymentsPage.tsx"));
 const Settings = lazy(() => import("./pages/Settings.tsx"));
-const ScoringSimulator = lazy(() => import("./pages/scoring/ScoringSimulator.tsx"));
+const RiskPage = lazy(() => import("./pages/scoring/RiskPage.tsx"));
 const KitPage = lazy(() => import("./pages/dev/KitPage.tsx"));
 
 export function isTokenExpired(token: string | null): boolean {
@@ -106,9 +106,9 @@ export function AppRoutes(): React.ReactElement {
           element={<RedirectTo to="/dashboard/personas" search="tipo=arrendatarios&nuevo=arrendatario" />}
         />
 
-        <Route path="gastos" element={page(<ExpenseList />)} />
+        <Route path="gastos" element={page(<ExpensesPage />)} />
 
-        <Route path="riesgo" element={page(<ScoringSimulator />)} />
+        <Route path="riesgo" element={page(<RiskPage />)} />
         <Route path="scoring-ia" element={<RedirectTo to="/dashboard/riesgo" />} />
 
         <Route path="configuracion" element={<Navigate to="/dashboard/configuracion/cuenta" replace />} />

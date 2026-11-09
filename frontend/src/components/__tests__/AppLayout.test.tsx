@@ -27,7 +27,7 @@ vi.mock("../../utils/api", () => ({
 
 // Las páginas se reemplazan por marcadores: aquí solo importan la cabecera y las rutas.
 vi.mock("../../pages/Dashboard.tsx", () => ({ default: () => <p>Página Resumen</p> }));
-vi.mock("../../pages/scoring/ScoringSimulator.tsx", () => ({ default: () => <p>Página Riesgo</p> }));
+vi.mock("../../pages/scoring/RiskPage.tsx", () => ({ default: () => <p>Página Riesgo</p> }));
 vi.mock("../../pages/property/PropertiesPage.tsx", () => ({ default: () => <p>Página Propiedades</p> }));
 vi.mock("../../pages/person/PeoplePage.tsx", () => ({ default: () => <p>Página Personas</p> }));
 vi.mock("../../pages/Settings.tsx", () => ({ default: () => <p>Página Configuración</p> }));

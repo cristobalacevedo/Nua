@@ -1,3 +1,4 @@
+import hashlib
 import os
 import logging
 import joblib
@@ -63,6 +64,11 @@ class ScoringService:
             self._metadata = joblib.load(metadata_path)
         else:
             self._metadata = {}
+        # Versión del modelo para las evaluaciones guardadas (B7): el tipo y un hash corto del
+        # archivo, que cambia cada vez que se reentrena.
+        with open(model_path, 'rb') as model_file:
+            digest = hashlib.sha256(model_file.read()).hexdigest()[:12]
+        self.model_version = f"{self._metadata.get('model_type', 'LightGBM')} {digest}"
 
         logger.info(f"Modelo LightGBM cargado exitosamente desde: {model_path}")
 

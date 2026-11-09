@@ -90,7 +90,11 @@ export function usePersonActions(kind: PersonKind) {
     mutationFn: async (id: number) => {
       await api.delete(`${endpoint}${id}/`);
     },
-    onSuccess: refresh,
+    // La ficha de la persona eliminada sale del caché: si se volviera a pedir, sería un 404.
+    onSuccess: (_, id) => {
+      queryClient.removeQueries({ queryKey: ["people", kind, "detail", id] });
+      return refresh();
+    },
   });
   return { create, update, remove };
 }

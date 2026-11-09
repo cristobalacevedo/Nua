@@ -5,6 +5,7 @@ from django.conf.urls.static import static
 from rest_framework.routers import DefaultRouter
 
 from accounts.views import UserViewSet, CustomTokenObtainPairView
+from ml.views import RiskAssessmentViewSet
 from core.views import (
     CountryViewSet, RegionViewSet, TownViewSet, BankViewSet, 
     BankAccountTypeViewSet, NotificationViewSet, health_check, uf_value
@@ -41,6 +42,7 @@ router.register(r'rentals', RentalViewSet, basename='rental')
 router.register(r'payments', PaymentViewSet, basename='payment')
 router.register(r'expenses', ExpenseViewSet, basename='expense')
 router.register(r'dashboard-stats', DashboardViewSet, basename='dashboard-stats')
+router.register(r'risk-assessments', RiskAssessmentViewSet, basename='risk-assessment')
 
 from rest_framework_simplejwt.views import TokenRefreshView
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView

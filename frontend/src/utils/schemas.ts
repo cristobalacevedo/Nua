@@ -107,3 +107,27 @@ export const rentalSchema = z
   });
 
 export type RentalFormData = z.infer<typeof rentalSchema>;
+
+/**
+ * Gasto (panel de Gastos). Mismas reglas que ExpenseSerializer: monto mayor a 0 y fecha que no
+ * sea futura (con "hoy" en la zona del usuario).
+ */
+export const expenseSchema = (today: string) =>
+  z
+    .object({
+      propertyId: z.number().nullable(),
+      category: z.enum(["Mantenimiento", "Reparación", "Impuestos", "Seguros", "Otros"]),
+      amount: z.number().nullable(),
+      description: z.string().trim(),
+      date: z.string(),
+    })
+    .superRefine((data, ctx) => {
+      const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+      if (data.propertyId == null) issue("propertyId", "Elige la propiedad.");
+      if (!data.amount || data.amount <= 0) issue("amount", "Falta el monto.");
+      if (!data.description) issue("description", "Falta la descripción.");
+      if (!data.date) issue("date", "Falta la fecha.");
+      else if (data.date > today) issue("date", "La fecha no puede ser futura.");
+    });
+
+export type ExpenseFormData = z.infer<ReturnType<typeof expenseSchema>>;

@@ -5,9 +5,10 @@ Todas las fechas usan el "hoy" de la zona del usuario (timezone.localdate()), qu
 autenticar. Las direcciones y nombres van ya armados para que el frontend no repita consultas.
 """
 from django.db.models import Count, OuterRef, Q, Subquery, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from .models import Expense, Payment, Property, Rental, RentalStatus
+from .models import Expense, Payment, Property, Rental, RentalStatus, RiskAssessment
 from .refs import person_ref, property_ref
 
 PENDING_LIMIT = 5
@@ -16,9 +17,15 @@ MOVEMENTS_LIMIT = 8
 
 def month_receivables(today, month_start, next_month_start):
     """Cuotas del mes sin pagar, de la que vence primero a la última."""
+    # B7: nivel de la evaluación de riesgo del contrato o, si no tiene, la última del arrendatario.
+    def latest(**lookup):
+        return Subquery(RiskAssessment.objects.filter(**lookup).order_by('-created_at', '-id').values('level')[:1])
+
+    risk_level = Coalesce(latest(rental=OuterRef('rental')), latest(person=OuterRef('rental__tenant')))
     queryset = (Payment.objects.in_force()
                 .filter(due_date__gte=month_start, due_date__lt=next_month_start, payment_date__isnull=True)
                 .select_related('rental__property__town', 'rental__tenant')
+                .annotate(risk_level=risk_level)
                 .order_by('due_date', 'id'))
     return [{
         'id': payment.id,
@@ -28,6 +35,7 @@ def month_receivables(today, month_start, next_month_start):
         'overdue': payment.due_date < today,
         'property': property_ref(payment.rental.property),
         'tenant': person_ref(payment.rental.tenant),
+        'risk_level': payment.risk_level,
     } for payment in queryset]
 
 

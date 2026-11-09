@@ -16,6 +16,7 @@ import {
   useToast,
 } from "../ui";
 import { useRental, useRentalActions } from "../../hooks/useRental";
+import { RiskSection } from "../risk/RiskSection";
 import { MONTHS_ES_SHORT, dueLabel, formatDayMonth, formatLongDate, formatMediumDate, monthNameFromISO } from "../../utils/dates";
 import { apiErrorMessage } from "../../utils/apiErrors";
 import { formatAddress } from "../../utils/formatters";
@@ -260,6 +261,8 @@ function RentalDetails({ rental, today }: { rental: Rental; today: string }) {
       />
       <InstallmentCounts rental={rental} />
       <InstallmentLegend className="mt-3" showVoided={rental.installments.voided > 0} />
+
+      <RiskSection rentalId={rental.id} personId={rental.tenant} />
 
       <p className="mt-10 text-xs leading-relaxed text-tinta-3">
         Las condiciones del contrato no se editan. Para cambiar el monto, la duración o las fechas se finaliza este contrato y se

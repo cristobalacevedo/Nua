@@ -326,7 +326,10 @@ export interface Expense extends Timestamped {
   category: ExpenseCategory;
   amount: number;
   date: ISODate;
+  /** Imagen de la boleta o factura (URL), si se adjuntó. */
   invoice_image: string | null;
+  /** B6: dirección, comuna y propietario de la propiedad. */
+  property_detail: PropertyRef & { landlord: PersonRef | null };
 }
 
 // ── Resumen (DashboardViewSet, GET api/dashboard-stats/) ──────────────────────────────────────
@@ -355,6 +358,8 @@ export interface Receivable {
   overdue: boolean;
   property: PropertyRef;
   tenant: PersonRef;
+  /** B7: nivel de la evaluación del contrato o, si no hay, la última del arrendatario. */
+  risk_level: RiskAssessment["level"] | null;
 }
 
 /** Grupo de pendientes: el total y los primeros cinco. */
@@ -469,3 +474,25 @@ export type User = Profile;
 // ── Riesgo (ml) ───────────────────────────────────────────────────────────────────────────────
 
 export type { ScoringInput, ScoringResult, ScoringOptions, RiskFactor } from "../services/scoringService";
+import type { RiskFactor, ScoringInput } from "../services/scoringService";
+
+/** B7: evaluación de riesgo guardada (GET api/risk-assessments/?person=&rental=). */
+export interface RiskAssessment {
+  id: number;
+  /** Arrendatario evaluado; null si se guardó como postulante sin ficha. */
+  person: number | null;
+  person_detail: PersonRef | null;
+  rental: number | null;
+  inputs: ScoringInput;
+  /** 0 a 100: más alto, menos riesgo. */
+  score: number;
+  probability: number;
+  level: "Bajo" | "Medio" | "Alto";
+  /** Arriendo / sueldo líquido (0,41 = 41 %). */
+  rent_to_income: number;
+  factors: RiskFactor[];
+  recommendation: string;
+  model_version: string;
+  created_at: ISODateTime;
+  created_by: number | null;
+}

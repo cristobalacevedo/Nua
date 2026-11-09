@@ -8,6 +8,7 @@ import { useRental, useRentalActions, useRentalSummary, useRentals } from "../..
 import { makeRental } from "../../test/fixtures";
 import type { RentalSummary } from "../../types/api";
 
+vi.mock("../../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
 vi.mock("../../hooks/useMe", () => ({ useToday: () => "2026-11-08" }));
 vi.mock("../../hooks/useRental", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks/useRental")>()),

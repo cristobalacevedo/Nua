@@ -7,6 +7,7 @@ import { useMonthPayments, useRegisterPayment, useRentalPayments } from "../../h
 import { useRental } from "../../hooks/useRental";
 import { makePayment, makeRental, placeRef, personRef } from "../../test/fixtures";
 
+vi.mock("../../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
 vi.mock("../../hooks/useMe", () => ({ useToday: () => "2026-11-08" }));
 vi.mock("../../hooks/usePayments", () => ({
   useMonthPayments: vi.fn(),

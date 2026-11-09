@@ -23,6 +23,7 @@ import { paymentStatus } from "../../utils/installments";
 import { propertyAddress } from "../../utils/property";
 import { plural } from "../../utils/text";
 import { rentalAddress } from "../rental/RentalSheet";
+import { RiskSection } from "../risk/RiskSection";
 import type { LandlordSummary, Person, Rental, TenantSummary } from "../../types/api";
 
 interface PersonSheetProps {
@@ -157,7 +158,14 @@ export function PersonSheet({ kind, personId, onClose, onEdit, today }: PersonSh
               {data.account_num}
             </LeaderRow>
           </Leaders>
-          {landlord ? <LandlordProperties person={data} /> : <TenantRentals person={data} today={today} />}
+          {landlord ? (
+            <LandlordProperties person={data} />
+          ) : (
+            <>
+              <TenantRentals person={data} today={today} />
+              <RiskSection personId={data.id} />
+            </>
+          )}
         </>
       )}
     </SidePanel>
