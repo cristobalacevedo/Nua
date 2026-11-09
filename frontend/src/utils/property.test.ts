@@ -1,0 +1,82 @@
+import { describe, it, expect } from "vitest";
+import { formatPropertyValue, formatUfValue, propertyAddress, propertyBrief, propertyValue } from "./property";
+import { formToPayload, propertyToForm } from "../components/property/PropertyFormPanel";
+import type { Property } from "../types/api";
+
+describe("valor de una propiedad", () => {
+  it("formatea UF con miles y dos decimales solo si los hay", () => {
+    expect(formatUfValue(3150)).toBe("UF 3.150");
+    expect(formatUfValue("2924.50")).toBe("UF 2.924,50");
+    expect(formatUfValue(1500.5)).toBe("UF 1.500,50");
+    expect(formatUfValue(null)).toBe("—");
+  });
+
+  it("usa el valor ingresado y calcula el otro con la UF de hoy", () => {
+    expect(propertyValue({ price_uf: "2000.00", price_clp: 1 }, 40000)).toEqual({ uf: 2000, clp: 80000000 });
+    expect(propertyValue({ price_uf: null, price_clp: 80000000 }, 40000)).toEqual({ uf: 2000, clp: 80000000 });
+    // Sin UF del día: solo lo ingresado.
+    expect(propertyValue({ price_uf: null, price_clp: 80000000 }, null)).toEqual({ uf: null, clp: 80000000 });
+    expect(formatPropertyValue({ price_uf: null, price_clp: 80000000 }, null)).toBe("$80.000.000");
+  });
+
+  it("arma dirección y resumen corto", () => {
+    expect(propertyAddress({ street_name: "Av. Matta", num1: "820", num2: "depto 1103" })).toBe("Av. Matta 820, depto 1103");
+    expect(propertyBrief({ property_type_name: "Departamento", size: 45, room_qty: 2, bath_qty: 1 })).toBe(
+      "Depto. · 45 m² · 2D 1B",
+    );
+    expect(propertyBrief({ property_type_name: "Bodega", size: 8, room_qty: null, bath_qty: null })).toBe("Bodega · 8 m²");
+  });
+});
+
+describe("formulario de propiedad y API", () => {
+  const property = {
+    id: 3,
+    street_name: "Av. Matta",
+    num1: "820",
+    num2: "1103",
+    town: 101,
+    town_detail: { id: 101, name: "Santiago", region: 13 },
+    property_type: 2,
+    rol_sii: "0498-207",
+    is_uf: true,
+    price_uf: "2150.50",
+    price_clp: 86000000,
+    size: 45,
+    room_qty: 2,
+    bath_qty: 1,
+    floor: 11,
+    parking_qty: 0,
+    storage_qty: 1,
+    has_balcony: true,
+    building_has_lift: true,
+    landlord: 7,
+  } as unknown as Property;
+
+  it("precarga los valores de una propiedad", () => {
+    const form = propertyToForm(property);
+    expect(form).toMatchObject({
+      regionId: 13,
+      townId: 101,
+      currency: "UF",
+      valueText: "2.150,50",
+      landlordId: 7,
+    });
+    expect(form.extras.has_balcony).toBe(true);
+    expect(form.extras.building_has_lift).toBe(true);
+    expect(form.extras.has_pool).toBe(false);
+  });
+
+  it("en UF guarda también los pesos con la UF de hoy", () => {
+    const payload = formToPayload({ ...propertyToForm(property), valueText: "2.000" }, 40000);
+    expect(payload).toMatchObject({ is_uf: true, price_uf: "2000.00", price_clp: 80000000, num2: "1103", has_balcony: true });
+  });
+
+  it("en pesos guarda también la UF y, al editar sin cambiar el valor, no lo envía", () => {
+    const enPesos = formToPayload({ ...propertyToForm(property), currency: "CLP", valueText: "$90.000.000" }, 40000);
+    expect(enPesos).toMatchObject({ is_uf: false, price_clp: 90000000, price_uf: "2250.00" });
+    const initial = propertyToForm(property);
+    const edited = formToPayload({ ...initial, streetName: "Av. Matta Oriente" }, 40000, initial);
+    expect(edited.street_name).toBe("Av. Matta Oriente");
+    expect("price_uf" in edited || "price_clp" in edited || "is_uf" in edited).toBe(false);
+  });
+});

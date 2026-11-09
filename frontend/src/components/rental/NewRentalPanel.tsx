@@ -65,13 +65,15 @@ interface NewRentalPanelProps {
   onCreated: (rentalId: number) => void;
   /** "Hoy" en la zona del usuario: fecha de inicio por defecto. */
   today: string;
+  /** Propiedad ya elegida (desde la ficha de una propiedad disponible). */
+  initialPropertyId?: number | null;
 }
 
 /**
  * Nuevo contrato en el panel lateral: propiedad disponible, arrendatario sin contrato vigente,
  * monto, duración, inicio, método y prorrateo, con la vista previa de las cuotas que se generarán.
  */
-export function NewRentalPanel({ open, onClose, onCreated, today }: NewRentalPanelProps) {
+export function NewRentalPanel({ open, onClose, onCreated, today, initialPropertyId = null }: NewRentalPanelProps) {
   const { create } = useRentalActions();
   const toast = useToast();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -108,12 +110,12 @@ export function NewRentalPanel({ open, onClose, onCreated, today }: NewRentalPan
 
   useEffect(() => {
     if (open) {
-      reset({ ...defaults, startDate: today });
+      reset({ ...defaults, startDate: today, propertyId: initialPropertyId ?? null });
       setServerError(null);
     }
     // Solo al abrir: `defaults` se arma en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, today, reset]);
+  }, [open, today, initialPropertyId, reset]);
 
   const values = watch();
   const installments = previewInstallments(values);
@@ -179,10 +181,8 @@ export function NewRentalPanel({ open, onClose, onCreated, today }: NewRentalPan
               getOptionKey={(p) => p.id}
               isOptionEqualToValue={(a, b) => a.id === b.id}
               noOptionsText="No hay propiedades disponibles."
-              onChange={(property) => {
-                field.onChange(property?.id ?? null);
-                if (property?.price_clp && !values.priceClp) setValue("priceClp", property.price_clp);
-              }}
+              // El arriendo no se precarga: price_clp de la propiedad es su valor, no el arriendo.
+              onChange={(property) => field.onChange(property?.id ?? null)}
               onBlur={field.onBlur}
               error={Boolean(errors.propertyId)}
               helperText={
@@ -218,7 +218,7 @@ export function NewRentalPanel({ open, onClose, onCreated, today }: NewRentalPan
                 errors.tenantId?.message ?? (
                   <>
                     ¿No está?{" "}
-                    <Link to="/dashboard/personas/arrendatarios/nuevo" className={linkClasses}>
+                    <Link to="/dashboard/personas?tipo=arrendatarios&nuevo=arrendatario" className={linkClasses}>
                       Crear arrendatario
                     </Link>{" "}
                     ·{" "}

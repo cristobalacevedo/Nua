@@ -1,56 +1,80 @@
 import { z } from "zod";
 import { validateRUT } from "./RUTValidator";
 
+/**
+ * Propietario o arrendatario (panel de Personas). Mismos campos obligatorios que Person en el
+ * backend; el RUT se valida con su dígito verificador y la API lo guarda en formato canónico.
+ */
 export const personSchema = z.object({
+  name: z.string().trim().min(1, "Falta el nombre.").max(255, "Máximo 255 caracteres."),
+  surname: z.string().trim().min(1, "Faltan los apellidos.").max(255, "Máximo 255 caracteres."),
   rut: z
     .string()
-    .min(1, "El RUT es obligatorio")
-    .refine((val) => validateRUT(val), {
-      message: "El RUT no es válido",
-    }),
-  name: z.string().min(1, "El nombre es obligatorio").max(40, "Máximo 40 caracteres"),
-  surname: z.string().min(1, "El apellido es obligatorio").max(40, "Máximo 40 caracteres"),
-  email: z.string().email("Email inválido").min(1, "El email es obligatorio"),
-  phone: z.string().min(1, "El teléfono es obligatorio"),
+    .trim()
+    .min(1, "Falta el RUT.")
+    .refine((val) => validateRUT(val), { message: "El dígito verificador no corresponde." }),
+  email: z.string().trim().min(1, "Falta el email.").email("El email no es válido."),
+  phone: z.string().trim().min(1, "Falta el teléfono."),
   bankId: z
-    .union([z.string(), z.number()])
-    .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0" && String(val).trim() !== "", {
-      message: "El banco es obligatorio",
-    }),
+    .number()
+    .nullable()
+    .refine((val) => val != null, { message: "Elige el banco." }),
   bankAccountTypeId: z
-    .union([z.string(), z.number()])
-    .refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0" && String(val).trim() !== "", {
-      message: "El tipo de cuenta es obligatorio",
-    }),
-  accountNum: z.string().min(1, "El número de cuenta es obligatorio").max(25, "Máximo 25 caracteres"),
+    .number()
+    .nullable()
+    .refine((val) => val != null, { message: "Elige el tipo de cuenta." }),
+  accountNum: z.string().trim().min(1, "Falta el número de cuenta.").max(100, "Máximo 100 caracteres."),
 });
 
-export type PersonFormData = z.infer<typeof personSchema>;
+/** Valores del formulario (banco y tipo de cuenta pueden faltar) y datos validados (ya no). */
+export type PersonFormData = z.input<typeof personSchema>;
+export type PersonFormValid = z.output<typeof personSchema>;
 
-export const propertySchema = z.object({
-  landlordId: z.union([z.string(), z.number()]).refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
-    message: "El propietario es obligatorio",
-  }),
-  propertyTypeId: z.number().min(1, "El tipo de propiedad es obligatorio"),
-  price: z.number().min(1, "El precio debe ser mayor a 0"),
-  price_uf: z.number().optional(),
+/** Valor escrito en UF ("2.150,5") o en pesos ("$450.000") a número. */
+export const parsePropertyValue = (text: string, currency: "UF" | "CLP"): number =>
+  currency === "UF"
+    ? Number(
+        text
+          .replace(/\./g, "")
+          .replace(",", ".")
+          .replace(/[^\d.]/g, ""),
+      ) || 0
+    : Number(text.replace(/\D/g, "")) || 0;
 
-  size: z.number().min(1, "La superficie debe ser mayor a 0"),
-  roomQty: z.number().min(0),
-  bathQty: z.number().min(0),
-  floorQty: z.number().optional(),
-  floor: z.number().optional(),
-  regionId: z.union([z.string(), z.number()]).refine((val) => val !== "" && val !== 0 && String(val).trim() !== "0", {
-    message: "La región es obligatoria",
-  }),
-  townId: z.number().min(1, "La comuna es obligatoria"),
-  streetName: z.string().min(1, "La dirección es obligatoria"),
-  num1: z.string().min(1, "El número es obligatorio"),
-  num2: z.string().optional(),
-  description: z.string().optional(),
-  attributes: z.record(z.string(), z.union([z.boolean(), z.number()])),
-  rol_sii: z.string().optional(),
-});
+/**
+ * Propiedad (panel de Propiedades, cuatro pasos). Mismas reglas que PropertySerializer.validate:
+ * superficie mayor a 0 y el valor principal (UF o pesos) mayor a 0.
+ */
+export const propertySchema = z
+  .object({
+    regionId: z.number().nullable(),
+    townId: z.number().nullable(),
+    streetName: z.string().trim(),
+    num1: z.string().trim(),
+    num2: z.string().trim(),
+    propertyTypeId: z.number().nullable(),
+    rolSii: z.string().trim(),
+    currency: z.enum(["UF", "CLP"]),
+    valueText: z.string(),
+    size: z.number().nullable(),
+    roomQty: z.number().int().min(0, "No puede ser negativo.").nullable(),
+    bathQty: z.number().int().min(0, "No puede ser negativo.").nullable(),
+    floor: z.number().int().nullable(),
+    parkingQty: z.number().int().min(0, "No puede ser negativo.").nullable(),
+    storageQty: z.number().int().min(0, "No puede ser negativo.").nullable(),
+    extras: z.record(z.string(), z.boolean()),
+    landlordId: z.number().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+    if (data.townId == null) issue("townId", "Elige la comuna.");
+    if (!data.streetName) issue("streetName", "Falta la calle.");
+    if (!data.num1) issue("num1", "Falta el número.");
+    if (data.propertyTypeId == null) issue("propertyTypeId", "Elige el tipo de propiedad.");
+    if (!data.size || data.size <= 0) issue("size", "Falta la superficie.");
+    if (parsePropertyValue(data.valueText, data.currency) <= 0) issue("valueText", "Falta el valor de la propiedad.");
+    if (data.landlordId == null) issue("landlordId", "Elige el propietario.");
+  });
 
 export type PropertyFormData = z.infer<typeof propertySchema>;
 

@@ -1,5 +1,7 @@
+from django.db.models import Prefetch, Sum
 from rest_framework import serializers
 from core.utils import format_rut
+from properties.refs import property_ref
 from .models import Person, PersonType
 
 TYPE_LABELS = {PersonType.LANDLORD: "propietario", PersonType.TENANT: "arrendatario"}
@@ -26,19 +28,68 @@ class PersonSerializer(serializers.ModelSerializer):
     def get_full_name(self, obj):
         return f"{obj.name} {obj.surname}"
 
+    # B5: resumen según el tipo. Propietario: cuántas propiedades tiene, cuántas están arrendadas y
+    # la suma mensual de sus arriendos vigentes. Arrendatario: su contrato vigente (propiedad, monto
+    # y próxima cuota) y cuántos contratos tiene en total. Los viewsets anotan y precargan estos
+    # datos (people/views.py); sin ellos, se consultan aquí.
+    summary = serializers.SerializerMethodField()
+
+    @staticmethod
+    def _active_rental(obj):
+        rentals = getattr(obj, 'active_rentals', None)
+        if rentals is None:
+            from properties.models import Payment, Rental
+            rentals = list(Rental.objects.filter(tenant=obj, active=True).select_related('property__town')
+                           .prefetch_related(Prefetch('payments', queryset=Payment.objects.order_by('due_date', 'id'))))
+        return max(rentals, key=lambda r: (r.created_at, r.id)) if rentals else None
+
+    @staticmethod
+    def _next_installment(rental):
+        """Primera cuota vigente sin pagar del contrato (las cuotas vienen ordenadas por vencimiento)."""
+        for payment in rental.payments.all():
+            voided = rental.ended_on is not None and payment.due_date >= rental.ended_on
+            if payment.payment_date is None and not voided:
+                return payment
+        return None
+
     def get_next_payment_date(self, obj):
-        if obj.type != 'tenant':
+        if obj.type != PersonType.TENANT:
             return None
+        rental = self._active_rental(obj)
+        payment = self._next_installment(rental) if rental else None
+        return payment.due_date.isoformat() if payment else None
 
-        active_rental = obj.rentals.filter(active=True).first()
-        if not active_rental:
-            return None
-
-        next_unpaid = active_rental.payments.filter(payment_date__isnull=True).order_by('due_date').first()
-
-        if next_unpaid:
-            return next_unpaid.due_date.strftime("%Y-%m-%d")
-
+    def get_summary(self, obj):
+        if obj.type == PersonType.LANDLORD:
+            props = getattr(obj, 'properties_total', None)
+            if props is None:
+                from properties.models import Rental
+                return {
+                    'properties': obj.properties.count(),
+                    'rented': obj.properties.filter(available=False).count(),
+                    'monthly_rent': Rental.objects.filter(property__landlord=obj, active=True)
+                    .aggregate(total=Sum('price_clp', default=0))['total'],
+                }
+            return {'properties': props, 'rented': obj.properties_rented, 'monthly_rent': obj.monthly_rent}
+        if obj.type == PersonType.TENANT:
+            rental = self._active_rental(obj)
+            count = getattr(obj, 'rentals_total', None)
+            active = None
+            if rental:
+                payment = self._next_installment(rental)
+                active = {
+                    'id': rental.id,
+                    'property': property_ref(rental.property),
+                    'price_clp': rental.price_clp,
+                    'start_date': rental.start_date.isoformat(),
+                    'end_date': rental.end_date.isoformat() if rental.end_date else None,
+                    'next_installment': {
+                        'id': payment.id,
+                        'due_date': payment.due_date.isoformat(),
+                        'amount': payment.amount,
+                    } if payment else None,
+                }
+            return {'active_rental': active, 'rentals': count if count is not None else obj.rentals.count()}
         return None
 
     def validate_rut(self, value):

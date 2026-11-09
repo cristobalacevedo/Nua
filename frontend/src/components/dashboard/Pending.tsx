@@ -100,7 +100,7 @@ export function buildPendingItems(pending: DashboardPending, today: string, onOp
       key: "available",
       text: (
         <>
-          <Link to="/dashboard/propiedades" className={linkClasses}>
+          <Link to={`/dashboard/propiedades?propiedad=${first.property.id}`} className={linkClasses}>
             {formatAddress(first.property)}
           </Link>{" "}
           {first.days === 0 ? "quedó disponible hoy" : `lleva ${first.days} ${plural(first.days, "día", "días")} disponible`}.

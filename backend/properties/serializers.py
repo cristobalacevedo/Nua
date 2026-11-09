@@ -7,7 +7,8 @@ from .refs import person_ref, property_ref
 class PropertyImageSerializer(serializers.ModelSerializer):
     class Meta:
         model = PropertyImage
-        fields = ('id', 'image', 'is_main', 'created_at')
+        # property se escribe al subir una foto desde la ficha; las fotos vienen anidadas en la propiedad.
+        fields = ('id', 'property', 'image', 'is_main', 'created_at')
 
 class PropertyTypeSerializer(serializers.ModelSerializer):
     class Meta:
@@ -21,14 +22,42 @@ class PropertySerializer(serializers.ModelSerializer):
     current_tenant_name = serializers.SerializerMethodField()
     is_rented = serializers.SerializerMethodField()
     images = PropertyImageSerializer(many=True, read_only=True)
-    
+
     # Detail fields
     town_detail = serializers.SerializerMethodField()
+    # B4: contrato vigente (de los contratos precargados por PropertyViewSet) y cantidad de
+    # contratos (anotada), que decide si la propiedad se puede eliminar.
+    current_rental = serializers.SerializerMethodField()
+    rentals_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Property
         fields = '__all__'
-        read_only_fields = ('created_at', 'updated_at', 'created_by', 'updated_by')
+        read_only_fields = ('created_at', 'updated_at', 'created_by', 'updated_by', 'available_since')
+
+    def _active_rental(self, obj):
+        # Con prefetch se filtra en memoria; sin él (p. ej. al crear) se consulta.
+        rentals = obj.rentals.all() if 'rentals' in getattr(obj, '_prefetched_objects_cache', {}) else \
+            obj.rentals.filter(active=True).select_related('tenant')
+        active = [r for r in rentals if r.active]
+        return max(active, key=lambda r: (r.created_at, r.id)) if active else None
+
+    def get_current_rental(self, obj):
+        rental = self._active_rental(obj)
+        if rental is None:
+            return None
+        return {
+            'id': rental.id,
+            'tenant': person_ref(rental.tenant),
+            'price_clp': rental.price_clp,
+            'start_date': rental.start_date.isoformat(),
+            'end_date': rental.end_date.isoformat() if rental.end_date else None,
+            'status': rental.status_on(timezone.localdate()),
+        }
+
+    def get_rentals_count(self, obj):
+        count = getattr(obj, 'rentals_count', None)
+        return count if count is not None else obj.rentals.count()
 
     def get_town_detail(self, obj):
         if obj.town:
@@ -48,11 +77,8 @@ class PropertySerializer(serializers.ModelSerializer):
         return obj.available == False
 
     def get_current_tenant_name(self, obj):
-        if obj.available == False:
-            rental = obj.rentals.filter(active=True).order_by('-created_at').first()
-            if rental and rental.tenant:
-                return f"{rental.tenant.name} {rental.tenant.surname}".strip()
-        return "N/A"
+        rental = self._active_rental(obj) if obj.available is False else None
+        return f"{rental.tenant.name} {rental.tenant.surname}".strip() if rental else "N/A"
 
     # Cantidades que no pueden ser negativas. "floor" queda fuera: un subterráneo es piso -1.
     NON_NEGATIVE_FIELDS = ('price_clp', 'price_uf', 'room_qty', 'bath_qty', 'parking_qty',

@@ -58,7 +58,7 @@ test.beforeAll(async () => {
   created.tenant = await post('/api/tenants/', person(tenantName, 30000000 + Number(stamp)));
   created.property = await post('/api/properties/', {
     street_name: street, num1: '100', town, landlord: created.landlord, property_type: propertyType, size: 60,
-    price_clp: 480000,
+    price_clp: 145000000, // valor de la propiedad (no el arriendo)
   });
 });
 
@@ -96,7 +96,9 @@ test('crea un contrato, registra un pago y lo ve en Pagos y en el Resumen', asyn
   await page.getByRole('option', { name: new RegExp(street) }).click();
   await form.getByRole('combobox', { name: 'Arrendatario' }).fill(tenantName);
   await page.getByRole('option', { name: new RegExp(tenantName) }).click();
-  await expect(form.getByLabel('Arriendo mensual')).toHaveValue('$480.000');
+  // El arriendo se escribe: el valor de la propiedad no se usa como arriendo.
+  await expect(form.getByLabel('Arriendo mensual')).toHaveValue('');
+  await form.getByLabel('Arriendo mensual').fill('480000');
   await form.getByLabel('Duración').selectOption('3');
   await expect(form.getByText('Total del contrato').locator('xpath=following-sibling::*[1]')).toHaveText('$1.440.000');
   await form.getByRole('button', { name: 'Crear contrato' }).click();

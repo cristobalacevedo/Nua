@@ -494,11 +494,9 @@ class DashboardKpiTests(TestCase):
         self.assertEqual((item['rental_id'], item['start_date'], item['first_amount']),
                          (starting.id, '2026-12-03', 50000))
 
-    def test_pending_available_properties_since_the_last_rental_ended(self):
-        never_rented = self.make_property('Sola', '7')
-        self.set_created(never_rented, 2026, 10, 1, 15, 0)
-        freed = self.make_property('Libre', '8')
-        self.set_created(freed, 2026, 1, 1, 15, 0)
+    def test_pending_available_properties_and_days_available(self):
+        never_rented = self.make_property('Sola', '7', available_since=date(2026, 10, 1))
+        freed = self.make_property('Libre', '8', available_since=date(2026, 9, 19))
         self.make_rental(freed, date(2026, 1, 5), 12, active=False, ended_on=date(2026, 9, 19))
         self.make_property('Inactiva', '9', active=False)
 

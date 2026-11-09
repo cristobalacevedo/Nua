@@ -51,26 +51,6 @@ export const useLandlords = () => {
   });
 };
 
-export const useTenants = () => {
-  return useQuery({
-    queryKey: ['tenants-all'],
-    queryFn: async () => {
-      const { data } = await api.get('/api/tenants/?page_size=1000');
-      return data.results || data;
-    },
-  });
-};
-
-export const useProperties = () => {
-  return useQuery({
-    queryKey: ['properties-all'],
-    queryFn: async () => {
-      const { data } = await api.get('/api/properties/?page_size=1000');
-      return data.results || data;
-    },
-  });
-};
-
 export const useTowns = (regionId?: number | string | null) => {
   return useQuery({
     queryKey: ['towns', regionId],

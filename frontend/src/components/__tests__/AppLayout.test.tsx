@@ -28,9 +28,8 @@ vi.mock("../../utils/api", () => ({
 // Las páginas se reemplazan por marcadores: aquí solo importan la cabecera y las rutas.
 vi.mock("../../pages/Dashboard.tsx", () => ({ default: () => <p>Página Resumen</p> }));
 vi.mock("../../pages/scoring/ScoringSimulator.tsx", () => ({ default: () => <p>Página Riesgo</p> }));
-vi.mock("../../pages/property/PropertyList.tsx", () => ({ default: () => <p>Página Propiedades</p> }));
-vi.mock("../../pages/person/Landlord.tsx", () => ({ default: () => <p>Página Propietarios</p> }));
-vi.mock("../../pages/person/Renter.tsx", () => ({ default: () => <p>Página Arrendatarios</p> }));
+vi.mock("../../pages/property/PropertiesPage.tsx", () => ({ default: () => <p>Página Propiedades</p> }));
+vi.mock("../../pages/person/PeoplePage.tsx", () => ({ default: () => <p>Página Personas</p> }));
 vi.mock("../../pages/Settings.tsx", () => ({ default: () => <p>Página Configuración</p> }));
 
 const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
@@ -105,7 +104,10 @@ describe("rutas", () => {
   it.each([
     ["/dashboard/scoring-ia", "/dashboard/riesgo", "Página Riesgo"],
     ["/dashboard/propiedades/lista", "/dashboard/propiedades", "Página Propiedades"],
-    ["/dashboard/personas/arrendatarios", "/dashboard/personas?tipo=arrendatarios", "Página Arrendatarios"],
+    ["/dashboard/personas/arrendatarios", "/dashboard/personas?tipo=arrendatarios", "Página Personas"],
+    ["/dashboard/propiedades/nuevo", "/dashboard/propiedades?nueva=1", "Página Propiedades"],
+    ["/dashboard/personas/propietarios/nuevo", "/dashboard/personas?tipo=propietarios&nuevo=propietario", "Página Personas"],
+    ["/dashboard/personas/arrendatarios/nuevo", "/dashboard/personas?tipo=arrendatarios&nuevo=arrendatario", "Página Personas"],
     ["/dashboard/configuracion", "/dashboard/configuracion/cuenta", "Página Configuración"],
   ])("%s redirige a %s", async (antes, despues, contenido) => {
     renderEn(antes);

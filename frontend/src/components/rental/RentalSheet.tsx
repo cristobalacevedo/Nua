@@ -137,8 +137,8 @@ export function RentalSheet({ rentalId, onClose, today }: RentalSheetProps) {
         data?.property_detail ? (
           <>
             {data.property_detail.town_name} ·{" "}
-            <Link to="/dashboard/propiedades" className={linkClasses}>
-              ver propiedades
+            <Link to={`/dashboard/propiedades?propiedad=${data.property_detail.id}`} className={linkClasses}>
+              ver propiedad
             </Link>
           </>
         ) : null
@@ -201,11 +201,27 @@ function RentalDetails({ rental, today }: { rental: Rental; today: string }) {
     <div>
       {note ? <div className="mt-6">{note}</div> : null}
       <Leaders className="mt-8">
-        <LeaderRow label="Arrendatario">{rental.tenant_detail?.full_name ?? "—"}</LeaderRow>
+        <LeaderRow label="Arrendatario">
+          {rental.tenant_detail ? (
+            <Link to={`/dashboard/personas?tipo=arrendatarios&persona=${rental.tenant_detail.id}`} className={linkClasses}>
+              {rental.tenant_detail.full_name}
+            </Link>
+          ) : (
+            "—"
+          )}
+        </LeaderRow>
         <LeaderRow label="RUT" mono>
           {rental.tenant_detail?.rut ?? "—"}
         </LeaderRow>
-        <LeaderRow label="Propietario">{rental.property_detail?.landlord?.full_name ?? "—"}</LeaderRow>
+        <LeaderRow label="Propietario">
+          {rental.property_detail?.landlord ? (
+            <Link to={`/dashboard/personas?tipo=propietarios&persona=${rental.property_detail.landlord.id}`} className={linkClasses}>
+              {rental.property_detail.landlord.full_name}
+            </Link>
+          ) : (
+            "—"
+          )}
+        </LeaderRow>
         <LeaderRow label="Contrato">
           {formatMediumDate(rental.start_date)} – {formatMediumDate(rental.end_date)}
         </LeaderRow>

@@ -14,7 +14,7 @@ from .serializers import (
     PaymentSerializer, ExpenseSerializer
 )
 from django.db import transaction
-from django.db.models import Count, OuterRef, Prefetch, Subquery, Sum
+from django.db.models import Count, OuterRef, Prefetch, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 from rest_framework import filters
 from django.utils import timezone
@@ -266,8 +266,12 @@ class PropertyTypeViewSet(CatalogViewSet):
 
 
 class PropertyViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
+    # Los contratos vienen precargados (con su arrendatario) para el contrato vigente de la ficha y
+    # la lista, y se anota cuántos tiene: sin ellos se puede eliminar la propiedad (B4).
     queryset = (Property.objects.all().select_related('town', 'property_type', 'landlord', 'town__region')
-                .prefetch_related('rentals', 'rentals__tenant').order_by('-created_at', '-id'))
+                .prefetch_related(Prefetch('rentals', queryset=Rental.objects.select_related('tenant')), 'images')
+                .annotate(rentals_count=Count('rentals', distinct=True))
+                .order_by('-created_at', '-id'))
     protected_error_message = "No se puede eliminar la propiedad porque tiene contratos de arriendo asociados."
     serializer_class = PropertySerializer
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
@@ -279,8 +283,48 @@ class PropertyViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
         'available': ['exact'],
         'active': ['exact'],
     }
-    search_fields = ['street_name', 'town__name', 'landlord__name', 'landlord__surname', 'rol_sii']
-    ordering_fields = ['price_clp', 'size', 'created_at']
+    search_fields = ['street_name', 'num1', 'num2', 'town__name', 'landlord__name', 'landlord__surname', 'rol_sii']
+    ordering_fields = ['price_clp', 'size', 'created_at', 'street_name', 'available_since']
+
+    @action(detail=False, methods=['get'])
+    def summary(self, request):
+        """
+        Cantidad y valor total en UF de la cartera, arrendadas y disponibles (B4), con ?search= y
+        ?property_type= (no ?available=, que es lo que se cuenta). Las propiedades con valor solo en
+        pesos se convierten con la UF del día; si la UF no está disponible, no suman al valor.
+        También cuenta los propietarios y cuál propiedad lleva más tiempo disponible.
+        """
+        queryset = SearchFilter().filter_queryset(request, Property.objects.all(), self)
+        property_type = request.query_params.get('property_type')
+        if property_type:
+            queryset = queryset.filter(property_type=property_type)
+        today = timezone.localdate()
+        uf_value = get_cached_uf_value(today)
+
+        def totals(qs):
+            sums = qs.aggregate(
+                count=Count('id'),
+                uf=Sum('price_uf', filter=Q(price_uf__gt=0), default=0),
+                clp=Sum('price_clp', filter=Q(price_uf__isnull=True) | Q(price_uf__lte=0), default=0),
+            )
+            value = float(sums['uf']) + (sums['clp'] / uf_value if uf_value else 0)
+            return {'count': sums['count'], 'value_uf': round(value, 2)}
+
+        available = queryset.filter(available=True)
+        oldest = available.exclude(available_since=None).order_by('available_since', 'id').first()
+        return Response({
+            'all': totals(queryset),
+            'rented': totals(queryset.filter(available=False)),
+            'available': totals(available),
+            'landlords': queryset.values('landlord').distinct().count(),
+            'oldest_available': {
+                'id': oldest.id,
+                'address': f"{oldest.street_name} {oldest.num1}".strip(),
+                'available_since': oldest.available_since.isoformat(),
+                'days': (today - oldest.available_since).days,
+            } if oldest else None,
+            'uf_value': uf_value,
+        })
 
 
     @action(detail=False, methods=['get'])
@@ -387,7 +431,7 @@ class RentalViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
                     )
                 )
             Payment.objects.bulk_create(payments_to_create)
-            property_obj.available = False
+            property_obj.mark_available(False)
             property_obj.save()
 
     def perform_update(self, serializer):
@@ -414,9 +458,9 @@ class RentalViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
                 rental = serializer.save()
             if rental.active != was_active:
                 if rental.active:
-                    property_obj.available = False
+                    property_obj.mark_available(False)
                 elif not self._other_active_rentals(property_obj, exclude_pk=rental.pk).exists():
-                    property_obj.available = True
+                    property_obj.mark_available(True)
                 property_obj.save()
 
     def perform_destroy(self, instance):
@@ -427,5 +471,5 @@ class RentalViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
             # (properties/signals.py), la transacción se revierte y la API responde 400.
             instance.delete()
             if was_active and not self._other_active_rentals(property_obj).exists():
-                property_obj.available = True
+                property_obj.mark_available(True)
                 property_obj.save()

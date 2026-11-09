@@ -76,6 +76,8 @@ export default function RentalsPage(): React.ReactElement {
   const page = Math.max(1, Number(pageParam) || 1);
   const [rentalParam, openRental, closeRental] = useUrlPanel("arriendo");
   const [newParam, openNew, closeNew] = useUrlPanel("nuevo");
+  // ?nuevo=1&propiedad=ID abre el formulario con la propiedad elegida (desde su ficha).
+  const [newPropertyParam] = useUrlState("propiedad", "");
   const rentalId = /^\d+$/.test(rentalParam) ? Number(rentalParam) : null;
 
   // La búsqueda se escribe libre y llega a la URL (y a la API) 300 ms después.
@@ -118,6 +120,7 @@ export default function RentalsPage(): React.ReactElement {
       (current) => {
         const next = new URLSearchParams(current);
         next.delete("nuevo");
+        next.delete("propiedad");
         next.set("arriendo", String(id));
         return next;
       },
@@ -210,7 +213,13 @@ export default function RentalsPage(): React.ReactElement {
       </section>
 
       <RentalSheet rentalId={rentalId} onClose={closeRental} today={today} />
-      <NewRentalPanel open={newParam !== ""} onClose={closeNew} onCreated={showCreated} today={today} />
+      <NewRentalPanel
+        open={newParam !== ""}
+        onClose={closeNew}
+        onCreated={showCreated}
+        today={today}
+        initialPropertyId={/^\d+$/.test(newPropertyParam) ? Number(newPropertyParam) : null}
+      />
     </>
   );
 }

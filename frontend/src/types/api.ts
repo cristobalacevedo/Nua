@@ -104,15 +104,58 @@ export interface Person extends Timestamped, Audited {
   has_rentals: boolean;
   /** Solo arrendatarios con contrato vigente: vencimiento de la próxima cuota impaga. */
   next_payment_date: ISODate | null;
+  /** B5: resumen según el tipo (null para otros tipos de persona). */
+  summary: LandlordSummary | TenantSummary | null;
+}
+
+/** Propietario: propiedades a su nombre, cuántas arrendadas y la suma mensual de sus arriendos vigentes. */
+export interface LandlordSummary {
+  properties: number;
+  rented: number;
+  monthly_rent: number;
+}
+
+/** Arrendatario: su contrato vigente (si tiene) y cuántos contratos tiene en total. */
+export interface TenantSummary {
+  active_rental: {
+    id: number;
+    property: PropertyRef;
+    price_clp: number;
+    start_date: ISODate;
+    end_date: ISODate | null;
+    next_installment: { id: number; due_date: ISODate; amount: number } | null;
+  } | null;
+  rentals: number;
+}
+
+/** GET api/people/summary/ */
+export interface PeopleSummary {
+  landlords: number;
+  tenants: number;
+  tenants_with_rental: number;
+  tenants_overdue: number;
 }
 
 // ── Propiedades, contratos, pagos y gastos (properties) ───────────────────────────────────────
 
 export interface PropertyImage {
   id: number;
+  property: number;
   image: string;
   is_main: boolean;
   created_at: ISODateTime;
+}
+
+/** GET api/properties/summary/?search=&property_type= : cantidad y valor en UF por estado (B4). */
+export interface PropertySummary {
+  all: { count: number; value_uf: number };
+  rented: { count: number; value_uf: number };
+  available: { count: number; value_uf: number };
+  /** Propietarios con propiedades en la selección. */
+  landlords: number;
+  oldest_available: { id: number; address: string; available_since: ISODate; days: number } | null;
+  /** UF usada para convertir las propiedades con valor solo en pesos (null si no hubo UF). */
+  uf_value: number | null;
 }
 
 export interface Property extends Timestamped, Audited {
@@ -161,6 +204,19 @@ export interface Property extends Timestamped, Audited {
   has_laundry: boolean;
   active: boolean;
   images: PropertyImage[];
+  /** B4: disponible desde (null mientras está arrendada). */
+  available_since: ISODate | null;
+  /** B4: contrato vigente, si tiene. */
+  current_rental: {
+    id: number;
+    tenant: PersonRef;
+    price_clp: number;
+    start_date: ISODate;
+    end_date: ISODate | null;
+    status: RentalStatus;
+  } | null;
+  /** Cantidad de contratos (vigentes o no): con alguno, la propiedad no se puede eliminar. */
+  rentals_count: number;
 }
 
 /** Métodos de pago de Rental y Payment (mismas opciones en el backend). */

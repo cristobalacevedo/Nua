@@ -4,7 +4,7 @@ Datos del Resumen (DashboardViewSet): cuotas por cobrar del mes, pendientes y mo
 Todas las fechas usan el "hoy" de la zona del usuario (timezone.localdate()), que se activa al
 autenticar. Las direcciones y nombres van ya armados para que el frontend no repita consultas.
 """
-from django.db.models import Count, Max, OuterRef, Q, Subquery, Sum
+from django.db.models import Count, OuterRef, Q, Subquery, Sum
 from django.utils import timezone
 
 from .models import Expense, Payment, Property, Rental, RentalStatus
@@ -49,11 +49,10 @@ def pending_items(today, month_start):
         'tenant': person_ref(rental.tenant),
     } for rental in rentals.with_status(RentalStatus.ENDING, today).order_by('end_date', 'id')]
 
-    # Disponible desde que se finalizó su último contrato o, si nunca tuvo, desde que se creó.
+    # Desde cuándo está disponible (B4: Property.available_since; si faltara, desde que se creó).
     available = []
-    for prop in (Property.objects.filter(active=True, available=True).select_related('town')
-                 .annotate(last_ended_on=Max('rentals__ended_on', filter=Q(rentals__active=False)))):
-        since = prop.last_ended_on or timezone.localdate(prop.created_at)
+    for prop in Property.objects.filter(active=True, available=True).select_related('town'):
+        since = prop.available_since or timezone.localdate(prop.created_at)
         available.append({
             'property': property_ref(prop),
             'available_since': since.isoformat(),

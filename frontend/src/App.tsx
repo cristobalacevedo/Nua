@@ -10,11 +10,8 @@ import { useAuthStore } from "./store/useAuthStore.ts";
 // Páginas con carga diferida
 const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
 const DashboardV1 = lazy(() => import("./pages/DashboardV1.tsx"));
-const CreateLandlord = lazy(() => import("./pages/person/CreateLandlord.tsx"));
-const CreateRenter = lazy(() => import("./pages/person/CreateRenter.tsx"));
 const PeoplePage = lazy(() => import("./pages/person/PeoplePage.tsx"));
-const CreateProperty = lazy(() => import("./pages/property/CreateProperty.tsx"));
-const PropertyList = lazy(() => import("./pages/property/PropertyList.tsx"));
+const PropertiesPage = lazy(() => import("./pages/property/PropertiesPage.tsx"));
 const ExpenseList = lazy(() => import("./pages/property/ExpenseList.tsx"));
 const RentalsPage = lazy(() => import("./pages/rental/RentalsPage.tsx"));
 const PaymentsPage = lazy(() => import("./pages/rental/PaymentsPage.tsx"));
@@ -93,15 +90,21 @@ export function AppRoutes(): React.ReactElement {
         <Route path="arriendos/:id/pagos" element={page(<PaymentsPage />)} />
         <Route path="pagos" element={page(<PaymentsPage />)} />
 
-        <Route path="propiedades" element={page(<PropertyList />)} />
-        <Route path="propiedades/nuevo" element={page(<CreateProperty />)} />
+        <Route path="propiedades" element={page(<PropertiesPage />)} />
+        <Route path="propiedades/nuevo" element={<RedirectTo to="/dashboard/propiedades" search="nueva=1" />} />
         <Route path="propiedades/lista" element={<RedirectTo to="/dashboard/propiedades" />} />
 
         <Route path="personas" element={page(<PeoplePage />)} />
         <Route path="personas/propietarios" element={<RedirectTo to="/dashboard/personas" search="tipo=propietarios" />} />
         <Route path="personas/arrendatarios" element={<RedirectTo to="/dashboard/personas" search="tipo=arrendatarios" />} />
-        <Route path="personas/propietarios/nuevo" element={page(<CreateLandlord />)} />
-        <Route path="personas/arrendatarios/nuevo" element={page(<CreateRenter />)} />
+        <Route
+          path="personas/propietarios/nuevo"
+          element={<RedirectTo to="/dashboard/personas" search="tipo=propietarios&nuevo=propietario" />}
+        />
+        <Route
+          path="personas/arrendatarios/nuevo"
+          element={<RedirectTo to="/dashboard/personas" search="tipo=arrendatarios&nuevo=arrendatario" />}
+        />
 
         <Route path="gastos" element={page(<ExpenseList />)} />
 

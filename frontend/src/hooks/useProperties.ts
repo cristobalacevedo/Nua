@@ -1,0 +1,149 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../utils/api";
+import type { Expense, Paginated, Property, PropertyImage, PropertySummary, Rental } from "../types/api";
+
+export type PropertyFilter = "todas" | "arrendadas" | "disponibles";
+
+const FILTER_PARAMS: Record<PropertyFilter, Record<string, string | boolean>> = {
+  todas: {},
+  arrendadas: { available: false },
+  disponibles: { available: true },
+};
+
+export const PROPERTIES_PAGE_SIZE = 25;
+
+interface ListParams {
+  filter: PropertyFilter;
+  search: string;
+  type: string;
+  page: number;
+}
+
+/** Propiedades de una página de la cartera, con contrato vigente y cantidad de contratos (B4). */
+export function useProperties({ filter, search, type, page }: ListParams) {
+  return useQuery({
+    queryKey: ["properties", "list", { filter, search, type, page }],
+    queryFn: async () =>
+      (
+        await api.get<Paginated<Property>>("api/properties/", {
+          params: {
+            ...FILTER_PARAMS[filter],
+            search: search || undefined,
+            property_type: type || undefined,
+            ordering: "street_name",
+            page,
+            page_size: PROPERTIES_PAGE_SIZE,
+          },
+        })
+      ).data,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Cantidad y valor en UF por estado (GET api/properties/summary/), con la misma búsqueda y tipo. */
+export function usePropertySummary({ search = "", type = "" }: { search?: string; type?: string } = {}) {
+  return useQuery({
+    queryKey: ["properties", "summary", { search, type }],
+    queryFn: async () =>
+      (
+        await api.get<PropertySummary>("api/properties/summary/", {
+          params: { search: search || undefined, property_type: type || undefined },
+        })
+      ).data,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useProperty(id: number | null) {
+  return useQuery({
+    queryKey: ["properties", "detail", id],
+    queryFn: async () => (await api.get<Property>(`api/properties/${id}/`)).data,
+    enabled: id != null,
+  });
+}
+
+/** Propiedades de un propietario (ficha de la persona). */
+export function useLandlordProperties(landlordId: number | null) {
+  return useQuery({
+    queryKey: ["properties", "landlord", landlordId],
+    queryFn: async () =>
+      (
+        await api.get<Paginated<Property>>("api/properties/", {
+          params: { landlord: landlordId, ordering: "street_name", page_size: 1000 },
+        })
+      ).data.results,
+    enabled: landlordId != null,
+  });
+}
+
+/** Contratos y gastos de una propiedad (ficha). */
+export function usePropertyHistory(propertyId: number | null) {
+  const rentals = useQuery({
+    queryKey: ["rentals", "property", propertyId],
+    queryFn: async () =>
+      (
+        await api.get<Paginated<Rental>>("api/rentals/", {
+          params: { property: propertyId, ordering: "-created_at", page_size: 1000 },
+        })
+      ).data.results,
+    enabled: propertyId != null,
+  });
+  const expenses = useQuery({
+    queryKey: ["expenses", "property", propertyId],
+    queryFn: async () =>
+      (await api.get<Paginated<Expense>>("api/expenses/", { params: { property: propertyId, page_size: 1000 } })).data.results,
+    enabled: propertyId != null,
+  });
+  return { rentals, expenses };
+}
+
+export type PropertyPayload = Partial<Omit<Property, "id" | "images" | "current_rental" | "rentals_count">>;
+
+/**
+ * Crear, editar y eliminar propiedades y sus fotos. Refresca la cartera, el Resumen y las listas
+ * que muestran propiedades (contratos, propietarios).
+ */
+export function usePropertyActions() {
+  const queryClient = useQueryClient();
+  const refresh = () =>
+    Promise.all(
+      [["properties"], ["properties-all"], ["dashboard"], ["people"], ["landlords-all"]].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    );
+  const create = useMutation({
+    mutationFn: async (data: PropertyPayload) => (await api.post<Property>("api/properties/", data)).data,
+    onSuccess: refresh,
+  });
+  const update = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: PropertyPayload }) =>
+      (await api.patch<Property>(`api/properties/${id}/`, data)).data,
+    onSuccess: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: async (id: number) => {
+      await api.delete(`api/properties/${id}/`);
+    },
+    onSuccess: refresh,
+  });
+  const addImages = useMutation({
+    mutationFn: async ({ propertyId, files }: { propertyId: number; files: File[] }) => {
+      const uploaded: PropertyImage[] = [];
+      for (const file of files) {
+        const form = new FormData();
+        form.append("property", String(propertyId));
+        form.append("image", file);
+        uploaded.push((await api.post<PropertyImage>("api/property-images/", form)).data);
+      }
+      return uploaded;
+    },
+    onSuccess: refresh,
+  });
+  const removeImage = useMutation({
+    mutationFn: async (imageId: number) => {
+      await api.delete(`api/property-images/${imageId}/`);
+    },
+    onSuccess: refresh,
+  });
+  return { create, update, remove, addImages, removeImage };
+}

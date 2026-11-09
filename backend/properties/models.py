@@ -4,6 +4,7 @@ from dateutil.relativedelta import relativedelta
 from django.db import models
 from django.db.models import F, Q
 from django.conf import settings
+from django.utils import timezone
 from core.models import Town
 from people.models import Person
 from core.models_base import TimeStampedModel
@@ -31,6 +32,9 @@ class Property(TimeStampedModel):
     price_clp = models.IntegerField(null=True, blank=True)
     is_uf = models.BooleanField(default=False)
     available = models.BooleanField(default=True)
+    # Desde cuándo está disponible (null mientras está arrendada). Lo mantiene RentalViewSet al
+    # crear, finalizar, reactivar o borrar contratos; una propiedad nueva parte disponible hoy.
+    available_since = models.DateField(null=True, blank=True)
 
     room_qty = models.IntegerField(null=True, blank=True)
     bath_qty = models.IntegerField(null=True, blank=True)
@@ -62,6 +66,19 @@ class Property(TimeStampedModel):
 
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='properties_created', on_delete=models.SET_NULL, null=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='properties_updated', on_delete=models.SET_NULL, null=True)
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.available and self.available_since is None:
+            self.available_since = timezone.localdate()
+        super().save(*args, **kwargs)
+
+    def mark_available(self, available, today=None):
+        """Cambia la disponibilidad y su fecha (no guarda)."""
+        if available and not self.available:
+            self.available_since = today or timezone.localdate()
+        elif not available:
+            self.available_since = None
+        self.available = available
 
     def __str__(self):
         return f"Property at {self.street_name} {self.num1}"

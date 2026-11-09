@@ -14,15 +14,15 @@ docker compose exec backend python seed_core_data.py        # regiones/comunas/b
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 136 tests, deben pasar
+docker compose exec backend python manage.py test --noinput # 144 tests, deben pasar
 ```
 
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
 
 ```bash
-cd frontend && npx vitest run          # 115 tests
+cd frontend && npx vitest run          # 139 tests
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
-cd frontend && npx playwright test     # 4 e2e, requiere el stack levantado (arriendos-pagos crea y borra sus datos)
+cd frontend && npx playwright test     # 5 e2e, requiere el stack levantado (arriendos-pagos y propiedades-personas crean y borran sus datos)
 ```
 
 - Swagger en `http://localhost:8000/api/docs/`. Django admin en `/admin/`.
@@ -48,6 +48,9 @@ cd frontend && npx playwright test     # 4 e2e, requiere el stack levantado (arr
   - `Rental.end_date` (inicio + duración, se calcula en `save()`) y `Rental.ended_on` (se fija al finalizar y se borra al reactivar). Las cuotas sin pagar que vencen desde `ended_on` quedan **sin efecto**: no se borran, pero `Payment.objects.in_force()` las excluye de lo esperado y lo por cobrar. Usa `in_force()` en todo cálculo de cobranza.
   - Estado del contrato (`current`, `ending` = termina en 30 días o menos o ya pasó su término, `upcoming`, `ended`): `Rental.status_on(today)` y `Rental.objects.with_status(...)`. El serializer agrega `status`, `installments` (resumen), `next_installment` y `schedule`, con las cuotas precargadas (sin N+1).
   - Filtros: `/api/rentals/?status=&active=&search=&ordering=` y `/api/rentals/summary/` (cantidad y suma mensual por estado); `/api/payments/?month=AAAA-MM&state=paid|unpaid|overdue|pending&in_force=true` con `number` y `rental_detail`; `/api/tenants/?has_active_rental=false`.
+- Propiedades (B4): `Property.available_since` (lo mantienen `mark_available()` y `RentalViewSet` al crear, finalizar, reactivar o borrar contratos; una propiedad nueva parte disponible hoy). La API agrega `current_rental` y `rentals_count` (con contratos no se puede eliminar) y `/api/properties/summary/?search=&property_type=` (cantidad y valor en UF por estado). Las fotos se suben a `/api/property-images/` (multipart con `property`).
+- **`Property.price_clp` / `price_uf` son el valor de la propiedad, no el arriendo** (`is_uf` dice cuál se ingresó; el otro se calcula con la UF del día al guardar).
+- Personas (B5): `/api/landlords/` y `/api/tenants/` aceptan `?search=` y traen `summary` (propietario: propiedades, arrendadas y suma mensual; arrendatario: contrato vigente con próxima cuota y cantidad de contratos), anotado o precargado sin N+1. `/api/people/summary/` cuenta propietarios, arrendatarios, con contrato y con cuotas atrasadas.
 - Al borrar landlords o tenants se valida que no tengan propiedades o contratos activos; las FK usan `PROTECT`.
 - Montos en CLP como `IntegerField`; UF como `DecimalField(10,2)`.
 - DRF por defecto: JWT + `IsAuthenticated`, `DjangoFilterBackend`, paginación de 10. Los catálogos (regiones, bancos…) desactivan la paginación.
@@ -58,10 +61,10 @@ cd frontend && npx playwright test     # 4 e2e, requiere el stack levantado (arr
 - `utils/api.ts`: instancia axios con `baseURL = VITE_API_URL` (termina en `/`), así que las rutas se escriben **sin** slash inicial (`api.get("api/properties/")`). Los interceptores agregan el Bearer y, ante un 401, hacen logout y redirigen a `/login`.
 - Estado:
   - Zustand: `store/useAuthStore.ts` guarda token y usuario (en localStorage o sessionStorage según "recordarme"); `store/useUIStore.ts` guarda las notificaciones y preferencias.
-  - Fetching: TanStack Query con un hook por recurso en `hooks/` (`useDashboard`/`useUf`, `useRentals`/`useRentalSummary`/`useRental`/`useRentalActions`, `useMonthPayments`/`useRentalPayments`/`useRegisterPayment`, `useMe`/`useToday`, `useCoreData`); las mutaciones invalidan `rentals`, `payments` y `dashboard`. Las páginas que aún no pasan al Libro usan `api` directo.
+  - Fetching: TanStack Query con un hook por recurso en `hooks/` (`useDashboard`/`useUf`, `useRentals`/`useRentalSummary`/`useRental`/`useRentalActions`, `useMonthPayments`/`useRentalPayments`/`useRegisterPayment`, `useProperties`/`usePropertySummary`/`useProperty`/`usePropertyActions`, `usePeople`/`usePeopleSummary`/`usePerson`/`usePersonActions`, `useMe`/`useToday`, `useCoreData` para catálogos); las mutaciones invalidan las consultas afectadas (`rentals`, `payments`, `properties`, `people`, `dashboard`). Las páginas que aún no pasan al Libro usan `api` directo.
   - Errores de la API para mostrar: `apiErrorMessage(error, fallback)` de `utils/apiErrors.ts`.
 - Formularios: react-hook-form + zod (`utils/schemas.ts`). Formato CLP/RUT en `utils/formatters.ts` y `utils/RUTValidator.ts`.
-- Rutas en español bajo `/dashboard/*` (`AppRoutes` en `App.tsx`, exportado para tests): `arriendos` (`?filtro=`, `?q=`, `?arriendo=ID` abre la ficha, `?nuevo=1` el formulario; `arriendos/nuevo` redirige), `pagos` (`?mes=AAAA-MM`) y `arriendos/:id/pagos` (la misma página con las cuotas de un contrato), `propiedades`, `personas?tipo=propietarios|arrendatarios`, `gastos`, `riesgo` y `configuracion/:seccion` (`cuenta`, `seguridad`, `preferencias`). Las antiguas (`propiedades/lista`, `personas/propietarios`, `personas/arrendatarios`, `scoring-ia`) redirigen. Las páginas usan lazy-load.
+- Rutas en español bajo `/dashboard/*` (`AppRoutes` en `App.tsx`, exportado para tests): `arriendos` (`?filtro=`, `?q=`, `?arriendo=ID` abre la ficha, `?nuevo=1` el formulario; `arriendos/nuevo` redirige), `pagos` (`?mes=AAAA-MM`) y `arriendos/:id/pagos` (la misma página con las cuotas de un contrato), `propiedades` (`?filtro=`, `?q=`, `?tipo=`, `?propiedad=ID`, `?nueva=1`, `?editar=ID`), `personas` (`?tipo=propietarios|arrendatarios`, `?q=`, `?persona=ID`, `?nuevo=propietario|arrendatario`, `?editar=ID`), `gastos`, `riesgo` y `configuracion/:seccion` (`cuenta`, `seguridad`, `preferencias`). Las antiguas (`propiedades/lista`, `propiedades/nuevo`, `personas/propietarios`, `personas/arrendatarios` y sus `/nuevo`, `arriendos/nuevo`, `scoring-ia`) redirigen. Las páginas usan lazy-load.
 - Layout: `MainLayout` = `components/layout/AppHeader` (navegación de texto, avisos, tema, `AccountMenu`) + `AppFooter`. Ante un 401, `utils/api.ts` cierra la sesión y manda a `/login?motivo=expirada`; el login muestra el aviso.
 - Gráficos: los del Libro son CSS (`components/dashboard/CashflowBars.tsx`). Recharts solo queda en `DashboardV1.tsx` (`/dashboard/v1`), que se elimina en la fase 8.
 
@@ -72,7 +75,7 @@ cd frontend && npx playwright test     # 4 e2e, requiere el stack levantado (arr
 - Íconos: `components/ui/icons.tsx`, SVG en línea con los trazados de Material Icons (Apache 2.0). Para uno nuevo, copiar su `d` y usar `createIcon`.
 - No hay `tailwind-merge`: para sobrescribir una clase base del kit usa el modificador `!` (p. ej. `!p-0`).
 - Dark mode: Tailwind `darkMode: "class"`; `theme/AppThemeProvider.tsx` maneja la preferencia `system` / `light` / `dark` (con `system` sigue al sistema operativo; se guarda en `localStorage.themeMode`, sin valor = `system`), pone la clase `dark` en `<html>` y `index.html` la aplica antes del primer render.
-- Rediseño "Libro" en curso (plan en `anexos/plan-frontend-libro.md`, mockup en `anexos/mockup/libro/`). Fases 0 a 4 listas:
+- Rediseño "Libro" en curso (plan en `anexos/plan-frontend-libro.md`, mockup en `anexos/mockup/libro/`). Fases 0 a 5 listas:
   - Tokens como variables CSS en `src/index.css` (`papel`, `hoja`, `tinta`/`tinta-2`/`tinta-3`, `linea`/`linea-2`, `ladrillo`), redefinidas bajo `html.dark`. En Tailwind: `bg-papel`, `text-tinta-2`, `border-linea`, etc. El ladrillo es el único color de señal (atrasos, riesgo alto). **No usar `slate-*`, `blue-*` ni otros colores de Tailwind en código nuevo.**
   - Fuentes autoalojadas: Reddit Sans (`font-sans`) y Reddit Mono (`font-mono`), importadas en `main.tsx`. La clase `.cifra` (mono + cifras tabulares) va solo en números puros.
   - Fechas del Libro en `utils/dates.ts` (`formatShortDate`, `formatMediumDate`, `addMonths` igual a relativedelta, `dueLabel`, `daysAgoLabel`; reciben "hoy" como parámetro), `formatMoney` en `utils/formatters.ts` y `paymentStatus` en `utils/installments.ts`.
@@ -82,6 +85,7 @@ cd frontend && npx playwright test     # 4 e2e, requiere el stack levantado (arr
   - Guía de estilo en `/dev/kit` (`pages/dev/KitPage.tsx`), solo en desarrollo.
   - Resumen (`pages/Dashboard.tsx`, fase 3): secciones en `components/dashboard/`, ficha de arriendo en `components/rental/RentalSheet.tsx` (se abre con `?arriendo=ID`; "atrás" la cierra). Enlaces con `linkClasses`/`signalLinkClasses` del kit y frases con `utils/text.ts` (`countWords`: "dos arriendos", "una cuota").
   - Arriendos y Pagos (fase 4): `pages/rental/RentalsPage.tsx` y `PaymentsPage.tsx`; la ficha (`RentalSheet`) finaliza, reactiva y elimina con las reglas del backend; `NewRentalPanel` crea el contrato con la vista previa de las cuotas (misma regla que `perform_create`); `components/payment/RegisterPaymentPanel.tsx` registra fecha y método. Paneles en la URL con `useUrlPanel` (`hooks/useUrlState.ts`). Datos de prueba de contratos y pagos en `src/test/fixtures.ts`.
+  - Propiedades y Personas (fase 5): `pages/property/PropertiesPage.tsx` y `pages/person/PeoplePage.tsx`; fichas en `components/property/PropertySheet.tsx` (contratos, gastos y fotos) y `components/person/PersonSheet.tsx`; formularios en el panel: `PropertyFormPanel` (cuatro pasos, también para editar) y `PersonFormPanel` (con `RutField`). Valor y características de la propiedad en `utils/property.ts`.
 - `npx tsc --noEmit` pasa sin errores.
 
 ## Convenciones
@@ -97,7 +101,6 @@ Están comprometidas en el informe académico, pero aún no existen en el códig
 
 - **Multi-tenancy aislado (objetivo general):** no hay modelo de organización/corredora y los querysets no filtran por tenant, así que todos los usuarios ven todos los datos.
 - **Celery:** no está instalado (ni Redis en compose). Quedaron desactivados la generación de comprobantes PDF (`PaymentViewSet.perform_update`) y `scan_for_notifications` (`DashboardViewSet`).
-- **UF:** el backend ya la entrega (`dashboard-stats` y `/api/uf/`, con caché diaria; `null` si mindicador.cl no responde), pero `CreateProperty`/`EditPropertyDialog` todavía llaman a mindicador.cl desde el navegador (se cambia en la fase 5).
 - **Funcionalidades pendientes:**
   - Conciliación bancaria / carga de cartolas.
   - Generación de contratos PDF.

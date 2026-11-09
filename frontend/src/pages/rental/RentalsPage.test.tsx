@@ -24,7 +24,7 @@ vi.mock("../../utils/api", () => ({
       Promise.resolve({
         data: {
           results: url.includes("properties")
-            ? [{ id: 7, street_name: "Bilbao", num1: "2875", num2: null, town_name: "Providencia", price_clp: 520000 }]
+            ? [{ id: 7, street_name: "Bilbao", num1: "2875", num2: null, town_name: "Providencia", price_clp: 980000000 }]
             : [{ id: 9, name: "Rocío", surname: "Díaz", full_name: "Rocío Díaz", rut: "15.555.555-5" }],
         },
       }),
@@ -172,8 +172,9 @@ describe("Arriendos", () => {
     await user.click(await screen.findByRole("option", { name: /Bilbao 2875/ }));
     await user.click(within(panel).getByRole("combobox", { name: "Arrendatario" }));
     await user.click(await screen.findByRole("option", { name: /Rocío Díaz/ }));
-    // El arriendo mensual se completa con el precio de la propiedad.
-    expect(within(panel).getByLabelText("Arriendo mensual")).toHaveValue("$520.000");
+    // El arriendo no se precarga con el valor de la propiedad (price_clp es su valor, no el arriendo).
+    expect(within(panel).getByLabelText("Arriendo mensual")).toHaveValue("");
+    await user.type(within(panel).getByLabelText("Arriendo mensual"), "520000");
     await user.selectOptions(within(panel).getByLabelText("Duración"), "6");
     await user.clear(within(panel).getByLabelText("Fecha de inicio"));
     await user.type(within(panel).getByLabelText("Fecha de inicio"), "2027-01-31");

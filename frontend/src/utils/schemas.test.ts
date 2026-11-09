@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { personSchema, rentalSchema } from "./schemas";
+import { parsePropertyValue, personSchema, propertySchema, rentalSchema } from "./schemas";
 
 describe("personSchema Validation", () => {
   const validBase = {
@@ -9,51 +9,86 @@ describe("personSchema Validation", () => {
     email: "juan@example.com",
     phone: "+56912345678",
     accountNum: "12345678",
+    bankId: 4,
+    bankAccountTypeId: 1,
   };
 
-  it("validates successfully with numeric bankId and bankAccountTypeId (from DB/Select)", () => {
-    const data = {
-      ...validBase,
-      bankId: 4, // e.g. Banco BICE ID as number
-      bankAccountTypeId: 1, // e.g. Cuenta Corriente ID as number
-    };
-    const result = personSchema.safeParse(data);
-    expect(result.success).toBe(true);
+  it("acepta una persona completa con banco y tipo de cuenta", () => {
+    expect(personSchema.safeParse(validBase).success).toBe(true);
   });
 
-  it("validates successfully with string bankId and bankAccountTypeId", () => {
-    const data = {
-      ...validBase,
-      bankId: "4",
-      bankAccountTypeId: "1",
-    };
-    const result = personSchema.safeParse(data);
-    expect(result.success).toBe(true);
-  });
-
-  it("fails validation when bankId or bankAccountTypeId is empty", () => {
-    const data = {
-      ...validBase,
-      bankId: "",
-      bankAccountTypeId: "",
-    };
-    const result = personSchema.safeParse(data);
+  it("pide banco y tipo de cuenta", () => {
+    const result = personSchema.safeParse({ ...validBase, bankId: null, bankAccountTypeId: null });
     expect(result.success).toBe(false);
     if (!result.success) {
       const fieldErrors = result.error.flatten().fieldErrors;
-      expect(fieldErrors.bankId).toContain("El banco es obligatorio");
-      expect(fieldErrors.bankAccountTypeId).toContain("El tipo de cuenta es obligatorio");
+      expect(fieldErrors.bankId).toContain("Elige el banco.");
+      expect(fieldErrors.bankAccountTypeId).toContain("Elige el tipo de cuenta.");
     }
   });
 
-  it("fails validation when bankId or bankAccountTypeId is 0", () => {
-    const data = {
-      ...validBase,
-      bankId: 0,
-      bankAccountTypeId: 0,
-    };
-    const result = personSchema.safeParse(data);
+  it("rechaza un RUT con dígito verificador incorrecto y un email inválido", () => {
+    const result = personSchema.safeParse({ ...validBase, rut: "11.111.111-2", email: "juan@" });
     expect(result.success).toBe(false);
+    if (!result.success) {
+      const fieldErrors = result.error.flatten().fieldErrors;
+      expect(fieldErrors.rut).toContain("El dígito verificador no corresponde.");
+      expect(fieldErrors.email).toContain("El email no es válido.");
+    }
+  });
+});
+
+describe("propertySchema", () => {
+  const valid = {
+    regionId: 13,
+    townId: 101,
+    streetName: "Av. Matta",
+    num1: "820",
+    num2: "",
+    propertyTypeId: 2,
+    rolSii: "",
+    currency: "UF" as const,
+    valueText: "2.150,5",
+    size: 45,
+    roomQty: 2,
+    bathQty: 1,
+    floor: 11,
+    parkingQty: 0,
+    storageQty: 0,
+    extras: { has_balcony: true },
+    landlordId: 7,
+  };
+
+  it("lee el valor en UF con decimales y en pesos con puntos", () => {
+    expect(parsePropertyValue("2.150,5", "UF")).toBe(2150.5);
+    expect(parsePropertyValue("$120.000.000", "CLP")).toBe(120000000);
+    expect(parsePropertyValue("", "UF")).toBe(0);
+  });
+
+  it("acepta una propiedad completa", () => {
+    expect(propertySchema.safeParse(valid).success).toBe(true);
+  });
+
+  it("pide comuna, calle, número, superficie, valor y propietario", () => {
+    const result = propertySchema.safeParse({
+      ...valid,
+      townId: null,
+      streetName: "",
+      num1: "",
+      size: null,
+      valueText: "",
+      landlordId: null,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const errors = result.error.flatten().fieldErrors;
+      expect(errors.townId).toContain("Elige la comuna.");
+      expect(errors.streetName).toContain("Falta la calle.");
+      expect(errors.num1).toContain("Falta el número.");
+      expect(errors.size).toContain("Falta la superficie.");
+      expect(errors.valueText).toContain("Falta el valor de la propiedad.");
+      expect(errors.landlordId).toContain("Elige el propietario.");
+    }
   });
 });
 

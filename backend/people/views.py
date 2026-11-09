@@ -1,8 +1,14 @@
 from rest_framework import viewsets, status
+from rest_framework.decorators import action
+from rest_framework.filters import SearchFilter
 from rest_framework.response import Response
 from django.db import transaction
-from django.db.models import ProtectedError
+from django.db.models import Count, Exists, OuterRef, Prefetch, ProtectedError, Subquery, Sum
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+from django_filters.rest_framework import DjangoFilterBackend
 from core.viewsets import ProtectedDestroyMixin
+from properties.models import Payment, Property, Rental
 from .filters import PersonFilter
 from .models import Person, PersonType
 from .serializers import PersonSerializer
@@ -10,6 +16,30 @@ from .serializers import PersonSerializer
 # Orden alfabético de directorio, con id como desempate: la paginación necesita un orden
 # total para que una persona no aparezca en dos páginas ni se pierda entre ellas.
 PERSON_ORDERING = ('surname', 'name', 'id')
+PERSON_SEARCH_FIELDS = ['name', 'surname', 'rut', 'email']
+
+
+def _count(queryset, field='landlord'):
+    """Subconsulta con la cantidad de filas por persona (sin multiplicar filas con joins)."""
+    return Coalesce(Subquery(queryset.order_by().values(field).annotate(n=Count('id')).values('n')), 0)
+
+
+# B5. Propietarios: propiedades, cuántas están arrendadas y la suma mensual de sus arriendos vigentes.
+LANDLORD_SUMMARY = {
+    'properties_total': _count(Property.objects.filter(landlord=OuterRef('pk'))),
+    'properties_rented': _count(Property.objects.filter(landlord=OuterRef('pk'), available=False)),
+    'monthly_rent': Coalesce(Subquery(
+        Rental.objects.filter(property__landlord=OuterRef('pk'), active=True).order_by()
+        .values('property__landlord').annotate(total=Sum('price_clp')).values('total')), 0),
+}
+
+# B5. Arrendatarios: contrato vigente con su propiedad y cuotas ordenadas, y cuántos contratos tiene.
+TENANT_ACTIVE_RENTALS = Prefetch(
+    'rentals',
+    queryset=Rental.objects.filter(active=True).select_related('property__town')
+    .prefetch_related(Prefetch('payments', queryset=Payment.objects.order_by('due_date', 'id'))),
+    to_attr='active_rentals',
+)
 
 
 class TypedPersonMixin:
@@ -29,11 +59,27 @@ class PersonViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
     filterset_class = PersonFilter
     protected_error_message = "No se puede eliminar esta persona porque tiene propiedades o contratos asociados."
 
+    @action(detail=False, methods=['get'])
+    def summary(self, request):
+        """Cuántos propietarios y arrendatarios hay, cuántos arrendatarios tienen contrato vigente y cuántos deben cuotas."""
+        tenants = Person.objects.filter(type=PersonType.TENANT)
+        overdue = Payment.objects.in_force().filter(payment_date__isnull=True, due_date__lt=timezone.localdate(),
+                                                    rental__active=True)
+        return Response({
+            'landlords': Person.objects.filter(type=PersonType.LANDLORD).count(),
+            'tenants': tenants.count(),
+            'tenants_with_rental': tenants.filter(Exists(Rental.objects.filter(tenant=OuterRef('pk'), active=True))).count(),
+            'tenants_overdue': overdue.values('rental__tenant').distinct().count(),
+        })
+
 class LandlordViewSet(TypedPersonMixin, viewsets.ModelViewSet):
     person_type = PersonType.LANDLORD
-    queryset = Person.objects.filter(type=PersonType.LANDLORD).select_related('bank', 'bank_account_type').order_by(*PERSON_ORDERING)
+    queryset = (Person.objects.filter(type=PersonType.LANDLORD).select_related('bank', 'bank_account_type')
+                .annotate(**LANDLORD_SUMMARY).order_by(*PERSON_ORDERING))
     serializer_class = PersonSerializer
     filterset_class = PersonFilter
+    filter_backends = [DjangoFilterBackend, SearchFilter]
+    search_fields = PERSON_SEARCH_FIELDS
 
     def destroy(self, request, *args, **kwargs):
         landlord = self.get_object()
@@ -58,9 +104,13 @@ class LandlordViewSet(TypedPersonMixin, viewsets.ModelViewSet):
 class TenantViewSet(TypedPersonMixin, viewsets.ModelViewSet):
     person_type = PersonType.TENANT
     queryset = (Person.objects.filter(type=PersonType.TENANT).select_related('bank', 'bank_account_type')
-                .prefetch_related('rentals', 'rentals__payments').order_by(*PERSON_ORDERING))
+                .prefetch_related(TENANT_ACTIVE_RENTALS)
+                .annotate(rentals_total=_count(Rental.objects.filter(tenant=OuterRef('pk')), 'tenant'))
+                .order_by(*PERSON_ORDERING))
     serializer_class = PersonSerializer
     filterset_class = PersonFilter
+    filter_backends = [DjangoFilterBackend, SearchFilter]
+    search_fields = PERSON_SEARCH_FIELDS
 
     def destroy(self, request, *args, **kwargs):
         tenant = self.get_object()
