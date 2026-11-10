@@ -263,7 +263,7 @@ class PropertyImageViewSet(viewsets.ModelViewSet):
     serializer_class = PropertyImageSerializer
 
 class PropertyTypeViewSet(CatalogViewSet):
-    queryset = PropertyType.objects.all()
+    queryset = PropertyType.objects.annotate(properties_count=Count('property')).order_by('name')
     serializer_class = PropertyTypeSerializer
     protected_error_message = "No se puede eliminar el tipo de propiedad porque hay propiedades que lo usan."
 

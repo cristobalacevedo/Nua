@@ -4,6 +4,7 @@ import { Menu, MenuItem, cn } from "../ui";
 import { useAuthStore } from "../../store/useAuthStore";
 import { displayName, ROLE_LABEL, useMe } from "../../hooks/useMe";
 import { useAppTheme } from "../../theme/AppThemeProvider";
+import { accountRoleLabel } from "../../utils/roles";
 import type { Role } from "../../types/api";
 
 const SECTIONS = [
@@ -29,6 +30,7 @@ export function AccountMenu({ active }: { active?: boolean }) {
   const name = displayName(me ?? (user ? { username: user.username, first_name: user.firstname ?? "", last_name: user.lastname ?? "" } : null));
   const email = me?.email || user?.email || "";
   const role = (me?.role || user?.role) as Role | undefined;
+  const roleLabel = me ? accountRoleLabel(me) : role ? ROLE_LABEL[role] ?? role : null;
 
   const openMenu = (focus?: "first" | "last") => {
     setAnchor(buttonRef.current);
@@ -84,7 +86,7 @@ export function AccountMenu({ active }: { active?: boolean }) {
           <div className="border-b border-linea-2 px-4 pb-3 pt-1.5">
             <p className="font-medium text-tinta">{name}</p>
             <p className="text-xs text-tinta-3">
-              {[email, role ? ROLE_LABEL[role] ?? role : null].filter(Boolean).join(" · ")}
+              {[email, roleLabel].filter(Boolean).join(" · ")}
             </p>
           </div>
           <p className="px-4 pb-1 pt-3 text-xs text-tinta-3">Tu cuenta</p>

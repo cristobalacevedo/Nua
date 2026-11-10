@@ -15,3 +15,19 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
   }
   return fallback;
 }
+
+/**
+ * Errores por campo de una respuesta 400 de DRF ({"username": ["Ya existe…"]}): el primer mensaje
+ * de cada campo, para mostrarlo bajo el campo con `setError`. `detail` y non_field_errors no entran.
+ */
+export function apiFieldErrors(error: unknown): Record<string, string> {
+  const data = (error as { response?: { data?: unknown } })?.response?.data;
+  const fields: Record<string, string> = {};
+  if (!data || typeof data !== "object" || Array.isArray(data)) return fields;
+  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+    if (key === "detail" || key === "non_field_errors") continue;
+    const first = Array.isArray(value) ? value[0] : value;
+    if (typeof first === "string") fields[key] = first;
+  }
+  return fields;
+}

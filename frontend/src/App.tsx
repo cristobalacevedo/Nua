@@ -15,7 +15,7 @@ const PropertiesPage = lazy(() => import("./pages/property/PropertiesPage.tsx"))
 const ExpensesPage = lazy(() => import("./pages/expense/ExpensesPage.tsx"));
 const RentalsPage = lazy(() => import("./pages/rental/RentalsPage.tsx"));
 const PaymentsPage = lazy(() => import("./pages/rental/PaymentsPage.tsx"));
-const Settings = lazy(() => import("./pages/Settings.tsx"));
+const SettingsPage = lazy(() => import("./pages/settings/SettingsPage.tsx"));
 const RiskPage = lazy(() => import("./pages/scoring/RiskPage.tsx"));
 const KitPage = lazy(() => import("./pages/dev/KitPage.tsx"));
 
@@ -112,7 +112,7 @@ export function AppRoutes(): React.ReactElement {
         <Route path="scoring-ia" element={<RedirectTo to="/dashboard/riesgo" />} />
 
         <Route path="configuracion" element={<Navigate to="/dashboard/configuracion/cuenta" replace />} />
-        <Route path="configuracion/:seccion" element={page(<Settings />)} />
+        <Route path="configuracion/:seccion" element={page(<SettingsPage />)} />
 
         <Route path="*" element={<NotFound />} />
       </Route>

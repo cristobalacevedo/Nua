@@ -131,3 +131,40 @@ export const expenseSchema = (today: string) =>
     });
 
 export type ExpenseFormData = z.infer<ReturnType<typeof expenseSchema>>;
+
+/** Mi cuenta (PATCH api/users/me/): mismos largos que User de Django. */
+export const accountSchema = z.object({
+  first_name: z.string().trim().min(1, "Falta el nombre.").max(150, "Máximo 150 caracteres."),
+  last_name: z.string().trim().max(150, "Máximo 150 caracteres."),
+  email: z.string().trim().min(1, "Falta el correo.").max(254, "Máximo 254 caracteres.").email("El correo no es válido."),
+});
+
+export type AccountFormData = z.infer<typeof accountSchema>;
+
+/**
+ * Usuario de Equipo (api/users/). El usuario sigue la regla de Django (letras, números y @ . + - _);
+ * al crear se pide una contraseña inicial y al editar, solo si se restablece. Las demás reglas de
+ * contraseña y de rango las revisa el backend.
+ */
+export const teamUserSchema = (mode: "new" | "edit") =>
+  accountSchema
+    .extend({
+      username: z
+        .string()
+        .trim()
+        .min(1, "Falta el usuario.")
+        .max(150, "Máximo 150 caracteres.")
+        .regex(/^[\p{L}\p{N}_.@+-]+$/u, "Solo letras, números y @ . + - _, sin espacios."),
+      role: z.enum(["MASTER", "ADMIN", "SUPERUSER", "USER", "GUEST"]),
+      timezone: z.string().min(1, "Elige la zona horaria."),
+      password: z.string(),
+    })
+    .superRefine((data, ctx) => {
+      const short = data.password.length > 0 && data.password.length < 8;
+      if (mode === "new" && (!data.password || short))
+        ctx.addIssue({ code: "custom", path: ["password"], message: "La contraseña inicial debe tener al menos 8 caracteres." });
+      if (mode === "edit" && short)
+        ctx.addIssue({ code: "custom", path: ["password"], message: "La nueva contraseña debe tener al menos 8 caracteres." });
+    });
+
+export type TeamUserFormData = z.infer<ReturnType<typeof teamUserSchema>>;

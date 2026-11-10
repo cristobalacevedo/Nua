@@ -30,7 +30,7 @@ vi.mock("../../pages/Dashboard.tsx", () => ({ default: () => <p>Página Resumen<
 vi.mock("../../pages/scoring/RiskPage.tsx", () => ({ default: () => <p>Página Riesgo</p> }));
 vi.mock("../../pages/property/PropertiesPage.tsx", () => ({ default: () => <p>Página Propiedades</p> }));
 vi.mock("../../pages/person/PeoplePage.tsx", () => ({ default: () => <p>Página Personas</p> }));
-vi.mock("../../pages/Settings.tsx", () => ({ default: () => <p>Página Configuración</p> }));
+vi.mock("../../pages/settings/SettingsPage.tsx", () => ({ default: () => <p>Página Configuración</p> }));
 
 const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
 const tokenVigente = `${b64({ alg: "HS256" })}.${b64({ user_id: 1, exp: 4102444800 })}.firma`;

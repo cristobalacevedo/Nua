@@ -7,6 +7,7 @@ import { Alert, Button, Checkbox, LeaderRow, Leaders, TextField, cn } from "./ui
 import { api, apiStatus } from "../utils/api";
 import { useAuthStore, User } from "../store/useAuthStore";
 import { useAppTheme } from "../theme/AppThemeProvider";
+import { decodeJwt } from "../utils/jwt";
 
 /*
  * Inicio de sesión con el diseño "Libro" (anexos/mockup/libro/login.html).
@@ -32,22 +33,6 @@ const MESSAGES = {
   expired: "Tu sesión expiró. Vuelve a ingresar para seguir donde estabas.",
 };
 
-/** Lee el payload de un JWT (sin verificar la firma: eso lo hace el backend). */
-const decodeJwt = (token: string): Record<string, unknown> | null => {
-  try {
-    const base64 = token.split(".")[1]?.replace(/-/g, "+").replace(/_/g, "/");
-    if (!base64) return null;
-    const json = decodeURIComponent(
-      atob(base64)
-        .split("")
-        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-        .join(""),
-    );
-    return JSON.parse(json);
-  } catch {
-    return null;
-  }
-};
 
 const LoginForm: React.FC = () => {
   const { mode, toggleTheme } = useAppTheme();
@@ -122,7 +107,7 @@ const LoginForm: React.FC = () => {
       navigate("/dashboard", { replace: true });
     } catch (err: unknown) {
       const error = err as { response?: { status?: number; data?: { detail?: string } } };
-      // El 401 de simplejwt llega en inglés ("No active account found…"): se muestra en español.
+      // El 401 de simplejwt ("No se encontró una cuenta de usuario activa…") se cambia por uno más claro.
       if (error.response?.status === 401) setLoginError(MESSAGES.credentials);
       else if (!error.response) setLoginError(MESSAGES.offline);
       else setLoginError(error.response.data?.detail || MESSAGES.unexpected);

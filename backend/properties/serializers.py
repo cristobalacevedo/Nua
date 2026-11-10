@@ -11,9 +11,31 @@ class PropertyImageSerializer(serializers.ModelSerializer):
         fields = ('id', 'property', 'image', 'is_main', 'created_at')
 
 class PropertyTypeSerializer(serializers.ModelSerializer):
+    """
+    Catálogo de tipos de propiedad. `properties_count` dice cuántas propiedades lo usan: con alguna,
+    no se puede eliminar (PROTECT). El nombre no se repite, sin importar mayúsculas (B9).
+    """
+
+    properties_count = serializers.SerializerMethodField()
+
     class Meta:
         model = PropertyType
         fields = '__all__'
+
+    def get_properties_count(self, obj) -> int:
+        count = getattr(obj, 'properties_count', None)  # anotado en PropertyTypeViewSet
+        return obj.property_set.count() if count is None else count
+
+    def validate_name(self, value):
+        name = value.strip()
+        if not name:
+            raise serializers.ValidationError("Falta el nombre del tipo.")
+        duplicates = PropertyType.objects.filter(name__iexact=name)
+        if self.instance is not None:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise serializers.ValidationError(f"Ya existe el tipo «{name}».")
+        return name
 
 class PropertySerializer(serializers.ModelSerializer):
     town_name = serializers.CharField(source='town.name', read_only=True)

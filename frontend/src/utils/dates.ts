@@ -175,3 +175,17 @@ export const formatWeekdayDate = (iso: string): string => {
 
 /** "2026-11" o "2026-11-09" → "noviembre". */
 export const monthNameFromISO = (iso: string): string => MONTHS_ES[Number(iso.slice(5, 7)) - 1] ?? iso;
+
+/**
+ * Último acceso (B8). El backend entrega la fecha y hora en la zona de quien consulta
+ * ("2026-11-10T09:12:33-03:00"), así que basta con leerla: "hoy, 09:12", "ayer, 18:40" o
+ * "3 nov 2026, 10:02". Sin fecha: "todavía no ingresa".
+ */
+export const accessLabel = (iso: string | null | undefined, todayISO: string): string => {
+  if (!iso || iso.length < 16) return "todavía no ingresa";
+  const day = iso.slice(0, 10);
+  const time = iso.slice(11, 16);
+  const days = daysBetween(day, todayISO);
+  const when = days === 0 ? "hoy" : days === 1 ? "ayer" : formatMediumDate(day);
+  return `${when}, ${time}`;
+};

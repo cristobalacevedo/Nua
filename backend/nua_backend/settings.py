@@ -93,7 +93,8 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',},
 ]
 
-LANGUAGE_CODE = 'en-us'
+# Mensajes de Django, DRF y simplejwt en español (sin traducción propia para Chile, usa la de 'es').
+LANGUAGE_CODE = 'es-cl'
 # Zona por defecto (usuarios anónimos y quienes no eligieron otra). Cada usuario puede
 # configurar la suya en User.timezone; ver accounts/timezones.py.
 TIME_ZONE = os.getenv('TIME_ZONE', 'America/Santiago')
@@ -168,6 +169,8 @@ SPECTACULAR_SETTINGS = {
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(days=7),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
+    # Fija User.last_login en cada ingreso: lo muestran Mi cuenta y Equipo (B8).
+    'UPDATE_LAST_LOGIN': True,
     'ROTATE_REFRESH_TOKENS': False,
     'BLACKLIST_AFTER_ROTATION': False,
     'AUTH_HEADER_TYPES': ('Bearer',),

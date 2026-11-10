@@ -9,9 +9,16 @@ class CountrySerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 class RegionSerializer(serializers.ModelSerializer):
+    # Cuántas comunas tiene (Catálogos lo resume sin pedir las ~350 comunas).
+    towns_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Region
         fields = '__all__'
+
+    def get_towns_count(self, obj) -> int:
+        count = getattr(obj, 'towns_count', None)  # anotado en RegionViewSet
+        return obj.towns.count() if count is None else count
 
 class TownSerializer(serializers.ModelSerializer):
     region_name = serializers.CharField(source='region.name', read_only=True)

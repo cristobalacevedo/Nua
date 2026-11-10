@@ -14,15 +14,15 @@ docker compose exec backend python seed_core_data.py        # regiones/comunas/b
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 154 tests, deben pasar
+docker compose exec backend python manage.py test --noinput # 165 tests, deben pasar
 ```
 
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
 
 ```bash
-cd frontend && npx vitest run          # 151 tests
+cd frontend && npx vitest run          # 173 tests
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
-cd frontend && npx playwright test     # 7 e2e, requiere el stack levantado (los de arriendos, propiedades y gastos crean y borran sus datos)
+cd frontend && npx playwright test     # 10 e2e, requiere el stack levantado (los de arriendos, propiedades, gastos y configuración crean y borran sus datos)
 ```
 
 - Swagger en `http://localhost:8000/api/docs/`. Django admin en `/admin/`.
@@ -34,7 +34,7 @@ cd frontend && npx playwright test     # 7 e2e, requiere el stack levantado (los
 
 | App | Contenido |
 |---|---|
-| `accounts` | `User` custom (`AUTH_USER_MODEL`) con `role` (MASTER/ADMIN/SUPERUSER/USER/GUEST) y `timezone` (IANA, por defecto `America/Santiago`); login JWT en `/api/auth/login/`. La zona del usuario se activa en cada petición (`accounts/authentication.py`), así `timezone.localdate()` es "hoy" para ese usuario |
+| `accounts` | `User` custom (`AUTH_USER_MODEL`) con `role` (MASTER/ADMIN/SUPERUSER/USER/GUEST) y `timezone` (IANA, por defecto `America/Santiago`); login JWT en `/api/auth/login/` (fija `last_login`: `UPDATE_LAST_LOGIN`). La zona del usuario se activa en cada petición (`accounts/authentication.py`), así `timezone.localdate()` es "hoy" para ese usuario. Reglas de rango en `accounts/permissions.py` (el superusuario de Django cuenta como MASTER) |
 | `core` | Country/Region/Town, Bank, BankAccountType, Notification; validador de RUT y `format_rut` (formato canónico "12.345.678-5") en `core/utils.py` y `core/validators.py`; `uf_utils.get_cached_uf_value()` (UF de mindicador.cl con caché diaria; `GET /api/uf/`); meses en español en `core/dates.py` |
 | `people` | `Person` único, diferenciado por `type` (`PersonType`: `landlord`, `tenant`, `broker`, `doorman`, `admin`); el RUT se guarda en formato canónico y es único por tipo (constraint en BD). `/api/landlords/` y `/api/tenants/` fijan su tipo y no aceptan otro |
 | `properties` | Property, Rental, Payment, Expense, PropertyImage; `DashboardViewSet` (`/api/dashboard-stats/`) con los KPIs, 12 meses de flujo, UF y el resumen del mes de `properties/dashboard.py` (cuotas por cobrar, pendientes y movimientos) |
@@ -50,6 +50,7 @@ cd frontend && npx playwright test     # 7 e2e, requiere el stack levantado (los
   - Filtros: `/api/rentals/?status=&active=&search=&ordering=` y `/api/rentals/summary/` (cantidad y suma mensual por estado); `/api/payments/?month=AAAA-MM&state=paid|unpaid|overdue|pending&in_force=true` con `number` y `rental_detail`; `/api/tenants/?has_active_rental=false`.
 - Propiedades (B4): `Property.available_since` (lo mantienen `mark_available()` y `RentalViewSet` al crear, finalizar, reactivar o borrar contratos; una propiedad nueva parte disponible hoy). La API agrega `current_rental` y `rentals_count` (con contratos no se puede eliminar) y `/api/properties/summary/?search=&property_type=` (cantidad y valor en UF por estado). Las fotos se suben a `/api/property-images/` (multipart con `property`).
 - **`Property.price_clp` / `price_uf` son el valor de la propiedad, no el arriendo** (`is_uf` dice cuál se ingresó; el otro se calcula con la UF del día al guardar).
+- Configuración (B8, B9): `api/users/` (Equipo) trae `last_login`, `is_superuser` y `manageable` (si quien consulta puede editar o eliminar la cuenta; nunca la propia); `api/users/me/` trae `last_login` y `permissions` (`manage_users`, `manage_catalogs`, `assignable_roles`), así la interfaz no repite las reglas de rango. Catálogos: `/api/property-types/` trae `properties_count` (con propiedades no se borra) y no acepta nombres repetidos sin importar mayúsculas; `/api/regions/` trae `towns_count`. `LANGUAGE_CODE = 'es-cl'`: los mensajes de Django, DRF y simplejwt llegan en español.
 - Personas (B5): `/api/landlords/` y `/api/tenants/` aceptan `?search=` y traen `summary` (propietario: propiedades, arrendadas y suma mensual; arrendatario: contrato vigente con próxima cuota y cantidad de contratos), anotado o precargado sin N+1. `/api/people/summary/` cuenta propietarios, arrendatarios, con contrato y con cuotas atrasadas.
 - Gastos (B6): `/api/expenses/?date__gte=&date__lte=&property=&category=` con `property_detail` (dirección y propietario); la fecha no puede ser futura y la boleta (`invoice_image`) se sube como multipart. Al eliminar un gasto o una foto se borra su archivo (`properties/signals.py`). Los archivos viven en el volumen `media_data`, no en el repo.
 - Riesgo guardado (B7): `RiskAssessment` (en `properties/models.py`, porque `ml/models/` es la carpeta de los `.pkl`) guarda entradas, puntaje, nivel, factores, recomendación y versión del modelo (tipo + hash del `.pkl`, `ScoringService.model_version`). `/api/risk-assessments/?person=&rental=` (crear, listar y eliminar; no se edita): al crearla el backend vuelve a calcular el resultado. Al crear un contrato se le asocia la última evaluación sin contrato del arrendatario (180 días). El Resumen trae `risk_level` por cuota. `/api/scoring/*` ya requiere sesión.
@@ -63,10 +64,10 @@ cd frontend && npx playwright test     # 7 e2e, requiere el stack levantado (los
 - `utils/api.ts`: instancia axios con `baseURL = VITE_API_URL` (termina en `/`), así que las rutas se escriben **sin** slash inicial (`api.get("api/properties/")`). Los interceptores agregan el Bearer y, ante un 401, hacen logout y redirigen a `/login`.
 - Estado:
   - Zustand: `store/useAuthStore.ts` guarda token y usuario (en localStorage o sessionStorage según "recordarme"); `store/useUIStore.ts` guarda las notificaciones y preferencias.
-  - Fetching: TanStack Query con un hook por recurso en `hooks/` (`useDashboard`/`useUf`, `useRentals`/`useRentalSummary`/`useRental`/`useRentalActions`, `useMonthPayments`/`useRentalPayments`/`useRegisterPayment`, `useProperties`/`usePropertySummary`/`useProperty`/`usePropertyActions`, `usePeople`/`usePeopleSummary`/`usePerson`/`usePersonActions`, `useExpenses`/`useExpense`/`useExpenseActions`, `useScoringOptions`/`usePredict`/`useRiskAssessments`/`useSaveAssessment`, `useMe`/`useToday`, `useCoreData` para catálogos); las mutaciones invalidan las consultas afectadas (`rentals`, `payments`, `properties`, `people`, `expenses`, `risk`, `dashboard`) y, al eliminar, sacan la ficha del caché. Las consultas no reintentan errores 4xx (`utils/queryRetry.ts`).
-  - Errores de la API para mostrar: `apiErrorMessage(error, fallback)` de `utils/apiErrors.ts`.
+  - Fetching: TanStack Query con un hook por recurso en `hooks/` (`useDashboard`/`useUf`, `useRentals`/`useRentalSummary`/`useRental`/`useRentalActions`, `useMonthPayments`/`useRentalPayments`/`useRegisterPayment`, `useProperties`/`usePropertySummary`/`useProperty`/`usePropertyActions`, `usePeople`/`usePeopleSummary`/`usePerson`/`usePersonActions`, `useExpenses`/`useExpense`/`useExpenseActions`, `useScoringOptions`/`usePredict`/`useRiskAssessments`/`useSaveAssessment`, `useMe`/`useToday`, `useUsers`/`useUserActions`/`useProfileActions`, `useCoreData` para catálogos, con `usePropertyTypeActions`); las mutaciones invalidan las consultas afectadas (`rentals`, `payments`, `properties`, `people`, `expenses`, `risk`, `dashboard`) y, al eliminar, sacan la ficha del caché. Las consultas no reintentan errores 4xx (`utils/queryRetry.ts`).
+  - Errores de la API para mostrar: `apiErrorMessage(error, fallback)` de `utils/apiErrors.ts`; `apiFieldErrors(error)` da el primer mensaje de cada campo para `setError`.
 - Formularios: react-hook-form + zod (`utils/schemas.ts`). Formato CLP/RUT en `utils/formatters.ts` y `utils/RUTValidator.ts`.
-- Rutas en español bajo `/dashboard/*` (`AppRoutes` en `App.tsx`, exportado para tests): `arriendos` (`?filtro=`, `?q=`, `?arriendo=ID` abre la ficha, `?nuevo=1` el formulario; `arriendos/nuevo` redirige), `pagos` (`?mes=AAAA-MM`) y `arriendos/:id/pagos` (la misma página con las cuotas de un contrato), `propiedades` (`?filtro=`, `?q=`, `?tipo=`, `?propiedad=ID`, `?nueva=1`, `?editar=ID`), `personas` (`?tipo=propietarios|arrendatarios`, `?q=`, `?persona=ID`, `?nuevo=propietario|arrendatario`, `?editar=ID`), `gastos` (`?periodo=3m|12m|anio|todo`, `?categoria=`, `?propiedad=`, `?gasto=ID`, `?nuevo=1`), `riesgo` (`?arrendatario=ID` lo deja elegido para guardar) y `configuracion/:seccion` (`cuenta`, `seguridad`, `preferencias`). Las antiguas (`propiedades/lista`, `propiedades/nuevo`, `personas/propietarios`, `personas/arrendatarios` y sus `/nuevo`, `arriendos/nuevo`, `scoring-ia`) redirigen. Las páginas usan lazy-load.
+- Rutas en español bajo `/dashboard/*` (`AppRoutes` en `App.tsx`, exportado para tests): `arriendos` (`?filtro=`, `?q=`, `?arriendo=ID` abre la ficha, `?nuevo=1` el formulario; `arriendos/nuevo` redirige), `pagos` (`?mes=AAAA-MM`) y `arriendos/:id/pagos` (la misma página con las cuotas de un contrato), `propiedades` (`?filtro=`, `?q=`, `?tipo=`, `?propiedad=ID`, `?nueva=1`, `?editar=ID`), `personas` (`?tipo=propietarios|arrendatarios`, `?q=`, `?persona=ID`, `?nuevo=propietario|arrendatario`, `?editar=ID`), `gastos` (`?periodo=3m|12m|anio|todo`, `?categoria=`, `?propiedad=`, `?gasto=ID`, `?nuevo=1`), `riesgo` (`?arrendatario=ID` lo deja elegido para guardar) y `configuracion/:seccion` (`cuenta`, `seguridad`, `preferencias`, `equipo` con `?usuario=ID|nuevo`, solo con permiso para administrar usuarios, `catalogos` y `empresa` solo con `VITE_FEATURE_COMPANY=1`; una sección que el rol no ve lleva a `cuenta`). Las antiguas (`propiedades/lista`, `propiedades/nuevo`, `personas/propietarios`, `personas/arrendatarios` y sus `/nuevo`, `arriendos/nuevo`, `scoring-ia`) redirigen. Las páginas usan lazy-load.
 - Layout: `MainLayout` = `components/layout/AppHeader` (navegación de texto, avisos, tema, `AccountMenu`) + `AppFooter`. Ante un 401, `utils/api.ts` cierra la sesión y manda a `/login?motivo=expirada`; el login muestra el aviso.
 - Gráficos: los del Libro son CSS (`components/dashboard/CashflowBars.tsx`). Recharts solo queda en `DashboardV1.tsx` (`/dashboard/v1`), que se elimina en la fase 8.
 
@@ -77,7 +78,7 @@ cd frontend && npx playwright test     # 7 e2e, requiere el stack levantado (los
 - Íconos: `components/ui/icons.tsx`, SVG en línea con los trazados de Material Icons (Apache 2.0). Para uno nuevo, copiar su `d` y usar `createIcon`.
 - No hay `tailwind-merge`: para sobrescribir una clase base del kit usa el modificador `!` (p. ej. `!p-0`).
 - Dark mode: Tailwind `darkMode: "class"`; `theme/AppThemeProvider.tsx` maneja la preferencia `system` / `light` / `dark` (con `system` sigue al sistema operativo; se guarda en `localStorage.themeMode`, sin valor = `system`), pone la clase `dark` en `<html>` y `index.html` la aplica antes del primer render.
-- Rediseño "Libro" en curso (plan en `anexos/plan-frontend-libro.md`, mockup en `anexos/mockup/libro/`). Fases 0 a 6 listas:
+- Rediseño "Libro" en curso (plan en `anexos/plan-frontend-libro.md`, mockup en `anexos/mockup/libro/`). Fases 0 a 7 listas:
   - Tokens como variables CSS en `src/index.css` (`papel`, `hoja`, `tinta`/`tinta-2`/`tinta-3`, `linea`/`linea-2`, `ladrillo`), redefinidas bajo `html.dark`. En Tailwind: `bg-papel`, `text-tinta-2`, `border-linea`, etc. El ladrillo es el único color de señal (atrasos, riesgo alto). **No usar `slate-*`, `blue-*` ni otros colores de Tailwind en código nuevo.**
   - Fuentes autoalojadas: Reddit Sans (`font-sans`) y Reddit Mono (`font-mono`), importadas en `main.tsx`. La clase `.cifra` (mono + cifras tabulares) va solo en números puros.
   - Fechas del Libro en `utils/dates.ts` (`formatShortDate`, `formatMediumDate`, `addMonths` igual a relativedelta, `dueLabel`, `daysAgoLabel`; reciben "hoy" como parámetro), `formatMoney` en `utils/formatters.ts` y `paymentStatus` en `utils/installments.ts`.
@@ -89,6 +90,7 @@ cd frontend && npx playwright test     # 7 e2e, requiere el stack levantado (los
   - Arriendos y Pagos (fase 4): `pages/rental/RentalsPage.tsx` y `PaymentsPage.tsx`; la ficha (`RentalSheet`) finaliza, reactiva y elimina con las reglas del backend; `NewRentalPanel` crea el contrato con la vista previa de las cuotas (misma regla que `perform_create`); `components/payment/RegisterPaymentPanel.tsx` registra fecha y método. Paneles en la URL con `useUrlPanel` (`hooks/useUrlState.ts`). Datos de prueba de contratos y pagos en `src/test/fixtures.ts`.
   - Propiedades y Personas (fase 5): `pages/property/PropertiesPage.tsx` y `pages/person/PeoplePage.tsx`; fichas en `components/property/PropertySheet.tsx` (contratos, gastos y fotos) y `components/person/PersonSheet.tsx`; formularios en el panel: `PropertyFormPanel` (cuatro pasos, también para editar) y `PersonFormPanel` (con `RutField`). Valor y características de la propiedad en `utils/property.ts`.
   - Gastos y Riesgo (fase 6): `pages/expense/ExpensesPage.tsx` (registro por mes, filtros y agregados en el cliente; ficha y formulario en `components/expense/`) y `pages/scoring/RiskPage.tsx` (evaluar y guardar en una ficha). `components/risk/RiskSection.tsx` muestra el riesgo guardado en las fichas de arriendo y de arrendatario. Categorías y períodos en `utils/expenses.ts`.
+  - Configuración (fase 7): `pages/settings/SettingsPage.tsx` con una sección por ruta (`components/settings/`): Mi cuenta, Seguridad (reglas de contraseña en vivo con `utils/passwordRules.ts`; duración de la sesión leída del token con `utils/jwt.ts`), Preferencias (tema, pendientes del resumen y zona horaria), Equipo (`TeamSection` + `UserFormPanel`; lo que se puede editar lo dicen `manageable` y `permissions` del backend) y Catálogos. Roles y rangos en `utils/roles.ts` (`accountRoleLabel` muestra al superusuario como "Master (superusuario)"). "Datos de la empresa" (`CompanySection`) es una vista previa sin guardar, detrás de `FEATURES.companySettings` (`utils/flags.ts`) hasta que exista B10.
 - `npx tsc --noEmit` pasa sin errores.
 
 ## Convenciones
@@ -98,7 +100,7 @@ cd frontend && npx playwright test     # 7 e2e, requiere el stack levantado (los
 - Commits estilo conventional en español: `feat(ui): ...`, `fix(auth): ...`.
 - Secretos: `.env` no se lee ni se commitea; usa `.env.example`.
 
-## Brechas conocidas (a 2026-11-05; actualizar al resolver)
+## Brechas conocidas (a 2026-11-10; actualizar al resolver)
 
 Están comprometidas en el informe académico, pero aún no existen en el código:
 
@@ -110,8 +112,7 @@ Están comprometidas en el informe académico, pero aún no existen en el códig
   - Modelo de sugerencia de precio de arriendo (objetivo 3).
 - **Seguridad y normativa (Ley 21.719):**
   - `CORS_ALLOW_ALL_ORIGINS = True`.
-  - El access token JWT dura 7 días.
-  - `LANGUAGE_CODE = 'en-us'`: los mensajes de Django/DRF y simplejwt llegan en inglés ("This password is too common", "Invalid pk"). En Chile debería ser `es-cl`. (`TIME_ZONE` ya es `America/Santiago` y cada usuario puede elegir su zona.)
+  - El access token JWT dura 7 días (Seguridad lo muestra tal cual, leído del token).
 - **Métrica ML:** medido el 2026-11-05 sobre el test set (split 80/20 con `random_state=42`; tasa base de morosidad 9,54%).
   - ROC-AUC 0.919.
   - Con el umbral 0.5 que usa la API: precision 0.488, recall 0.809, F1 0.609 y accuracy 0.901, por debajo del baseline trivial de 0.905.

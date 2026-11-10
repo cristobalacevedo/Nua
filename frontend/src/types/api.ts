@@ -43,6 +43,8 @@ export interface Region extends Timestamped {
   id: number;
   name: string;
   country: number;
+  /** Cuántas comunas tiene (Catálogos). */
+  towns_count: number;
 }
 
 export interface Town extends Timestamped {
@@ -65,6 +67,8 @@ export interface BankAccountType extends Timestamped {
 export interface PropertyType extends Timestamped {
   id: number;
   name: string;
+  /** Propiedades que lo usan: con alguna, no se puede eliminar. */
+  properties_count: number;
 }
 
 export type NotificationType = "payment_due" | "rental_expiring" | "system";
@@ -456,8 +460,7 @@ export interface UfValue {
 
 export type Role = "MASTER" | "ADMIN" | "SUPERUSER" | "USER" | "GUEST";
 
-/** Perfil propio (GET/PATCH api/users/me/): usuario y rol son de solo lectura. */
-export interface Profile {
+interface AccountBase {
   id: number;
   username: string;
   email: string;
@@ -466,10 +469,42 @@ export interface Profile {
   role: Role;
   /** Zona horaria IANA, p. ej. "America/Santiago". */
   timezone: string;
+  /** Último ingreso (B8), en la zona de quien consulta; null si nunca ha entrado. */
+  last_login: string | null;
+  /** Superusuario de Django: tiene el alcance de Master sea cual sea su rol. */
+  is_superuser: boolean;
 }
 
-/** Usuario visto por un administrador (api/users/). La contraseña solo se envía, nunca llega. */
-export type User = Profile;
+/** Lo que el rol deja hacer en Configuración (mismas reglas que accounts/permissions.py). */
+export interface ProfilePermissions {
+  manage_users: boolean;
+  manage_catalogs: boolean;
+  /** Roles que puede asignar a otros, de mayor a menor rango. */
+  assignable_roles: Role[];
+}
+
+/** Perfil propio (GET/PATCH api/users/me/): usuario, rol y último acceso son de solo lectura. */
+export interface Profile extends AccountBase {
+  permissions: ProfilePermissions;
+}
+
+/** Usuario visto por un administrador (api/users/, Equipo). La contraseña solo se envía, nunca llega. */
+export interface User extends AccountBase {
+  /** Si quien consulta puede editarlo o eliminarlo (can_manage_target); nunca la cuenta propia. */
+  manageable: boolean;
+}
+
+/** Alta o edición de un usuario en Equipo. */
+export interface UserInput {
+  username?: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  role?: Role;
+  timezone: string;
+  /** Inicial al crear; al editar, solo si se restablece. */
+  password?: string;
+}
 
 // ── Riesgo (ml) ───────────────────────────────────────────────────────────────────────────────
 

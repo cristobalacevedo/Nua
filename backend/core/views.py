@@ -2,6 +2,7 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from django.db.models import Count
 from django.utils import timezone
 from .models import Country, Region, Town, Bank, BankAccountType, Notification
 from .serializers import (
@@ -17,7 +18,7 @@ class CountryViewSet(CatalogViewSet):
     protected_error_message = "No se puede eliminar el país porque tiene regiones asociadas."
 
 class RegionViewSet(CatalogViewSet):
-    queryset = Region.objects.all()
+    queryset = Region.objects.annotate(towns_count=Count('towns')).order_by('id')
     serializer_class = RegionSerializer
     filterset_fields = ['country']
     protected_error_message = "No se puede eliminar la región porque tiene comunas asociadas."

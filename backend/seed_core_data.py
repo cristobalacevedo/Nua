@@ -20,6 +20,8 @@ def seed_all():
             'email': 'admin@nua.cl',
             'is_staff': True,
             'is_superuser': True,
+            # Rol coherente con el superusuario: role_rank ya lo trata como MASTER.
+            'role': 'MASTER',
         }
     )
     if created:

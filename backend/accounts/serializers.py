@@ -4,7 +4,8 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .permissions import can_assign_role
+from .models import RoleChoices
+from .permissions import can_assign_role, can_manage_target, can_manage_users, is_admin_role
 
 User = get_user_model()
 
@@ -16,18 +17,36 @@ def _run_password_validators(password, user):
         raise serializers.ValidationError({"password": list(exc.messages)})
 
 
+def _request_user(serializer):
+    request = serializer.context.get('request')
+    return getattr(request, 'user', None)
+
+
 class UserSerializer(serializers.ModelSerializer):
-    """Serializer de administración: lo usan MASTER/ADMIN para gestionar otras cuentas."""
+    """
+    Serializer de administración: lo usan MASTER/ADMIN para gestionar otras cuentas (Equipo).
+    `last_login` lo fija cada ingreso (SIMPLE_JWT UPDATE_LAST_LOGIN, B8) y `manageable` dice si
+    quien consulta puede editar o eliminar la cuenta (`can_manage_target`; nunca la propia).
+    """
 
     password = serializers.CharField(write_only=True, required=False, trim_whitespace=False)
+    manageable = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'timezone', 'password')
+        # is_superuser: el superusuario de Django tiene el alcance de MASTER sea cual sea su rol.
+        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'timezone', 'password',
+                  'last_login', 'is_superuser', 'manageable')
+        read_only_fields = ('last_login', 'is_superuser')
 
     def _actor(self):
-        request = self.context.get('request')
-        return getattr(request, 'user', None)
+        return _request_user(self)
+
+    def get_manageable(self, obj) -> bool:
+        actor = self._actor()
+        if actor is None or not actor.is_authenticated or actor.pk == obj.pk:
+            return False
+        return can_manage_target(actor, obj)
 
     def validate_role(self, value):
         actor = self._actor()
@@ -66,12 +85,26 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class ProfileSerializer(serializers.ModelSerializer):
-    """Perfil propio: el usuario no puede cambiar su rol ni su nombre de usuario aquí."""
+    """
+    Perfil propio: el usuario no puede cambiar su rol ni su nombre de usuario aquí.
+    `permissions` resume lo que su rol le deja hacer en Configuración (Equipo y Catálogos), con las
+    mismas reglas de accounts/permissions.py, para que la interfaz no las repita.
+    """
+
+    permissions = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'timezone')
-        read_only_fields = ('id', 'username', 'role')
+        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'timezone', 'last_login',
+                  'is_superuser', 'permissions')
+        read_only_fields = ('id', 'username', 'role', 'last_login', 'is_superuser')
+
+    def get_permissions(self, obj) -> dict:
+        return {
+            'manage_users': can_manage_users(obj),
+            'manage_catalogs': is_admin_role(obj),
+            'assignable_roles': [role for role in RoleChoices.values if can_assign_role(obj, role)],
+        }
 
     def validate(self, attrs):
         # Rechazar explícitamente en vez de ignorar en silencio: si no, el cliente recibe 200

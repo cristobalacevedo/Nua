@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../utils/api';
+import type { PropertyType } from '../types/api';
 
 export const useBanks = () => {
   return useQuery({
@@ -62,4 +63,21 @@ export const useTowns = (regionId?: number | string | null) => {
     },
     enabled: !!regionId || regionId === null,
   });
+};
+
+/** Catálogos: alta y baja de tipos de propiedad (solo Master y Admin; con propiedades no se borra). */
+export const usePropertyTypeActions = () => {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['property-types'] });
+  const create = useMutation({
+    mutationFn: async (name: string) => (await api.post<PropertyType>('api/property-types/', { name })).data,
+    onSuccess: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: async (id: number) => {
+      await api.delete(`api/property-types/${id}/`);
+    },
+    onSuccess: refresh,
+  });
+  return { create, remove };
 };
