@@ -47,15 +47,16 @@ Las páginas comparten [`libro/base.js`](libro/base.js) (Tailwind, colores, cabe
 - **Un solo patrón por página**: frase que resume el estado, filtros de texto subrayado, tabla con totales y una ficha lateral para el detalle. Los formularios se abren en el mismo panel.
 - **Interacción**: tema claro/oscuro (respeta el del sistema y se recuerda), panel lateral con `Esc` y foco atrapado, y diseño adaptable a móvil. Registrar un pago o un gasto actualiza la página (solo en memoria; al recargar vuelve a los datos de ejemplo).
 
-**Para llevarlo al frontend:** los colores están definidos como variables CSS (`--papel`, `--tinta`, `--linea`, `--ladrillo`…) que el modo oscuro solo redefine. Bastaría copiarlas a `frontend/src/index.css`, declarar los nombres en `tailwind.config.js` y cargar Reddit Sans y Reddit Mono (Google Fonts o autoalojadas). La clase `.cifra` (mono + cifras tabulares) va solo en números puros; el texto mixto como "día 3 de cada mes" queda en la sans.
+**Ya está en el frontend** (rediseño terminado el 2026-11-10, fases 0 a 8 de [`plan-frontend-libro.md`](../plan-frontend-libro.md); detalle en [`frontend/README.md`](../../frontend/README.md)): las variables CSS del mockup viven en `frontend/src/index.css` y `tailwind.config.js`, Reddit Sans y Reddit Mono están autoalojadas y las nueve páginas usan la API real. El mockup queda como referencia visual: sus datos son ficticios y lo que se registra en él vive solo en memoria.
 
-**Lo que el mockup propone y la API todavía no tiene:**
-- Riesgo guardado por arriendo: hoy el modelo solo se consulta a pedido en el simulador.
-- Vista global de pagos: el endpoint `api/payments/` existe, pero el frontend solo muestra los pagos de un contrato.
-- Pendientes del resumen: salen de los datos (contratos por terminar, propiedades disponibles, cuotas atrasadas, contratos por comenzar). El backend tiene `Rental.expiration_notified` y `Notification`, pero `scan_for_notifications` está desactivado.
-- Comprobantes PDF: el enlace existe, pero su generación depende de Celery, que no está instalado.
-- Datos de la empresa: no hay modelo de organización (multi-tenancy pendiente); la sección lo supone. El equipo y los catálogos sí existen en la API (`api/users/`, `api/property-types/`, `api/banks/`…), pero el frontend no tiene pantallas para administrarlos.
-- Roles: hoy solo limitan la gestión de usuarios y catálogos. La página lo dice explícitamente, porque cualquier usuario puede operar la cartera.
+**Lo que el mockup proponía y cómo quedó:**
+- Riesgo guardado por arriendo: hecho (B7, `RiskAssessment`); se ve en las fichas de arriendo y de arrendatario.
+- Vista global de pagos: hecha (B3, página Pagos con `?mes=`).
+- Pendientes del resumen: hechos (B2, se calculan con los datos; `scan_for_notifications` sigue desactivado).
+- Equipo y catálogos: hechos (B8 y B9) en Configuración, con las reglas de rango del backend.
+- Comprobantes PDF: pendiente; su generación depende de Celery, que no está instalado.
+- Datos de la empresa: pendiente del modelo de organización (B10, multi-tenancy); en la app es una vista previa detrás de `VITE_FEATURE_COMPANY`.
+- Roles: siguen limitando solo la gestión de usuarios y catálogos; Equipo lo dice explícitamente, porque cualquier usuario puede operar la cartera.
 
 ---
 

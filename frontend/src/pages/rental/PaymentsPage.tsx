@@ -31,6 +31,7 @@ import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
 import { addMonths, daysBetween, dueLabel, formatMediumDate, formatShortDate, monthNameFromISO } from "../../utils/dates";
 import { formatAddress, formatMoney } from "../../utils/formatters";
 import { paymentStatus, type InstallmentStatus } from "../../utils/installments";
+import { scrollToSection } from "../../utils/motion";
 import { capitalize, countWords, numberWord, plural } from "../../utils/text";
 import type { Payment, Rental } from "../../types/api";
 
@@ -212,7 +213,7 @@ function PaymentsView({
     pendingCount: all.filter((p) => statusOf(p) === "pending").length,
     showOverdue: () => {
       setFilter("atrasadas");
-      document.getElementById("t-cuotas")?.scrollIntoView({ behavior: "smooth" });
+      scrollToSection("t-cuotas");
     },
   };
   const rows = all.filter(matches[filter]);

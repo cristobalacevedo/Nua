@@ -21,13 +21,11 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // Las dependencias van en un chunk aparte: cambian menos que la app y quedan en caché
+        // entre versiones. Todas se usan al entrar (el login ya usa react-hook-form y zod), así
+        // que separarlas más no achica la carga inicial (~135 kB gzip, medido en la fase 8).
         manualChunks(id) {
-          if (id.includes("node_modules")) {
-            if (id.includes("recharts") || id.includes("d3")) {
-              return "vendor-charts";
-            }
-            return "vendor";
-          }
+          if (id.includes("node_modules")) return "vendor";
         },
       },
     },

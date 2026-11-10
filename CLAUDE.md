@@ -20,10 +20,13 @@ docker compose exec backend python manage.py test --noinput # 165 tests, deben p
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
 
 ```bash
-cd frontend && npx vitest run          # 173 tests
+cd frontend && npx vitest run          # 174 tests
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
-cd frontend && npx playwright test     # 10 e2e, requiere el stack levantado (los de arriendos, propiedades, gastos y configuración crean y borran sus datos)
+cd frontend && npx playwright test     # 18 e2e, requiere el stack levantado (los de arriendos, propiedades, gastos y configuración crean y borran sus datos)
 ```
+
+- Los e2e incluyen accesibilidad (`e2e/accesibilidad.spec.ts`: axe WCAG 2.1 A/AA en claro y oscuro, teclado y movimiento reducido) y móvil a 375 px (`e2e/movil.spec.ts`). Para otro entorno: `E2E_BASE_URL`, `E2E_API_URL`, `E2E_USERNAME`, `E2E_PASSWORD`. En Playwright el movimiento reducido va en `contextOptions: { reducedMotion }` (como opción directa de `test.use` se ignora).
+- Producción: `SECRET_KEY=... docker compose -f docker-compose.prod.yml up -d --build` (nginx en el puerto `PROD_HTTP_PORT`, 80 por defecto). El build del frontend usa Node 24 y `VITE_API_URL=/`; nginx reenvía `/api/` y `/admin/` y sirve `/media/` y `/static/` desde los volúmenes (con `DEBUG=False` Django no los sirve; el entrypoint corre `collectstatic`).
 
 - Swagger en `http://localhost:8000/api/docs/`. Django admin en `/admin/`.
 - Logs del backend: `backend/nua_debug.log`. Lee solo las últimas líneas, no el archivo entero.
@@ -69,16 +72,17 @@ cd frontend && npx playwright test     # 10 e2e, requiere el stack levantado (lo
 - Formularios: react-hook-form + zod (`utils/schemas.ts`). Formato CLP/RUT en `utils/formatters.ts` y `utils/RUTValidator.ts`.
 - Rutas en español bajo `/dashboard/*` (`AppRoutes` en `App.tsx`, exportado para tests): `arriendos` (`?filtro=`, `?q=`, `?arriendo=ID` abre la ficha, `?nuevo=1` el formulario; `arriendos/nuevo` redirige), `pagos` (`?mes=AAAA-MM`) y `arriendos/:id/pagos` (la misma página con las cuotas de un contrato), `propiedades` (`?filtro=`, `?q=`, `?tipo=`, `?propiedad=ID`, `?nueva=1`, `?editar=ID`), `personas` (`?tipo=propietarios|arrendatarios`, `?q=`, `?persona=ID`, `?nuevo=propietario|arrendatario`, `?editar=ID`), `gastos` (`?periodo=3m|12m|anio|todo`, `?categoria=`, `?propiedad=`, `?gasto=ID`, `?nuevo=1`), `riesgo` (`?arrendatario=ID` lo deja elegido para guardar) y `configuracion/:seccion` (`cuenta`, `seguridad`, `preferencias`, `equipo` con `?usuario=ID|nuevo`, solo con permiso para administrar usuarios, `catalogos` y `empresa` solo con `VITE_FEATURE_COMPANY=1`; una sección que el rol no ve lleva a `cuenta`). Las antiguas (`propiedades/lista`, `propiedades/nuevo`, `personas/propietarios`, `personas/arrendatarios` y sus `/nuevo`, `arriendos/nuevo`, `scoring-ia`) redirigen. Las páginas usan lazy-load.
 - Layout: `MainLayout` = `components/layout/AppHeader` (navegación de texto, avisos, tema, `AccountMenu`) + `AppFooter`. Ante un 401, `utils/api.ts` cierra la sesión y manda a `/login?motivo=expirada`; el login muestra el aviso.
-- Gráficos: los del Libro son CSS (`components/dashboard/CashflowBars.tsx`). Recharts solo queda en `DashboardV1.tsx` (`/dashboard/v1`), que se elimina en la fase 8.
+- Gráficos: CSS (`components/dashboard/CashflowBars.tsx`), sin librería de gráficos (Recharts y el resumen anterior se quitaron en la fase 8; `/dashboard/v1` redirige al Resumen).
+- Bundle: ~135 kB gzip al entrar; las dependencias van en el chunk `vendor` (`vite.config.js`). Separarlas más no achica la carga inicial porque el login ya usa react-hook-form y zod.
 
 ### UI: 100% Tailwind (sin MUI)
 
 - La migración desde MUI terminó el 2026-11-06: no hay `@mui/*` ni `@emotion/*`, y `preflight` de Tailwind está activo. **No volver a agregar librerías de componentes.**
 - Kit propio en `components/ui/` (importar desde `components/ui`): `Button`/`IconButton` (+ `buttonClasses()` para `<Link>`), `TextField`, `Select` (nativo), `Autocomplete`, `Checkbox`, `Switch`, `Dialog*`, `Alert`, `Snackbar`, `Chip`, `Menu`, `Tabs`, `Stepper`, `Tooltip`, `Slider`, `LinearProgress`, `Skeleton`, tabla (`TableContainer`, `Table`, `THead`, `TH`, `TR`, `TD`, `Pagination`) y `PageHeader`.
-- Íconos: `components/ui/icons.tsx`, SVG en línea con los trazados de Material Icons (Apache 2.0). Para uno nuevo, copiar su `d` y usar `createIcon`.
+- Íconos: `components/ui/icons.tsx`, SVG en línea con los trazados de Material Icons (Apache 2.0); solo quedan los que se usan. Para uno nuevo, copiar su `d` y usar `createIcon`.
 - No hay `tailwind-merge`: para sobrescribir una clase base del kit usa el modificador `!` (p. ej. `!p-0`).
 - Dark mode: Tailwind `darkMode: "class"`; `theme/AppThemeProvider.tsx` maneja la preferencia `system` / `light` / `dark` (con `system` sigue al sistema operativo; se guarda en `localStorage.themeMode`, sin valor = `system`), pone la clase `dark` en `<html>` y `index.html` la aplica antes del primer render.
-- Rediseño "Libro" en curso (plan en `anexos/plan-frontend-libro.md`, mockup en `anexos/mockup/libro/`). Fases 0 a 7 listas:
+- Rediseño "Libro" terminado el 2026-11-10 (plan en `anexos/plan-frontend-libro.md`, mockup en `anexos/mockup/libro/`, resumen en `frontend/README.md`). Fases 0 a 8:
   - Tokens como variables CSS en `src/index.css` (`papel`, `hoja`, `tinta`/`tinta-2`/`tinta-3`, `linea`/`linea-2`, `ladrillo`), redefinidas bajo `html.dark`. En Tailwind: `bg-papel`, `text-tinta-2`, `border-linea`, etc. El ladrillo es el único color de señal (atrasos, riesgo alto). **No usar `slate-*`, `blue-*` ni otros colores de Tailwind en código nuevo.**
   - Fuentes autoalojadas: Reddit Sans (`font-sans`) y Reddit Mono (`font-mono`), importadas en `main.tsx`. La clase `.cifra` (mono + cifras tabulares) va solo en números puros.
   - Fechas del Libro en `utils/dates.ts` (`formatShortDate`, `formatMediumDate`, `addMonths` igual a relativedelta, `dueLabel`, `daysAgoLabel`; reciben "hoy" como parámetro), `formatMoney` en `utils/formatters.ts` y `paymentStatus` en `utils/installments.ts`.
@@ -91,6 +95,7 @@ cd frontend && npx playwright test     # 10 e2e, requiere el stack levantado (lo
   - Propiedades y Personas (fase 5): `pages/property/PropertiesPage.tsx` y `pages/person/PeoplePage.tsx`; fichas en `components/property/PropertySheet.tsx` (contratos, gastos y fotos) y `components/person/PersonSheet.tsx`; formularios en el panel: `PropertyFormPanel` (cuatro pasos, también para editar) y `PersonFormPanel` (con `RutField`). Valor y características de la propiedad en `utils/property.ts`.
   - Gastos y Riesgo (fase 6): `pages/expense/ExpensesPage.tsx` (registro por mes, filtros y agregados en el cliente; ficha y formulario en `components/expense/`) y `pages/scoring/RiskPage.tsx` (evaluar y guardar en una ficha). `components/risk/RiskSection.tsx` muestra el riesgo guardado en las fichas de arriendo y de arrendatario. Categorías y períodos en `utils/expenses.ts`.
   - Configuración (fase 7): `pages/settings/SettingsPage.tsx` con una sección por ruta (`components/settings/`): Mi cuenta, Seguridad (reglas de contraseña en vivo con `utils/passwordRules.ts`; duración de la sesión leída del token con `utils/jwt.ts`), Preferencias (tema, pendientes del resumen y zona horaria), Equipo (`TeamSection` + `UserFormPanel`; lo que se puede editar lo dicen `manageable` y `permissions` del backend) y Catálogos. Roles y rangos en `utils/roles.ts` (`accountRoleLabel` muestra al superusuario como "Master (superusuario)"). "Datos de la empresa" (`CompanySection`) es una vista previa sin guardar, detrás de `FEATURES.companySettings` (`utils/flags.ts`) hasta que exista B10.
+  - Cierre (fase 8): sin `DashboardV1`, Recharts ni íconos sin uso; `ErrorBoundary` con el estilo del Libro. Accesibilidad: todos los tokens pasan AA (4,5:1) en claro y oscuro; `index.css` anula animaciones y transiciones con `prefers-reduced-motion` y `utils/motion.ts` (`scrollToSection`) evita el desplazamiento suave; "Saltar al contenido" enfoca `<main>` sin agregar `#contenido` a la URL (con el fragmento, cerrar un panel le quitaba el foco al botón que lo abrió). Tailwind no escanea los tests (`tailwind.config.js`).
 - `npx tsc --noEmit` pasa sin errores.
 
 ## Convenciones

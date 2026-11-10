@@ -169,6 +169,23 @@ describe("Propiedades", () => {
     expect(screen.getByText("Valor total").nextSibling).toHaveTextContent("UF 4.050");
   });
 
+  it("si ninguna o todas están arrendadas lo dice con palabras, sin un 0 suelto", () => {
+    const none = { ...summary, rented: { count: 0, value_uf: 0 }, available: { count: 2, value_uf: 4050 } };
+    vi.mocked(usePropertySummary).mockReturnValue({ data: none } as never);
+    const { unmount } = renderPage();
+    expect(screen.getByText(/Administras/).closest("p")).toHaveTextContent(
+      "Administras dos propiedades de un propietario. Ninguna está arrendada; Carmen 1250 lleva 23 días sin arrendatario.",
+    );
+    unmount();
+
+    const all = { ...summary, rented: { count: 2, value_uf: 4050 }, available: { count: 0, value_uf: 0 }, oldest_available: null };
+    vi.mocked(usePropertySummary).mockReturnValue({ data: all } as never);
+    renderPage();
+    expect(screen.getByText(/Administras/).closest("p")).toHaveTextContent(
+      "Administras dos propiedades de un propietario. Todas están arrendadas.",
+    );
+  });
+
   it("filtra por estado, tipo y búsqueda", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "Disponibles 1" }));

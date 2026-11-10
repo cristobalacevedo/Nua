@@ -10,3 +10,9 @@ yarn-error.log*
 .git
 playwright-report
 test-results
+
+# Variables locales: no entran a la imagen (en producción VITE_API_URL llega como ARG).
+.env
+.env.*
+!.env.example
+e2e

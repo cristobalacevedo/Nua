@@ -10,4 +10,10 @@ echo "PostgreSQL está listo."
 echo "Ejecutando migraciones de base de datos..."
 python manage.py migrate --noinput
 
+# En producción (DEBUG distinto de True) nginx sirve /static/ desde el volumen compartido.
+if [ "$DEBUG" != "True" ]; then
+  echo "Reuniendo archivos estáticos..."
+  python manage.py collectstatic --noinput
+fi
+
 exec "$@"

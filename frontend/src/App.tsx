@@ -9,7 +9,6 @@ import { useAuthStore } from "./store/useAuthStore.ts";
 
 // Páginas con carga diferida
 const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
-const DashboardV1 = lazy(() => import("./pages/DashboardV1.tsx"));
 const PeoplePage = lazy(() => import("./pages/person/PeoplePage.tsx"));
 const PropertiesPage = lazy(() => import("./pages/property/PropertiesPage.tsx"));
 const ExpensesPage = lazy(() => import("./pages/expense/ExpensesPage.tsx"));
@@ -82,7 +81,8 @@ export function AppRoutes(): React.ReactElement {
         }
       >
         <Route index element={page(<Dashboard />)} />
-        <Route path="v1" element={page(<DashboardV1 />)} />
+        {/* El resumen anterior (fases 0 a 2) ya no existe: el enlace viejo lleva al Resumen. */}
+        <Route path="v1" element={<Navigate to="/dashboard" replace />} />
 
         <Route path="arriendos" element={page(<RentalsPage />)} />
         <Route path="arriendos/nuevo" element={<RedirectTo to="/dashboard/arriendos" search="nuevo=1" />} />

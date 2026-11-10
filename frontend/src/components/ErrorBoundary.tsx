@@ -1,5 +1,5 @@
 import { Component, ErrorInfo, ReactNode } from "react";
-import { Button, Card, ErrorOutlineIcon } from "./ui";
+import { Button } from "./ui";
 
 interface Props {
   children: ReactNode;
@@ -10,6 +10,10 @@ interface State {
   error: Error | null;
 }
 
+/**
+ * Último recurso ante un error de render: una página con el estilo del Libro (como la 404) que
+ * invita a recargar. Se monta fuera del layout, así que pone sus propios márgenes.
+ */
 class ErrorBoundary extends Component<Props, State> {
   public state: State = {
     hasError: false,
@@ -27,20 +31,18 @@ class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-[#0b0f19]">
-          <Card className="w-full max-w-md p-10 text-center shadow-xl">
-            <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400">
-              <ErrorOutlineIcon className="h-12 w-12" />
-            </div>
-            <h1 className="mb-2 text-2xl font-bold text-slate-900 dark:text-white">¡Ups! Algo salió mal</h1>
-            <p className="mb-8 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              Lo sentimos, ha ocurrido un error inesperado en la aplicación. Por favor, intenta recargar la página.
+        <main role="alert" className="mx-auto flex min-h-screen max-w-libro items-center bg-papel px-4 text-tinta sm:px-8">
+          <div className="w-full">
+            <p className="text-sm text-ladrillo">Error inesperado</p>
+            <h1 className="mt-2 text-[2.75rem] font-light leading-none tracking-[-0.035em] sm:text-7xl">Algo salió mal</h1>
+            <p className="mt-7 max-w-[34em] text-[1.35rem] font-light leading-snug tracking-[-0.01em] text-tinta-2 sm:text-2xl">
+              La página tuvo un error y no se pudo mostrar. Recarga para intentarlo de nuevo; tus datos guardados no se pierden.
             </p>
-            <Button size="lg" onClick={() => window.location.reload()}>
-              Recargar Página
+            <Button size="lg" className="mt-9" onClick={() => window.location.reload()}>
+              Recargar la página
             </Button>
-          </Card>
-        </div>
+          </div>
+        </main>
       );
     }
 

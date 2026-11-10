@@ -76,7 +76,7 @@
   }
 }
 
-/* Custom smooth scrollbars */
+/* Barras de desplazamiento finas, en tinta tenue (siguen el modo oscuro por las variables). */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -85,9 +85,21 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+  background: rgb(var(--tinta-3) / 0.3);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.45);
+  background: rgb(var(--tinta-3) / 0.5);
+}
+
+/* Movimiento reducido: sin animaciones ni transiciones (paneles, avisos, desplazamiento suave). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

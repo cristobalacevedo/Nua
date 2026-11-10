@@ -216,12 +216,19 @@ export default function PropertiesPage(): React.ReactElement {
 function PortfolioSentence({ summary }: { summary: PropertySummary }) {
   const { all, rented, available, landlords, oldest_available: oldest } = summary;
   if (!all.count) return <>Todavía no administras propiedades. Crea la primera con «Nueva propiedad».</>;
+  // Sin cifras sueltas en los extremos ("0 están arrendadas"): el caso mixto lleva las del mockup.
+  const occupancy =
+    rented.count === 0
+      ? "Ninguna está arrendada"
+      : available.count === 0
+        ? `${all.count === 1 ? "Está arrendada" : "Todas están arrendadas"}`
+        : `${rented.count} ${rented.count === 1 ? "está arrendada" : "están arrendadas"} y ${available.count} ${
+            available.count === 1 ? "disponible" : "disponibles"
+          }`;
   return (
     <>
       Administras <Highlight>{countWords(all.count, "propiedad", "propiedades", { feminine: true })}</Highlight> de{" "}
-      {countWords(landlords, "propietario", "propietarios")}. {rented.count}{" "}
-      {rented.count === 1 ? "está arrendada" : "están arrendadas"} y {available.count}{" "}
-      {available.count === 1 ? "disponible" : "disponibles"}
+      {countWords(landlords, "propietario", "propietarios")}. {occupancy}
       {oldest ? (
         <>
           ; <Highlight>{oldest.address}</Highlight>{" "}

@@ -1,12 +1,17 @@
-# Etapa 1: Construcción
-FROM node:20-alpine AS builder
+# Etapa 1: Construcción. Node 24 como en el host: el package-lock.json se genera con su npm y
+# varias dependencias de desarrollo ya piden Node 22 o más.
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY . .
+# En producción la API va por el mismo origen: nginx reenvía /api/ al backend. Una variable de
+# entorno gana sobre los archivos .env de Vite (que además no entran a la imagen, ver .dockerignore).
+ARG VITE_API_URL=/
+ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
 # Etapa 2: Servidor Web Nginx

@@ -1,15 +1,22 @@
 import { test, expect, request, type APIRequestContext, type Page } from "@playwright/test";
 
-// Recorrido de la fase 7 contra la API real: Equipo (agregar, cambiar el rol y eliminar un
-// usuario), Catálogos (agregar y quitar un tipo de propiedad) y las reglas de rol con una cuenta
-// sin permisos de administración. Crea sus propios usuarios y tipos y los borra al final.
+// Recorrido de Configuración contra la API real: Equipo (agregar, cambiar el rol y eliminar un
+// usuario, y lo que ve un usuario Admin), Catálogos (agregar y quitar un tipo de propiedad),
+// Preferencias (tema y zona horaria) y las reglas de rol con una cuenta sin permisos de
+// administración. Crea sus propios usuarios y tipos y los borra al final.
 declare const process: { env: Record<string, string | undefined> };
 const USERNAME = process.env.E2E_USERNAME ?? "admin";
 const PASSWORD = process.env.E2E_PASSWORD ?? "admin123";
 const API_URL = process.env.E2E_API_URL ?? "http://localhost:8000";
 
-const stamp = Date.now().toString().slice(-7);
-const plainUser = { username: `e2eplain${stamp}`, password: "Ciruela!Verde27" };
+// Cada worker crea sus usuarios: el sufijo al azar evita choques si dos parten en el mismo instante.
+const stamp = `${Date.now().toString().slice(-5)}${Math.floor(Math.random() * 100)
+  .toString()
+  .padStart(2, "0")}`;
+const PASSWORD_E2E = "Ciruela!Verde27";
+const plainUser = { username: `e2eplain${stamp}`, password: PASSWORD_E2E };
+const adminUser = { username: `e2eadmin${stamp}`, password: PASSWORD_E2E };
+const prefsUser = { username: `e2eprefs${stamp}`, password: PASSWORD_E2E };
 const newUsername = `e2enuevo${stamp}`;
 const typeName = `Tipo E2E ${stamp}`;
 
@@ -23,10 +30,17 @@ test.beforeAll(async () => {
   });
   const { access } = await login.json();
   api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { Authorization: `Bearer ${access}` } });
-  const response = await api.post("/api/users/", {
-    data: { ...plainUser, first_name: "Pía", last_name: `E2E ${stamp}`, email: `pia${stamp}@ejemplo.cl`, role: "USER" },
-  });
-  expect(response.ok(), await response.text()).toBeTruthy();
+  const accounts = [
+    { ...plainUser, first_name: "Pía", role: "USER" },
+    { ...adminUser, first_name: "Andrés", role: "ADMIN" },
+    { ...prefsUser, first_name: "Elena", role: "GUEST" },
+  ];
+  for (const account of accounts) {
+    const response = await api.post("/api/users/", {
+      data: { ...account, last_name: `E2E ${stamp}`, email: `${account.username}@ejemplo.cl` },
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+  }
 });
 
 test.afterAll(async () => {
@@ -74,6 +88,50 @@ test("agrega un usuario al equipo, le cambia el rol y lo elimina", async ({ page
   await sheet.getByRole("button", { name: "Eliminar" }).click();
   await expect(page.getByText("Usuario eliminado.")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: newUsername })).toHaveCount(0);
+});
+
+test("un usuario Admin administra rangos menores y ve los iguales o mayores en solo lectura", async ({ page }) => {
+  await signIn(page, adminUser.username, adminUser.password);
+  await page.goto("/dashboard/configuracion/equipo");
+  await expect(page.getByText(/acceso a Nua/)).toContainText(
+    "Como Admin, puedes administrar a quienes tienen un rango menor al tuyo.",
+  );
+  const rowOf = (username: string) =>
+    page.getByRole("row").filter({ has: page.getByRole("cell", { name: username, exact: true }) });
+
+  // El superusuario de los datos iniciales tiene el alcance de Master: solo lectura.
+  await rowOf(USERNAME).getByRole("button").first().click();
+  const readOnly = page.getByRole("dialog");
+  await expect(readOnly).toContainText("puedes ver su cuenta, pero no modificarla");
+  await expect(readOnly.getByLabel("Nombre")).toBeDisabled();
+  await expect(readOnly.getByRole("button", { name: "Guardar cambios" })).toHaveCount(0);
+  await readOnly.getByRole("button", { name: "Cerrar" }).last().click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Un Usuario sí se edita, y solo con los roles que un Admin puede asignar.
+  await rowOf(plainUser.username).getByRole("button").first().click();
+  const editable = page.getByRole("dialog", { name: `Pía E2E ${stamp}` });
+  await expect(editable.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
+  await expect(editable.getByLabel("Rol").locator("option")).toHaveText(["Superuser", "Usuario", "Invitado"]);
+});
+
+test("cambia el tema y la zona horaria en Preferencias", async ({ page }) => {
+  await signIn(page, prefsUser.username, prefsUser.password);
+  await page.goto("/dashboard/configuracion/preferencias");
+  await page.getByRole("radio", { name: "Oscuro" }).check();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  // La preferencia queda guardada en este navegador.
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.getByRole("radio", { name: "Oscuro" })).toBeChecked();
+
+  await page.getByRole("combobox", { name: "Zona horaria" }).selectOption("America/Lima");
+  await expect(page.getByText("Zona horaria actualizada: Perú (Lima)")).toBeVisible();
+  const users = (await (await api.get("/api/users/?page_size=500")).json()).results as { username: string; timezone: string }[];
+  expect(users.find((u) => u.username === prefsUser.username)?.timezone).toBe("America/Lima");
+
+  await page.getByRole("radio", { name: "Sistema" }).check();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
 });
 
 test("agrega y quita un tipo de propiedad en Catálogos", async ({ page }) => {

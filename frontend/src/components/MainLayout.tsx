@@ -13,14 +13,22 @@ const MainLayout: React.FC = () => {
   const uf = useUf();
   return (
     <div className="flex min-h-screen flex-col bg-papel text-tinta">
+      {/* Enfoca el contenido sin agregar "#contenido" a la URL: con el fragmento, volver atrás
+          al cerrar un panel hacía que el navegador le quitara el foco al botón que lo abrió. */}
       <a
         href="#contenido"
+        onClick={(e) => {
+          e.preventDefault();
+          const main = document.getElementById("contenido");
+          main?.focus();
+          main?.scrollIntoView();
+        }}
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:bg-papel focus:px-3 focus:py-1 focus:text-sm"
       >
         Saltar al contenido
       </a>
       <AppHeader ufValue={uf.data?.value} />
-      <main id="contenido" className="mx-auto w-full max-w-libro flex-1 px-4 pb-20 pt-8 sm:px-8">
+      <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-libro flex-1 px-4 pb-20 pt-8 outline-none sm:px-8">
         <Outlet />
       </main>
       <AppFooter />

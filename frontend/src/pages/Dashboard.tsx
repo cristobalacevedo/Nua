@@ -36,6 +36,7 @@ import { useUrlPanel, useUrlState } from "../hooks/useUrlState";
 import { useUIStore } from "../store/useUIStore";
 import { addDays, dueLabel, formatShortDate, formatWeekdayDate, monthNameFromISO } from "../utils/dates";
 import { formatAddress, formatMoney } from "../utils/formatters";
+import { scrollToSection } from "../utils/motion";
 import { capitalize, countWords, numberWord } from "../utils/text";
 import type { DashboardStats, Receivable } from "../types/api";
 
@@ -102,7 +103,7 @@ function Summary({ stats }: { stats: DashboardStats }) {
 
   const showOverdue = () => {
     setFilter("atrasados");
-    document.getElementById("t-cobrar")?.scrollIntoView({ behavior: "smooth" });
+    scrollToSection("t-cobrar");
   };
 
   return (

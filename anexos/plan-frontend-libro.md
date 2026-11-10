@@ -2,6 +2,8 @@
 
 Plan para llevar la propuesta de [`anexos/mockup/libro/`](mockup/libro/resumen.html) al frontend real de Nua (`frontend/`). Redactado el 8 de noviembre de 2026, a partir del código de `main` (commit `916a2bb`).
 
+> **Estado (10 de noviembre de 2026):** fases 0 a 8 terminadas, con el backend B1 a B9. Quedan fuera B10 (organización, "Datos de la empresa" va detrás de `VITE_FEATURE_COMPANY`) y B11 (ingreso con correo). El despliegue con `docker-compose.prod.yml` se probó en local (puerto 8088) con los 18 e2e; falta hacerlo en el entorno de UAT. Ver [`frontend/README.md`](../frontend/README.md).
+
 ---
 
 ## 1. Resumen
