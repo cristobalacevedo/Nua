@@ -20,7 +20,9 @@ interface Options {
 
 /**
  * Calcula la posición `fixed` de un panel flotante (menú, lista de opciones) respecto de su ancla,
- * abriéndolo hacia arriba si no cabe abajo. Se recalcula al hacer scroll o cambiar el tamaño.
+ * abriéndolo hacia arriba si no cabe abajo. Se recalcula al hacer scroll, al cambiar el tamaño y al
+ * terminar una animación o transición: si se abre mientras el panel lateral todavía entra
+ * (`animate-slide-in-right`), el ancla se mueve sin scroll y la lista quedaba fuera de la pantalla.
  */
 export function useFloatingPosition(anchor: HTMLElement | null, open: boolean, { align = "left", offset = 6, preferredHeight = 288 }: Options = {}) {
   const [pos, setPos] = useState<FloatingPosition | null>(null);
@@ -47,9 +49,13 @@ export function useFloatingPosition(anchor: HTMLElement | null, open: boolean, {
     update();
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
+    window.addEventListener("animationend", update, true);
+    window.addEventListener("transitionend", update, true);
     return () => {
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
+      window.removeEventListener("animationend", update, true);
+      window.removeEventListener("transitionend", update, true);
     };
   }, [open, update]);
 
