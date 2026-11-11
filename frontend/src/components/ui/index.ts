@@ -39,6 +39,7 @@ export {
 } from "./Misc";
 // Piezas propias del rediseño "Libro" (anexos/mockup/libro/).
 export {
+  Wordmark,
   Cifra,
   Money,
   PageIntro,

@@ -4,7 +4,11 @@
 
 @layer base {
   /* Tokens del "Libro" en canales RGB (los usa tailwind.config.js con <alpha-value>).
-     Papel cálido y tinta casi negra; el ladrillo es el único color de señal: atrasos y riesgo alto. */
+     Cada color tiene un solo trabajo: la tinta es para leer y actuar (texto, cifras clave, botones);
+     el acento, para la estructura y lo cobrado (raya de sección, lo elegido, totales, foco, casillas,
+     lo recaudado y el punto del logo), y el ladrillo, para avisar: es el único color de señal
+     (atrasos y riesgo alto). Acento: azul de libro en claro y tinta dorada en oscuro; `acento` es
+     para texto, foco y casillas, y `acento-vivo` para rayas y rellenos (anexos/mockup/README.md). */
   :root {
     --papel: 245 242 234;    /* fondo */
     --hoja: 250 248 243;     /* paneles y menús */
@@ -14,6 +18,8 @@
     --linea: 219 213 200;    /* rayas */
     --linea-2: 232 227 216;  /* rayas suaves entre filas */
     --ladrillo: 164 64 40;   /* señal */
+    --acento: 36 68 120;     /* azul de libro (8,6:1 sobre papel) */
+    --acento-vivo: 74 112 168; /* (4,5:1) */
     color-scheme: light;
   }
   html.dark {
@@ -25,13 +31,19 @@
     --linea: 56 53 46;
     --linea-2: 42 40 35;
     --ladrillo: 226 125 96;
+    --acento: 227 182 83;    /* tinta dorada (9,6:1) */
+    --acento-vivo: 184 137 42; /* (5,8:1) */
     color-scheme: dark;
   }
   body {
     @apply bg-papel font-sans text-tinta antialiased;
   }
   ::selection {
-    background: rgb(var(--ladrillo) / 0.18);
+    background: rgb(var(--acento-vivo) / 0.25);
+  }
+  /* El foco del navegador en el acento; los componentes del kit usan además `ring-acento`. */
+  :focus-visible {
+    outline-color: rgb(var(--acento));
   }
 }
 
@@ -72,7 +84,7 @@
     @apply bg-ladrillo;
   }
   .nua-range:focus-visible {
-    @apply outline-none ring-2 ring-tinta/50 ring-offset-4 ring-offset-papel;
+    @apply outline-none ring-2 ring-acento ring-offset-4 ring-offset-papel;
   }
 }
 

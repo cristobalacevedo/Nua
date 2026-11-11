@@ -210,7 +210,7 @@ export default function RiskPage(): React.ReactElement {
                         <input
                           type="radio"
                           name="morosidad_previa_dicom"
-                          className="h-4 w-4 accent-tinta"
+                          className="h-4 w-4 accent-acento"
                           checked={input.morosidad_previa_dicom === value}
                           onChange={() => set("morosidad_previa_dicom", value as number)}
                         />
@@ -389,7 +389,7 @@ function SaveAssessment({ input }: { input: ScoringInput }) {
   };
 
   return (
-    <div className="mt-10 border-t border-tinta pt-3">
+    <div className="mt-10 border-t border-acento-vivo pt-3">
       <h3 className="text-lg font-medium">Guardar en una ficha</h3>
       <p className="mt-1 text-sm text-tinta-3">
         Queda en la ficha del arrendatario y, si se elige, en la de su contrato; al crear un contrato para él se asocia sola.

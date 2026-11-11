@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Button, Checkbox, LeaderRow, Leaders, TextField, cn } from "./ui";
+import { Alert, Button, Checkbox, LeaderRow, Leaders, TextField, Wordmark, cn } from "./ui";
 import { api, apiStatus } from "../utils/api";
 import { useAuthStore, User } from "../store/useAuthStore";
 import { useAppTheme } from "../theme/AppThemeProvider";
@@ -133,7 +133,7 @@ const LoginForm: React.FC = () => {
         aria-labelledby="t-libro"
         className="order-2 flex flex-col border-t border-linea px-4 py-12 sm:px-10 lg:order-1 lg:w-[52%] lg:border-r lg:border-t-0 lg:px-16 lg:py-12"
       >
-        <span className="hidden text-[1.6rem] font-semibold leading-none tracking-[-0.04em] lg:block">nua</span>
+        <Wordmark className="hidden lg:block" />
         <div className="lg:my-auto lg:py-16">
           <h2 id="t-libro" className="max-w-[14ch] text-[2.4rem] font-light leading-[1.05] tracking-[-0.03em] sm:text-5xl lg:text-6xl">
             El libro de arriendos de tu corredora.
@@ -153,7 +153,7 @@ const LoginForm: React.FC = () => {
 
       <main className="order-1 flex flex-1 flex-col px-4 py-6 sm:px-10 lg:order-2 lg:px-16 lg:py-12">
         <div className="flex items-center justify-between gap-4 text-sm">
-          <span className="text-[1.6rem] font-semibold leading-none tracking-[-0.04em] lg:invisible">nua</span>
+          <Wordmark className="lg:invisible" />
           <div className="flex items-center gap-5">
             <span role="status" aria-live="polite" className={cn("flex items-center gap-2", apiAvailable === false ? "text-ladrillo" : "text-tinta-3")}>
               {apiAvailable === null ? (
@@ -176,7 +176,7 @@ const LoginForm: React.FC = () => {
             <button
               type="button"
               onClick={toggleTheme}
-              className="text-tinta-2 underline decoration-linea underline-offset-4 hover:decoration-tinta"
+              className="text-tinta-2 underline decoration-linea underline-offset-4 hover:decoration-acento"
               aria-label={mode === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
             >
               {mode === "dark" ? "Claro" : "Oscuro"}
@@ -216,7 +216,7 @@ const LoginForm: React.FC = () => {
                   onClick={() => setShowForgotHelp((v) => !v)}
                   aria-expanded={showForgotHelp}
                   aria-controls="ayuda-olvido"
-                  className="mb-1.5 text-xs text-tinta-3 underline decoration-linea underline-offset-4 hover:decoration-tinta"
+                  className="mb-1.5 text-xs text-tinta-3 underline decoration-linea underline-offset-4 hover:decoration-acento"
                 >
                   ¿La olvidaste?
                 </button>

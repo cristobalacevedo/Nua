@@ -39,7 +39,12 @@ Rutas bajo `/dashboard/*` en español (`arriendos`, `pagos`, `propiedades`, `per
 
 ## Reglas del diseño
 
-- **Colores**: solo los tokens `papel`, `hoja`, `tinta`/`tinta-2`/`tinta-3`, `linea`/`linea-2` y `ladrillo` (variables CSS en `src/index.css`, redefinidas en modo oscuro). El ladrillo marca solo lo que requiere atención. Nada de `slate-*`, `blue-*` u otros colores de Tailwind.
+- **Colores**: solo los tokens `papel`, `hoja`, `tinta`/`tinta-2`/`tinta-3`, `linea`/`linea-2`, `ladrillo` y `acento`/`acento-vivo` (variables CSS en `src/index.css`, redefinidas en modo oscuro). Nada de `slate-*`, `blue-*` u otros colores de Tailwind. Cada color tiene un solo trabajo:
+  - **Tinta**: leer y actuar (texto, cifras clave, botones, `Highlight`).
+  - **Acento**: la estructura y lo cobrado. Es azul de libro en claro y tinta dorada en oscuro, y va en la raya de `SectionHeader`, lo elegido (navegación, `FilterTabs`, `Tabs`, `Stepper`), la doble raya de `TotalLine`, el foco (`ring-acento`), las casillas, el `Switch`, lo recaudado (`MonthRuler`, `CashflowBars`) y el punto de `Wordmark`. `acento` es para texto, foco y casillas; `acento-vivo`, para rayas y rellenos.
+  - **Ladrillo**: solo lo que requiere atención; es el único color de señal.
+
+  La decisión y sus contrastes están en `anexos/mockup/README.md`.
 - **Tipografía**: Reddit Sans para el texto y Reddit Mono (clase `.cifra`) solo para números puros.
 - **Patrón de página**: frase que resume el estado, filtros de texto subrayado, tabla con totales y una ficha lateral (`SidePanel`) para el detalle y los formularios.
 - **Lenguaje**: español de Chile, sin jerga técnica; cantidades hasta diez en palabras ("dos arriendos").

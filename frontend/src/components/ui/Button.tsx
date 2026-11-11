@@ -42,7 +42,7 @@ const sizes: Record<ButtonSize, string> = {
 
 /** Foco visible del Libro: anillo de tinta separado del papel. */
 export const focusRing =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tinta/50 focus-visible:ring-offset-2 focus-visible:ring-offset-papel";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento focus-visible:ring-offset-2 focus-visible:ring-offset-papel";
 
 interface ButtonStyleOptions {
   variant?: ButtonVariant;

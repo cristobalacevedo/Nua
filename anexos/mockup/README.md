@@ -68,7 +68,7 @@ Hay dos tokens por modo, junto a los demás en `base.js` (`acento` y `acento-viv
 
 En oscuro, el oro y el ladrillo casi no se distinguen por luminosidad (~1,1:1). Por eso, en la regla del mes el tramo atrasado va separado por un espacio, y los montos van debajo con su nombre.
 
-**Aún no está en el frontend**: falta llevar los tokens a `frontend/src/index.css` y `tailwind.config.js` y aplicarlos en los componentes del kit.
+**Ya está en el frontend** (2026-11-11): los tokens están en `frontend/src/index.css` y `tailwind.config.js`, y el kit los usa (detalle en [`frontend/README.md`](../../frontend/README.md)).
 
 **Ya está en el frontend** (rediseño terminado el 2026-11-10, fases 0 a 8 de [`plan-frontend-libro.md`](../plan-frontend-libro.md); detalle en [`frontend/README.md`](../../frontend/README.md)): las variables CSS del mockup viven en `frontend/src/index.css` y `tailwind.config.js`, Reddit Sans y Reddit Mono están autoalojadas y las nueve páginas usan la API real. El mockup queda como referencia visual: sus datos son ficticios y lo que se registra en él vive solo en memoria.
 

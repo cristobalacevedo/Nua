@@ -31,6 +31,12 @@ export default {
           2: "rgb(var(--linea-2) / <alpha-value>)",
         },
         ladrillo: "rgb(var(--ladrillo) / <alpha-value>)",
+        // Color secundario: azul de libro en claro, tinta dorada en oscuro. `acento` para texto,
+        // foco y casillas; `acento-vivo` para rayas, subrayados de lo elegido y rellenos.
+        acento: {
+          DEFAULT: "rgb(var(--acento) / <alpha-value>)",
+          vivo: "rgb(var(--acento-vivo) / <alpha-value>)",
+        },
       },
       maxWidth: {
         libro: "1160px",

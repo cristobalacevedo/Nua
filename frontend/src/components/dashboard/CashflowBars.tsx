@@ -12,8 +12,8 @@ const monthYear = (period: string) => `${monthName(period)} de ${period.slice(0,
 const sum = (months: Month[], key: "expected" | "collected") => months.reduce((total, m) => total + m[key], 0);
 
 /**
- * Últimos 12 meses en barras de CSS: la barra es lo recaudado (por fecha de pago) y la raya
- * horizontal lo esperado (por vencimiento). En el mes en curso, lo que falta va punteado.
+ * Últimos 12 meses en barras de CSS: la barra es lo recaudado (por fecha de pago, en el acento) y
+ * la raya horizontal lo esperado (por vencimiento). En el mes en curso, lo que falta va punteado.
  */
 export function CashflowBars({ months }: { months: Month[] }) {
   if (!months.length) return null;
@@ -47,7 +47,7 @@ export function CashflowBars({ months }: { months: Month[] }) {
                 <span className="absolute inset-x-[15%] h-px bg-tinta-3" style={{ bottom: height(m.expected) }} />
               ) : null}
               <span
-                className="absolute bottom-0 left-1/2 w-[28%] -translate-x-1/2 bg-tinta-2"
+                className="absolute bottom-0 left-1/2 w-[28%] -translate-x-1/2 bg-acento-vivo"
                 style={{ height: height(m.collected) }}
               />
               {inProgress && m.expected > m.collected ? (
@@ -98,7 +98,7 @@ export function CashflowBars({ months }: { months: Month[] }) {
       </figcaption>
       <div className="mt-3 flex gap-5 text-xs text-tinta-3" aria-hidden="true">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-1 bg-tinta-2" />
+          <span className="inline-block h-2.5 w-1 bg-acento-vivo" />
           Recaudado
         </span>
         <span className="flex items-center gap-1.5">

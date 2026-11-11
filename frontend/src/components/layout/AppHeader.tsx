@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { cn } from "../ui";
+import { Wordmark, cn } from "../ui";
 import { useAppTheme } from "../../theme/AppThemeProvider";
 import { formatUF } from "../../utils/formatters";
 import { AccountMenu } from "./AccountMenu";
@@ -19,7 +19,7 @@ export const NAV_ITEMS = [
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
     "flex items-center whitespace-nowrap border-b transition-colors",
-    isActive ? "border-tinta text-tinta" : "border-transparent text-tinta-3 hover:text-tinta",
+    isActive ? "border-acento-vivo text-tinta" : "border-transparent text-tinta-3 hover:text-tinta",
   );
 
 /**
@@ -33,8 +33,8 @@ export function AppHeader({ ufValue }: { ufValue?: number | null }) {
   return (
     <header className="border-b border-linea">
       <div className="mx-auto flex h-14 max-w-libro items-stretch gap-6 px-4 sm:gap-8 sm:px-8">
-        <Link to="/dashboard" className="flex items-center text-[1.6rem] font-semibold leading-none tracking-[-0.04em]" aria-label="Nua, resumen">
-          nua
+        <Link to="/dashboard" className="flex items-center" aria-label="Nua, resumen">
+          <Wordmark />
         </Link>
         <nav
           aria-label="Principal"
@@ -61,7 +61,7 @@ export function AppHeader({ ufValue }: { ufValue?: number | null }) {
           <button
             type="button"
             onClick={toggleTheme}
-            className="hidden underline decoration-linea underline-offset-4 transition-colors hover:decoration-tinta sm:inline"
+            className="hidden underline decoration-linea underline-offset-4 transition-colors hover:decoration-acento sm:inline"
             aria-label={mode === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
           >
             {mode === "dark" ? "Claro" : "Oscuro"}

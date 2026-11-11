@@ -61,7 +61,7 @@ export function PreferencesSection({ me }: { me: Profile }) {
                   value={theme.value}
                   checked={preference === theme.value}
                   onChange={() => setPreference(theme.value)}
-                  className="h-4 w-4 cursor-pointer accent-tinta"
+                  className="h-4 w-4 cursor-pointer accent-acento"
                 />
                 {theme.label}
               </label>

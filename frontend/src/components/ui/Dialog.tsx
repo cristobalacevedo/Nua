@@ -134,7 +134,7 @@ export function DialogTitle({ children, description, icon, actions, showClose, c
         <button
           type="button"
           onClick={onClose}
-          className="-mr-1 mt-1 text-sm text-tinta-2 underline decoration-linea underline-offset-4 transition-colors hover:text-tinta hover:decoration-tinta"
+          className="-mr-1 mt-1 text-sm text-tinta-2 underline decoration-linea underline-offset-4 transition-colors hover:text-tinta hover:decoration-acento"
         >
           Cerrar
         </button>

@@ -51,6 +51,7 @@ import {
   TotalLine,
   TR,
   useToast,
+  Wordmark,
   type InstallmentItem,
   type RiskLevel,
 } from "../../components/ui";
@@ -121,16 +122,16 @@ export default function KitPage(): React.ReactElement {
     <div className="min-h-screen bg-papel">
       <header className="border-b border-linea">
         <div className="mx-auto flex h-14 max-w-libro items-center justify-between gap-6 px-4 sm:px-8">
-          <span className="text-[1.6rem] font-semibold leading-none tracking-[-0.04em]">nua</span>
+          <Wordmark />
           <div className="flex items-center gap-5 text-sm text-tinta-2">
             <span className="hidden sm:inline">Tema:</span>
             {(["system", "light", "dark"] as ThemePreference[]).map((p) => (
               <label key={p} className="flex cursor-pointer items-center gap-1.5">
-                <input type="radio" name="tema" className="accent-tinta" checked={preference === p} onChange={() => setPreference(p)} />
+                <input type="radio" name="tema" className="accent-acento" checked={preference === p} onChange={() => setPreference(p)} />
                 {p === "system" ? "Sistema" : p === "light" ? "Claro" : "Oscuro"}
               </label>
             ))}
-            <Link to="/dashboard" className="underline decoration-linea underline-offset-4 hover:decoration-tinta">
+            <Link to="/dashboard" className="underline decoration-linea underline-offset-4 hover:decoration-acento">
               Ir a la app
             </Link>
           </div>
@@ -152,13 +153,14 @@ export default function KitPage(): React.ReactElement {
           }
         >
           Componentes de <Highlight>components/ui</Highlight> con los tokens del Libro. Lo que requiere atención va en{" "}
-          <Highlight tone="signal">ladrillo</Highlight>; todo lo demás, en tinta sobre papel.
+          <Highlight tone="signal">ladrillo</Highlight>; las rayas, lo elegido y lo recaudado, en el acento; todo lo demás, en tinta
+          sobre papel.
         </PageIntro>
 
         <MonthRuler className="mt-9" expected={11350000} collected={8420000} overdue={1100000} />
 
         <Bloque titulo="Colores">
-          <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4 lg:grid-cols-8">
+          <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-5 lg:grid-cols-10">
             {[
               ["papel", "bg-papel"],
               ["hoja", "bg-hoja"],
@@ -168,6 +170,8 @@ export default function KitPage(): React.ReactElement {
               ["linea", "bg-linea"],
               ["linea-2", "bg-linea-2"],
               ["ladrillo", "bg-ladrillo"],
+              ["acento", "bg-acento"],
+              ["acento-vivo", "bg-acento-vivo"],
             ].map(([nombre, clase]) => (
               <div key={nombre}>
                 <div className={`h-14 border border-linea ${clase}`} />

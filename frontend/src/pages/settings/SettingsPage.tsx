@@ -84,7 +84,7 @@ export default function SettingsPage() {
                             "focus-visible:underline focus-visible:outline-none",
                             "lg:-ml-3 lg:block lg:border-l-2 lg:py-1 lg:pl-3",
                             isActive
-                              ? "text-tinta underline lg:border-tinta lg:no-underline"
+                              ? "text-tinta underline decoration-acento-vivo lg:border-acento-vivo lg:no-underline"
                               : "text-tinta-3 lg:border-transparent",
                           )
                         }

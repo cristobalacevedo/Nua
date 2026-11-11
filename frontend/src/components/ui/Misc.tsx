@@ -216,7 +216,7 @@ export function Stepper({ steps, activeStep, className }: { steps: string[]; act
             key={label}
             aria-current={current ? "step" : undefined}
             className={cn(
-              current ? "text-tinta underline decoration-1 underline-offset-[6px]" : done ? "text-tinta-2" : "text-tinta-3",
+              current ? "text-tinta underline decoration-acento-vivo decoration-1 underline-offset-[6px]" : done ? "text-tinta-2" : "text-tinta-3",
             )}
           >
             <span className="cifra">{i + 1}</span> {label}
@@ -282,15 +282,15 @@ export function Tabs<V extends string | number>({ value, onChange, items, classN
             onKeyDown={(e) => move(e, i)}
             className={cn(
               "inline-flex items-center gap-2 whitespace-nowrap text-sm transition-colors [&_svg]:h-[18px] [&_svg]:w-[18px]",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tinta/50 focus-visible:ring-offset-2 focus-visible:ring-offset-papel",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento focus-visible:ring-offset-2 focus-visible:ring-offset-papel",
               vertical
                 ? cn(
                     "-ml-3 w-full border-l-2 py-1 pl-3 text-left",
-                    selected ? "border-tinta text-tinta" : "border-transparent text-tinta-3 hover:text-tinta",
+                    selected ? "border-acento-vivo text-tinta" : "border-transparent text-tinta-3 hover:text-tinta",
                   )
                 : cn(
                     "decoration-1 underline-offset-[6px]",
-                    selected ? "text-tinta underline" : "text-tinta-3 hover:text-tinta",
+                    selected ? "text-tinta underline decoration-acento-vivo" : "text-tinta-3 hover:text-tinta",
                   ),
             )}
           >

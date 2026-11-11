@@ -72,7 +72,7 @@ export function AccountMenu({ active }: { active?: boolean }) {
         }}
         className={cn(
           "-mb-px flex h-full items-center gap-1.5 border-b transition-colors hover:text-tinta",
-          active ? "border-tinta text-tinta" : "border-transparent",
+          active ? "border-acento-vivo text-tinta" : "border-transparent",
         )}
       >
         <span className="hidden max-w-[16ch] truncate md:inline">{name}</span>

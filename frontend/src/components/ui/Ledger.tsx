@@ -3,18 +3,32 @@ import { cn } from "./cn";
 import { formatMoney } from "../../utils/formatters";
 
 /*
- * Piezas tipográficas del "Libro" (anexos/mockup/libro/): encabezado de página con frase,
+ * Piezas tipográficas del "Libro" (anexos/mockup/libro/): la marca, encabezado de página con frase,
  * títulos de sección con raya, totales con doble raya, renglones con puntos guía, montos en mono
- * y la regla del mes. Ninguna dibuja cajas ni sombras.
+ * y la regla del mes. Ninguna dibuja cajas ni sombras. Las rayas, lo elegido y lo recaudado van
+ * en el acento (azul de libro en claro, tinta dorada en oscuro); lo que avisa, en ladrillo.
  */
+
+/* ------------------------------------------------------------------ */
+/* Marca                                                                */
+/* ------------------------------------------------------------------ */
+
+/** "nua." con el punto en el acento. Dentro de un enlace, el nombre accesible lo pone el enlace. */
+export function Wordmark({ className }: { className?: string }) {
+  return (
+    <span className={cn("text-[1.6rem] font-semibold leading-none tracking-[-0.04em]", className)}>
+      nua<span className="text-acento-vivo" aria-hidden="true">.</span>
+    </span>
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /* Enlaces                                                              */
 /* ------------------------------------------------------------------ */
 
-/** Enlace del Libro: subrayado fino en `linea` que se oscurece al pasar el puntero. Sirve para <a>, <Link> y <button>. */
+/** Enlace del Libro: subrayado fino en `linea` que pasa al acento con el puntero. Sirve para <a>, <Link> y <button>. */
 export const linkClasses =
-  "underline decoration-linea decoration-1 underline-offset-4 transition-colors hover:decoration-tinta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tinta/50 focus-visible:ring-offset-2 focus-visible:ring-offset-papel";
+  "underline decoration-linea decoration-1 underline-offset-4 transition-colors hover:decoration-acento focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento focus-visible:ring-offset-2 focus-visible:ring-offset-papel";
 
 /** Enlace que pide atención (atrasos): en ladrillo. */
 export const signalLinkClasses =
@@ -85,10 +99,10 @@ interface SectionHeaderProps {
   className?: string;
 }
 
-/** Título de sección con raya de tinta arriba, como en un libro contable. */
+/** Título de sección con raya del acento arriba, como en un libro contable. */
 export function SectionHeader({ title, aside, id, as: Heading = "h2", className }: SectionHeaderProps) {
   return (
-    <div className={cn("flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-t border-tinta pt-3", className)}>
+    <div className={cn("flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-t border-acento-vivo pt-3", className)}>
       <Heading id={id} className="scroll-mt-6 text-2xl font-medium tracking-[-0.015em] text-tinta">
         {title}
       </Heading>
@@ -106,7 +120,7 @@ export function TotalLine({ label, value, className }: { label: React.ReactNode;
   return (
     <div className={cn("mt-4 flex items-baseline justify-end gap-6 text-sm", className)}>
       <span className="text-tinta-3">{label}</span>
-      <span className="border-b-[3px] border-double border-tinta pb-px font-medium">{value}</span>
+      <span className="border-b-[3px] border-double border-acento-vivo pb-px font-medium">{value}</span>
     </div>
   );
 }
@@ -149,8 +163,9 @@ interface MonthRulerProps {
 const pct = (part: number, total: number) => (total > 0 ? (part / total) * 100 : 0);
 
 /**
- * Reparte lo esperado del mes en recaudado (tinta), atrasado (ladrillo) y por vencer (raya fina),
- * con la leyenda debajo.
+ * Reparte lo esperado del mes en recaudado (acento), atrasado (ladrillo) y por vencer (raya fina),
+ * con la leyenda debajo. Entre recaudado y atrasado queda un espacio: en oscuro el oro y el
+ * ladrillo casi no se distinguen por luminosidad, y los montos con su nombre van en la leyenda.
  */
 export function MonthRuler({ expected, collected, overdue, className }: MonthRulerProps) {
   const pending = Math.max(0, expected - collected - overdue);
@@ -162,8 +177,8 @@ export function MonthRuler({ expected, collected, overdue, className }: MonthRul
   return (
     <figure className={className}>
       <div className="flex h-[3px] w-full" role="img" aria-label={label}>
-        <span className="bg-tinta" style={{ width: `${pCollected}%` }} />
-        <span className="bg-ladrillo" style={{ width: `${pOverdue}%` }} />
+        <span className="bg-acento-vivo" style={{ width: `${pCollected}%` }} />
+        <span className={cn("bg-ladrillo", pCollected > 0 && pOverdue > 0 && "ml-[2px]")} style={{ width: `${pOverdue}%` }} />
         <span className="relative flex-1">
           <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-linea" />
         </span>
@@ -171,7 +186,7 @@ export function MonthRuler({ expected, collected, overdue, className }: MonthRul
       <dl className="mt-3 grid grid-cols-3 gap-4 text-sm">
         <div>
           <dt className="flex items-center gap-2 text-tinta-3">
-            <span className="inline-block h-[3px] w-4 bg-tinta" aria-hidden="true" />
+            <span className="inline-block h-[3px] w-4 bg-acento-vivo" aria-hidden="true" />
             Recaudado
           </dt>
           <dd className="mt-0.5">
