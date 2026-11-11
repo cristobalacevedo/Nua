@@ -1,0 +1,5 @@
+# Archivos que graphify no debe incluir en el grafo (misma sintaxis que .gitignore).
+
+# Archivos subidos o generados en ejecución (comprobantes, boletas, fotos): son datos,
+# no conocimiento del proyecto, y pueden traer datos personales de arrendatarios.
+backend/media/
