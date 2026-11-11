@@ -36,12 +36,27 @@ tailwind.config = {
           2: 'rgb(var(--linea-2) / <alpha-value>)',
         },
         ladrillo: 'rgb(var(--ladrillo) / <alpha-value>)',
+        // Color secundario: `acento` para texto y foco (AA), `acento-vivo` para rayas y rellenos.
+        acento: {
+          DEFAULT: 'rgb(var(--acento) / <alpha-value>)',
+          vivo: 'rgb(var(--acento-vivo) / <alpha-value>)',
+        },
       },
       maxWidth: { libro: '1160px' },
     },
   },
 };
 
+/*
+  Cada color tiene un solo trabajo (color secundario decidido el 2026-11-11):
+    - tinta: leer y actuar (texto, cifras clave, botones);
+    - acento: estructura y lo cobrado (raya de cada sección, lo elegido, doble raya de los totales,
+      foco, selección, casillas, lo recaudado y el punto del logo). Azul de libro en claro y tinta
+      dorada en oscuro. `acento` es para texto y foco; `acento-vivo`, para rayas y rellenos.
+    - ladrillo: avisar (atrasos, riesgo alto). Sigue siendo el único color de señal.
+  En oscuro el oro y el ladrillo casi no se distinguen por luminosidad: en la regla del mes el tramo
+  atrasado va separado por un espacio, y los montos con su nombre van debajo, en texto.
+*/
 document.write('<style type="text/tailwindcss">' + `
   :root {
     --papel: 245 242 234;    /* fondo */
@@ -52,6 +67,8 @@ document.write('<style type="text/tailwindcss">' + `
     --linea: 219 213 200;    /* rayas */
     --linea-2: 232 227 216;  /* rayas suaves entre filas */
     --ladrillo: 164 64 40;   /* único color de señal: atrasos y riesgo alto */
+    --acento: 36 68 120;     /* azul de libro: texto y foco (8,6:1) */
+    --acento-vivo: 74 112 168; /* rayas, subrayados y lo recaudado (4,5:1) */
     color-scheme: light;
   }
   .dark {
@@ -63,13 +80,15 @@ document.write('<style type="text/tailwindcss">' + `
     --linea: 56 53 46;
     --linea-2: 42 40 35;
     --ladrillo: 226 125 96;
+    --acento: 227 182 83;    /* tinta dorada (9,6:1) */
+    --acento-vivo: 184 137 42; /* (5,8:1) */
     color-scheme: dark;
   }
 
   @layer base {
     body { @apply bg-papel font-sans text-[15px] leading-relaxed text-tinta antialiased; }
-    ::selection { background: rgb(var(--ladrillo) / 0.18); }
-    :focus-visible { outline: 2px solid rgb(var(--tinta)); outline-offset: 3px; border-radius: 2px; }
+    ::selection { background: rgb(var(--acento-vivo) / 0.25); }
+    :focus-visible { outline: 2px solid rgb(var(--acento)); outline-offset: 3px; border-radius: 2px; }
   }
 
   @layer components {
@@ -77,20 +96,20 @@ document.write('<style type="text/tailwindcss">' + `
     .cifra { @apply font-mono; font-size: 0.93em; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
     .titulo-pagina { @apply text-[3.25rem] font-light leading-none tracking-[-0.035em] sm:text-7xl; }
     .frase { @apply max-w-[34em] text-[1.35rem] font-light leading-snug tracking-[-0.01em] text-tinta-2 sm:text-2xl sm:leading-snug; }
-    .titulo-seccion { @apply flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-t border-tinta pt-3; }
+    .titulo-seccion { @apply flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-t border-acento-vivo pt-3; }
     .titulo-seccion > h2 { @apply text-2xl font-medium tracking-[-0.015em]; }
     .renglon { @apply flex items-baseline; }
     .puntos { @apply mx-2 min-w-[1.5rem] flex-1 border-b border-dotted border-tinta-3/60; transform: translateY(-0.3em); }
-    .enlace { @apply underline decoration-linea decoration-1 underline-offset-4 transition-colors hover:decoration-tinta; }
+    .enlace { @apply underline decoration-linea decoration-1 underline-offset-4 transition-colors hover:decoration-acento; }
     .btn { @apply inline-flex h-9 items-center justify-center whitespace-nowrap rounded-sm border px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45; }
     .btn-sm { @apply h-7 px-2.5 text-xs; }
     .btn-tinta { @apply border-tinta bg-tinta text-papel hover:bg-tinta/85; }
     .btn-linea { @apply border-linea text-tinta hover:border-tinta disabled:hover:border-linea; }
     .btn-peligro { @apply border-ladrillo/40 text-ladrillo hover:border-ladrillo disabled:hover:border-ladrillo/40; }
     .nav-link { @apply flex items-center whitespace-nowrap border-b border-transparent text-tinta-3 transition-colors hover:text-tinta; }
-    .nav-link[aria-current="page"] { @apply border-tinta text-tinta; }
+    .nav-link[aria-current="page"] { @apply border-acento-vivo text-tinta; }
     .filtro { @apply whitespace-nowrap text-tinta-3 decoration-1 underline-offset-[6px] transition-colors hover:text-tinta; }
-    .filtro[aria-pressed="true"] { @apply text-tinta underline; }
+    .filtro[aria-pressed="true"] { @apply text-tinta underline decoration-acento-vivo; }
     .tabla { @apply w-full text-sm; }
     .tabla thead tr { @apply border-b border-linea text-left text-xs text-tinta-3; }
     .tabla th { @apply py-2 pr-4 font-normal last:pr-0; }
@@ -102,7 +121,7 @@ document.write('<style type="text/tailwindcss">' + `
     .campo-etiqueta { @apply mb-1.5 block text-xs text-tinta-3; }
     .entrada { @apply h-10 w-full rounded-sm border border-linea bg-papel px-3 text-sm text-tinta outline-none transition-colors placeholder:text-tinta-3/70 hover:border-tinta-3 focus:border-tinta; }
     select.entrada { @apply appearance-none pr-9; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%238a857a' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.85rem center; }
-    .casilla { @apply h-4 w-4 shrink-0 cursor-pointer; accent-color: rgb(var(--tinta)); }
+    .casilla { @apply h-4 w-4 shrink-0 cursor-pointer; accent-color: rgb(var(--acento)); }
     .ayuda { @apply mt-1 text-xs text-tinta-3; }
     .sin-barra { scrollbar-width: none; }
     .sin-barra::-webkit-scrollbar { display: none; }
@@ -229,7 +248,7 @@ window.Libro = (function () {
     return `<a href="#contenido" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:bg-papel focus:px-3 focus:py-1 focus:text-sm">Saltar al contenido</a>
     <header class="border-b border-linea">
       <div class="mx-auto flex h-14 max-w-libro items-stretch gap-6 px-4 sm:gap-8 sm:px-8">
-        <a href="resumen.html" class="flex items-center text-[1.6rem] font-semibold leading-none tracking-[-0.04em]" aria-label="Nua, resumen">nua</a>
+        <a href="resumen.html" class="flex items-center text-[1.6rem] font-semibold leading-none tracking-[-0.04em]" aria-label="Nua, resumen">nua<span class="text-acento-vivo">.</span></a>
         <nav aria-label="Principal" class="sin-barra -mb-px flex min-w-0 flex-1 gap-5 overflow-x-auto pr-6 text-sm [mask-image:linear-gradient(to_right,black_80%,transparent)] sm:gap-6 sm:pr-0 sm:[mask-image:none]">${nav}</nav>
         <div class="flex shrink-0 items-center gap-5 text-sm text-tinta-2">
           <span class="cifra hidden lg:inline" title="Valor UF del día">UF $40.628,14</span>
@@ -247,7 +266,7 @@ window.Libro = (function () {
       `<a role="menuitem" tabindex="-1" href="configuracion.html#${seccion}" class="block px-4 py-1.5 text-tinta-2 outline-none hover:bg-tinta/[0.04] hover:text-tinta focus:bg-tinta/[0.06] focus:text-tinta">${texto}</a>`;
     return `<div class="relative flex items-center self-stretch">
       <button id="menu-cuenta" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-cuenta-lista"
-        class="-mb-px flex h-full items-center gap-1.5 border-b ${activo ? 'border-tinta text-tinta' : 'border-transparent'} transition-colors hover:text-tinta">
+        class="-mb-px flex h-full items-center gap-1.5 border-b ${activo ? 'border-acento-vivo text-tinta' : 'border-transparent'} transition-colors hover:text-tinta">
         <span class="hidden md:inline">${e ? e.nombre : 'Cuenta'}</span><span class="md:hidden">Cuenta</span>
         <svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>
       </button>

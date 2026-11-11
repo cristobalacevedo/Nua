@@ -40,12 +40,35 @@ Las páginas comparten [`libro/base.js`](libro/base.js) (Tailwind, colores, cabe
 
 ### Diseño
 
-- **Color con significado**: papel cálido y tinta casi negra. El **ladrillo** es el único color de señal y solo marca lo que requiere atención (atrasos, riesgo alto). Lo resuelto se apaga a gris, lo pendiente queda en tinta.
-- **Tipografía antes que contenedores**: *Reddit Sans* para todo el texto (Light en "Noviembre" y en la frase que resume el mes) y *Reddit Mono* solo para números puros: montos, fechas, RUT y conteos. Se eligieron por ser las alternativas libres (OFL, Google Fonts) más parecidas a Everyday Sans y Everyday Sans Mono de Walmart, que es de uso exclusivo de esa marca. Las secciones se separan con una raya de tinta, no con tarjetas.
+- **Color con significado**: papel cálido y tinta casi negra. El **ladrillo** es el único color de señal y solo marca lo que requiere atención (atrasos, riesgo alto). Lo resuelto se apaga a gris, lo pendiente queda en tinta. Un color secundario, el **acento** (azul de libro en claro, tinta dorada en oscuro), ordena la página y marca lo cobrado; ver más abajo.
+- **Tipografía antes que contenedores**: *Reddit Sans* para todo el texto (Light en "Noviembre" y en la frase que resume el mes) y *Reddit Mono* solo para números puros: montos, fechas, RUT y conteos. Se eligieron por ser las alternativas libres (OFL, Google Fonts) más parecidas a Everyday Sans y Everyday Sans Mono de Walmart, que es de uso exclusivo de esa marca. Las secciones se separan con una raya del acento, no con tarjetas.
 - **Detalles de libro contable**: renglones con puntos guía (`Propiedades ........ 24`), totales con doble raya y una regla del mes que reparte lo esperado entre recaudado, atrasado y por vencer.
 - **Lenguaje simple**: "Riesgo" en vez de "Scoring IA". La ficha muestra el nivel, el puntaje de 0 a 100 (como lo entrega `/api/scoring/predict/`) y los factores, y aclara que el modelo apoya la decisión, no la toma.
 - **Un solo patrón por página**: frase que resume el estado, filtros de texto subrayado, tabla con totales y una ficha lateral para el detalle. Los formularios se abren en el mismo panel.
 - **Interacción**: tema claro/oscuro (respeta el del sistema y se recuerda), panel lateral con `Esc` y foco atrapado, y diseño adaptable a móvil. Registrar un pago o un gasto actualiza la página (solo en memoria; al recargar vuelve a los datos de ejemplo).
+
+#### Color secundario: azul de libro en claro, tinta dorada en oscuro (decidido el 2026-11-11)
+
+Cada color tiene un solo trabajo: la **tinta** es para leer y actuar (texto, cifras clave, botones), el **acento** para la estructura y lo cobrado, y el **ladrillo** para avisar (sigue siendo el único color de señal). El acento va en la raya de cada sección, el subrayado de la página, del filtro y de la sección elegidos, la doble raya de los totales, el foco, la selección, las casillas, lo recaudado (regla del mes, barras de 12 meses y sus leyendas) y el punto del logo. Las cifras que destaca la frase siguen en tinta: en color bajarían de 15:1 a ~5:1 de contraste, y el acento dejaría de significar "lo cobrado".
+
+Hay dos tokens por modo, junto a los demás en `base.js` (`acento` y `acento-vivo` en Tailwind):
+
+| Modo | `acento` (texto y foco) | `acento-vivo` (rayas, rellenos, logo) |
+| :--- | :--- | :--- |
+| Claro: azul de libro | 36 68 120 (8,6:1 sobre el papel) | 74 112 168 (4,5:1) |
+| Oscuro: tinta dorada | 227 182 83 (9,6:1) | 184 137 42 (5,8:1) |
+
+**Por qué dos tonos.** El oro funciona sobre el papel oscuro, pero no sobre el claro: el amarillo es el tono más luminoso, y al oscurecerlo para llegar al contraste se vuelve café (sus rayas quedaban en 2,5:1 contra el papel, bajo el 3:1 que piden los gráficos). Además, con daltonismo rojo-verde el oro de texto y el ladrillo se confundían. El azul sigue viéndose azul al oscurecerlo. También se separa del ladrillo en el eje azul-amarillo, que el daltonismo rojo-verde conserva (ΔE 79 con deuteranopía, contra 31 del dorado). Recuerda el rayado azul de los libros contables y la tinta de las firmas, y con el oro del modo oscuro forma el par azul y oro, institucional y financiero. Con el tema "sistema" el acento cambia al anochecer; lo atenúan las leyendas y los montos, que siempre acompañan al color.
+
+**Lo que se probó y descartó.**
+- Petróleo: se separa menos del ladrillo con protanopía (ΔE 38).
+- Timbre (el violeta de los timbres de notaría): menos sobrio.
+- Verde: con el ladrillo arma un semáforo, que el Libro evita a propósito, y es la pareja que peor se distingue con daltonismo (ΔE 29 con deuteranopía y 19 con protanopía).
+- Dorado en claro (filete, tinta dorada y hoja de oro): ver arriba.
+
+En oscuro, el oro y el ladrillo casi no se distinguen por luminosidad (~1,1:1). Por eso, en la regla del mes el tramo atrasado va separado por un espacio, y los montos van debajo con su nombre.
+
+**Aún no está en el frontend**: falta llevar los tokens a `frontend/src/index.css` y `tailwind.config.js` y aplicarlos en los componentes del kit.
 
 **Ya está en el frontend** (rediseño terminado el 2026-11-10, fases 0 a 8 de [`plan-frontend-libro.md`](../plan-frontend-libro.md); detalle en [`frontend/README.md`](../../frontend/README.md)): las variables CSS del mockup viven en `frontend/src/index.css` y `tailwind.config.js`, Reddit Sans y Reddit Mono están autoalojadas y las nueve páginas usan la API real. El mockup queda como referencia visual: sus datos son ficticios y lo que se registra en él vive solo en memoria.
 

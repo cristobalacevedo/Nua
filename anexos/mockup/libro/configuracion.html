@@ -236,7 +236,7 @@
   // ── Navegación por secciones (#cuenta, #equipo…), como las pestañas de Settings.tsx ──
   document.head.insertAdjacentHTML('beforeend', `<style type="text/tailwindcss">
     .seccion-enlace { @apply text-tinta-3 decoration-1 underline-offset-[6px] transition-colors hover:text-tinta lg:-ml-3 lg:block lg:border-l-2 lg:border-transparent lg:py-1 lg:pl-3; }
-    .seccion-enlace[aria-current="true"] { @apply text-tinta underline lg:border-tinta lg:no-underline; }
+    .seccion-enlace[aria-current="true"] { @apply text-tinta underline decoration-acento-vivo lg:border-acento-vivo lg:no-underline; }
   </style>`);
   function mostrar(seccion) {
     if (!SECCIONES.includes(seccion)) seccion = 'cuenta';
