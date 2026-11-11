@@ -35,7 +35,7 @@ export function MovementList({ movements, onOpenRental }: { movements: Movement[
               {movement.type === "expense" ? (
                 TITLE.expense
               ) : (
-                <button type="button" className={cn(linkClasses, "text-left")} onClick={() => onOpenRental(movement.rental_id)}>
+                <button type="button" className={cn(linkClasses, "tactil text-left")} onClick={() => onOpenRental(movement.rental_id)}>
                   {TITLE[movement.type]}
                 </button>
               )}

@@ -19,7 +19,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
       <label
         htmlFor={inputId}
         className={cn(
-          "inline-flex select-none items-start gap-2.5 text-sm text-tinta",
+          "tactil inline-flex select-none items-start gap-2.5 text-sm text-tinta",
           disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
           containerClassName,
         )}

@@ -59,6 +59,32 @@
 }
 
 @layer components {
+  /* Área táctil: con el dedo (pointer: coarse), los controles de texto chicos (filtros, "Cerrar",
+     avisos, enlaces de acción) responden en 44 px de alto, lo que piden Apple y Google, sin cambiar
+     cómo se ven con el mouse. El relleno vertical crece hasta 44 px; en un elemento en línea no
+     mueve el texto. `tactil-hijos` lo aplica a los enlaces y botones de texto hijos directos
+     (acciones de PageIntro y SectionHeader); los botones del kit (`nua-btn`) ya tienen su alto. */
+  @media (pointer: coarse) {
+    .tactil,
+    .tactil-hijos > a:not(.nua-btn),
+    .tactil-hijos > button:not(.nua-btn) {
+      padding-top: max(0px, calc((44px - 1lh) / 2)) !important;
+      padding-bottom: max(0px, calc((44px - 1lh) / 2)) !important;
+    }
+    /* Variante que no mueve nada: una capa invisible encima amplía el área (para controles junto
+       a una etiqueta o dentro de un campo, donde el relleno correría el diseño). */
+    .tactil-sobre {
+      position: relative;
+    }
+    .tactil-sobre::after {
+      content: "";
+      position: absolute;
+      inset: -14px -6px;
+    }
+  }
+}
+
+@layer components {
   /* Deslizador (input type="range") del kit UI: pista rellena hasta el valor actual. */
   .nua-range {
     @apply h-[3px] cursor-pointer appearance-none bg-linea;

@@ -176,7 +176,7 @@ const LoginForm: React.FC = () => {
             <button
               type="button"
               onClick={toggleTheme}
-              className="text-tinta-2 underline decoration-linea underline-offset-4 hover:decoration-acento"
+              className="tactil text-tinta-2 underline decoration-linea underline-offset-4 hover:decoration-acento"
               aria-label={mode === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
             >
               {mode === "dark" ? "Claro" : "Oscuro"}
@@ -216,7 +216,7 @@ const LoginForm: React.FC = () => {
                   onClick={() => setShowForgotHelp((v) => !v)}
                   aria-expanded={showForgotHelp}
                   aria-controls="ayuda-olvido"
-                  className="mb-1.5 text-xs text-tinta-3 underline decoration-linea underline-offset-4 hover:decoration-acento"
+                  className="tactil-sobre mb-1.5 text-xs text-tinta-3 underline decoration-linea underline-offset-4 hover:decoration-acento"
                 >
                   ¿La olvidaste?
                 </button>
@@ -238,7 +238,7 @@ const LoginForm: React.FC = () => {
                     onClick={() => setShowPassword((v) => !v)}
                     aria-pressed={showPassword}
                     aria-label={showPassword ? "Ocultar la contraseña" : "Mostrar la contraseña"}
-                    className="px-2 text-xs text-tinta-2 hover:text-tinta"
+                    className="tactil-sobre px-2 text-xs text-tinta-2 hover:text-tinta"
                   >
                     {showPassword ? "Ocultar" : "Mostrar"}
                   </button>

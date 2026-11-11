@@ -22,10 +22,10 @@ Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 2
 ```bash
 cd frontend && npx vitest run          # 174 tests
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
-cd frontend && npx playwright test     # 18 e2e, requiere el stack levantado (los de arriendos, propiedades, gastos y configuración crean y borran sus datos)
+cd frontend && npx playwright test     # 21 e2e, requiere el stack levantado (los de arriendos, propiedades, gastos y configuración crean y borran sus datos)
 ```
 
-- Los e2e incluyen accesibilidad (`e2e/accesibilidad.spec.ts`: axe WCAG 2.1 A/AA en claro y oscuro, teclado y movimiento reducido) y móvil a 375 px (`e2e/movil.spec.ts`). Para otro entorno: `E2E_BASE_URL`, `E2E_API_URL`, `E2E_USERNAME`, `E2E_PASSWORD`. En Playwright el movimiento reducido va en `contextOptions: { reducedMotion }` (como opción directa de `test.use` se ignora).
+- Los e2e incluyen accesibilidad (`e2e/accesibilidad.spec.ts`: axe WCAG 2.1 A/AA en claro y oscuro, teclado y movimiento reducido) y móvil a 375 px (`e2e/movil.spec.ts`: sin desborde, panel a pantalla completa, la barra muestra la página activa, formulario de propiedad a 320 px y controles de 44 px con el dedo; `hasTouch` basta para `pointer: coarse`). Para otro entorno: `E2E_BASE_URL`, `E2E_API_URL`, `E2E_USERNAME`, `E2E_PASSWORD`. En Playwright el movimiento reducido va en `contextOptions: { reducedMotion }` (como opción directa de `test.use` se ignora).
 - Producción: `SECRET_KEY=... docker compose -f docker-compose.prod.yml up -d --build` (nginx en el puerto `PROD_HTTP_PORT`, 80 por defecto). El build del frontend usa Node 24 y `VITE_API_URL=/`; nginx reenvía `/api/` y `/admin/` y sirve `/media/` y `/static/` desde los volúmenes (con `DEBUG=False` Django no los sirve; el entrypoint corre `collectstatic`).
 
 - Swagger en `http://localhost:8000/api/docs/`. Django admin en `/admin/`.
@@ -101,6 +101,12 @@ cd frontend && npx playwright test     # 18 e2e, requiere el stack levantado (lo
   - Gastos y Riesgo (fase 6): `pages/expense/ExpensesPage.tsx` (registro por mes, filtros y agregados en el cliente; ficha y formulario en `components/expense/`) y `pages/scoring/RiskPage.tsx` (evaluar y guardar en una ficha). `components/risk/RiskSection.tsx` muestra el riesgo guardado en las fichas de arriendo y de arrendatario. Categorías y períodos en `utils/expenses.ts`.
   - Configuración (fase 7): `pages/settings/SettingsPage.tsx` con una sección por ruta (`components/settings/`): Mi cuenta, Seguridad (reglas de contraseña en vivo con `utils/passwordRules.ts`; duración de la sesión leída del token con `utils/jwt.ts`), Preferencias (tema, pendientes del resumen y zona horaria), Equipo (`TeamSection` + `UserFormPanel`; lo que se puede editar lo dicen `manageable` y `permissions` del backend) y Catálogos. Roles y rangos en `utils/roles.ts` (`accountRoleLabel` muestra al superusuario como "Master (superusuario)"). "Datos de la empresa" (`CompanySection`) es una vista previa sin guardar, detrás de `FEATURES.companySettings` (`utils/flags.ts`) hasta que exista B10.
   - Cierre (fase 8): sin `DashboardV1`, Recharts ni íconos sin uso; `ErrorBoundary` con el estilo del Libro. Accesibilidad: todos los tokens pasan AA (4,5:1) en claro y oscuro; `index.css` anula animaciones y transiciones con `prefers-reduced-motion` y `utils/motion.ts` (`scrollToSection`) evita el desplazamiento suave; "Saltar al contenido" enfoca `<main>` sin agregar `#contenido` a la URL (con el fragmento, cerrar un panel le quitaba el foco al botón que lo abrió). Tailwind no escanea los tests (`tailwind.config.js`).
+  - Diseño adaptable, auditado el 2026-11-11 de 320 px a 4K: no hay desborde horizontal.
+    - Bajo 1024 px la navegación se desplaza a lo ancho: `AppHeader` la lleva hasta el ítem activo y difumina el lado con ítems ocultos.
+    - Los formularios del panel apilan sus filas bajo `sm` (el panel ocupa la pantalla en un teléfono).
+    - Con el dedo (`pointer: coarse`), la clase `tactil` (`index.css`) da 44 px de alto a los controles de texto con relleno vertical. La usan los filtros, pestañas, "Cerrar", avisos, casillas y enlaces de acción.
+    - `tactil-hijos` hace lo mismo con los hijos directos de las acciones de `PageIntro` y `SectionHeader`. Excluye los botones del kit, marcados con `nua-btn`.
+    - `tactil-sobre` usa una capa invisible y no mueve el diseño; sirve para un enlace dentro de una frase o un botón dentro de un campo.
 - `npx tsc --noEmit` pasa sin errores.
 
 ## Convenciones

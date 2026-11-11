@@ -269,7 +269,7 @@ function PropertyForm({
           Atrás
         </Button>
       ) : null}
-      <button type="button" className={cn(linkClasses, "ml-auto text-sm text-tinta-2")} onClick={onClose} disabled={saving}>
+      <button type="button" className={cn(linkClasses, "tactil ml-auto text-sm text-tinta-2")} onClick={onClose} disabled={saving}>
         Cancelar
       </button>
     </>
@@ -285,8 +285,8 @@ function PropertyForm({
               onClick={() => goTo(i)}
               aria-current={i === step ? "step" : undefined}
               className={cn(
-                "decoration-1 underline-offset-[6px]",
-                i === step ? "text-tinta underline" : i < step ? "text-tinta-2" : "text-tinta-3",
+                "tactil decoration-1 underline-offset-[6px]",
+                i === step ? "text-tinta underline decoration-acento-vivo" : i < step ? "text-tinta-2" : "text-tinta-3",
               )}
             >
               <span className="cifra">{i + 1}</span> {name}
@@ -303,8 +303,10 @@ function PropertyForm({
         ) : null}
 
         {step === 0 ? (
+          // En un teléfono el panel ocupa la pantalla: las filas se apilan bajo `sm` para que la calle,
+          // las listas y el valor no queden de 30 px (auditoría de diseño adaptable, 2026-11-11).
           <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Controller
                 control={control}
                 name="regionId"
@@ -350,7 +352,7 @@ function PropertyForm({
                 )}
               />
             </div>
-            <div className="grid grid-cols-[1fr_6rem_7rem] gap-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-[1fr_6rem_7rem]">
               <Controller
                 control={control}
                 name="streetName"
@@ -358,6 +360,7 @@ function PropertyForm({
                   <TextField
                     label="Calle"
                     placeholder="Av. Matta"
+                    containerClassName="col-span-2 sm:col-span-1"
                     {...field}
                     error={Boolean(errors.streetName)}
                     helperText={errors.streetName?.message}
@@ -384,7 +387,7 @@ function PropertyForm({
                 render={({ field }) => <TextField label="Depto / Of." placeholder="1103" className="cifra" {...field} />}
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Controller
                 control={control}
                 name="propertyTypeId"
@@ -411,7 +414,7 @@ function PropertyForm({
                 render={({ field }) => <TextField label="Rol SII" placeholder="0498-207" className="cifra" {...field} />}
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <div className="flex gap-2">
                   <Controller

@@ -49,11 +49,16 @@ Rutas bajo `/dashboard/*` en español (`arriendos`, `pagos`, `propiedades`, `per
 - **Patrón de página**: frase que resume el estado, filtros de texto subrayado, tabla con totales y una ficha lateral (`SidePanel`) para el detalle y los formularios.
 - **Lenguaje**: español de Chile, sin jerga técnica; cantidades hasta diez en palabras ("dos arriendos").
 - **Accesibilidad**: contraste AA de todos los tokens en claro y oscuro, foco visible, "Saltar al contenido", panel con foco atrapado y Escape, y sin animaciones con `prefers-reduced-motion`.
+- **Diseño adaptable**: se auditó de 320 px a 4K (HD, Full HD y 4K al 100, 150 y 200 %) sin desborde horizontal.
+  - Bajo 1024 px la navegación se desplaza hasta la página activa.
+  - El panel ocupa la pantalla en un teléfono y sus formularios apilan las filas bajo `sm`.
+  - Con el dedo, los controles de texto miden 44 px de alto con las clases `tactil`, `tactil-hijos` y `tactil-sobre` de `src/index.css`, sin cambiar cómo se ven con el mouse.
+  - El contenido queda en una columna de 1160 px (`max-w-libro`).
 
 ## Tests
 
 - **Vitest + Testing Library**: utilidades, componentes del kit y cada página con la API simulada.
-- **Playwright** (`e2e/`): login y navegación; contrato → pago → Resumen; propiedades y personas; gastos y riesgo; Configuración (equipo, usuario Admin, catálogos, tema y zona horaria); accesibilidad con axe (WCAG 2.1 A/AA en claro y oscuro, teclado y movimiento reducido) y móvil a 375 px. Los que escriben datos crean los suyos y los borran.
+- **Playwright** (`e2e/`): login y navegación; contrato → pago → Resumen; propiedades y personas; gastos y riesgo; Configuración (equipo, usuario Admin, catálogos, tema y zona horaria); accesibilidad con axe (WCAG 2.1 A/AA en claro y oscuro, teclado y movimiento reducido) y móvil a 375 px (sin desborde, barra con la página activa, formulario de propiedad a 320 px y controles de 44 px con el dedo). Los que escriben datos crean los suyos y los borran.
 - Para probar otro entorno: `E2E_BASE_URL` (la app), `E2E_API_URL` (la API), `E2E_USERNAME` y `E2E_PASSWORD`.
 
 ## Producción

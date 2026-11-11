@@ -281,7 +281,7 @@ export function Tabs<V extends string | number>({ value, onChange, items, classN
             onClick={() => onChange(item.value)}
             onKeyDown={(e) => move(e, i)}
             className={cn(
-              "inline-flex items-center gap-2 whitespace-nowrap text-sm transition-colors [&_svg]:h-[18px] [&_svg]:w-[18px]",
+              "tactil inline-flex items-center gap-2 whitespace-nowrap text-sm transition-colors [&_svg]:h-[18px] [&_svg]:w-[18px]",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento focus-visible:ring-offset-2 focus-visible:ring-offset-papel",
               vertical
                 ? cn(

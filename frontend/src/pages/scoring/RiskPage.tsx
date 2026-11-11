@@ -114,7 +114,7 @@ export default function RiskPage(): React.ReactElement {
                   <button
                     key={e.key}
                     type="button"
-                    className={cn(linkClasses, "text-tinta-2")}
+                    className={cn(linkClasses, "tactil text-tinta-2")}
                     onClick={() => loadExample(e.key)}
                   >
                     {e.label}
@@ -206,7 +206,7 @@ export default function RiskPage(): React.ReactElement {
                       [0, "No"],
                       [1, "Sí"],
                     ].map(([value, label]) => (
-                      <label key={value} className="flex items-center gap-2">
+                      <label key={value} className="tactil flex cursor-pointer items-center gap-2">
                         <input
                           type="radio"
                           name="morosidad_previa_dicom"

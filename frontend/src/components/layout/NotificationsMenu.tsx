@@ -51,7 +51,7 @@ export function NotificationsMenu() {
         aria-haspopup="dialog"
         aria-expanded={Boolean(anchor)}
         aria-label={count > 0 ? `Avisos, ${count} sin leer` : "Avisos"}
-        className={cn("transition-colors hover:text-tinta", count > 0 && "text-tinta")}
+        className={cn("tactil transition-colors hover:text-tinta", count > 0 && "text-tinta")}
       >
         Avisos{count > 0 ? <span className="cifra ml-1 text-ladrillo">{count}</span> : null}
       </button>

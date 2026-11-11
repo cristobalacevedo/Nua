@@ -24,8 +24,9 @@ function joinNodes(nodes: React.ReactNode[]): React.ReactNode {
 
 /** Arma los pendientes del mes con los datos de `pending` (properties/dashboard.py). */
 export function buildPendingItems(pending: DashboardPending, today: string, onOpenRental: (id: number) => void): PendingItem[] {
+  // Va dentro de la frase: la capa táctil (`tactil-sobre`) no cambia el alto de la línea.
   const rentalLink = (id: number, place: PropertyRef) => (
-    <button type="button" className={cn(linkClasses, "text-left")} onClick={() => onOpenRental(id)}>
+    <button type="button" className={cn(linkClasses, "tactil-sobre text-left")} onClick={() => onOpenRental(id)}>
       {place.address}
     </button>
   );

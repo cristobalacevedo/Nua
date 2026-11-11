@@ -72,13 +72,13 @@ function MonthPayments() {
   const goTo = (next: string) => setMonth(next === currentMonth ? null : next);
   const nav = (
     <nav className="flex items-baseline gap-5 text-sm" aria-label="Cambiar de mes">
-      <button type="button" className={cn(linkClasses, "text-tinta-2")} onClick={() => goTo(shiftMonth(month, -1))}>
+      <button type="button" className={cn(linkClasses, "tactil text-tinta-2")} onClick={() => goTo(shiftMonth(month, -1))}>
         ‹ {monthNameFromISO(shiftMonth(month, -1))}
       </button>
       <span className="font-medium" aria-current="date">
         {capitalize(monthYear(month))}
       </span>
-      <button type="button" className={cn(linkClasses, "text-tinta-2")} onClick={() => goTo(shiftMonth(month, 1))}>
+      <button type="button" className={cn(linkClasses, "tactil text-tinta-2")} onClick={() => goTo(shiftMonth(month, 1))}>
         {monthNameFromISO(shiftMonth(month, 1))} ›
       </button>
       {month !== currentMonth ? (
@@ -124,7 +124,7 @@ function RentalPayments({ rentalId }: { rentalId: number }) {
 
   const nav = (
     <div className="flex flex-wrap items-center gap-5 text-sm">
-      <Link to="/dashboard/pagos" className={cn(linkClasses, "text-tinta-2")}>
+      <Link to="/dashboard/pagos" className={cn(linkClasses, "tactil text-tinta-2")}>
         Todos los pagos
       </Link>
       <Button variant="outline" color="neutral" onClick={() => setSheetOpen(true)} disabled={!rental.data}>

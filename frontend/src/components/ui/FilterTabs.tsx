@@ -34,7 +34,7 @@ export function FilterTabs<V extends string>({ options, value, onChange, classNa
             aria-pressed={selected}
             onClick={() => onChange(option.value)}
             className={cn(
-              "whitespace-nowrap decoration-1 underline-offset-[6px] transition-colors",
+              "tactil whitespace-nowrap decoration-1 underline-offset-[6px] transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento focus-visible:ring-offset-2 focus-visible:ring-offset-papel",
               selected ? "text-tinta underline decoration-acento-vivo" : "text-tinta-3 hover:text-tinta",
             )}

@@ -20,7 +20,7 @@ export function RiskSection({ rentalId = null, personId }: { rentalId?: number |
     <section aria-label="Riesgo de atraso">
       <div className="mt-10 flex items-baseline justify-between gap-4">
         <h3 className="text-lg font-medium">Riesgo de atraso</h3>
-        <Link to={evaluate} className={cn(linkClasses, "text-xs text-tinta-2")}>
+        <Link to={evaluate} className={cn(linkClasses, "tactil text-xs text-tinta-2")}>
           {assessment ? "Evaluar de nuevo" : "Evaluar riesgo"}
         </Link>
       </div>

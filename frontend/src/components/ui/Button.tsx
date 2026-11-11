@@ -52,10 +52,13 @@ interface ButtonStyleOptions {
   className?: string;
 }
 
-/** Clases de botón, para aplicarlas también a `<Link>` u otros elementos. */
+/**
+ * Clases de botón, para aplicarlas también a `<Link>` u otros elementos. `nua-btn` marca que ya
+ * tiene alto propio: el área táctil de `tactil-hijos` (index.css) no lo agranda.
+ */
 export function buttonClasses({ variant = "solid", color = "primary", size = "md", fullWidth, className }: ButtonStyleOptions = {}) {
   return cn(
-    "inline-flex select-none items-center justify-center whitespace-nowrap font-medium no-underline transition-colors",
+    "nua-btn inline-flex select-none items-center justify-center whitespace-nowrap font-medium no-underline transition-colors",
     focusRing,
     "disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45",
     palette[color][variant],
@@ -110,7 +113,7 @@ export function iconButtonClasses({
   className,
 }: { color?: ButtonColor; variant?: ButtonVariant; size?: "sm" | "md"; className?: string } = {}) {
   return cn(
-    "inline-flex shrink-0 items-center justify-center transition-colors",
+    "nua-btn inline-flex shrink-0 items-center justify-center transition-colors",
     focusRing,
     "disabled:pointer-events-none disabled:opacity-40",
     palette[color][variant],

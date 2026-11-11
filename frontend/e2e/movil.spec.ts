@@ -66,3 +66,43 @@ test("la cabecera navega y el panel ocupa la pantalla", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Preferencias" }).click();
   await expect(page).toHaveURL(/\/dashboard\/configuracion\/preferencias$/);
 });
+
+// Auditoría de diseño adaptable (2026-11-11): a 375 px la barra solo muestra dos de siete ítems.
+test("la navegación se desplaza hasta la página activa", async ({ page }) => {
+  await signIn(page);
+  const nav = page.getByRole("navigation", { name: "Principal" });
+  for (const name of ["Riesgo", "Gastos", "Resumen"]) {
+    await nav.getByRole("link", { name }).click();
+    const link = nav.getByRole("link", { name });
+    await expect(link).toHaveAttribute("aria-current", "page");
+    await expect
+      .poll(async () => {
+        const [n, l] = [await nav.boundingBox(), await link.boundingBox()];
+        return Boolean(n && l && l.x >= n.x - 1 && l.x + l.width <= n.x + n.width + 1);
+      }, { message: `"${name}" se ve en la barra` })
+      .toBe(true);
+  }
+});
+
+test("el formulario de propiedad no se aprieta a 320 px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signIn(page);
+  await page.goto("/dashboard/propiedades?nueva=1");
+  const panel = page.getByRole("dialog", { name: "Nueva propiedad" });
+  const width = async (label: string) => (await panel.getByLabel(label, { exact: true }).boundingBox())?.width ?? 0;
+  expect(await width("Calle")).toBeGreaterThanOrEqual(240);
+  expect(await width("Valor de la propiedad")).toBeGreaterThanOrEqual(120);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+});
+
+test("con el dedo, los filtros y los controles de texto miden 44 px de alto", async ({ page }) => {
+  await signIn(page);
+  expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+  await page.goto("/dashboard/arriendos");
+  const filters = page.getByRole("group", { name: "Filtrar contratos" }).getByRole("button");
+  await expect(filters.first()).toBeVisible();
+  const heights = await filters.evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().height));
+  expect(heights.length).toBeGreaterThan(0);
+  for (const h of heights) expect(h).toBeGreaterThanOrEqual(43.5);
+  expect((await page.getByRole("button", { name: /^Avisos/ }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+});

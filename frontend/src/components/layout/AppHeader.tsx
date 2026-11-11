@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { Wordmark, cn } from "../ui";
 import { useAppTheme } from "../../theme/AppThemeProvider";
 import { formatUF } from "../../utils/formatters";
+import { prefersReducedMotion } from "../../utils/motion";
 import { AccountMenu } from "./AccountMenu";
 import { NotificationsMenu } from "./NotificationsMenu";
 
@@ -22,6 +23,54 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? "border-acento-vivo text-tinta" : "border-transparent text-tinta-3 hover:text-tinta",
   );
 
+/** Borde difuminado de la navegación en el lado donde quedan ítems ocultos. */
+const FADES = {
+  none: undefined,
+  right: "linear-gradient(to right, black 80%, transparent)",
+  left: "linear-gradient(to right, transparent, black 20%)",
+  both: "linear-gradient(to right, transparent, black 15%, black 85%, transparent)",
+};
+
+/**
+ * Bajo 1024 px la navegación no cabe y se desplaza a lo ancho (a 320 px se ve un ítem de siete).
+ * Al cambiar de página la barra se mueve hasta el ítem activo, para que se vea dónde se está, y se
+ * difumina el lado que esconde ítems.
+ */
+function useScrollableNav(pathname: string) {
+  const ref = useRef<HTMLElement>(null);
+  const [fade, setFade] = useState<keyof typeof FADES>("none");
+
+  useEffect(() => {
+    const nav = ref.current;
+    if (!nav) return;
+    const update = () => {
+      const left = nav.scrollLeft > 2;
+      const right = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2;
+      setFade(left && right ? "both" : left ? "left" : right ? "right" : "none");
+    };
+    update();
+    nav.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      nav.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    const nav = ref.current;
+    const link = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !link || nav.scrollWidth <= nav.clientWidth) return;
+    const offset = link.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
+    nav.scrollTo?.({
+      left: Math.max(0, offset - (nav.clientWidth - link.offsetWidth) / 2),
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+  }, [pathname]);
+
+  return { ref, mask: FADES[fade] };
+}
+
 /**
  * Cabecera del Libro: marca, navegación de texto (con scroll horizontal en móvil), valor UF si el
  * backend lo entrega, avisos, cambio de tema y menú de cuenta. Reemplaza a la barra lateral.
@@ -29,6 +78,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 export function AppHeader({ ufValue }: { ufValue?: number | null }) {
   const { mode, toggleTheme } = useAppTheme();
   const { pathname } = useLocation();
+  const nav = useScrollableNav(pathname);
 
   return (
     <header className="border-b border-linea">
@@ -37,12 +87,13 @@ export function AppHeader({ ufValue }: { ufValue?: number | null }) {
           <Wordmark />
         </Link>
         <nav
+          ref={nav.ref}
           aria-label="Principal"
           className={cn(
-            "-mb-px flex min-w-0 flex-1 gap-5 overflow-x-auto pr-6 text-sm sm:gap-6 sm:pr-0",
+            "-mb-px flex min-w-0 flex-1 gap-5 overflow-x-auto text-sm sm:gap-6",
             "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-            "[mask-image:linear-gradient(to_right,black_80%,transparent)] sm:[mask-image:none]",
           )}
+          style={{ maskImage: nav.mask, WebkitMaskImage: nav.mask }}
         >
           {NAV_ITEMS.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className={navLinkClass}>
@@ -61,7 +112,7 @@ export function AppHeader({ ufValue }: { ufValue?: number | null }) {
           <button
             type="button"
             onClick={toggleTheme}
-            className="hidden underline decoration-linea underline-offset-4 transition-colors hover:decoration-acento sm:inline"
+            className="tactil hidden underline decoration-linea underline-offset-4 transition-colors hover:decoration-acento sm:inline"
             aria-label={mode === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
           >
             {mode === "dark" ? "Claro" : "Oscuro"}

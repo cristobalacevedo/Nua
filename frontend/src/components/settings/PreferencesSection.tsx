@@ -54,7 +54,7 @@ export function PreferencesSection({ me }: { me: Profile }) {
           </div>
           <div role="radiogroup" aria-labelledby="t-tema" className="flex gap-5 text-sm">
             {THEMES.map((theme) => (
-              <label key={theme.value} className="flex cursor-pointer items-center gap-2 text-tinta">
+              <label key={theme.value} className="tactil flex cursor-pointer items-center gap-2 text-tinta">
                 <input
                   type="radio"
                   name="tema"

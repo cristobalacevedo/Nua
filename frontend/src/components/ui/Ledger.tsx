@@ -74,7 +74,7 @@ export function PageIntro({ eyebrow, title, actions, children, titleId, classNam
         <h1 id={titleId} className="text-[2.75rem] font-light leading-none tracking-[-0.035em] text-tinta sm:text-7xl">
           {title}
         </h1>
-        {actions ? <div className="flex flex-wrap items-center gap-3 sm:gap-5">{actions}</div> : null}
+        {actions ? <div className="tactil-hijos flex flex-wrap items-center gap-3 sm:gap-5">{actions}</div> : null}
       </div>
       {children ? (
         <p className="mt-7 max-w-[34em] text-[1.35rem] font-light leading-snug tracking-[-0.01em] text-tinta-2 sm:text-2xl sm:leading-snug">
@@ -106,7 +106,7 @@ export function SectionHeader({ title, aside, id, as: Heading = "h2", className 
       <Heading id={id} className="scroll-mt-6 text-2xl font-medium tracking-[-0.015em] text-tinta">
         {title}
       </Heading>
-      {aside ? <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">{aside}</div> : null}
+      {aside ? <div className="tactil-hijos flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">{aside}</div> : null}
     </div>
   );
 }

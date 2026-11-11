@@ -99,7 +99,7 @@ export function SidePanel({ open, onClose, label, title, subtitle, footer, width
             type="button"
             onClick={onClose}
             disabled={disableDismiss}
-            className="text-sm underline decoration-linea underline-offset-4 transition-colors hover:decoration-acento disabled:opacity-45"
+            className="tactil text-sm underline decoration-linea underline-offset-4 transition-colors hover:decoration-acento disabled:opacity-45"
           >
             Cerrar
           </button>

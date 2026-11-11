@@ -146,7 +146,7 @@ function PropertyTypeList({ types, canEdit }: { types: PropertyType[]; canEdit: 
                 {canEdit ? (
                   <button
                     type="button"
-                    className={cn("text-xs", used ? "cursor-not-allowed text-tinta-3/50" : signalLinkClasses)}
+                    className={cn("tactil text-xs", used ? "cursor-not-allowed text-tinta-3/50" : signalLinkClasses)}
                     disabled={Boolean(used) || remove.isPending}
                     title={used ? `Lo ${plural(used, "usa", "usan")} ${usage}` : undefined}
                     aria-label={`Quitar ${type.name}`}
