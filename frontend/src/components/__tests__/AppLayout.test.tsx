@@ -80,7 +80,7 @@ describe("cabecera del Libro", () => {
     await user.keyboard("{ArrowDown}");
     const primero = await screen.findByRole("menuitem", { name: "Mi cuenta" });
     await waitFor(() => expect(primero).toHaveFocus());
-    expect(screen.getByText("carla@ejemplo.cl · Master")).toBeInTheDocument();
+    expect(screen.getByText("carla@ejemplo.cl · Titular")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menuitem", { name: "Mi cuenta" })).not.toBeInTheDocument();
     expect(boton).toHaveFocus();

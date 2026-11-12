@@ -5,10 +5,18 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import Dashboard from "./Dashboard";
 import { useDashboard } from "../hooks/useDashboard";
 import { useRental } from "../hooks/useRental";
-import { makeRental } from "../test/fixtures";
+import { useMe } from "../hooks/useMe";
+import { useAgents } from "../hooks/useUsers";
+import { makeProfile, makeRental } from "../test/fixtures";
 import type { DashboardStats } from "../types/api";
 
 vi.mock("../hooks/useDashboard", () => ({ useDashboard: vi.fn() }));
+vi.mock("../hooks/useMe", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../hooks/useMe")>()),
+  useMe: vi.fn(() => ({ data: undefined })),
+  useCanWrite: vi.fn(() => ({ canWrite: true, reason: null })),
+}));
+vi.mock("../hooks/useUsers", () => ({ useAgents: vi.fn(() => ({ data: [], isLoading: false })) }));
 vi.mock("../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
 vi.mock("../hooks/useRental", () => ({
   useRental: vi.fn(),
@@ -146,6 +154,7 @@ const stats: DashboardStats = {
   ],
   today: "2026-11-08",
   timezone: "America/Santiago",
+  agent: null,
 };
 
 const rental = makeRental();
@@ -302,5 +311,45 @@ describe("Resumen", () => {
     expect(screen.getByText("No se pudo cargar el resumen")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(refetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Resumen: corredor a cargo y roles", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    uiState.showCollectionAlert = true;
+    mockDashboard({ data: stats });
+    vi.mocked(useRental).mockReturnValue({ data: rental, isLoading: false, isError: false } as never);
+    vi.mocked(useAgents).mockReturnValue({
+      data: [
+        { id: 2, full_name: "Ana Pérez", role: "ADMIN" },
+        { id: 5, full_name: "Luis Soto", role: "USER" },
+      ],
+      isLoading: false,
+    } as never);
+  });
+
+  it("quien ve toda la cartera elige el corredor del resumen y queda en la URL", async () => {
+    vi.mocked(useMe).mockReturnValue({ data: makeProfile() } as never);
+    renderDashboard();
+    expect(useDashboard).toHaveBeenLastCalledWith("");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Ver el resumen de" }), "5");
+    expect(screen.getByTestId("ubicacion")).toHaveTextContent("?corredor=5");
+    expect(useDashboard).toHaveBeenLastCalledWith("5");
+  });
+
+  it("una persona natural no elige corredor y el invitado no ve las acciones", () => {
+    vi.mocked(useMe).mockReturnValue({
+      data: makeProfile({
+        role: "GUEST",
+        organization: { id: 3, kind: "natural", display_name: "Marcela Tapia Propiedades", property_access: "all" },
+        permissions: { write_portfolio: false },
+      }),
+    } as never);
+    renderDashboard("/dashboard?corredor=5");
+    expect(screen.queryByRole("combobox", { name: "Ver el resumen de" })).not.toBeInTheDocument();
+    expect(useDashboard).toHaveBeenLastCalledWith("");
+    expect(screen.queryByRole("link", { name: "Registrar pago" })).not.toBeInTheDocument();
+    expect(screen.getByText("Tu rol es Invitado: solo puedes consultar.")).toBeInTheDocument();
   });
 });

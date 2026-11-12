@@ -63,11 +63,45 @@ class PropertySerializer(OrganizationScopedSerializer):
     # contratos (anotada), que decide si la propiedad se puede eliminar.
     current_rental = serializers.SerializerMethodField()
     rentals_count = serializers.SerializerMethodField()
+    # Corredor a cargo (plan, 4.5): `agent` es el id; aquí, su nombre para la lista y la ficha.
+    agent_detail = serializers.SerializerMethodField()
 
     class Meta:
         model = Property
         fields = '__all__'
         read_only_fields = ('created_at', 'updated_at', 'created_by', 'updated_by', 'available_since')
+
+    def get_agent_detail(self, obj):
+        agent = obj.agent
+        if agent is None:
+            return None
+        return {'id': agent.id, 'full_name': agent.get_full_name() or agent.email, 'role': agent.role}
+
+    def validate_agent(self, agent):
+        if agent is not None and (agent.role == 'GUEST' or not agent.is_active):
+            raise serializers.ValidationError("Una propiedad queda a cargo de alguien del equipo con cuenta activa, no de un invitado.")
+        return agent
+
+    def _assign_agent(self, attrs):
+        """
+        Al crear, la propiedad queda a cargo de quien la crea, salvo que un titular, administrador o
+        supervisor elija a otra persona. Solo ellos la reasignan después.
+        """
+        from accounts.permissions import can_assign_agents
+
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if user is None or not user.is_authenticated:
+            return
+        can_assign = can_assign_agents(user)
+        if self.instance is None:
+            chosen = attrs.get('agent')
+            if chosen is None:
+                attrs['agent'] = user
+            elif chosen != user and not can_assign:
+                raise serializers.ValidationError({'agent': "No puedes dejar la propiedad a cargo de otra persona."})
+        elif 'agent' in attrs and attrs['agent'] != self.instance.agent and not can_assign:
+            raise serializers.ValidationError({'agent': "Solo el titular, un administrador o un supervisor reasignan propiedades."})
 
     def _active_rental(self, obj):
         # Con prefetch se filtra en memoria; sin él (p. ej. al crear) se consulta.
@@ -137,6 +171,7 @@ class PropertySerializer(OrganizationScopedSerializer):
 
     def validate(self, attrs):
         creating = self.instance is None
+        self._assign_agent(attrs)
 
         def current(field):
             return attrs[field] if field in attrs else getattr(self.instance, field, None)

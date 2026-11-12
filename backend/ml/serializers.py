@@ -97,6 +97,7 @@ class RiskAssessmentSerializer(OrganizationScopedSerializer):
             factors=result['risk_factors'],
             recommendation=result['recommendation'],
             model_version=service.model_version,
-            created_by=request.user if request and request.user.is_authenticated else None,
+            created_by=validated_data.pop('created_by', None)
+            or (request.user if request and request.user.is_authenticated else None),
             **validated_data,
         )

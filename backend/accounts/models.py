@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.contrib.auth.models import AbstractUser
 from simple_history.models import HistoricalRecords
 
@@ -47,11 +48,22 @@ class User(AbstractUser):
             models.UniqueConstraint(
                 fields=['organization', 'rut'], condition=~Q(rut=''), name='unique_user_rut_per_organization',
             ),
+            # Se ingresa con el correo (B11): obligatorio y único en toda la plataforma, sin mayúsculas.
+            models.CheckConstraint(condition=~Q(email=''), name='user_email_required'),
+            models.UniqueConstraint(Lower('email'), name='unique_user_email_ci'),
+            # Un titular por corredora (plan, sección 4.2): solo cambia por transferencia.
+            models.UniqueConstraint(fields=['organization'], condition=Q(role='MASTER'),
+                                    name='one_titular_per_organization'),
         ]
 
     def save(self, *args, **kwargs):
         if self.rut:
             self.rut = format_rut(self.rut)
+        self.email = (self.email or '').strip()
+        # Persona natural: un único usuario, su titular (respaldo de la regla de la API).
+        if self._state.adding and self.organization_id and self.organization.is_natural \
+                and type(self).objects.filter(organization_id=self.organization_id).exists():
+            raise ValueError("Una corredora persona natural tiene un solo usuario.")
         super().save(*args, **kwargs)
 
     def __str__(self):

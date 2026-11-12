@@ -110,6 +110,11 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'accounts.User'
+# La API ingresa con el correo (EmailBackend); el admin de Django, con el nombre de usuario.
+AUTHENTICATION_BACKENDS = [
+    'accounts.backends.EmailBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
 
 CORS_ALLOW_ALL_ORIGINS = True
 

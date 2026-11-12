@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
 
 // Requiere el stack levantado (docker compose up). Usa el usuario de seed_core_data.py, salvo que
-// se definan E2E_USERNAME y E2E_PASSWORD.
+// se definan E2E_EMAIL y E2E_PASSWORD.
 // (El tsconfig del frontend no incluye los tipos de Node; Playwright corre en Node y sí tiene `process`.)
 declare const process: { env: Record<string, string | undefined> };
-const USERNAME = process.env.E2E_USERNAME ?? 'admin';
+const EMAIL = process.env.E2E_EMAIL ?? 'admin@nua.cl';
 const PASSWORD = process.env.E2E_PASSWORD ?? 'admin123';
 
 test.describe('login y navegación del Libro', () => {
@@ -13,7 +13,7 @@ test.describe('login y navegación del Libro', () => {
     await expect(page.getByRole('heading', { name: 'Ingresar' })).toBeVisible();
     await expect(page.getByText('Servidor en línea')).toBeVisible();
 
-    await page.getByLabel('Usuario', { exact: true }).fill(USERNAME);
+    await page.getByLabel('Correo', { exact: true }).fill(EMAIL);
     await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: 'Ingresar' }).click();
 
@@ -36,10 +36,10 @@ test.describe('login y navegación del Libro', () => {
 
   test('con datos incorrectos muestra el error en español', async ({ page }) => {
     await page.goto('/login');
-    await page.getByLabel('Usuario', { exact: true }).fill('no-existe');
+    await page.getByLabel('Correo', { exact: true }).fill('no-existe@ejemplo.cl');
     await page.getByLabel('Contraseña', { exact: true }).fill('clave-incorrecta');
     await page.getByRole('button', { name: 'Ingresar' }).click();
-    await expect(page.getByText(/Usuario o contraseña incorrectos/)).toBeVisible();
+    await expect(page.getByText(/Correo o contraseña incorrectos/)).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
   });
 

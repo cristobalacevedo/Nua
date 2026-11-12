@@ -24,7 +24,7 @@ import {
 } from "../../components/ui";
 import { RegisterPaymentPanel } from "../../components/payment/RegisterPaymentPanel";
 import { RentalSheet, rentalAddress } from "../../components/rental/RentalSheet";
-import { useToday } from "../../hooks/useMe";
+import { useCanWrite, useToday } from "../../hooks/useMe";
 import { useMonthPayments, useRentalPayments } from "../../hooks/usePayments";
 import { useRental } from "../../hooks/useRental";
 import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
@@ -189,6 +189,7 @@ function PaymentsView({
   const [filterParam, setFilter] = useUrlState("filtro", "todas");
   const filter: Filter = FILTERS.includes(filterParam as Filter) ? (filterParam as Filter) : "todas";
   const [registering, setRegistering] = useState<Payment | null>(null);
+  const { canWrite } = useCanWrite();
 
   const all = payments ?? [];
   const statusOf = (p: Payment) => paymentStatus(p, today);
@@ -277,7 +278,7 @@ function PaymentsView({
                       today={today}
                       mode={mode}
                       onOpen={onOpenRental ? () => onOpenRental(p.rental) : undefined}
-                      onRegister={() => setRegistering(p)}
+                      onRegister={canWrite ? () => setRegistering(p) : undefined}
                     />
                   ))
                 ) : (
@@ -319,7 +320,8 @@ function PaymentRow({
   today: string;
   mode: "month" | "rental";
   onOpen?: () => void;
-  onRegister: () => void;
+  /** Sin onRegister (el Invitado solo consulta), la fila no ofrece registrar el pago. */
+  onRegister?: () => void;
 }) {
   const late = status === "overdue";
   const muted = Boolean(payment.payment_date) || status === "voided";
@@ -370,7 +372,7 @@ function PaymentRow({
               Comprobante
             </a>
           ) : null
-        ) : status === "voided" ? null : (
+        ) : status === "voided" || !onRegister ? null : (
           <Button
             size="sm"
             variant="outline"

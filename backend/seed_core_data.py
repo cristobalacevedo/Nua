@@ -186,10 +186,11 @@ def seed_organizations(admin_user):
         admin_user.save(update_fields=['organization', 'role'])
 
     # Titulares de las otras dos (misma clave de desarrollo que el admin).
-    for username, org, email in (('corredora_b', other, 'beatriz.bravo@ejemplo.cl'),
-                                 ('independiente', independiente, 'marcela.tapia@ejemplo.cl')):
+    # Se ingresa con el correo. En persona natural, el RUT del único usuario es el de la corredora.
+    for username, org, email, rut in (('corredora_b', other, 'beatriz.bravo@ejemplo.cl', '11.111.111-1'),
+                                      ('independiente', independiente, 'marcela.tapia@ejemplo.cl', independiente.rut)):
         user, created = User.objects.get_or_create(
-            username=username, defaults={'organization': org, 'role': 'MASTER', 'email': email})
+            username=username, defaults={'organization': org, 'role': 'MASTER', 'email': email, 'rut': rut})
         if created:
             user.set_password('admin123')
             user.save()

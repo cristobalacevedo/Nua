@@ -65,7 +65,7 @@ export const useTowns = (regionId?: number | string | null) => {
   });
 };
 
-/** Catálogos: alta y baja de tipos de propiedad (solo Master y Admin; con propiedades no se borra). */
+/** Catálogos: alta y baja de tipos de propiedad (solo titular y administradores; con propiedades no se borra). */
 export const usePropertyTypeActions = () => {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['property-types'] });

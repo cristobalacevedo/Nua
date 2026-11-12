@@ -13,12 +13,24 @@ export function useMe() {
 }
 
 export const ROLE_LABEL: Record<Role, string> = {
-  MASTER: "Master",
-  ADMIN: "Admin",
-  SUPERUSER: "Superuser",
-  USER: "Usuario",
+  MASTER: "Titular",
+  ADMIN: "Administrador",
+  SUPERUSER: "Supervisor",
+  USER: "Corredor",
   GUEST: "Invitado",
 };
+
+export const READ_ONLY_REASON = "Tu rol es Invitado: solo puedes consultar.";
+
+/**
+ * Si la persona puede crear y editar en la cartera (permissions.write_portfolio del backend): el
+ * Invitado solo lee. Mientras carga el perfil se asume que sí; la API igual responde 403.
+ */
+export function useCanWrite(): { canWrite: boolean; reason: string | null } {
+  const { data } = useMe();
+  const canWrite = data?.permissions?.write_portfolio !== false;
+  return { canWrite, reason: canWrite ? null : READ_ONLY_REASON };
+}
 
 /** Nombre para mostrar: nombre y apellido si existen; si no, el usuario. */
 export const displayName = (profile?: Pick<Profile, "first_name" | "last_name" | "username"> | null, fallback = "Cuenta") => {

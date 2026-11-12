@@ -1,9 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../utils/api";
 import { useAuthStore } from "../store/useAuthStore";
-import type { Paginated, Profile, User, UserInput } from "../types/api";
+import type { AgentRef, Paginated, Profile, User, UserInput } from "../types/api";
 
-/** Equipo (GET api/users/): solo Master y Admin ven a todos; el resto, solo su cuenta. */
+/**
+ * Quiénes pueden tener propiedades a cargo (GET api/users/agents/): las cuentas activas de la
+ * corredora que no son invitados. Lo ve todo el equipo (selectores y filtro del Resumen).
+ */
+export function useAgents({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: ["agents"],
+    queryFn: async () => (await api.get<AgentRef[]>("api/users/agents/")).data,
+    staleTime: 5 * 60_000,
+    enabled,
+  });
+}
+
+/** Equipo (GET api/users/): el titular y los administradores ven a todos; el resto, solo su cuenta. */
 export function useUsers({ enabled = true } = {}) {
   return useQuery({
     queryKey: ["users"],
@@ -15,7 +28,10 @@ export function useUsers({ enabled = true } = {}) {
 /** Alta, edición y eliminación de usuarios en Equipo; el backend aplica las reglas de rango. */
 export function useUserActions() {
   const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["users"] });
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["users"] });
+    queryClient.invalidateQueries({ queryKey: ["agents"] });
+  };
 
   const create = useMutation({
     mutationFn: async (input: UserInput) => (await api.post<User>("api/users/", input)).data,

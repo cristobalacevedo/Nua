@@ -21,7 +21,7 @@ vi.mock("../../store/useAuthStore", () => ({
 
 // JWT de prueba con los claims que agrega CustomTokenObtainPairSerializer.
 const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
-const fakeJwt = `${b64({ alg: "HS256" })}.${b64({ user_id: 7, role: "MASTER", timezone: "America/Santiago", exp: 4102444800 })}.firma`;
+const fakeJwt = `${b64({ alg: "HS256" })}.${b64({ user_id: 7, username: "cfuentes", role: "MASTER", timezone: "America/Santiago", exp: 4102444800 })}.firma`;
 
 const renderLogin = (url = "/login") =>
   render(
@@ -45,9 +45,9 @@ describe("LoginForm (Libro)", () => {
   it("muestra el formulario y el estado del servidor", async () => {
     renderLogin();
     expect(screen.getByRole("heading", { name: "Ingresar" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Usuario")).toBeInTheDocument();
+    expect(screen.getByLabelText("Correo")).toBeInTheDocument();
     expect(screen.getByLabelText("Contraseña")).toBeInTheDocument();
-    expect(screen.getByLabelText("Recordar mi usuario en este equipo")).toBeInTheDocument();
+    expect(screen.getByLabelText("Recordar mi correo en este equipo")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ingresar" })).toBeInTheDocument();
     expect(await screen.findByText("Servidor en línea")).toBeInTheDocument();
     // Sin las promesas que el sistema no cumple.
@@ -58,13 +58,13 @@ describe("LoginForm (Libro)", () => {
     const user = userEvent.setup();
     renderLogin();
     await user.click(screen.getByRole("button", { name: "Ingresar" }));
-    expect(await screen.findByText("Escribe tu usuario.")).toBeInTheDocument();
+    expect(await screen.findByText("Escribe tu correo.")).toBeInTheDocument();
     expect(screen.getByText("Escribe tu contraseña.")).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText("Usuario"), "ab");
+    await user.type(screen.getByLabelText("Correo"), "carla@");
     await user.type(screen.getByLabelText("Contraseña"), "12");
     await user.click(screen.getByRole("button", { name: "Ingresar" }));
-    expect(await screen.findByText("El usuario tiene al menos 3 caracteres.")).toBeInTheDocument();
+    expect(await screen.findByText("Revisa el correo: falta algo como nombre@corredora.cl.")).toBeInTheDocument();
     expect(screen.getByText("La contraseña tiene al menos 4 caracteres.")).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });
@@ -84,35 +84,35 @@ describe("LoginForm (Libro)", () => {
     const user = userEvent.setup();
     renderLogin();
     await user.click(screen.getByRole("button", { name: "¿La olvidaste?" }));
-    expect(screen.getByText(/Pídele a un administrador de tu corredora/)).toBeInTheDocument();
+    expect(screen.getByText(/Pídele al titular o a un administrador de tu corredora/)).toBeInTheDocument();
   });
 
   it("con datos correctos guarda la sesión y va al resumen", async () => {
     const user = userEvent.setup();
     vi.mocked(api.post).mockResolvedValue({ data: { access: fakeJwt, refresh: "r" } });
     renderLogin();
-    await user.type(screen.getByLabelText("Usuario"), "cfuentes");
+    await user.type(screen.getByLabelText("Correo"), "carla@fuentes.cl");
     await user.type(screen.getByLabelText("Contraseña"), "una-clave");
-    await user.click(screen.getByLabelText("Recordar mi usuario en este equipo"));
+    await user.click(screen.getByLabelText("Recordar mi correo en este equipo"));
     await user.click(screen.getByRole("button", { name: "Ingresar" }));
     expect(await screen.findByText("Resumen")).toBeInTheDocument();
-    expect(api.post).toHaveBeenCalledWith("api/auth/login/", { username: "cfuentes", password: "una-clave" });
+    expect(api.post).toHaveBeenCalledWith("api/auth/login/", { email: "carla@fuentes.cl", password: "una-clave" });
     expect(setSession).toHaveBeenCalledWith(
       fakeJwt,
-      expect.objectContaining({ id: 7, username: "cfuentes", role: "MASTER", timezone: "America/Santiago" }),
+      expect.objectContaining({ id: 7, username: "cfuentes", email: "carla@fuentes.cl", role: "MASTER", timezone: "America/Santiago" }),
       true,
     );
-    expect(localStorage.getItem("nua_remembered_username")).toBe("cfuentes");
+    expect(localStorage.getItem("nua_remembered_email")).toBe("carla@fuentes.cl");
   });
 
   it("con un 401 muestra el mensaje en español, no el detalle en inglés de simplejwt", async () => {
     const user = userEvent.setup();
     vi.mocked(api.post).mockRejectedValue({ response: { status: 401, data: { detail: "No active account found with the given credentials" } } });
     renderLogin();
-    await user.type(screen.getByLabelText("Usuario"), "cfuentes");
+    await user.type(screen.getByLabelText("Correo"), "carla@fuentes.cl");
     await user.type(screen.getByLabelText("Contraseña"), "mala-clave");
     await user.click(screen.getByRole("button", { name: "Ingresar" }));
-    expect(await screen.findByText(/Usuario o contraseña incorrectos/)).toBeInTheDocument();
+    expect(await screen.findByText(/Correo o contraseña incorrectos/)).toBeInTheDocument();
     expect(screen.queryByText(/No active account/)).not.toBeInTheDocument();
   });
 

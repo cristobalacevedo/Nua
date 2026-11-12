@@ -6,7 +6,7 @@ import { test, expect, request, type APIRequestContext, type Page } from "@playw
 declare const process: { env: Record<string, string | undefined> };
 // Playwright corre en Node, que tiene Buffer; el tsconfig del frontend no incluye sus tipos.
 declare const Buffer: { from(data: string, encoding: "base64"): any }; // eslint-disable-line @typescript-eslint/no-explicit-any
-const USERNAME = process.env.E2E_USERNAME ?? "admin";
+const EMAIL = process.env.E2E_EMAIL ?? "admin@nua.cl";
 const PASSWORD = process.env.E2E_PASSWORD ?? "admin123";
 const API_URL = process.env.E2E_API_URL ?? "http://localhost:8000";
 
@@ -38,7 +38,7 @@ test.beforeAll(async () => {
   const login = await (
     await request.newContext({ baseURL: API_URL })
   ).post("/api/auth/login/", {
-    data: { username: USERNAME, password: PASSWORD },
+    data: { email: EMAIL, password: PASSWORD },
   });
   const { access } = await login.json();
   api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { Authorization: `Bearer ${access}` } });
@@ -95,7 +95,7 @@ test.afterAll(async () => {
 
 async function signIn(page: Page) {
   await page.goto("/login");
-  await page.getByLabel("Usuario", { exact: true }).fill(USERNAME);
+  await page.getByLabel("Correo", { exact: true }).fill(EMAIL);
   await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);

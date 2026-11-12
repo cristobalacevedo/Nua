@@ -4,7 +4,7 @@ import { test, expect, request, type APIRequestContext, type Page } from '@playw
 // pago y ver el cambio en Pagos y en el Resumen. Crea sus propios datos (propietario, arrendatario
 // y propiedad con un sufijo único) y los borra al final. Requiere el stack levantado.
 declare const process: { env: Record<string, string | undefined> };
-const USERNAME = process.env.E2E_USERNAME ?? 'admin';
+const EMAIL = process.env.E2E_EMAIL ?? 'admin@nua.cl';
 const PASSWORD = process.env.E2E_PASSWORD ?? 'admin123';
 const API_URL = process.env.E2E_API_URL ?? 'http://localhost:8000';
 
@@ -29,7 +29,7 @@ const created: { landlord?: number; tenant?: number; property?: number; rental?:
 
 test.beforeAll(async () => {
   const login = await (await request.newContext({ baseURL: API_URL })).post('/api/auth/login/', {
-    data: { username: USERNAME, password: PASSWORD },
+    data: { email: EMAIL, password: PASSWORD },
   });
   expect(login.ok()).toBeTruthy();
   const { access } = await login.json();
@@ -79,7 +79,7 @@ test.afterAll(async () => {
 
 async function signIn(page: Page) {
   await page.goto('/login');
-  await page.getByLabel('Usuario', { exact: true }).fill(USERNAME);
+  await page.getByLabel('Correo', { exact: true }).fill(EMAIL);
   await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Ingresar' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);

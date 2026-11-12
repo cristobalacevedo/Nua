@@ -25,7 +25,7 @@ import {
 } from "../../components/ui";
 import { NewRentalPanel } from "../../components/rental/NewRentalPanel";
 import { RentalSheet, rentalAddress } from "../../components/rental/RentalSheet";
-import { useToday } from "../../hooks/useMe";
+import { useCanWrite, useToday } from "../../hooks/useMe";
 import { RENTALS_PAGE_SIZE, useRentalSummary, useRentals, type RentalFilter } from "../../hooks/useRental";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
@@ -68,6 +68,7 @@ const EMPTY: Record<RentalFilter, string> = {
  */
 export default function RentalsPage(): React.ReactElement {
   const today = useToday();
+  const { canWrite } = useCanWrite();
   const [, setSearchParams] = useSearchParams();
   const [filterParam, setFilterParam] = useUrlState("filtro", "vigentes");
   const filter: RentalFilter = FILTERS.includes(filterParam as RentalFilter) ? (filterParam as RentalFilter) : "vigentes";
@@ -136,7 +137,7 @@ export default function RentalsPage(): React.ReactElement {
         eyebrow="Contratos de arriendo"
         title="Arriendos"
         titleId="t-arriendos"
-        actions={<Button onClick={() => openNew("1")}>Nuevo arriendo</Button>}
+        actions={canWrite ? <Button onClick={() => openNew("1")}>Nuevo arriendo</Button> : null}
       >
         {overall.data ? <PortfolioSentence summary={overall.data} /> : null}
       </PageIntro>

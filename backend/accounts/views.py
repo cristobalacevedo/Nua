@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
+from django.db.models import Count
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 
@@ -26,7 +28,8 @@ class UserViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        queryset = User.objects.filter(organization_id=user.organization_id).order_by('-id')
+        queryset = (User.objects.filter(organization_id=user.organization_id)
+                    .annotate(assigned_properties_count=Count('assigned_properties', distinct=True)).order_by('-id'))
         if can_manage_users(user):
             return queryset
         return queryset.filter(pk=user.pk)
@@ -34,6 +37,14 @@ class UserViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         # La cuenta nueva queda en la corredora de quien la crea; nunca se elige desde el cliente.
         serializer.save(organization_id=self.request.user.organization_id)
+
+    def perform_destroy(self, instance):
+        # Los datos son de la corredora: si alguien se va, su cartera se reasigna antes (plan, 4.5).
+        assigned = instance.assigned_properties.count()
+        if assigned:
+            noun = "propiedad" if assigned == 1 else "propiedades"
+            raise ValidationError({'detail': f"Reasigna sus {assigned} {noun} antes de eliminar la cuenta."})
+        instance.delete()
 
     def _is_self_lookup(self):
         lookup = self.kwargs.get(self.lookup_url_kwarg or self.lookup_field)
@@ -58,6 +69,17 @@ class UserViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
+
+    @action(detail=False, methods=['get'])
+    def agents(self, request):
+        """
+        Quiénes pueden tener propiedades a cargo (plan, 4.5): las cuentas activas de la corredora que no
+        son invitados, con lo mínimo para los selectores de "corredor a cargo" y el filtro del Resumen.
+        Lo ve todo el equipo, aunque no administre usuarios.
+        """
+        members = (User.objects.filter(organization_id=request.user.organization_id, is_active=True)
+                   .exclude(role='GUEST').order_by('first_name', 'last_name', 'id'))
+        return Response([{'id': u.id, 'full_name': u.get_full_name() or u.email, 'role': u.role} for u in members])
 
     @action(detail=False, methods=['post'], url_path='change-password')
     def change_password(self, request):

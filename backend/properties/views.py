@@ -4,9 +4,11 @@ from rest_framework.response import Response
 from rest_framework.filters import SearchFilter
 from core.models import Region, Town, Notification
 from core.viewsets import CatalogViewSet, ProtectedDestroyMixin
-from organizations.scoping import OrganizationFilterBackend, OrganizationScopedMixin, organization_id_of
+from organizations.scoping import (
+    OrganizationFilterBackend, OrganizationScopedMixin, filter_by_agent, organization_id_of, sees_all_properties,
+)
 from people.models import Person
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from .filters import PaymentFilter, RentalFilter
 from .models import Property, PropertyType, Rental, RentalStatus, PropertyImage, Payment, Expense, RiskAssessment
 from .serializers import (
@@ -42,9 +44,27 @@ class ExpenseViewSet(OrganizationScopedMixin, viewsets.ModelViewSet):
 
 class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
     """
-    Estadísticas del Resumen, solo de la corredora del usuario (todas las consultas pasan por self.scope).
+    Estadísticas del Resumen: solo lo que el usuario ve (todas las consultas pasan por self.scope).
+    Con ?agent=ID, quien ve toda la cartera mira solo lo que está a cargo de ese corredor (plan, 4.5).
     """
     pagination_class = None
+    agent = None
+
+    def scope(self, queryset):
+        queryset = super().scope(queryset)
+        return filter_by_agent(queryset, self.agent) if self.agent is not None else queryset
+
+    def _agent_from_params(self, request):
+        from django.contrib.auth import get_user_model
+
+        value = request.query_params.get('agent')
+        if not value or not sees_all_properties(request.user):
+            return None
+        agent = get_user_model().objects.filter(pk=value if value.isdigit() else None,
+                                                organization_id=request.user.organization_id).first()
+        if agent is None:
+            raise ValidationError({'agent': 'No encontramos a esa persona en tu corredora.'})
+        return agent
 
     def list(self, request):
         from django.db.models import Count, Q, Sum
@@ -54,7 +74,7 @@ class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
         # (accounts/timezones.py). Define el mes en curso y qué cuotas están vencidas.
         today = timezone.localdate()
         month_start, next_month_start = month_bounds(today)
-        organization_id = organization_id_of(request)
+        self.agent = self._agent_from_params(request)
         properties, persons = self.scope(Property.objects.all()), self.scope(Person.objects.all())
         payments = self.scope(Payment.objects.all())
 
@@ -201,9 +221,10 @@ class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
             'payment_status_chart': payment_status_data,
             'collection_alert': collection_alert,
             # Resumen del Libro: cuotas del mes sin pagar, pendientes y movimientos del mes.
-            'receivables': month_receivables(organization_id, today, month_start, next_month_start),
-            'pending': pending_items(organization_id, today, month_start),
-            'movements': month_movements(organization_id, month_start, next_month_start),
+            'receivables': month_receivables(self.scope, today, month_start, next_month_start),
+            'pending': pending_items(self.scope, today, month_start),
+            'movements': month_movements(self.scope, month_start, next_month_start),
+            'agent': self.agent.pk if self.agent is not None else None,
             # Con qué "hoy" y en qué zona horaria se calcularon los datos.
             'today': today.isoformat(),
             'timezone': timezone.get_current_timezone_name(),
@@ -288,13 +309,14 @@ class PropertyTypeViewSet(OrganizationScopedMixin, CatalogViewSet):
 class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.ModelViewSet):
     # Los contratos vienen precargados (con su arrendatario) para el contrato vigente de la ficha y
     # la lista, y se anota cuántos tiene: sin ellos se puede eliminar la propiedad (B4).
-    queryset = (Property.objects.all().select_related('town', 'property_type', 'landlord', 'town__region')
+    queryset = (Property.objects.all().select_related('town', 'property_type', 'landlord', 'town__region', 'agent')
                 .prefetch_related(Prefetch('rentals', queryset=Rental.objects.select_related('tenant')), 'images')
                 .annotate(rentals_count=Count('rentals', distinct=True))
                 .order_by('-created_at', '-id'))
     protected_error_message = "No se puede eliminar la propiedad porque tiene contratos de arriendo asociados."
     serializer_class = PropertySerializer
     filter_backends = [OrganizationFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    # ?agent=ID (corredor a cargo) y ?agent__isnull=true (sin corredor a cargo), plan 4.5.
     filterset_fields = {
         'town': ['exact'],
         'town__region': ['exact'],
@@ -302,22 +324,56 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
         'landlord': ['exact'],
         'available': ['exact'],
         'active': ['exact'],
+        'agent': ['exact', 'isnull'],
     }
+
+    @action(detail=False, methods=['post'], url_path='assign-agent')
+    def assign_agent(self, request):
+        """
+        Reasigna el corredor a cargo de varias propiedades (POST {properties: [ids], agent: id}). Solo el
+        titular, los administradores y los supervisores de una persona jurídica (plan, sección 4.5).
+        """
+        from accounts.permissions import can_assign_agents
+        from django.contrib.auth import get_user_model
+
+        if not can_assign_agents(request.user):
+            raise PermissionDenied("Solo el titular, un administrador o un supervisor reasignan propiedades.")
+        ids = request.data.get('properties') or []
+        if not isinstance(ids, list) or not ids:
+            raise ValidationError({'properties': 'Elige al menos una propiedad.'})
+        agent = (get_user_model().objects.filter(pk=request.data.get('agent'), organization_id=request.user.organization_id,
+                                                 is_active=True).exclude(role='GUEST').first())
+        if agent is None:
+            raise ValidationError({'agent': 'Elige a alguien del equipo con cuenta activa (no un invitado).'})
+        properties = list(self.scope(Property.objects.filter(pk__in=ids)))
+        if len(properties) != len(set(ids)):
+            raise ValidationError({'properties': 'Alguna propiedad no existe.'})
+        with transaction.atomic():
+            for prop in properties:
+                prop.agent = agent
+                prop.save(update_fields=['agent', 'updated_at'])
+        return Response({'updated': len(properties), 'agent': agent.pk})
     search_fields = ['street_name', 'num1', 'num2', 'town__name', 'landlord__name', 'landlord__surname', 'rol_sii']
     ordering_fields = ['price_clp', 'size', 'created_at', 'street_name', 'available_since']
 
     @action(detail=False, methods=['get'])
     def summary(self, request):
         """
-        Cantidad y valor total en UF de la cartera, arrendadas y disponibles (B4), con ?search= y
-        ?property_type= (no ?available=, que es lo que se cuenta). Las propiedades con valor solo en
-        pesos se convierten con la UF del día; si la UF no está disponible, no suman al valor.
-        También cuenta los propietarios y cuál propiedad lleva más tiempo disponible.
+        Cantidad y valor total en UF de la cartera, arrendadas y disponibles (B4), con ?search=,
+        ?property_type= y ?agent= (no ?available= ni ?agent__isnull=, que es lo que se cuenta). Las
+        propiedades con valor solo en pesos se convierten con la UF del día; si la UF no está
+        disponible, no suman al valor. También cuenta los propietarios y cuál propiedad lleva más
+        tiempo disponible.
         """
         queryset = SearchFilter().filter_queryset(request, self.scope(Property.objects.all()), self)
         property_type = request.query_params.get('property_type')
         if property_type:
             queryset = queryset.filter(property_type=property_type)
+        agent = request.query_params.get('agent')
+        if agent:
+            if not agent.isdigit():
+                raise ValidationError({'agent': 'El corredor no es válido.'})
+            queryset = queryset.filter(agent_id=int(agent))
         today = timezone.localdate()
         uf_value = get_cached_uf_value(today)
 
@@ -336,6 +392,8 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
             'all': totals(queryset),
             'rented': totals(queryset.filter(available=False)),
             'available': totals(available),
+            # Sin corredor a cargo: con el modo "solo las propias" solo las ven quienes ven todo.
+            'unassigned': totals(queryset.filter(agent__isnull=True)),
             'landlords': queryset.values('landlord').distinct().count(),
             'oldest_available': {
                 'id': oldest.id,
@@ -431,7 +489,8 @@ class RentalViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.Mod
 
             # Un contrato nuevo siempre parte activo (con form-data, DRF lee un booleano
             # ausente como False y el contrato quedaba inactivo con la propiedad bloqueada).
-            rental = serializer.save(active=True, organization_id=organization_id_of(self.request))
+            rental = serializer.save(active=True, organization_id=organization_id_of(self.request),
+                                     created_by=self.request.user)
             start_date = rental.start_date
 
             payments_to_create = []

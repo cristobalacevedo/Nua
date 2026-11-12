@@ -1,5 +1,5 @@
 /** Datos de prueba con la forma de la API (types/api.ts), para los tests de contratos y pagos. */
-import type { Payment, Rental, ScheduleItem } from "../types/api";
+import type { Payment, Profile, ProfilePermissions, Rental, ScheduleItem } from "../types/api";
 
 export const personRef = (id: number, full_name: string) => ({ id, full_name });
 export const placeRef = (id: number, address: string, unit = "", town = "Ñuñoa") => ({ id, address, unit, town });
@@ -68,5 +68,39 @@ export function makePayment(overrides: Partial<Payment> = {}): Payment {
     created_at: "",
     updated_at: "",
     ...overrides,
+  };
+}
+
+/**
+ * Perfil (GET api/users/me/) de alguien de una persona jurídica. Por defecto, una administradora que
+ * ve toda la cartera y reasigna propiedades; el rol y los permisos se cambian con overrides.
+ */
+export function makeProfile(
+  overrides: Omit<Partial<Profile>, "permissions"> & { permissions?: Partial<ProfilePermissions> } = {},
+): Profile {
+  return {
+    id: 2,
+    username: "ana",
+    email: "ana@nua.cl",
+    first_name: "Ana",
+    last_name: "Pérez",
+    role: "ADMIN",
+    timezone: "America/Santiago",
+    last_login: "2026-11-09T09:00:00-03:00",
+    is_superuser: false,
+    rut: "15.234.567-4",
+    organization: { id: 1, kind: "legal", display_name: "Fuentes Propiedades", property_access: "all" },
+    ...overrides,
+    permissions: {
+      manage_users: true,
+      manage_catalogs: true,
+      manage_organization: true,
+      assignable_roles: ["SUPERUSER", "USER", "GUEST"],
+      transfer_ownership: false,
+      assign_agents: true,
+      write_portfolio: true,
+      see_all_properties: true,
+      ...overrides.permissions,
+    },
   };
 }

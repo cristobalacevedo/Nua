@@ -3,7 +3,8 @@ Datos del Resumen (DashboardViewSet): cuotas por cobrar del mes, pendientes y mo
 
 Todas las fechas usan el "hoy" de la zona del usuario (timezone.localdate()), que se activa al
 autenticar. Las direcciones y nombres van ya armados para que el frontend no repita consultas.
-Cada función recibe la corredora del usuario y solo consulta sus registros.
+Cada función recibe `scope` (DashboardViewSet.scope): solo consulta lo que el usuario ve, y con
+?agent=, lo que está a cargo de ese corredor.
 """
 from django.db.models import Count, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
@@ -16,16 +17,15 @@ PENDING_LIMIT = 5
 MOVEMENTS_LIMIT = 8
 
 
-def month_receivables(organization_id, today, month_start, next_month_start):
+def month_receivables(scope, today, month_start, next_month_start):
     """Cuotas del mes sin pagar, de la que vence primero a la última."""
     # B7: nivel de la evaluación de riesgo del contrato o, si no tiene, la última del arrendatario.
     def latest(**lookup):
         return Subquery(RiskAssessment.objects.filter(**lookup).order_by('-created_at', '-id').values('level')[:1])
 
     risk_level = Coalesce(latest(rental=OuterRef('rental')), latest(person=OuterRef('rental__tenant')))
-    queryset = (Payment.objects.in_force()
-                .filter(organization_id=organization_id,
-                        due_date__gte=month_start, due_date__lt=next_month_start, payment_date__isnull=True)
+    queryset = (scope(Payment.objects.all()).in_force()
+                .filter(due_date__gte=month_start, due_date__lt=next_month_start, payment_date__isnull=True)
                 .select_related('rental__property__town', 'rental__tenant')
                 .annotate(risk_level=risk_level)
                 .order_by('due_date', 'id'))
@@ -45,12 +45,12 @@ def _group(items, count=None):
     return {'count': len(items) if count is None else count, 'items': items[:PENDING_LIMIT]}
 
 
-def pending_items(organization_id, today, month_start):
+def pending_items(scope, today, month_start):
     """
     Lo que requiere una decisión: contratos que terminan en 30 días o menos (o que ya terminaron y
     siguen vigentes), propiedades disponibles y desde cuándo, cuotas atrasadas y contratos por comenzar.
     """
-    rentals = Rental.objects.filter(organization_id=organization_id).select_related('property__town', 'tenant')
+    rentals = scope(Rental.objects.all()).select_related('property__town', 'tenant')
 
     ending = [{
         'rental_id': rental.id,
@@ -61,7 +61,7 @@ def pending_items(organization_id, today, month_start):
 
     # Desde cuándo está disponible (B4: Property.available_since; si faltara, desde que se creó).
     available = []
-    for prop in Property.objects.filter(organization_id=organization_id, active=True, available=True).select_related('town'):
+    for prop in scope(Property.objects.filter(active=True, available=True)).select_related('town'):
         since = prop.available_since or timezone.localdate(prop.created_at)
         available.append({
             'property': property_ref(prop),
@@ -71,7 +71,7 @@ def pending_items(organization_id, today, month_start):
     available.sort(key=lambda item: (item['available_since'], item['property']['id']))
 
     previous_months = Q(due_date__lt=month_start)
-    totals = Payment.objects.in_force().filter(organization_id=organization_id, payment_date__isnull=True,
+    totals = scope(Payment.objects.all()).in_force().filter(payment_date__isnull=True,
                                                due_date__lt=today).aggregate(
         n=Count('id'),
         total=Sum('amount', default=0),
@@ -103,17 +103,15 @@ def pending_items(organization_id, today, month_start):
     }
 
 
-def month_movements(organization_id, month_start, next_month_start):
+def month_movements(scope, month_start, next_month_start):
     """Pagos recibidos, gastos y contratos firmados este mes, del más reciente al más antiguo."""
-    payments = (Payment.objects.filter(organization_id=organization_id,
-                                       payment_date__gte=month_start, payment_date__lt=next_month_start)
+    payments = (scope(Payment.objects.all()).filter(payment_date__gte=month_start, payment_date__lt=next_month_start)
                 .select_related('rental__property__town', 'rental__tenant')
                 .order_by('-payment_date', '-updated_at')[:MOVEMENTS_LIMIT])
-    expenses = (Expense.objects.filter(organization_id=organization_id, date__gte=month_start, date__lt=next_month_start)
+    expenses = (scope(Expense.objects.all()).filter(date__gte=month_start, date__lt=next_month_start)
                 .select_related('property__town').order_by('-date', '-created_at')[:MOVEMENTS_LIMIT])
     # `__date` convierte created_at a la zona activa del usuario antes de comparar.
-    rentals = (Rental.objects.filter(organization_id=organization_id,
-                                     created_at__date__gte=month_start, created_at__date__lt=next_month_start)
+    rentals = (scope(Rental.objects.all()).filter(created_at__date__gte=month_start, created_at__date__lt=next_month_start)
                .select_related('property__town', 'tenant').order_by('-created_at')[:MOVEMENTS_LIMIT])
 
     items = [(p.payment_date, p.updated_at, {

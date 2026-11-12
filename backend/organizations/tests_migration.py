@@ -44,8 +44,8 @@ class InitialOrganizationMigrationTests(TransactionTestCase):
 
         town = Town.objects.create(name='Ñuñoa', region=Region.objects.create(name='Metropolitana'))
         older_master = User.objects.create(username='primera', role='MASTER', email='primera@ejemplo.cl')
-        newer_master = User.objects.create(username='segunda', role='MASTER')
-        User.objects.create(username='raiz', role='USER', is_superuser=True)
+        newer_master = User.objects.create(username='segunda', role='MASTER', email='segunda@ejemplo.cl')
+        User.objects.create(username='raiz', role='USER', is_superuser=True, email='raiz@ejemplo.cl')
         common = dict(email='p@ejemplo.cl', phone='1', bank=Bank.objects.create(name='B'),
                       bank_account_type=Account.objects.create(name='Vista'), account_num='1')
         landlord = Person.objects.create(rut='11.111.111-1', name='A', surname='A', type='landlord', **common)
@@ -80,8 +80,8 @@ class InitialOrganizationMigrationTests(TransactionTestCase):
         Town = apps.get_model('core', 'Town')
         User = apps.get_model('accounts', 'User')
         Town.objects.create(name='Arica')
-        User.objects.create(username='usuario', role='USER')
-        User.objects.create(username='admin', role='USER', is_superuser=True)
+        User.objects.create(username='usuario', role='USER', email='usuario@ejemplo.cl')
+        User.objects.create(username='admin', role='USER', is_superuser=True, email='admin@ejemplo.cl')
         apps = self.migrate(AFTER)
         self.assertEqual(apps.get_model('accounts', 'User').objects.get(role='MASTER').username, 'admin')
 
@@ -89,3 +89,48 @@ class InitialOrganizationMigrationTests(TransactionTestCase):
         self.migrate(BEFORE)
         apps = self.migrate(AFTER)
         self.assertFalse(apps.get_model('organizations', 'Organization').objects.exists())
+
+
+class EmailAndTitularMigrationTests(TransactionTestCase):
+    """accounts 0004: antes de exigir correo único y un titular por corredora (plan, sección 4.2)."""
+
+    BEFORE = [('accounts', '0003_organizacion_rol_plataforma_rut'), ('organizations', '0002_corredora_inicial')]
+    AFTER = [('accounts', '0005_correo_unico_y_titular')]
+
+    def executor(self):
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        return executor
+
+    def migrate(self, targets):
+        executor = self.executor()
+        executor.migrate(targets)
+        return executor.loader.project_state(targets).apps
+
+    def tearDown(self):
+        executor = self.executor()
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_stops_and_lists_accounts_without_email_or_with_repeated_emails(self):
+        apps = self.migrate(self.BEFORE)
+        User = apps.get_model('accounts', 'User')
+        User.objects.create(username='sin_correo', email='')
+        User.objects.create(username='ana', email='Ana@ejemplo.cl')
+        User.objects.create(username='ana2', email='ana@ejemplo.cl')
+        with self.assertRaisesMessage(RuntimeError, 'sin correo: sin_correo; ana@ejemplo.cl repetido en: ana, ana2'):
+            self.migrate(self.AFTER)
+        User.objects.all().delete()  # para que tearDown pueda volver al estado final
+
+    def test_keeps_the_oldest_master_as_titular(self):
+        apps = self.migrate(self.BEFORE)
+        Organization = apps.get_model('organizations', 'Organization')
+        Town, User = apps.get_model('core', 'Town'), apps.get_model('accounts', 'User')
+        org = Organization.objects.create(kind='legal', rut='76.000.000-0', display_name='X', legal_name='X SpA',
+                                          business_activity='Corretaje', legal_representative_name='X',
+                                          legal_representative_rut='76.000.000-0', street='C', street_number='1',
+                                          town=Town.objects.create(name='Arica'))
+        User.objects.create(username='primera', email='primera@ejemplo.cl', role='MASTER', organization=org)
+        User.objects.create(username='segunda', email='segunda@ejemplo.cl', role='MASTER', organization=org)
+        apps = self.migrate(self.AFTER)
+        roles = dict(apps.get_model('accounts', 'User').objects.values_list('username', 'role'))
+        self.assertEqual(roles, {'primera': 'MASTER', 'segunda': 'ADMIN'})

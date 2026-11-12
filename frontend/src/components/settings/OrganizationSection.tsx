@@ -1,12 +1,27 @@
 import React, { useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Button, Cifra, LeaderRow, Leaders, LoadingBlock, RutField, SectionHeader, Select, TextField, useToast } from "../ui";
+import {
+  Alert,
+  Button,
+  Cifra,
+  LeaderRow,
+  Leaders,
+  LoadingBlock,
+  RutField,
+  SectionHeader,
+  Select,
+  TextField,
+  linkClasses,
+  useToast,
+} from "../ui";
 import { useOrganization, useOrganizationActions } from "../../hooks/useOrganization";
 import { useBankAccountTypes, useBanks, useRegions, useTowns } from "../../hooks/useCoreData";
 import { apiErrorMessage, apiFieldErrors } from "../../utils/apiErrors";
+import { capitalize, countWords } from "../../utils/text";
 import { organizationSchema, type OrganizationFormData } from "../../utils/schemas";
-import type { Organization, Profile } from "../../types/api";
+import type { Organization, Profile, PropertyAccess } from "../../types/api";
 
 type Named = { id: number; name: string };
 const byName = (a: Named, b: Named) => a.name.localeCompare(b.name, "es");
@@ -43,9 +58,117 @@ export function OrganizationSection({ me }: { me: Profile }) {
   return <OrganizationForm org={org} editable={me.permissions.manage_organization} />;
 }
 
+const ACCESS_OPTIONS: {
+  value: PropertyAccess;
+  title: string;
+  description: string;
+}[] = [
+  {
+    value: "all",
+    title: "Todas las propiedades",
+    description: "Todo el equipo ve y trabaja toda la cartera, según su rol.",
+  },
+  {
+    value: "assigned",
+    title: "Solo las propias",
+    description:
+      "Cada corredor ve y trabaja solo las propiedades a su cargo, con sus propietarios, arrendatarios, contratos, pagos y gastos.",
+  },
+];
+
+/**
+ * Modo de acceso (solo persona jurídica): si cada corredor ve toda la cartera o solo las propiedades
+ * a su cargo. Se guarda al elegir. El titular, los administradores, los supervisores y los invitados
+ * ven siempre todo.
+ */
+function AccessMode({ org, editable }: { org: Organization; editable: boolean }) {
+  const toast = useToast();
+  const { update } = useOrganizationActions();
+  const unassigned = org.unassigned_properties;
+  const change = async (value: PropertyAccess) => {
+    try {
+      await update.mutateAsync({ property_access: value });
+      toast.show(
+        value === "assigned"
+          ? "Desde ahora cada corredor ve solo sus propiedades."
+          : "Desde ahora todo el equipo ve todas las propiedades.",
+      );
+    } catch (error) {
+      toast.show(apiErrorMessage(error, "No se pudo cambiar el modo de acceso."), { tone: "signal" });
+    }
+  };
+  const assignLink = (
+    <Link to="/dashboard/propiedades?filtro=sin-corredor" className={linkClasses}>
+      Asignarlas
+    </Link>
+  );
+  const pending = capitalize(
+    countWords(unassigned, "propiedad no tiene", "propiedades no tienen", {
+      feminine: true,
+    }),
+  );
+
+  return (
+    <div id="acceso" className="mt-14 max-w-2xl">
+      <h3 id="t-acceso" className="text-lg font-medium text-tinta">
+        Acceso a las propiedades
+      </h3>
+      <p className="mt-1 text-sm text-tinta-2">
+        Define qué propiedades ve cada corredor. El titular, los administradores, los supervisores y los invitados ven siempre
+        todas.
+      </p>
+      <div role="radiogroup" aria-labelledby="t-acceso" className="mt-5 space-y-2">
+        {ACCESS_OPTIONS.map((option) => (
+          <label
+            key={option.value}
+            className="flex cursor-pointer items-start gap-3 border border-linea p-4 has-[:checked]:border-tinta has-[:disabled]:cursor-default"
+          >
+            <input
+              type="radio"
+              name="acceso"
+              value={option.value}
+              checked={org.property_access === option.value}
+              disabled={!editable || update.isPending}
+              onChange={() => change(option.value)}
+              className="mt-1 h-4 w-4 cursor-pointer accent-acento disabled:cursor-default"
+            />
+            <span>
+              <span className="font-medium text-tinta">{option.title}</span>
+              <span className="mt-1 block text-sm text-tinta-2">{option.description}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {unassigned > 0 ? (
+        org.property_access === "assigned" ? (
+          <p className="mt-4 text-sm">
+            <span className="text-ladrillo">{pending} corredor a cargo</span>: solo las ven quienes ven todo. {assignLink}
+          </p>
+        ) : (
+          <p className="mt-4 text-sm text-tinta-3">
+            {pending} corredor a cargo. Si cambias a «Solo las propias», solo las verán quienes ven todo. {assignLink}
+          </p>
+        )
+      ) : null}
+    </div>
+  );
+}
+
 const FIELDS = [
-  "display_name", "business_activity", "legal_representative_name", "legal_representative_rut", "street", "street_number",
-  "unit", "town", "phone", "email", "billing_email", "bank", "bank_account_type", "bank_account_number",
+  "display_name",
+  "business_activity",
+  "legal_representative_name",
+  "legal_representative_rut",
+  "street",
+  "street_number",
+  "unit",
+  "town",
+  "phone",
+  "email",
+  "billing_email",
+  "bank",
+  "bank_account_type",
+  "bank_account_number",
 ] as const;
 
 function OrganizationForm({ org, editable }: { org: Organization; editable: boolean }) {
@@ -98,7 +221,9 @@ function OrganizationForm({ org, editable }: { org: Organization; editable: bool
       await uploadLogo.mutateAsync(file);
       toast.show("Logo actualizado.");
     } catch (error) {
-      toast.show(apiErrorMessage(error, "No se pudo subir el logo."), { tone: "signal" });
+      toast.show(apiErrorMessage(error, "No se pudo subir el logo."), {
+        tone: "signal",
+      });
     }
   };
 
@@ -121,7 +246,12 @@ function OrganizationForm({ org, editable }: { org: Organization; editable: bool
       )}
     />
   );
-  const numberSelect = (name: "town" | "bank" | "bank_account_type" | "regionId", label: string, options: Named[], placeholder: string) => (
+  const numberSelect = (
+    name: "town" | "bank" | "bank_account_type" | "regionId",
+    label: string,
+    options: Named[],
+    placeholder: string,
+  ) => (
     <Controller
       control={control}
       name={name}
@@ -152,7 +282,11 @@ function OrganizationForm({ org, editable }: { org: Organization; editable: bool
       <SectionHeader
         id="t-corredora"
         title="Datos de la corredora"
-        aside={<span className="text-xs text-tinta-3">{legal ? "los editan el titular y los administradores" : "solo tú los editas"}</span>}
+        aside={
+          <span className="text-xs text-tinta-3">
+            {legal ? "los editan el titular y los administradores" : "solo tú los editas"}
+          </span>
+        }
       />
 
       <Leaders className="mt-6 max-w-2xl">
@@ -162,7 +296,9 @@ function OrganizationForm({ org, editable }: { org: Organization; editable: bool
         </LeaderRow>
         <LeaderRow label={legal ? "Razón social" : "Nombre"}>{org.legal_display}</LeaderRow>
       </Leaders>
-      <p className="mt-3 max-w-2xl text-xs text-tinta-3">Son la identidad legal de la corredora: para corregirlos, escribe a Nua.</p>
+      <p className="mt-3 max-w-2xl text-xs text-tinta-3">
+        Son la identidad legal de la corredora: para corregirlos, escribe a Nua.
+      </p>
 
       {!editable ? (
         <p className="mt-8 max-w-2xl border-l-2 border-linea pl-3 text-sm text-tinta-2">
@@ -175,7 +311,16 @@ function OrganizationForm({ org, editable }: { org: Organization; editable: bool
           <legend className="sr-only">Datos de la corredora</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             {text("display_name", "Nombre que ven tus clientes")}
-            {text("business_activity", legal ? "Giro" : <>Giro <span className="text-tinta-3">· si tienes inicio de actividades</span></>)}
+            {text(
+              "business_activity",
+              legal ? (
+                "Giro"
+              ) : (
+                <>
+                  Giro <span className="text-tinta-3">· si tienes inicio de actividades</span>
+                </>
+              ),
+            )}
           </div>
           {legal ? (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -215,10 +360,19 @@ function OrganizationForm({ org, editable }: { org: Organization; editable: bool
           <fieldset className="space-y-4 border-t border-linea pt-5">
             <legend className="pr-3 text-sm font-medium text-tinta">Contacto</legend>
             <div className="grid gap-4 sm:grid-cols-2">
-              {text("phone", "Teléfono", { className: "cifra", placeholder: "+56 2 2345 6789" })}
+              {text("phone", "Teléfono", {
+                className: "cifra",
+                placeholder: "+56 2 2345 6789",
+              })}
               {text("email", "Correo de contacto", { type: "email" })}
             </div>
-            {text("billing_email", <>Correo de facturación <span className="text-tinta-3">· donde Nua envía los cobros</span></>, { type: "email" })}
+            {text(
+              "billing_email",
+              <>
+                Correo de facturación <span className="text-tinta-3">· donde Nua envía los cobros</span>
+              </>,
+              { type: "email" },
+            )}
           </fieldset>
 
           <fieldset className="space-y-4 border-t border-linea pt-5">
@@ -228,7 +382,9 @@ function OrganizationForm({ org, editable }: { org: Organization; editable: bool
             {numberSelect("bank", "Banco", bankList, "Sin cuenta")}
             <div className="grid gap-4 sm:grid-cols-2">
               {numberSelect("bank_account_type", "Tipo de cuenta", accountList, "Elige el tipo")}
-              {text("bank_account_number", "Número de cuenta", { className: "cifra" })}
+              {text("bank_account_number", "Número de cuenta", {
+                className: "cifra",
+              })}
             </div>
           </fieldset>
 
@@ -242,6 +398,8 @@ function OrganizationForm({ org, editable }: { org: Organization; editable: bool
         </fieldset>
       </form>
 
+      {legal ? <AccessMode org={org} editable={editable} /> : null}
+
       <div className="mt-12 max-w-2xl border-t border-linea pt-5">
         <h3 className="text-sm font-medium text-tinta">
           Logo <span className="font-normal text-tinta-3">· aparece en los comprobantes</span>
@@ -250,7 +408,9 @@ function OrganizationForm({ org, editable }: { org: Organization; editable: bool
           {org.logo ? (
             <img src={org.logo} alt={`Logo de ${org.display_name}`} className="h-16 w-16 border border-linea object-contain" />
           ) : (
-            <div className="flex h-16 w-16 items-center justify-center border border-dashed border-linea text-xs text-tinta-3">Sin logo</div>
+            <div className="flex h-16 w-16 items-center justify-center border border-dashed border-linea text-xs text-tinta-3">
+              Sin logo
+            </div>
           )}
           {editable ? (
             <label className="text-sm">

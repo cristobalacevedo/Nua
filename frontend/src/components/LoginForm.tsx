@@ -15,19 +15,19 @@ import { decodeJwt } from "../utils/jwt";
  * y redirigir si ya hay una sesión vigente.
  */
 
-// El backend (simplejwt) solo acepta el nombre de usuario, no el correo.
+// Se ingresa con el correo (B11): es único en Nua y el backend lo busca sin importar mayúsculas.
 const loginSchema = z.object({
-  username: z.string().trim().min(1, "Escribe tu usuario.").min(3, "El usuario tiene al menos 3 caracteres."),
+  email: z.string().trim().min(1, "Escribe tu correo.").email("Revisa el correo: falta algo como nombre@corredora.cl."),
   password: z.string().min(1, "Escribe tu contraseña.").min(4, "La contraseña tiene al menos 4 caracteres."),
   rememberMe: z.boolean(),
 });
 
 type LoginFormData = z.infer<typeof loginSchema>;
 
-const STORAGE_REMEMBER_KEY = "nua_remembered_username";
+const STORAGE_REMEMBER_KEY = "nua_remembered_email";
 
 const MESSAGES = {
-  credentials: "Usuario o contraseña incorrectos. Revisa tus datos e intenta de nuevo.",
+  credentials: "Correo o contraseña incorrectos. Revisa tus datos e intenta de nuevo.",
   offline: "No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.",
   unexpected: "No se pudo iniciar sesión por un error inesperado. Intenta de nuevo en unos minutos.",
   expired: "Tu sesión expiró. Vuelve a ingresar para seguir donde estabas.",
@@ -59,14 +59,14 @@ const LoginForm: React.FC = () => {
     navigate("/dashboard", { replace: true });
   }, [token, navigate]);
 
-  const savedUsername = localStorage.getItem(STORAGE_REMEMBER_KEY) || "";
+  const savedEmail = localStorage.getItem(STORAGE_REMEMBER_KEY) || "";
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { username: savedUsername, password: "", rememberMe: Boolean(savedUsername) },
+    defaultValues: { email: savedEmail, password: "", rememberMe: Boolean(savedEmail) },
     mode: "onTouched",
   });
 
@@ -85,20 +85,20 @@ const LoginForm: React.FC = () => {
 
   const onSubmit = async (data: LoginFormData): Promise<void> => {
     setLoginError(null);
-    if (data.rememberMe) localStorage.setItem(STORAGE_REMEMBER_KEY, data.username);
+    if (data.rememberMe) localStorage.setItem(STORAGE_REMEMBER_KEY, data.email);
     else localStorage.removeItem(STORAGE_REMEMBER_KEY);
 
     try {
       const res = await api.post<{ access: string; refresh: string }>("api/auth/login/", {
-        username: data.username,
+        email: data.email,
         password: data.password,
       });
       const access = res.data.access;
       const payload = decodeJwt(access);
       const userProfile: User = {
         id: (payload?.user_id as number) ?? 0,
-        username: data.username,
-        email: (payload?.email as string) || "",
+        username: (payload?.username as string) || data.email,
+        email: data.email,
         role: payload?.role as string | undefined,
         timezone: payload?.timezone as string | undefined,
       };
@@ -186,7 +186,7 @@ const LoginForm: React.FC = () => {
 
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12 lg:py-0">
           <h1 className="text-[2.75rem] font-light leading-none tracking-[-0.035em]">Ingresar</h1>
-          <p className="mt-4 text-sm text-tinta-2">Usa el usuario y la contraseña que te dio el administrador de tu corredora.</p>
+          <p className="mt-4 text-sm text-tinta-2">Usa tu correo y la contraseña que creaste al activar tu cuenta.</p>
 
           {notice ? (
             <Alert severity={notice.severity} className="mt-6">
@@ -196,14 +196,15 @@ const LoginForm: React.FC = () => {
 
           <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5" noValidate>
             <TextField
-              label="Usuario"
+              label="Correo"
+              type="email"
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
               className="!h-11"
-              error={Boolean(errors.username)}
-              helperText={errors.username?.message}
-              {...register("username")}
+              error={Boolean(errors.email)}
+              helperText={errors.email?.message}
+              {...register("email")}
             />
 
             <div>
@@ -251,12 +252,12 @@ const LoginForm: React.FC = () => {
               ) : null}
               {showForgotHelp ? (
                 <p id="ayuda-olvido" className="mt-3 border-l-2 border-linea pl-3 text-sm text-tinta-2">
-                  Pídele a un administrador de tu corredora (Master o Admin) que la restablezca desde Configuración. Después podrás cambiarla en Seguridad.
+                  Pídele al titular o a un administrador de tu corredora que la restablezca desde Configuración. Si eres el titular o corredor independiente, escribe a Nua desde tu correo registrado.
                 </p>
               ) : null}
             </div>
 
-            <Checkbox label="Recordar mi usuario en este equipo" {...register("rememberMe")} />
+            <Checkbox label="Recordar mi correo en este equipo" {...register("rememberMe")} />
 
             <Button type="submit" size="lg" fullWidth loading={isSubmitting}>
               {isSubmitting ? "Ingresando…" : "Ingresar"}

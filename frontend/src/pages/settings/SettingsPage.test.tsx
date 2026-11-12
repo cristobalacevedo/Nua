@@ -26,14 +26,18 @@ const ADMIN: Profile = {
   timezone: "America/Santiago",
   last_login: "2026-11-10T09:12:41-03:00",
   is_superuser: false,
-  rut: "",
+  rut: "15.234.567-4",
   permissions: {
     manage_users: true,
     manage_catalogs: true,
     manage_organization: true,
     assignable_roles: ["SUPERUSER", "USER", "GUEST"],
+    transfer_ownership: false,
+    assign_agents: true,
+    write_portfolio: true,
+    see_all_properties: true,
   },
-  organization: { id: 1, kind: "legal", display_name: "Fuentes Propiedades" },
+  organization: { id: 1, kind: "legal", display_name: "Fuentes Propiedades", property_access: "all" },
 };
 const PLAIN: Profile = {
   ...ADMIN,
@@ -42,7 +46,28 @@ const PLAIN: Profile = {
   first_name: "Luis",
   last_name: "Soto",
   role: "USER",
-  permissions: { manage_users: false, manage_catalogs: false, manage_organization: false, assignable_roles: [] },
+  rut: "16.789.012-1",
+  permissions: {
+    manage_users: false,
+    manage_catalogs: false,
+    manage_organization: false,
+    assignable_roles: [],
+    transfer_ownership: false,
+    assign_agents: false,
+    write_portfolio: true,
+    see_all_properties: true,
+  },
+};
+const TITULAR: Profile = {
+  ...ADMIN,
+  id: 1,
+  username: "cfuentes",
+  email: "cfuentes@nua.cl",
+  first_name: "Carla",
+  last_name: "Fuentes",
+  role: "MASTER",
+  rut: "12.345.678-5",
+  permissions: { ...ADMIN.permissions, assignable_roles: ["ADMIN", "SUPERUSER", "USER", "GUEST"], transfer_ownership: true },
 };
 
 const member = (p: Partial<User> & Pick<User, "id" | "username" | "role">): User => ({
@@ -54,6 +79,7 @@ const member = (p: Partial<User> & Pick<User, "id" | "username" | "role">): User
   manageable: false,
   is_superuser: false,
   rut: "",
+  assigned_properties: 0,
   ...p,
 });
 const TEAM: User[] = [
@@ -63,12 +89,22 @@ const TEAM: User[] = [
     first_name: "Luis",
     last_name: "Soto",
     role: "USER",
+    rut: "16.789.012-1",
     manageable: true,
     last_login: "2026-11-03T18:40:00-03:00",
   }),
-  member({ id: 2, username: "aperez", first_name: "Ana", last_name: "Pérez", role: "ADMIN" }),
-  member({ id: 1, username: "cfuentes", first_name: "Carla", last_name: "Fuentes", role: "MASTER", timezone: "America/Lima" }),
-  member({ id: 9, username: "root", role: "USER", is_superuser: true }),
+  member({ id: 2, username: "aperez", first_name: "Ana", last_name: "Pérez", role: "ADMIN", rut: "15.234.567-4" }),
+  member({
+    id: 1,
+    username: "cfuentes",
+    first_name: "Carla",
+    last_name: "Fuentes",
+    role: "MASTER",
+    rut: "12.345.678-5",
+    timezone: "America/Lima",
+    assigned_properties: 3,
+  }),
+  member({ id: 9, username: "root", role: "USER", rut: "13.987.654-7", is_superuser: true }),
 ];
 const TYPES: PropertyType[] = [
   // Departamento es global de Nua; Bodega y Loft, propios de la corredora.
@@ -102,6 +138,8 @@ const ORG: Organization = {
   bank: null,
   bank_account_type: null,
   bank_account_number: "",
+  property_access: "all",
+  unassigned_properties: 2,
   created_at: "2026-03-02T10:00:00-03:00",
 };
 
@@ -193,11 +231,12 @@ describe("Configuración: tu cuenta", () => {
   it("presenta a la persona y su rol, y muestra los datos fijos de la cuenta", async () => {
     renderAt("cuenta");
     expect(await screen.findByText(/Entraste como/)).toHaveTextContent(
-      "Entraste como Ana Pérez, con el rol Admin en Fuentes Propiedades.",
+      "Entraste como Ana Pérez, con el rol Administrador en Fuentes Propiedades.",
     );
     expect(screen.getByText("Corredora").parentElement).toHaveTextContent("Fuentes Propiedades");
     expect(screen.getByLabelText("Nombre")).toHaveValue("Ana");
-    expect(screen.getByText("aperez")).toBeInTheDocument();
+    expect(screen.getByText("RUT").parentElement).toHaveTextContent("15.234.567-4");
+    expect(screen.getByText("Con él ingresas a Nua. Es único: nadie más puede usarlo.")).toBeInTheDocument();
     expect(screen.getByText(/no puedes cambiar tu propio rol/)).toBeInTheDocument();
     expect(screen.getByText("hoy, 09:12")).toBeInTheDocument();
   });
@@ -302,7 +341,7 @@ describe("Configuración: tu cuenta", () => {
 });
 
 describe("Configuración: equipo", () => {
-  it("solo Master y Admin ven Equipo: a los demás la dirección los lleva a Mi cuenta", async () => {
+  it("solo el titular y los administradores ven Equipo: a los demás la dirección los lleva a Mi cuenta", async () => {
     profile = PLAIN;
     renderAt("equipo");
     await waitFor(() => expect(screen.getByTestId("ubicacion")).toHaveTextContent("/dashboard/configuracion/cuenta"));
@@ -315,31 +354,47 @@ describe("Configuración: equipo", () => {
   it("lista el equipo por rango, con el último acceso y la frase según el rol", async () => {
     renderAt("equipo");
     const rows = await screen.findAllByRole("row");
-    // Encabezado y luego Master, el superusuario de Django (alcance de Master), Admin y Usuario.
-    expect(rows.slice(1).map((r) => within(r).getAllByRole("cell")[2].textContent)).toEqual([
-      "Master",
-      "Master (superusuario)",
-      "Admin",
-      "Usuario",
+    // Encabezado y luego el titular, el superusuario de Django (alcance de titular), Administrador y Corredor.
+    expect(rows.slice(1).map((r) => within(r).getAllByRole("cell")[1].textContent)).toEqual([
+      "Titular",
+      "Corredor (superusuario)",
+      "Administrador",
+      "Corredor",
     ]);
+    // Propiedades a cargo, con enlace a la lista filtrada.
+    expect(within(rows[1]).getByRole("link", { name: "tres propiedades a cargo de Carla Fuentes" })).toHaveAttribute(
+      "href",
+      "/dashboard/propiedades?corredor=1",
+    );
     expect(within(rows[3]).getByText("(tú)")).toBeInTheDocument();
     expect(within(rows[1]).getByText("todavía no ingresa")).toBeInTheDocument();
     expect(within(rows[4]).getByText("3 nov 2026, 18:40")).toBeInTheDocument();
     expect(screen.getByText(/Cuatro personas tienen acceso a Nua/)).toHaveTextContent(
-      "Como Admin, puedes administrar a quienes tienen un rango menor al tuyo.",
+      "Como Administrador, puedes administrar a quienes tienen un rango menor al tuyo.",
     );
-    expect(screen.getByText(/El superusuario de Django tiene el alcance de Master/)).toBeInTheDocument();
+    expect(screen.getByText(/El superusuario de Django tiene el alcance del titular/)).toBeInTheDocument();
+    expect(screen.getByText(/Todo el equipo ve y trabaja toda la cartera/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cambiar el modo de acceso" })).toHaveAttribute(
+      "href",
+      "/dashboard/configuracion/corredora",
+    );
   });
 
-  it("una cuenta de rango igual o mayor se ve, pero no se modifica", async () => {
+  it("el titular y una cuenta de rango mayor se ven, pero no se modifican", async () => {
     const user = userEvent.setup();
     renderAt("equipo");
     await user.click(await screen.findByRole("button", { name: "Carla Fuentes" }));
-    const panel = await screen.findByRole("dialog");
-    expect(within(panel).getByText(/puedes ver su cuenta, pero no modificarla/)).toBeInTheDocument();
+    let panel = await screen.findByRole("dialog");
+    expect(within(panel).getByText(/Es el titular: responde por la corredora ante Nua/)).toBeInTheDocument();
     expect(within(panel).getByLabelText("Nombre")).toBeDisabled();
     expect(within(panel).queryByRole("button", { name: "Guardar cambios" })).not.toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: "Eliminar" })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    await user.click(await screen.findByRole("button", { name: "root" }));
+    panel = await screen.findByRole("dialog");
+    expect(within(panel).getByText(/puedes ver su cuenta, pero no modificarla/)).toBeInTheDocument();
+    expect(within(panel).getByLabelText("Nombre")).toBeDisabled();
   });
 
   it("edita una cuenta de rango menor ofreciendo solo los roles que puede asignar", async () => {
@@ -352,7 +407,7 @@ describe("Configuración: equipo", () => {
       within(role)
         .getAllByRole("option")
         .map((o) => o.textContent),
-    ).toEqual(["Superuser", "Usuario", "Invitado"]);
+    ).toEqual(["Supervisor", "Corredor", "Invitado"]);
     await user.selectOptions(role, "GUEST");
     await user.click(within(panel).getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() =>
@@ -360,8 +415,8 @@ describe("Configuración: equipo", () => {
         first_name: "Luis",
         last_name: "Soto",
         email: "lsoto@nua.cl",
+        rut: "16.789.012-1",
         timezone: "America/Santiago",
-        username: "lsoto",
         role: "GUEST",
       }),
     );
@@ -379,18 +434,59 @@ describe("Configuración: equipo", () => {
     expect(await screen.findByText("Usuario eliminado.")).toBeInTheDocument();
   });
 
-  it("en la cuenta propia no se cambian usuario ni rol, ni se elimina", async () => {
+  it("en la cuenta propia no se cambia el rol ni se elimina", async () => {
     renderAt("equipo?usuario=2");
     const panel = await screen.findByRole("dialog");
-    expect(within(panel).getByLabelText("Usuario")).toBeDisabled();
     expect(within(panel).getByLabelText("Rol")).toBeDisabled();
-    expect(within(panel).getByText("No puedes eliminar tu propia cuenta.")).toBeInTheDocument();
+    expect(within(panel).getByText("No puedes eliminar tu propia cuenta ni cambiar tu rol.")).toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: "Eliminar" })).not.toBeInTheDocument();
+    // Solo el titular transfiere la titularidad.
+    expect(within(panel).queryByRole("button", { name: "Transferir la titularidad" })).not.toBeInTheDocument();
   });
 
-  it("agrega un usuario con contraseña inicial y muestra los errores del backend bajo cada campo", async () => {
+  it("una cuenta con propiedades a cargo no se elimina hasta reasignarlas", async () => {
+    profile = TITULAR;
+    renderAt("equipo?usuario=1");
+    // El titular ve su propia cuenta: no la elimina, pero sí ofrece transferir la titularidad.
+    const panel = await screen.findByRole("dialog");
+    expect(within(panel).getByRole("link", { name: "tres propiedades" })).toHaveAttribute(
+      "href",
+      "/dashboard/propiedades?corredor=1",
+    );
+    expect(within(panel).getByRole("button", { name: "Transferir la titularidad" })).toBeInTheDocument();
+  });
+
+  it("el titular transfiere la titularidad a alguien que ya ingresó, con su contraseña", async () => {
+    profile = TITULAR;
+    mockedApi.post.mockResolvedValueOnce({ data: { titular: 5, detail: "Luis Soto es el nuevo titular." } });
+    const user = userEvent.setup();
+    renderAt("equipo?usuario=1");
+    const panel = await screen.findByRole("dialog");
+    await user.click(within(panel).getByRole("button", { name: "Transferir la titularidad" }));
+    const transfer = await screen.findByRole("dialog");
+    const target = within(transfer).getByLabelText("Nuevo titular");
+    // Solo quienes ya ingresaron (Ana y root no han ingresado).
+    expect(within(target).getByRole("option", { name: "Luis Soto · Corredor" })).toBeInTheDocument();
+    expect(within(target).queryByRole("option", { name: /Ana Pérez/ })).not.toBeInTheDocument();
+    await user.click(within(transfer).getByRole("button", { name: "Transferir" }));
+    expect(await within(transfer).findByText("Elige al nuevo titular.")).toBeInTheDocument();
+    expect(within(transfer).getByText("Escribe tu contraseña para confirmar que eres tú.")).toBeInTheDocument();
+
+    await user.selectOptions(target, "5");
+    await user.type(within(transfer).getByLabelText("Tu contraseña"), "Actual!123");
+    await user.click(within(transfer).getByRole("button", { name: "Transferir" }));
+    await waitFor(() =>
+      expect(mockedApi.post).toHaveBeenCalledWith("api/organization/transfer-ownership/", {
+        new_titular: 5,
+        password: "Actual!123",
+      }),
+    );
+    expect(await screen.findByText("Luis Soto es el nuevo titular. Tú quedaste como Administrador.")).toBeInTheDocument();
+  });
+
+  it("agrega un usuario con correo, RUT y contraseña inicial, y muestra los errores del backend bajo cada campo", async () => {
     mockedApi.post.mockRejectedValueOnce({
-      response: { status: 400, data: { username: ["Ya existe un usuario con este nombre."] } },
+      response: { status: 400, data: { email: ["Ese correo ya está en uso en Nua. Usa otro."] } },
     });
     const user = userEvent.setup();
     renderAt("equipo");
@@ -398,31 +494,32 @@ describe("Configuración: equipo", () => {
     const panel = await screen.findByRole("dialog");
     await user.type(within(panel).getByLabelText("Nombre"), "Rosa");
     await user.type(within(panel).getByLabelText("Apellidos"), "Díaz");
-    await user.type(within(panel).getByLabelText("Correo electrónico"), "rosa@nua.cl");
-    await user.type(within(panel).getByLabelText("Usuario"), "lsoto");
+    await user.type(within(panel).getByLabelText("Correo"), "lsoto@nua.cl");
     await user.click(within(panel).getByRole("button", { name: "Agregar" }));
-    expect(await within(panel).findByText("La contraseña inicial debe tener al menos 8 caracteres.")).toBeInTheDocument();
+    expect(await within(panel).findByText("Falta el RUT.")).toBeInTheDocument();
+    expect(within(panel).getByText("La contraseña inicial debe tener al menos 8 caracteres.")).toBeInTheDocument();
 
+    await user.type(within(panel).getByLabelText("RUT"), "174561230");
     await user.type(within(panel).getByLabelText("Contraseña inicial"), "Inicial!2026");
     await user.click(within(panel).getByRole("button", { name: "Agregar" }));
-    expect(await within(panel).findByText("Ya existe un usuario con este nombre.")).toBeInTheDocument();
+    expect(await within(panel).findByText("Ese correo ya está en uso en Nua. Usa otro.")).toBeInTheDocument();
 
-    const username = within(panel).getByLabelText("Usuario");
-    await user.clear(username);
-    await user.type(username, "rdiaz");
+    const email = within(panel).getByLabelText("Correo");
+    await user.clear(email);
+    await user.type(email, "rosa@nua.cl");
     await user.click(within(panel).getByRole("button", { name: "Agregar" }));
     await waitFor(() =>
       expect(mockedApi.post).toHaveBeenLastCalledWith("api/users/", {
         first_name: "Rosa",
         last_name: "Díaz",
         email: "rosa@nua.cl",
+        rut: "17.456.123-0",
         timezone: "America/Santiago",
-        username: "rdiaz",
         role: "USER",
         password: "Inicial!2026",
       }),
     );
-    expect(await screen.findByText("Rosa ya tiene acceso.")).toBeInTheDocument();
+    expect(await screen.findByText("Rosa ya tiene acceso: ingresa con rosa@nua.cl.")).toBeInTheDocument();
   });
 });
 
@@ -475,6 +572,37 @@ describe("Configuración: datos de la corredora", () => {
     expect(await screen.findByText("Solo el titular y los administradores editan estos datos.")).toBeInTheDocument();
     expect(screen.getByLabelText("Nombre que ven tus clientes")).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Guardar datos de la corredora" })).not.toBeInTheDocument();
+  });
+
+  it("el modo de acceso se guarda al elegirlo y avisa de las propiedades sin corredor a cargo", async () => {
+    const user = userEvent.setup();
+    renderAt("corredora");
+    const all = await screen.findByRole("radio", { name: /Todas las propiedades/ });
+    expect(all).toBeChecked();
+    expect(screen.getByText(/Dos propiedades no tienen corredor a cargo. Si cambias a «Solo las propias»/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Asignarlas" })).toHaveAttribute(
+      "href",
+      "/dashboard/propiedades?filtro=sin-corredor",
+    );
+    await user.click(screen.getByRole("radio", { name: /Solo las propias/ }));
+    await waitFor(() => expect(mockedApi.patch).toHaveBeenCalledWith("api/organization/", { property_access: "assigned" }));
+    expect(await screen.findByText("Desde ahora cada corredor ve solo sus propiedades.")).toBeInTheDocument();
+    expect(await screen.findByText(/solo las ven quienes ven todo/)).toBeInTheDocument();
+  });
+
+  it("una persona natural no tiene modo de acceso", async () => {
+    profile = {
+      ...TITULAR,
+      organization: { id: 3, kind: "natural", display_name: "Marcela Tapia Propiedades", property_access: "all" },
+    };
+    mockedApi.get.mockImplementation((url: string) =>
+      Promise.resolve(
+        url === "api/organization/" ? { data: { ...ORG, kind: "natural", legal_display: "Marcela Tapia" } } : serve(url),
+      ),
+    );
+    renderAt("corredora");
+    expect(await screen.findByText("Persona natural · corredor independiente")).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Solo las propias/ })).not.toBeInTheDocument();
   });
 
   it("la antigua sección «empresa» lleva a la corredora", async () => {

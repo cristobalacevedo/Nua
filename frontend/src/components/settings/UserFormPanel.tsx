@@ -1,13 +1,16 @@
 import React, { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Link } from "react-router-dom";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Button, Select, SidePanel, TextField, useToast } from "../ui";
+import { Alert, Button, RutField, Select, SidePanel, TextField, linkClasses, useToast } from "../ui";
 import { timeZoneOptionsFor } from "./timezones";
 import { displayName } from "../../hooks/useMe";
 import { useUserActions } from "../../hooks/useUsers";
+import { useTransferOwnership } from "../../hooks/useOrganization";
 import { apiErrorMessage, apiFieldErrors } from "../../utils/apiErrors";
 import { accessLabel, DEFAULT_TIMEZONE } from "../../utils/dates";
 import { accountRoleLabel, ROLES } from "../../utils/roles";
+import { countWords } from "../../utils/text";
 import { teamUserSchema, type TeamUserFormData } from "../../utils/schemas";
 import type { Profile, Role, User } from "../../types/api";
 
@@ -16,30 +19,35 @@ interface UserFormPanelProps {
   /** null: agregar un usuario. */
   user: User | null;
   me: Profile;
+  /** Todo el equipo, para elegir al nuevo titular. */
+  team: User[];
   today: string;
   onClose: () => void;
 }
 
-const FIELDS: (keyof TeamUserFormData)[] = ["first_name", "last_name", "email", "username", "role", "timezone", "password"];
+const FIELDS: (keyof TeamUserFormData)[] = ["first_name", "last_name", "email", "rut", "role", "timezone", "password"];
 
 /**
- * Agregar o editar un usuario de Equipo. Con una cuenta de rango igual o mayor, el panel es de solo
- * lectura; en la propia no se cambian el usuario ni el rol, ni se elimina (UserAccessPolicy).
+ * Agregar o editar un usuario de Equipo. Con una cuenta de rango igual o mayor (o la del titular), el
+ * panel es de solo lectura; en la propia no se cambia el rol ni se elimina (UserAccessPolicy). El
+ * titular transfiere la titularidad desde su propia cuenta.
  */
 export function UserFormPanel(props: UserFormPanelProps) {
   if (!props.open) return null;
   return <UserForm key={props.user?.id ?? "nuevo"} {...props} />;
 }
 
-function UserForm({ user, me, today, onClose }: UserFormPanelProps) {
+function UserForm({ user, me, team, today, onClose }: UserFormPanelProps) {
   const isNew = user == null;
   const self = user?.id === me.id;
+  const titular = user?.role === "MASTER";
   const editable = isNew || self || Boolean(user?.manageable);
   const canDelete = !isNew && !self && editable;
   const { create, update, remove } = useUserActions();
   const toast = useToast();
   const [serverError, setServerError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [transferring, setTransferring] = useState(false);
   const busy = create.isPending || update.isPending || remove.isPending;
 
   const assignable = me.permissions.assignable_roles;
@@ -47,13 +55,13 @@ function UserForm({ user, me, today, onClose }: UserFormPanelProps) {
   const defaultRole: Role = user?.role ?? (assignable.includes("USER") ? "USER" : (assignable[assignable.length - 1] ?? "GUEST"));
   const zones = timeZoneOptionsFor(user?.timezone ?? DEFAULT_TIMEZONE);
 
-  const { register, handleSubmit, formState, setError } = useForm<TeamUserFormData>({
+  const { register, control, handleSubmit, formState, setError } = useForm<TeamUserFormData>({
     resolver: zodResolver(teamUserSchema(isNew ? "new" : "edit")),
     defaultValues: {
       first_name: user?.first_name ?? "",
       last_name: user?.last_name ?? "",
       email: user?.email ?? "",
-      username: user?.username ?? "",
+      rut: user?.rut ?? "",
       role: defaultRole,
       timezone: user?.timezone ?? DEFAULT_TIMEZONE,
       password: "",
@@ -61,22 +69,33 @@ function UserForm({ user, me, today, onClose }: UserFormPanelProps) {
   });
   const errors = formState.errors;
 
+  if (transferring && self) return <TransferPanel me={me} team={team} onBack={() => setTransferring(false)} onDone={onClose} />;
+
   const save = handleSubmit(async (form) => {
     setServerError(null);
-    const person = { first_name: form.first_name, last_name: form.last_name, email: form.email, timezone: form.timezone };
+    const person = {
+      first_name: form.first_name,
+      last_name: form.last_name,
+      email: form.email,
+      rut: form.rut,
+      timezone: form.timezone,
+    };
     try {
       if (isNew) {
-        await create.mutateAsync({ ...person, username: form.username, role: form.role, password: form.password });
-        toast.show(`${form.first_name} ya tiene acceso.`);
+        await create.mutateAsync({
+          ...person,
+          role: form.role,
+          password: form.password,
+        });
+        toast.show(`${form.first_name} ya tiene acceso: ingresa con ${form.email}.`);
       } else if (self) {
-        // La cuenta propia se edita con las reglas del perfil: sin usuario, rol ni contraseña.
+        // La cuenta propia se edita con las reglas del perfil: sin rol ni contraseña.
         await update.mutateAsync({ id: user.id, ...person });
         toast.show("Cambios guardados.");
       } else {
         await update.mutateAsync({
           id: user.id,
           ...person,
-          username: form.username,
           role: form.role,
           ...(form.password ? { password: form.password } : {}),
         });
@@ -104,6 +123,7 @@ function UserForm({ user, me, today, onClose }: UserFormPanelProps) {
     }
   };
 
+  const assigned = user?.assigned_properties ?? 0;
   const footer = !editable ? (
     <Button variant="outline" color="neutral" onClick={onClose}>
       Cerrar
@@ -127,11 +147,35 @@ function UserForm({ user, me, today, onClose }: UserFormPanelProps) {
         Cancelar
       </Button>
       {canDelete ? (
-        <Button variant="outline" color="danger" className="ml-auto" onClick={() => setConfirming(true)} disabled={busy}>
+        <Button
+          variant="outline"
+          color="danger"
+          className="ml-auto"
+          onClick={() => setConfirming(true)}
+          // Los datos son de la corredora: antes de eliminar la cuenta se reasignan sus propiedades.
+          disabled={busy || assigned > 0}
+        >
           Eliminar
         </Button>
       ) : null}
-      {self ? <p className="w-full text-xs text-tinta-3">No puedes eliminar tu propia cuenta.</p> : null}
+      {self && me.permissions.transfer_ownership ? (
+        <Button variant="outline" color="neutral" className="ml-auto" onClick={() => setTransferring(true)} disabled={busy}>
+          Transferir la titularidad
+        </Button>
+      ) : null}
+      {self ? <p className="w-full text-xs text-tinta-3">No puedes eliminar tu propia cuenta ni cambiar tu rol.</p> : null}
+      {canDelete && assigned > 0 && user ? (
+        <p className="w-full text-xs text-tinta-3">
+          Para eliminarla, primero{" "}
+          <Link to={`/dashboard/propiedades?corredor=${user.id}`} className={linkClasses}>
+            reasigna sus{" "}
+            {countWords(assigned, "propiedad", "propiedades", {
+              feminine: true,
+            })}
+          </Link>
+          .
+        </p>
+      ) : null}
     </>
   );
 
@@ -149,7 +193,11 @@ function UserForm({ user, me, today, onClose }: UserFormPanelProps) {
       }
       footer={footer}
     >
-      {!editable ? (
+      {titular && !self ? (
+        <p className="mt-6 border-l-2 border-linea pl-3 text-sm text-tinta-2">
+          Es el titular: responde por la corredora ante Nua. Solo él puede transferir la titularidad desde su cuenta.
+        </p>
+      ) : !editable ? (
         <p className="mt-6 border-l-2 border-linea pl-3 text-sm text-tinta-2">
           Tiene un rango igual o mayor al tuyo: puedes ver su cuenta, pero no modificarla.
         </p>
@@ -172,42 +220,59 @@ function UserForm({ user, me, today, onClose }: UserFormPanelProps) {
               helperText={errors.last_name?.message}
             />
           </div>
-          <TextField
-            label="Correo electrónico"
-            type="email"
-            placeholder="nombre@ejemplo.cl"
-            {...register("email")}
-            error={Boolean(errors.email)}
-            helperText={errors.email?.message}
-          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              label="Correo"
+              type="email"
+              placeholder="nombre@ejemplo.cl"
+              {...register("email")}
+              error={Boolean(errors.email)}
+              helperText={errors.email?.message ?? "Con él ingresa a Nua."}
+            />
+            <Controller
+              control={control}
+              name="rut"
+              render={({ field }) => (
+                <RutField
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  className="cifra"
+                  hint="Único en la corredora."
+                  error={errors.rut?.message}
+                />
+              )}
+            />
+          </div>
           {self && user ? (
-            // Sin registrar en el formulario: los valores quedan los de la cuenta y no se envían.
-            <div className="grid grid-cols-2 gap-4">
-              <TextField label="Usuario" className="cifra" value={user.username} disabled readOnly />
-              <Select label="Rol" value={user.role} disabled onChange={() => {}}>
-                <option value={user.role}>{accountRoleLabel(user)}</option>
-              </Select>
-            </div>
+            <Select label="Rol" value={user.role} disabled onChange={() => {}}>
+              <option value={user.role}>{accountRoleLabel(user)}</option>
+            </Select>
           ) : (
-            <div className="grid grid-cols-2 gap-4">
-              <TextField
-                label="Usuario"
-                className="cifra"
-                autoComplete="off"
-                {...register("username")}
-                error={Boolean(errors.username)}
-                helperText={errors.username?.message}
-              />
-              <Select label="Rol" {...register("role")} error={Boolean(errors.role)} helperText={errors.role?.message}>
-                {roles.map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            <Select
+              label="Rol"
+              {...register("role")}
+              disabled={titular}
+              error={Boolean(errors.role)}
+              helperText={errors.role?.message ?? ROLES.find((r) => r.id === (user?.role ?? defaultRole))?.description}
+            >
+              {roles.map((role) => (
+                <option key={role.id} value={role.id}>
+                  {role.label}
+                </option>
+              ))}
+            </Select>
           )}
-          {self ? <p className="text-xs text-tinta-3">No puedes cambiar tu propio usuario ni tu rol.</p> : null}
+          {user && assigned > 0 ? (
+            <p className="text-sm text-tinta-2">
+              A su cargo:{" "}
+              <Link to={`/dashboard/propiedades?corredor=${user.id}`} className={linkClasses}>
+                {countWords(assigned, "propiedad", "propiedades", {
+                  feminine: true,
+                })}
+              </Link>
+            </p>
+          ) : null}
           <Select
             label="Zona horaria"
             {...register("timezone")}
@@ -240,6 +305,96 @@ function UserForm({ user, me, today, onClose }: UserFormPanelProps) {
             />
           ) : null}
         </fieldset>
+      </form>
+    </SidePanel>
+  );
+}
+
+/** El titular entrega la titularidad a alguien activo del equipo y pasa a Administrador (plan 4.2). */
+function TransferPanel({ me, team, onBack, onDone }: { me: Profile; team: User[]; onBack: () => void; onDone: () => void }) {
+  const transfer = useTransferOwnership();
+  const toast = useToast();
+  const candidates = team.filter((u) => u.id !== me.id && u.last_login != null);
+  const [target, setTarget] = useState("");
+  const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<{
+    new_titular?: string;
+    password?: string;
+    general?: string;
+  }>({});
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const next: typeof errors = {};
+    if (!target) next.new_titular = "Elige al nuevo titular.";
+    if (!password) next.password = "Escribe tu contraseña para confirmar que eres tú.";
+    setErrors(next);
+    if (Object.keys(next).length) return;
+    try {
+      const result = await transfer.mutateAsync({
+        new_titular: Number(target),
+        password,
+      });
+      toast.show(`${result.detail} Tú quedaste como Administrador.`);
+      onDone();
+    } catch (error) {
+      const fields = apiFieldErrors(error);
+      setErrors({
+        new_titular: fields.new_titular,
+        password: fields.password,
+        general:
+          fields.new_titular || fields.password ? undefined : apiErrorMessage(error, "No se pudo transferir la titularidad."),
+      });
+    }
+  };
+
+  return (
+    <SidePanel
+      open
+      onClose={onDone}
+      disableDismiss={transfer.isPending}
+      label="Titularidad"
+      title="Transferir la titularidad"
+      footer={
+        <>
+          <Button type="submit" form="form-transferir" loading={transfer.isPending}>
+            Transferir
+          </Button>
+          <Button variant="outline" color="neutral" onClick={onBack} disabled={transfer.isPending}>
+            Volver
+          </Button>
+        </>
+      }
+    >
+      <p className="mt-6 text-sm text-tinta-2">
+        El titular responde por {me.organization?.display_name ?? "la corredora"} ante Nua y es el único que puede transferir este
+        rol. Tú pasarás a ser Administrador.
+      </p>
+      <form id="form-transferir" className="mt-8 space-y-5" noValidate onSubmit={submit}>
+        {errors.general ? <Alert severity="error">{errors.general}</Alert> : null}
+        <Select
+          label="Nuevo titular"
+          placeholder={candidates.length ? "Elige a alguien del equipo" : "Nadie más ha ingresado todavía"}
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
+          error={Boolean(errors.new_titular)}
+          helperText={errors.new_titular ?? "Solo personas con la cuenta activa que ya ingresaron."}
+        >
+          {candidates.map((u) => (
+            <option key={u.id} value={u.id}>
+              {displayName(u)} · {accountRoleLabel(u)}
+            </option>
+          ))}
+        </Select>
+        <TextField
+          label="Tu contraseña"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          error={Boolean(errors.password)}
+          helperText={errors.password ?? "Para confirmar que eres tú."}
+        />
       </form>
     </SidePanel>
   );

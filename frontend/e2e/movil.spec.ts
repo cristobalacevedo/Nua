@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 // El Libro en un teléfono (375 px): ninguna página se desborda a lo ancho, la cabecera navega
 // y el panel lateral ocupa la pantalla y se cierra. Solo lee datos.
 declare const process: { env: Record<string, string | undefined> };
-const USERNAME = process.env.E2E_USERNAME ?? "admin";
+const EMAIL = process.env.E2E_EMAIL ?? "admin@nua.cl";
 const PASSWORD = process.env.E2E_PASSWORD ?? "admin123";
 
 test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
@@ -26,7 +26,7 @@ const PAGES = [
 
 async function signIn(page: Page) {
   await page.goto("/login");
-  await page.getByLabel("Usuario", { exact: true }).fill(USERNAME);
+  await page.getByLabel("Correo", { exact: true }).fill(EMAIL);
   await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);

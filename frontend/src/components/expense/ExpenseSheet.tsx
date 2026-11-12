@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Button, LeaderRow, Leaders, LoadingBlock, Money, SidePanel, linkClasses, useToast } from "../ui";
 import { useExpense, useExpenseActions } from "../../hooks/useExpenses";
+import { useCanWrite } from "../../hooks/useMe";
 import { apiErrorMessage } from "../../utils/apiErrors";
 import { formatLongDate, formatMediumDate } from "../../utils/dates";
 import { categoryLabel } from "../../utils/expenses";
@@ -32,23 +33,25 @@ export function ExpenseSheet({ expenseId, onClose }: { expenseId: number | null;
     }
   };
 
-  const footer = data ? (
-    confirm ? (
-      <>
-        <p className="w-full text-sm">¿Eliminar este gasto? No se puede deshacer.</p>
-        <Button color="danger" loading={remove.isPending} onClick={doRemove} autoFocus>
-          Eliminar
+  const { canWrite } = useCanWrite();
+  const footer =
+    data && canWrite ? (
+      confirm ? (
+        <>
+          <p className="w-full text-sm">¿Eliminar este gasto? No se puede deshacer.</p>
+          <Button color="danger" loading={remove.isPending} onClick={doRemove} autoFocus>
+            Eliminar
+          </Button>
+          <Button variant="outline" color="neutral" disabled={remove.isPending} onClick={() => setConfirm(false)}>
+            Cancelar
+          </Button>
+        </>
+      ) : (
+        <Button variant="outline" color="danger" onClick={() => setConfirm(true)}>
+          Eliminar gasto
         </Button>
-        <Button variant="outline" color="neutral" disabled={remove.isPending} onClick={() => setConfirm(false)}>
-          Cancelar
-        </Button>
-      </>
-    ) : (
-      <Button variant="outline" color="danger" onClick={() => setConfirm(true)}>
-        Eliminar gasto
-      </Button>
-    )
-  ) : null;
+      )
+    ) : null;
 
   return (
     <SidePanel

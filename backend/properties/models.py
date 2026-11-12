@@ -77,6 +77,11 @@ class Property(TimeStampedModel):
 
     active = models.BooleanField(default=True)
 
+    # Corredor a cargo (plan, sección 4.5): con "solo las propias", el Corredor ve solo las suyas.
+    # Nulo en las propiedades anteriores a este campo; PROTECT: antes de eliminar una cuenta se reasigna.
+    agent = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='assigned_properties', on_delete=models.PROTECT,
+                              null=True, blank=True)
+
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='properties_created', on_delete=models.SET_NULL, null=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='properties_updated', on_delete=models.SET_NULL, null=True)
 
@@ -85,10 +90,13 @@ class Property(TimeStampedModel):
             models.UniqueConstraint(fields=['organization', 'rol_sii'], condition=Q(rol_sii__isnull=False) & ~Q(rol_sii=''),
                                     name='unique_property_rol_sii_per_organization'),
         ]
-        indexes = [models.Index(fields=['organization', 'available'], name='property_org_available_idx')]
+        indexes = [models.Index(fields=['organization', 'available'], name='property_org_available_idx'),
+                   models.Index(fields=['organization', 'agent'], name='property_org_agent_idx')]
 
     def save(self, *args, **kwargs):
         inherit_organization(self, 'landlord')
+        if self.agent_id and self.agent.organization_id != self.organization_id:
+            raise ValueError("Property.agent pertenece a otra corredora.")
         if self._state.adding and self.available and self.available_since is None:
             self.available_since = timezone.localdate()
         super().save(*args, **kwargs)

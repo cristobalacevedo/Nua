@@ -19,8 +19,11 @@ import {
 } from "../ui";
 import { useLandlords, usePropertyTypes, useRegions, useTowns } from "../../hooks/useCoreData";
 import { useUf } from "../../hooks/useDashboard";
+import { useMe } from "../../hooks/useMe";
 import { useProperty, usePropertyActions, type PropertyPayload } from "../../hooks/useProperties";
+import { useAgents } from "../../hooks/useUsers";
 import { apiErrorMessage } from "../../utils/apiErrors";
+import { roleLabel } from "../../utils/roles";
 import { formatMoney, formatUF } from "../../utils/formatters";
 import { BUILDING_EXTRAS, PROPERTY_EXTRAS, formatUfValue, propertyAddress } from "../../utils/property";
 import { parsePropertyValue, propertySchema, type PropertyFormData } from "../../utils/schemas";
@@ -191,6 +194,16 @@ function PropertyForm({
   const [serverError, setServerError] = useState<string | null>(null);
   const saving = create.isPending || update.isPending;
 
+  // Corredor a cargo (persona jurídica, solo al crear; después se reasigna desde la ficha). Quien no
+  // reasigna la deja a su cargo: el backend usa a quien la crea.
+  const me = useMe().data;
+  const withAgent = !editing && me?.organization?.kind === "legal";
+  const canAssign = withAgent && Boolean(me?.permissions.assign_agents);
+  const agents = useAgents({ enabled: canAssign });
+  const [agentId, setAgentId] = useState("");
+  const agentValue = agentId || (me && (agents.data ?? []).some((a) => a.id === me.id) ? String(me.id) : "");
+  const agentName = canAssign ? ((agents.data ?? []).find((a) => String(a.id) === agentValue)?.full_name ?? "—") : "Tú";
+
   const { control, handleSubmit, watch, setValue, trigger, formState } = useForm<PropertyFormData>({
     resolver: zodResolver(propertySchema),
     // Los pasos validan con trigger(); después, cada campo se revalida al cambiar y su error se va.
@@ -229,6 +242,7 @@ function PropertyForm({
       setServerError(null);
       try {
         const payload = formToPayload(form, uf.data?.value, initial);
+        if (canAssign && agentValue) payload.agent = Number(agentValue);
         const saved = editing ? await update.mutateAsync({ id: propertyId!, data: payload }) : await create.mutateAsync(payload);
         toast.show(editing ? "Cambios guardados." : `Propiedad creada: ${form.streetName.trim()} ${form.num1.trim()}.`);
         onSaved(saved.id);
@@ -269,7 +283,12 @@ function PropertyForm({
           Atrás
         </Button>
       ) : null}
-      <button type="button" className={cn(linkClasses, "tactil ml-auto text-sm text-tinta-2")} onClick={onClose} disabled={saving}>
+      <button
+        type="button"
+        className={cn(linkClasses, "tactil ml-auto text-sm text-tinta-2")}
+        onClick={onClose}
+        disabled={saving}
+      >
         Cancelar
       </button>
     </>
@@ -555,6 +574,30 @@ function PropertyForm({
                 Crear propietario
               </Link>
             </p>
+            {canAssign ? (
+              <Select
+                label="Corredor a cargo"
+                value={agentValue}
+                onChange={(e) => setAgentId(e.target.value)}
+                placeholder={agents.isLoading ? "Cargando el equipo…" : "Elige a alguien del equipo"}
+                helperText={
+                  me?.organization?.property_access === "assigned"
+                    ? "La corredora usa «solo las propias»: solo esta persona (y quienes ven todo) la verá."
+                    : "Se puede reasignar después desde la ficha."
+                }
+              >
+                {(agents.data ?? []).map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.full_name}
+                    {a.id === me?.id ? " (tú)" : ""} · {roleLabel(a.role)}
+                  </option>
+                ))}
+              </Select>
+            ) : withAgent ? (
+              <p className="border-l-2 border-linea pl-3 text-sm text-tinta-2">
+                Quedará a tu cargo. Un administrador o supervisor puede reasignarla.
+              </p>
+            ) : null}
           </div>
         ) : null}
 
@@ -583,6 +626,7 @@ function PropertyForm({
               <LeaderRow label="Tiene">{marked(PROPERTY_EXTRAS)}</LeaderRow>
               <LeaderRow label="Edificio">{marked(BUILDING_EXTRAS)}</LeaderRow>
               <LeaderRow label="Propietario">{landlord ? `${landlord.name} ${landlord.surname}` : "—"}</LeaderRow>
+              {withAgent ? <LeaderRow label="Corredor a cargo">{agentName}</LeaderRow> : null}
             </Leaders>
             <p className="mt-6 text-xs text-tinta-3">
               {editing

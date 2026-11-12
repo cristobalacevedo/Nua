@@ -1,7 +1,7 @@
 from unittest import mock
 
 from django.test import TestCase
-from organizations.testing import create_member, create_superuser_member, default_organization
+from organizations.testing import create_member, create_superuser_member, default_organization, email_for
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -44,6 +44,7 @@ class AccountsAPITests(TestCase):
             'username': 'apiuser',
             'password': 'apipassword',
             'email': 'api@example.com',
+            'rut': '9.876.543-3',
             'first_name': 'API',
             'last_name': 'User',
             'role': RoleChoices.USER
@@ -73,17 +74,28 @@ class AccountsAPITests(TestCase):
         self.client.force_authenticate(user=admin)
         response = self.client.post(reverse('user-list'), self.user_data)
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(response.data['username'], 'apiuser')
+        # El nombre de usuario es interno: se arma con el correo (el que se envía se ignora).
+        self.assertEqual(response.data['username'], 'api@example.com')
 
     def test_login_api(self):
         client = APIClient()
         response = client.post(reverse('token_obtain_pair'), {
-            'username': 'existinguser',
+            'email': 'existinguser@ejemplo.cl',
             'password': 'existingpassword'
         })
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn('access', response.data)
         self.assertIn('refresh', response.data)
+
+    def test_login_uses_the_email_without_case_and_not_the_username(self):
+        client = APIClient()
+        ok = client.post(reverse('token_obtain_pair'), {'email': '  ExistingUser@Ejemplo.CL ', 'password': 'existingpassword'})
+        self.assertEqual(ok.status_code, status.HTTP_200_OK)
+        by_username = client.post(reverse('token_obtain_pair'), {'username': 'existinguser', 'password': 'existingpassword'})
+        self.assertEqual(by_username.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('email', by_username.data)
+        wrong = client.post(reverse('token_obtain_pair'), {'email': 'nadie@ejemplo.cl', 'password': 'existingpassword'})
+        self.assertEqual(wrong.status_code, status.HTTP_401_UNAUTHORIZED)
 
 class AccountsSerializerTests(TestCase):
     def setUp(self):
@@ -99,7 +111,7 @@ class AccountsSerializerTests(TestCase):
         serializer = UserSerializer(data=self.user_data)
         self.assertTrue(serializer.is_valid(), serializer.errors)
         user = serializer.save()
-        self.assertEqual(user.username, 'seruser')
+        self.assertEqual(user.username, 'ser@example.com')
         self.assertEqual(user.role, 'USER')
         self.assertTrue(user.check_password('serpassword'))
 
@@ -213,15 +225,24 @@ class UserAuthorizationTests(TestCase):
     def test_admin_creates_user_with_lower_role(self):
         response = self.as_user(self.admin).post(
             reverse('user-list'),
-            {'username': 'nuevo', 'password': 'Nuev0!segura', 'role': RoleChoices.USER},
+            {'email': 'nuevo@ejemplo.cl', 'rut': '9.876.543-3', 'password': 'Nuev0!segura', 'role': RoleChoices.USER},
             format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertNotIn('password', response.data)
-        self.assertTrue(User.objects.get(username='nuevo').check_password('Nuev0!segura'))
+        self.assertTrue(User.objects.get(email='nuevo@ejemplo.cl').check_password('Nuev0!segura'))
+
+    def test_create_user_requires_email_and_rut(self):
+        response = self.as_user(self.admin).post(reverse('user-list'), {'password': 'Nuev0!segura'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('email', response.data)
+        response = self.as_user(self.admin).post(reverse('user-list'), {'email': 'sinrut@ejemplo.cl',
+                                                                          'password': 'Nuev0!segura'}, format='json')
+        self.assertEqual(response.data['rut'], ['Falta el RUT de la persona.'])
 
     def test_create_user_without_password_is_400(self):
-        response = self.as_user(self.admin).post(reverse('user-list'), {'username': 'nopass'}, format='json')
+        response = self.as_user(self.admin).post(reverse('user-list'), {'email': 'nopass@ejemplo.cl',
+                                                                          'rut': '9.876.543-3'}, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('password', response.data)
 
@@ -270,14 +291,21 @@ class UserAuthorizationTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertTrue(User.objects.filter(pk=self.master.pk).exists())
 
-    def test_master_and_django_superuser_manage_everyone(self):
+    def test_master_and_django_superuser_manage_everyone_but_the_titular_role(self):
         for actor in (self.master, self.superuser):
-            response = self.as_user(actor).patch(self.detail(self.admin), {'role': RoleChoices.MASTER}, format='json')
+            response = self.as_user(actor).patch(self.detail(self.admin), {'role': RoleChoices.SUPERUSER}, format='json')
             self.assertEqual(response.status_code, status.HTTP_200_OK)
             self.admin.refresh_from_db()
-            self.assertEqual(self.admin.role, RoleChoices.MASTER)
+            self.assertEqual(self.admin.role, RoleChoices.SUPERUSER)
             self.admin.role = RoleChoices.ADMIN
             self.admin.save()
+            # El titular no se asigna: se transfiere (api/organization/transfer-ownership/).
+            response = self.as_user(actor).patch(self.detail(self.admin), {'role': RoleChoices.MASTER}, format='json')
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn('transfiere', str(response.data['role'][0]))
+        # Ni el superusuario edita o elimina al titular desde Equipo.
+        self.assertEqual(self.as_user(self.superuser).delete(self.detail(self.master)).status_code,
+                         status.HTTP_403_FORBIDDEN)
         self.assertEqual(
             self.as_user(self.superuser).delete(self.detail(self.guest)).status_code,
             status.HTTP_204_NO_CONTENT,
@@ -308,7 +336,7 @@ class UserTimezoneTests(TestCase):
 
     def jwt_client(self, username, password):
         client = APIClient()
-        token = client.post(reverse('token_obtain_pair'), {'username': username, 'password': password}).data['access']
+        token = client.post(reverse('token_obtain_pair'), {'email': email_for(username), 'password': password}).data['access']
         client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
         return client
 
@@ -335,7 +363,7 @@ class UserTimezoneTests(TestCase):
         import json
 
         token = APIClient().post(reverse('token_obtain_pair'),
-                                 {'username': 'utc', 'password': 'Utc!pass123'}).data['access']
+                                 {'email': 'utc@ejemplo.cl', 'password': 'Utc!pass123'}).data['access']
         payload = token.split('.')[1]
         claims = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))
         self.assertEqual(claims['timezone'], 'UTC')

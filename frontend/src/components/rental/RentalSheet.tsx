@@ -15,6 +15,7 @@ import {
   linkClasses,
   useToast,
 } from "../ui";
+import { useCanWrite } from "../../hooks/useMe";
 import { useRental, useRentalActions } from "../../hooks/useRental";
 import { RiskSection } from "../risk/RiskSection";
 import { MONTHS_ES_SHORT, dueLabel, formatDayMonth, formatLongDate, formatMediumDate, monthNameFromISO } from "../../utils/dates";
@@ -86,8 +87,11 @@ export function RentalSheet({ rentalId, onClose, today }: RentalSheetProps) {
     delete: ["¿Eliminar el contrato y sus cuotas? Esta acción no se puede deshacer.", "Eliminar"],
   };
 
+  const { canWrite } = useCanWrite();
   let footer: React.ReactNode = null;
-  if (data && confirm) {
+  if (!canWrite) {
+    footer = null;
+  } else if (data && confirm) {
     footer = (
       <>
         <p className="w-full text-sm">{confirmText[confirm][0]}</p>
@@ -216,7 +220,10 @@ function RentalDetails({ rental, today }: { rental: Rental; today: string }) {
         </LeaderRow>
         <LeaderRow label="Propietario">
           {rental.property_detail?.landlord ? (
-            <Link to={`/dashboard/personas?tipo=propietarios&persona=${rental.property_detail.landlord.id}`} className={linkClasses}>
+            <Link
+              to={`/dashboard/personas?tipo=propietarios&persona=${rental.property_detail.landlord.id}`}
+              className={linkClasses}
+            >
               {rental.property_detail.landlord.full_name}
             </Link>
           ) : (

@@ -35,18 +35,18 @@ def page(response):
     return data['results'] if isinstance(data, dict) and 'results' in data else data
 
 
-def build_portfolio(org, tag):
-    """Una cartera completa en `org`: propietario, arrendatario, propiedad, contrato con cuotas,
-    gasto, foto, evaluación de riesgo y un tipo de propiedad propio."""
+def build_portfolio(org, tag, agent=None, ruts=('11.111.111-1', '12.345.678-5'), rol_sii='0001-001'):
+    """Una cartera completa en `org`: propietario, arrendatario, propiedad (a cargo de `agent`),
+    contrato con cuotas, gasto, foto, evaluación de riesgo y un tipo de propiedad propio."""
     bank, account = Bank.objects.get_or_create(name='Banco Uno')[0], BankAccountType.objects.get_or_create(name='Vista')[0]
     common = dict(organization=org, email=f'{tag}@ejemplo.cl', phone='+56911111111', bank=bank,
                   bank_account_type=account, account_num='123')
-    landlord = Person.objects.create(rut='11.111.111-1', name=f'Dueña {tag}', surname='Rojas', type='landlord', **common)
-    tenant = Person.objects.create(rut='12.345.678-5', name=f'Arrendatario {tag}', surname='Soto', type='tenant', **common)
+    landlord = Person.objects.create(rut=ruts[0], name=f'Dueña {tag}', surname='Rojas', type='landlord', **common)
+    tenant = Person.objects.create(rut=ruts[1], name=f'Arrendatario {tag}', surname='Soto', type='tenant', **common)
     own_type = PropertyType.objects.create(name=f'Tipo {tag}', organization=org)
     prop = Property.objects.create(street_name=f'Calle {tag}', num1='100', town=default_town(), landlord=landlord,
-                                   property_type=own_type, size=50, price_clp=100_000_000, rol_sii='0001-001',
-                                   available=False)
+                                   property_type=own_type, size=50, price_clp=100_000_000, rol_sii=rol_sii,
+                                   available=False, agent=agent)
     rental = Rental.objects.create(property=prop, tenant=tenant, price_clp=500_000, duration_months=12,
                                    start_date=date(2026, 1, 1))
     payment = Payment.objects.create(rental=rental, due_date=date(2026, 1, 1), amount=500_000)
@@ -239,8 +239,8 @@ class UniquenessPerOrganizationTests(IsolationTestCase):
 
 class MembershipTests(IsolationTestCase):
     def test_user_without_organization_gets_403(self):
-        for user in (User.objects.create_superuser('root', password='R00t!pass'),
-                     User.objects.create_user('staff', password='St4ff!pass', platform_role='OWNER')):
+        for user in (User.objects.create_superuser('root', email='root@ejemplo.cl', password='R00t!pass'),
+                     User.objects.create_user('staff', email='staff@ejemplo.cl', password='St4ff!pass', platform_role='OWNER')):
             self.client.force_authenticate(user)
             for url in (reverse('property-list'), reverse('user-me'), reverse('organization'), reverse('bank-list')):
                 response = self.client.get(url)
@@ -258,30 +258,31 @@ class UserIsolationTests(IsolationTestCase):
         self.assertEqual(self.client.delete(url).status_code, status.HTTP_404_NOT_FOUND)
 
     def test_superuser_does_not_manage_another_organization(self):
-        root = User.objects.create_superuser('root', password='R00t!pass', organization=self.org_a)
+        root = User.objects.create_superuser('root', email='root@ejemplo.cl', password='R00t!pass', organization=self.org_a)
         self.client.force_authenticate(root)
         self.assertEqual(self.client.get(reverse('user-detail', args=[self.master_b.pk])).status_code,
                          status.HTTP_404_NOT_FOUND)
 
     def test_new_account_goes_to_the_creators_organization(self):
         response = self.client.post(reverse('user-list'), {
-            'username': 'nueva', 'password': 'Nu3va!clave', 'role': 'USER', 'rut': '9876543-3'}, format='json')
+            'email': 'nueva@ejemplo.cl', 'password': 'Nu3va!clave', 'role': 'USER', 'rut': '9876543-3'}, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
-        user = User.objects.get(username='nueva')
+        user = User.objects.get(email='nueva@ejemplo.cl')
         self.assertEqual((user.organization, user.rut), (self.org_a, '9.876.543-3'))
 
     def test_member_rut_is_unique_within_the_organization(self):
         make_member(self.org_b, 'b2', rut='9.876.543-3')  # en otra corredora no choca
-        self.client.post(reverse('user-list'), {'username': 'u1', 'password': 'Nu3va!clave', 'rut': '9876543-3'},
-                         format='json')
-        duplicate = self.client.post(reverse('user-list'), {'username': 'u2', 'password': 'Nu3va!clave',
+        self.client.post(reverse('user-list'), {'email': 'u1@ejemplo.cl', 'password': 'Nu3va!clave',
+                                                'rut': '9876543-3'}, format='json')
+        duplicate = self.client.post(reverse('user-list'), {'email': 'u2@ejemplo.cl', 'password': 'Nu3va!clave',
                                                             'rut': '9.876.543-3'}, format='json')
         self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(duplicate.data['rut'], ['Ya hay una cuenta con este RUT en tu corredora.'])
 
     def test_me_includes_the_organization(self):
         me = self.client.get(reverse('user-me')).data
-        self.assertEqual(me['organization'], {'id': self.org_a.pk, 'kind': 'legal', 'display_name': 'Corredora A'})
+        self.assertEqual(me['organization'], {'id': self.org_a.pk, 'kind': 'legal', 'display_name': 'Corredora A',
+                                              'property_access': 'all'})
 
 
 class OrganizationEndpointTests(IsolationTestCase):

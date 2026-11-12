@@ -16,6 +16,14 @@ TOP_RANK = ROLE_RANK[RoleChoices.MASTER]
 
 # Roles con permisos de administración: gestionan cuentas de otros usuarios y catálogos.
 ADMIN_ROLES = {RoleChoices.MASTER, RoleChoices.ADMIN}
+# Reasignan el corredor a cargo de las propiedades: titular, administradores y supervisores.
+ASSIGNER_ROLES = {RoleChoices.MASTER, RoleChoices.ADMIN, RoleChoices.SUPERUSER}
+
+# En la interfaz (plan, sección 4.2): MASTER es el Titular y SUPERUSER, el Supervisor.
+ROLE_LABELS = {
+    RoleChoices.MASTER: 'Titular', RoleChoices.ADMIN: 'Administrador', RoleChoices.SUPERUSER: 'Supervisor',
+    RoleChoices.USER: 'Corredor', RoleChoices.GUEST: 'Invitado',
+}
 
 
 def role_rank(user) -> int:
@@ -30,8 +38,29 @@ def is_admin_role(user) -> bool:
     return user.is_superuser or user.role in ADMIN_ROLES
 
 
+def in_natural_organization(user) -> bool:
+    organization = getattr(user, 'organization', None)
+    return organization is not None and organization.is_natural
+
+
 def can_manage_users(user) -> bool:
-    return is_admin_role(user)
+    # Una persona natural tiene un solo usuario: no hay equipo que administrar.
+    return is_admin_role(user) and not in_natural_organization(user)
+
+
+def can_assign_agents(user) -> bool:
+    if not user or not user.is_authenticated or in_natural_organization(user):
+        return False
+    return user.is_superuser or user.role in ASSIGNER_ROLES
+
+
+def can_write_portfolio(user) -> bool:
+    """El Invitado (GUEST) solo lee la cartera; los demás roles la trabajan."""
+    return bool(user and user.is_authenticated) and (user.is_superuser or user.role != RoleChoices.GUEST)
+
+
+def is_titular(user) -> bool:
+    return bool(user and user.is_authenticated) and user.role == RoleChoices.MASTER and user.organization_id is not None
 
 
 def same_organization(actor, target) -> bool:
@@ -40,14 +69,16 @@ def same_organization(actor, target) -> bool:
 
 def can_manage_target(actor, target) -> bool:
     # Los rangos valen dentro de la corredora: nadie gestiona cuentas de otra (tampoco el superusuario).
-    if not can_manage_users(actor) or not same_organization(actor, target):
+    # El titular no se edita, desactiva ni elimina desde Equipo: solo cambia por transferencia.
+    if not can_manage_users(actor) or not same_organization(actor, target) or target.role == RoleChoices.MASTER:
         return False
     rank = role_rank(actor)
     return rank == TOP_RANK or role_rank(target) < rank
 
 
 def can_assign_role(actor, role) -> bool:
-    if not can_manage_users(actor):
+    # El rol de titular no se asigna: se transfiere (api/organization/transfer-ownership/).
+    if not can_manage_users(actor) or role == RoleChoices.MASTER:
         return False
     rank = role_rank(actor)
     return rank == TOP_RANK or ROLE_RANK.get(role, 0) < rank
@@ -75,11 +106,15 @@ class UserAccessPolicy(BasePermission):
 
     message = "No tienes permisos para realizar esta acción sobre usuarios."
 
-    SELF_SERVICE_ACTIONS = {"list", "retrieve", "update", "partial_update", "me", "change_password"}
+    SELF_SERVICE_ACTIONS = {"list", "retrieve", "update", "partial_update", "me", "change_password", "agents"}
 
     def has_permission(self, request, view):
         if view.action in self.SELF_SERVICE_ACTIONS:
             return True
+        if view.action == "create" and in_natural_organization(request.user):
+            self.message = ("Como corredor independiente (persona natural), tu cuenta tiene un solo usuario: tú. "
+                            "Para sumar personas, tu corredora debe pasar a persona jurídica: escríbenos.")
+            return False
         return can_manage_users(request.user)
 
     def has_object_permission(self, request, view, obj):

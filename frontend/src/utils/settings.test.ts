@@ -76,7 +76,7 @@ describe("usuario de Equipo", () => {
     first_name: "Rosa",
     last_name: "Díaz",
     email: "rosa@nua.cl",
-    username: "rosa.díaz",
+    rut: "17.456.123-0",
     role: "USER" as const,
     timezone: "America/Santiago",
     password: "",
@@ -89,10 +89,12 @@ describe("usuario de Equipo", () => {
     expect(teamUserSchema("edit").safeParse({ ...valid, password: "corta" }).success).toBe(false);
   });
 
-  it("el usuario sigue la regla de Django: sin espacios", () => {
-    const result = teamUserSchema("edit").safeParse({ ...valid, username: "rosa díaz" });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0].message).toBe("Solo letras, números y @ . + - _, sin espacios.");
+  it("pide el RUT con su dígito verificador (se ingresa con el correo, no con un usuario)", () => {
+    const missing = teamUserSchema("edit").safeParse({ ...valid, rut: "" });
+    expect(missing.error?.issues[0].message).toBe("Falta el RUT.");
+    const wrong = teamUserSchema("edit").safeParse({ ...valid, rut: "17.456.123-9" });
+    expect(wrong.error?.issues[0].message).toBe("El dígito verificador no corresponde.");
+    expect(teamUserSchema("edit").safeParse({ ...valid, username: "rosa díaz" }).success).toBe(true);
   });
 
   it("rangos de los roles como en accounts/permissions.py", () => {

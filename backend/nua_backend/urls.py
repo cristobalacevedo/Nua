@@ -6,7 +6,7 @@ from rest_framework.routers import DefaultRouter
 
 from accounts.views import UserViewSet, CustomTokenObtainPairView
 from ml.views import RiskAssessmentViewSet
-from organizations.views import OrganizationView
+from organizations.views import OrganizationView, TransferOwnershipView
 from core.views import (
     CountryViewSet, RegionViewSet, TownViewSet, BankViewSet, 
     BankAccountTypeViewSet, NotificationViewSet, health_check, uf_value
@@ -56,6 +56,7 @@ urlpatterns = [
     path('api/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('api/scoring/', include('ml.urls')),
     path('api/organization/', OrganizationView.as_view(), name='organization'),
+    path('api/organization/transfer-ownership/', TransferOwnershipView.as_view(), name='organization-transfer-ownership'),
     path('api/', include(router.urls)),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),

@@ -65,12 +65,14 @@ export function AccountSection({ me }: { me: Profile }) {
           autoComplete="email"
           {...register("email")}
           error={Boolean(errors.email)}
-          helperText={errors.email?.message}
+          helperText={errors.email?.message ?? "Con él ingresas a Nua. Es único: nadie más puede usarlo."}
         />
         <Leaders className="border-t border-linea pt-5">
-          <LeaderRow label="Usuario">
-            <Cifra>{me.username}</Cifra>
-          </LeaderRow>
+          {me.rut ? (
+            <LeaderRow label="RUT">
+              <Cifra>{me.rut}</Cifra>
+            </LeaderRow>
+          ) : null}
           {me.organization ? <LeaderRow label="Corredora">{me.organization.display_name}</LeaderRow> : null}
           <LeaderRow label="Rol">
             {accountRoleLabel(me)} <span className="text-tinta-3">· no puedes cambiar tu propio rol</span>

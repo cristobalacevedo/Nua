@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
-import { Alert, Button, LoadingBlock, SectionHeader, Table, TableContainer, TBody, TD, TH, THead, TR } from "../ui";
+import { Link } from "react-router-dom";
+import { Alert, Button, LoadingBlock, SectionHeader, Table, TableContainer, TBody, TD, TH, THead, TR, linkClasses } from "../ui";
 import { UserFormPanel } from "./UserFormPanel";
 import { shortZoneLabel } from "./timezones";
 import { displayName, useToday } from "../../hooks/useMe";
@@ -10,19 +11,15 @@ import { accountRank, accountRoleLabel, ROLES } from "../../utils/roles";
 import { capitalize, countWords } from "../../utils/text";
 import type { Profile, User } from "../../types/api";
 
-const RULES: { text: string; signal?: boolean }[] = [
-  { text: "Solo Master y Admin agregan, editan y eliminan usuarios." },
-  { text: "Un Admin solo modifica cuentas de rango menor al suyo y no puede asignar un rol igual o mayor." },
-  { text: "Nadie puede eliminar su propia cuenta ni cambiar su propio rol." },
-  {
-    text: "Hoy los roles no limitan el trabajo con la cartera: cualquier usuario puede crear o editar propiedades, contratos y pagos.",
-    signal: true,
-  },
+const RULES = [
+  "Solo el titular y los administradores agregan, editan y eliminan usuarios.",
+  "Un administrador solo modifica cuentas de rango menor al suyo y no puede asignar un rol igual o mayor.",
+  "El titular es uno solo: no se asigna ni se elimina desde Equipo; él mismo transfiere la titularidad desde su cuenta.",
+  "Nadie puede eliminar su propia cuenta ni cambiar su propio rol.",
+  "Las propiedades son de la corredora: antes de eliminar una cuenta se reasignan las que tiene a cargo.",
 ];
 
-const SUPERUSER_RULE: (typeof RULES)[number] = {
-  text: "El superusuario de Django tiene el alcance de Master, sea cual sea su rol.",
-};
+const SUPERUSER_RULE = "El superusuario de Django tiene el alcance del titular, sea cual sea su rol.";
 
 /** Por rango (de mayor a menor) y luego por apellido, como en el mockup. */
 const byRankAndName = (a: User, b: User) =>
@@ -31,8 +28,9 @@ const byRankAndName = (a: User, b: User) =>
   a.first_name.localeCompare(b.first_name, "es");
 
 /**
- * Equipo (solo Master y Admin): usuarios con su rol, zona y último acceso; alta, edición y
- * eliminación en el panel (?usuario=ID o ?usuario=nuevo). El backend aplica las reglas de rango.
+ * Equipo (titular y administradores de una persona jurídica): usuarios con su rol, propiedades a
+ * cargo, zona y último acceso; alta, edición y eliminación en el panel (?usuario=ID o ?usuario=nuevo).
+ * El backend aplica las reglas de rango.
  */
 export function TeamSection({ me }: { me: Profile }) {
   const today = useToday();
@@ -40,7 +38,8 @@ export function TeamSection({ me }: { me: Profile }) {
   const [panel, openPanel, closePanel] = useUrlPanel("usuario");
   const list = useMemo(() => [...(users.data ?? [])].sort(byRankAndName), [users.data]);
   const selected = panel && panel !== "nuevo" ? (list.find((u) => String(u.id) === panel) ?? null) : null;
-  const top = me.permissions.assignable_roles.includes("MASTER");
+  const top = me.role === "MASTER" || me.is_superuser;
+  const ownOnly = me.organization?.property_access === "assigned";
 
   return (
     <section aria-labelledby="t-equipo">
@@ -55,8 +54,13 @@ export function TeamSection({ me }: { me: Profile }) {
       />
       {users.data ? (
         <p className="mt-3 max-w-[60ch] text-sm text-tinta-2">
-          {capitalize(countWords(list.length, "persona tiene", "personas tienen", { feminine: true }))} acceso a Nua. Como{" "}
-          {accountRoleLabel(me)}, puedes administrar a {top ? "todo el equipo" : "quienes tienen un rango menor al tuyo"}.
+          {capitalize(
+            countWords(list.length, "persona tiene", "personas tienen", {
+              feminine: true,
+            }),
+          )}{" "}
+          acceso a Nua. Como {accountRoleLabel(me)}, puedes administrar a{" "}
+          {top ? "todo el equipo" : "quienes tienen un rango menor al tuyo"}.
         </p>
       ) : null}
 
@@ -73,8 +77,10 @@ export function TeamSection({ me }: { me: Profile }) {
             <THead>
               <tr>
                 <TH>Nombre</TH>
-                <TH className="hidden sm:table-cell">Usuario</TH>
                 <TH>Rol</TH>
+                <TH align="right" className="hidden sm:table-cell">
+                  A cargo
+                </TH>
                 <TH className="hidden md:table-cell">Zona horaria</TH>
                 <TH align="right" className="hidden sm:table-cell">
                   Último acceso
@@ -92,10 +98,23 @@ export function TeamSection({ me }: { me: Profile }) {
                       {displayName(user)}
                     </button>
                     {user.id === me.id ? <span className="text-xs text-tinta-3"> (tú)</span> : null}
-                    <div className="mt-0.5 text-xs text-tinta-3">{user.email || "sin correo"}</div>
+                    <div className="mt-0.5 text-xs text-tinta-3">{user.email}</div>
                   </TD>
-                  <TD className="cifra hidden text-tinta-2 sm:table-cell">{user.username}</TD>
                   <TD className="whitespace-nowrap">{accountRoleLabel(user)}</TD>
+                  <TD align="right" className="hidden text-tinta-2 sm:table-cell">
+                    {user.assigned_properties ? (
+                      <Link
+                        to={`/dashboard/propiedades?corredor=${user.id}`}
+                        className={linkClasses}
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`${countWords(user.assigned_properties, "propiedad", "propiedades", { feminine: true })} a cargo de ${displayName(user)}`}
+                      >
+                        <span className="cifra">{user.assigned_properties}</span>
+                      </Link>
+                    ) : (
+                      <span className="text-tinta-3">—</span>
+                    )}
+                  </TD>
                   <TD className="hidden text-tinta-2 md:table-cell">
                     {shortZoneLabel(user.timezone)}
                     <div className="mt-0.5 text-xs text-tinta-3">{timeZoneOffsetLabel(user.timezone)}</div>
@@ -131,18 +150,40 @@ export function TeamSection({ me }: { me: Profile }) {
           <h3 className="text-lg font-medium text-tinta">Reglas</h3>
           <ul className="mt-3 space-y-2 text-sm text-tinta-2">
             {(list.some((u) => u.is_superuser) ? [SUPERUSER_RULE, ...RULES] : RULES).map((rule) => (
-              <li key={rule.text} className="flex gap-2">
-                <span className={rule.signal ? "text-ladrillo" : "text-tinta-3"} aria-hidden="true">
+              <li key={rule} className="flex gap-2">
+                <span className="text-tinta-3" aria-hidden="true">
                   —
                 </span>
-                <span>{rule.text}</span>
+                <span>{rule}</span>
               </li>
             ))}
+            <li className="flex gap-2">
+              <span className="text-tinta-3" aria-hidden="true">
+                —
+              </span>
+              <span>
+                {ownOnly
+                  ? "Cada corredor ve y trabaja solo las propiedades a su cargo; el titular, los administradores, los supervisores y los invitados ven toda la cartera."
+                  : "Todo el equipo ve y trabaja toda la cartera; el invitado solo consulta."}{" "}
+                {me.permissions.manage_organization ? (
+                  <Link to="/dashboard/configuracion/corredora" className={linkClasses}>
+                    Cambiar el modo de acceso
+                  </Link>
+                ) : null}
+              </span>
+            </li>
           </ul>
         </div>
       </div>
 
-      <UserFormPanel open={panel === "nuevo" || selected != null} user={selected} me={me} today={today} onClose={closePanel} />
+      <UserFormPanel
+        open={panel === "nuevo" || selected != null}
+        user={selected}
+        me={me}
+        team={list}
+        today={today}
+        onClose={closePanel}
+      />
     </section>
   );
 }

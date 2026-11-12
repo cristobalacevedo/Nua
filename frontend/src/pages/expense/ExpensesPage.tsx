@@ -19,7 +19,7 @@ import {
 import { ExpenseFormPanel } from "../../components/expense/ExpenseFormPanel";
 import { ExpenseSheet } from "../../components/expense/ExpenseSheet";
 import { useExpenses } from "../../hooks/useExpenses";
-import { useToday } from "../../hooks/useMe";
+import { useCanWrite, useToday } from "../../hooks/useMe";
 import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
 import { formatShortDate, monthNameFromISO } from "../../utils/dates";
 import { EXPENSE_CATEGORIES, PERIOD_LABEL, categoryLabel, periodStart, type ExpensePeriod } from "../../utils/expenses";
@@ -40,6 +40,7 @@ const monthTitle = (month: string) => capitalize(`${monthNameFromISO(month)} ${m
  */
 export default function ExpensesPage(): React.ReactElement {
   const today = useToday();
+  const { canWrite } = useCanWrite();
   const [, setSearchParams] = useSearchParams();
   const [periodParam] = useUrlState("periodo", "3m");
   const period: ExpensePeriod = PERIODS.includes(periodParam as ExpensePeriod) ? (periodParam as ExpensePeriod) : "3m";
@@ -95,7 +96,7 @@ export default function ExpensesPage(): React.ReactElement {
         eyebrow="Mantenciones, reparaciones y otros egresos"
         title="Gastos"
         titleId="t-gastos"
-        actions={<Button onClick={() => openNew("1")}>Registrar gasto</Button>}
+        actions={canWrite ? <Button onClick={() => openNew("1")}>Registrar gasto</Button> : null}
       >
         {expenses.data ? <ExpensesSentence expenses={all} today={today} from={from} /> : null}
       </PageIntro>

@@ -23,7 +23,7 @@ import {
 } from "../../components/ui";
 import { PersonFormPanel } from "../../components/person/PersonFormPanel";
 import { PersonSheet } from "../../components/person/PersonSheet";
-import { useToday } from "../../hooks/useMe";
+import { useCanWrite, useToday } from "../../hooks/useMe";
 import { PEOPLE_PAGE_SIZE, usePeople, usePeopleSummary, type PersonKind } from "../../hooks/usePeople";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
@@ -42,6 +42,7 @@ const NEW_KIND: Record<string, PersonKind> = { propietario: "propietarios", arre
  */
 export default function PeoplePage(): React.ReactElement {
   const today = useToday();
+  const { canWrite } = useCanWrite();
   const [, setSearchParams] = useSearchParams();
   const [kindParam] = useUrlState("tipo", "propietarios");
   const kind: PersonKind = kindParam === "arrendatarios" ? "arrendatarios" : "propietarios";
@@ -104,12 +105,14 @@ export default function PeoplePage(): React.ReactElement {
         title="Personas"
         titleId="t-personas"
         actions={
-          <>
-            <Button variant="outline" color="neutral" onClick={() => openNew("propietario")}>
-              Nuevo propietario
-            </Button>
-            <Button onClick={() => openNew("arrendatario")}>Nuevo arrendatario</Button>
-          </>
+          canWrite ? (
+            <>
+              <Button variant="outline" color="neutral" onClick={() => openNew("propietario")}>
+                Nuevo propietario
+              </Button>
+              <Button onClick={() => openNew("arrendatario")}>Nuevo arrendatario</Button>
+            </>
+          ) : null
         }
       >
         {summary.data ? <PeopleSentence summary={summary.data} /> : null}

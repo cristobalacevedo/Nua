@@ -12,6 +12,7 @@ import {
   MonthRuler,
   PageIntro,
   SectionHeader,
+  Select,
   TBody,
   TD,
   TH,
@@ -32,6 +33,8 @@ import { MovementList } from "../components/dashboard/Movements";
 import { PendingSection } from "../components/dashboard/Pending";
 import { RentalSheet } from "../components/rental/RentalSheet";
 import { useDashboard } from "../hooks/useDashboard";
+import { READ_ONLY_REASON, useMe } from "../hooks/useMe";
+import { useAgents } from "../hooks/useUsers";
 import { useUrlPanel, useUrlState } from "../hooks/useUrlState";
 import { useUIStore } from "../store/useUIStore";
 import { addDays, dueLabel, formatShortDate, formatWeekdayDate, monthNameFromISO } from "../utils/dates";
@@ -47,9 +50,16 @@ const FILTERS: Filter[] = ["todo", "atrasados", "semana"];
  * Resumen del mes con el diseño "Libro" (anexos/mockup/libro/resumen.html): frase del mes, regla de
  * lo recaudado, cuotas por cobrar, cartera, pendientes, movimientos y los últimos 12 meses.
  * Todo sale de GET api/dashboard-stats/ (B2), calculado con el "hoy" de la zona del usuario.
+ *
+ * En una persona jurídica, quien ve toda la cartera puede mirar el mes de un corredor a cargo
+ * (?corredor=ID, plan de la consola 4.5).
  */
 export default function Dashboard(): React.ReactElement {
-  const { data, isLoading, isError, refetch, isFetching } = useDashboard();
+  const me = useMe().data;
+  const agentFilter = me?.organization?.kind === "legal" && Boolean(me?.permissions.see_all_properties);
+  const [agentParam] = useUrlState("corredor", "");
+  const agent = agentFilter && /^\d+$/.test(agentParam) ? agentParam : "";
+  const { data, isLoading, isError, refetch, isFetching } = useDashboard(agent);
 
   if (isLoading) return <LoadingBlock />;
   if (isError || !data) {
@@ -67,10 +77,40 @@ export default function Dashboard(): React.ReactElement {
       </Alert>
     );
   }
-  return <Summary stats={data} />;
+  return <Summary stats={data} agentFilter={agentFilter} agent={agent} canWrite={me ? me.permissions.write_portfolio : true} />;
 }
 
-function Summary({ stats }: { stats: DashboardStats }) {
+/** Elegir el corredor a cargo del Resumen: "Toda la corredora" o una persona del equipo. */
+function AgentPicker({ agent }: { agent: string }) {
+  const agents = useAgents();
+  const me = useMe().data;
+  const [, setAgent] = useUrlState("corredor", "");
+  return (
+    <div className="w-full sm:w-56">
+      <Select aria-label="Ver el resumen de" value={agent} onChange={(e) => setAgent(e.target.value)}>
+        <option value="">Toda la corredora</option>
+        {(agents.data ?? []).map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.full_name}
+            {a.id === me?.id ? " (tú)" : ""}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+}
+
+function Summary({
+  stats,
+  agentFilter = false,
+  agent = "",
+  canWrite = true,
+}: {
+  stats: DashboardStats;
+  agentFilter?: boolean;
+  agent?: string;
+  canWrite?: boolean;
+}) {
   const showPending = useUIStore((s) => s.showCollectionAlert);
   const [filterParam, setFilter] = useUrlState("filtro", "todo");
   const filter: Filter = FILTERS.includes(filterParam as Filter) ? (filterParam as Filter) : "todo";
@@ -114,12 +154,17 @@ function Summary({ stats }: { stats: DashboardStats }) {
         titleId="t-mes"
         actions={
           <>
-            <Link to="/dashboard/arriendos?nuevo=1" className={cn(linkClasses, "text-sm")}>
-              Nuevo arriendo
-            </Link>
-            <Link to="/dashboard/pagos" className={buttonClasses()}>
-              Registrar pago
-            </Link>
+            {agentFilter ? <AgentPicker agent={agent} /> : null}
+            {canWrite ? (
+              <>
+                <Link to="/dashboard/arriendos?nuevo=1" className={cn(linkClasses, "text-sm")}>
+                  Nuevo arriendo
+                </Link>
+                <Link to="/dashboard/pagos" className={buttonClasses()}>
+                  Registrar pago
+                </Link>
+              </>
+            ) : null}
           </>
         }
       >
@@ -130,6 +175,7 @@ function Summary({ stats }: { stats: DashboardStats }) {
           overdue={overdueRows.length}
           onShowOverdue={showOverdue}
         />
+        {!canWrite ? <span className="mt-2 block text-sm text-tinta-3">{READ_ONLY_REASON}</span> : null}
       </PageIntro>
 
       <MonthRuler className="mt-9" expected={kpis.total_expected} collected={kpis.total_collected} overdue={overdueAmount} />

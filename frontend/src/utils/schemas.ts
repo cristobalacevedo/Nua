@@ -142,19 +142,18 @@ export const accountSchema = z.object({
 export type AccountFormData = z.infer<typeof accountSchema>;
 
 /**
- * Usuario de Equipo (api/users/). El usuario sigue la regla de Django (letras, números y @ . + - _);
- * al crear se pide una contraseña inicial y al editar, solo si se restablece. Las demás reglas de
- * contraseña y de rango las revisa el backend.
+ * Usuario de Equipo (api/users/). Se ingresa con el correo (único en Nua) y el RUT es único dentro de
+ * la corredora; el nombre de usuario lo arma el backend. Al crear se pide una contraseña inicial y al
+ * editar, solo si se restablece. Las demás reglas de contraseña y de rango las revisa el backend.
  */
 export const teamUserSchema = (mode: "new" | "edit") =>
   accountSchema
     .extend({
-      username: z
+      rut: z
         .string()
         .trim()
-        .min(1, "Falta el usuario.")
-        .max(150, "Máximo 150 caracteres.")
-        .regex(/^[\p{L}\p{N}_.@+-]+$/u, "Solo letras, números y @ . + - _, sin espacios."),
+        .min(1, "Falta el RUT.")
+        .refine((val) => validateRUT(val), { message: "El dígito verificador no corresponde." }),
       role: z.enum(["MASTER", "ADMIN", "SUPERUSER", "USER", "GUEST"]),
       timezone: z.string().min(1, "Elige la zona horaria."),
       password: z.string(),
@@ -202,7 +201,11 @@ export const organizationSchema = (kind: "natural" | "legal") =>
       if (!data.business_activity)
         ctx.addIssue({ code: "custom", path: ["business_activity"], message: "Falta el giro de la empresa." });
       if (!data.legal_representative_name)
-        ctx.addIssue({ code: "custom", path: ["legal_representative_name"], message: "Falta el nombre del representante legal." });
+        ctx.addIssue({
+          code: "custom",
+          path: ["legal_representative_name"],
+          message: "Falta el nombre del representante legal.",
+        });
       if (!data.legal_representative_rut)
         ctx.addIssue({ code: "custom", path: ["legal_representative_rut"], message: "Falta el RUT del representante legal." });
       else if (!validateRUT(data.legal_representative_rut))

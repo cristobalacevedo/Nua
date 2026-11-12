@@ -21,6 +21,12 @@ class OrganizationKind(models.TextChoices):
     LEGAL = 'legal', 'Persona jurídica'
 
 
+class PropertyAccess(models.TextChoices):
+    """Qué propiedades ve un Corredor (plan, sección 4.5). Los demás roles ven siempre todas."""
+    ALL = 'all', 'Todas las propiedades'
+    ASSIGNED = 'assigned', 'Solo las propias'
+
+
 class Organization(TimeStampedModel):
     kind = models.CharField(max_length=10, choices=OrganizationKind.choices)
     # Identidad legal: el tipo y el RUT solo los cambia el staff de Nua (hoy, desde el admin de Django).
@@ -48,6 +54,8 @@ class Organization(TimeStampedModel):
     # Zona por defecto de los usuarios nuevos de la corredora.
     timezone = models.CharField(max_length=64, default=DEFAULT_USER_TIMEZONE, validators=[validate_timezone_name])
     logo = models.ImageField(upload_to='organizations/', null=True, blank=True)
+    # Lo eligen el titular y los administradores; en persona natural siempre es "todas".
+    property_access = models.CharField(max_length=10, choices=PropertyAccess.choices, default=PropertyAccess.ALL)
 
     # Cuenta para recibir arriendos (aparece en comprobantes).
     bank = models.ForeignKey(Bank, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
@@ -77,6 +85,15 @@ class Organization(TimeStampedModel):
     @property
     def is_natural(self):
         return self.kind == OrganizationKind.NATURAL
+
+    @property
+    def user_limit(self):
+        """Persona natural: un único usuario, su titular. Los límites de los planes llegan en la fase 3."""
+        return 1 if self.is_natural else None
+
+    @property
+    def restricts_properties(self):
+        return not self.is_natural and self.property_access == PropertyAccess.ASSIGNED
 
     @property
     def legal_display(self):

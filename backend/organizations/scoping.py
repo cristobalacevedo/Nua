@@ -1,20 +1,33 @@
 """
-Aislamiento entre corredoras en la API (plan, sección 4.4). Tres piezas:
+Aislamiento entre corredoras y visibilidad dentro de la corredora (plan, secciones 4.4 y 4.5).
 
 1. IsOrganizationMember (permiso por defecto): la API de la corredora exige que el usuario pertenezca
    a una. El staff de la plataforma y un superusuario sin corredora reciben 403.
 2. OrganizationScopedMixin (vistas): el queryset se filtra por la corredora del usuario, que sale
-   siempre de la base de datos (request.user.organization_id), nunca del token ni del payload.
-3. OrganizationScopedSerializer (serializers): cada FK que llega del cliente solo acepta registros de
-   la corredora; un id ajeno responde igual que uno inexistente ("no existe"), así no sirve de oráculo.
+   siempre de la base de datos (request.user.organization_id), nunca del token ni del payload. Si la
+   corredora usa "solo las propias", un Corredor ve además solo lo que tiene a su cargo (visible_to).
+   El Invitado solo lee (OrganizationRolePolicy).
+3. OrganizationScopedSerializer (serializers): cada FK que llega del cliente solo acepta registros que
+   el usuario ve; un id ajeno responde igual que uno inexistente ("no existe"), así no sirve de oráculo.
 
 OrganizationFilterSet hace lo mismo con los filtros (?property=, ?tenant=…). La guardia en
 organizations/tests_isolation.py falla si un ViewSet nuevo no usa el mixin ni está declarado global.
 """
-from django.db.models import Q
+from django.apps import apps
+from django.conf import settings
+from django.db.models import Exists, OuterRef, Q
 from django_filters import rest_framework as filters
 from rest_framework import serializers
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import SAFE_METHODS, BasePermission
+
+# Camino desde cada modelo de la cartera hasta el corredor a cargo de su propiedad.
+AGENT_PATHS = {
+    'properties.Property': 'agent',
+    'properties.Rental': 'property__agent',
+    'properties.Payment': 'rental__property__agent',
+    'properties.Expense': 'property__agent',
+    'properties.PropertyImage': 'property__agent',
+}
 
 
 def organization_id_of(request):
@@ -29,14 +42,55 @@ def has_organization_field(model):
 def scope_queryset(queryset, organization_id):
     """
     Registros de la corredora. Si el campo admite nulo (catálogos como PropertyType), también los
-    globales de Nua. Sin corredora no hay nada: falla cerrado.
+    globales de Nua; en los usuarios, el nulo es el staff y no se incluye. Sin corredora no hay
+    nada: falla cerrado.
     """
     if organization_id is None:
         return queryset.none()
     field = queryset.model._meta.get_field('organization')
-    if field.null:
+    if field.null and queryset.model._meta.label != settings.AUTH_USER_MODEL:
         return queryset.filter(Q(organization_id=organization_id) | Q(organization__isnull=True))
     return queryset.filter(organization_id=organization_id)
+
+
+def sees_all_properties(user) -> bool:
+    """Todos ven toda la cartera, salvo el Corredor (USER) de una corredora con "solo las propias"."""
+    if not user or not user.is_authenticated or user.is_superuser or user.role != 'USER':
+        return True
+    organization = user.organization
+    return organization is None or not organization.restricts_properties
+
+
+def filter_by_agent(queryset, agent):
+    """
+    Lo que está a cargo de `agent`: sus propiedades y lo que cuelga de ellas (contratos, cuotas,
+    gastos y fotos); los propietarios y arrendatarios ligados a ellas o que registró; y las
+    evaluaciones de riesgo de esas personas o contratos, o que hizo. Otros modelos no cambian.
+    """
+    label = queryset.model._meta.label
+    if label in AGENT_PATHS:
+        return queryset.filter(**{AGENT_PATHS[label]: agent})
+    if label == 'people.Person':
+        Property, Rental = apps.get_model('properties', 'Property'), apps.get_model('properties', 'Rental')
+        return queryset.filter(
+            Q(Exists(Property.objects.filter(landlord=OuterRef('pk'), agent=agent)))
+            | Q(Exists(Rental.objects.filter(tenant=OuterRef('pk'), property__agent=agent)))
+            | Q(created_by=agent)
+        )
+    if label == 'properties.RiskAssessment':
+        Person = apps.get_model('people', 'Person')
+        persons = filter_by_agent(Person.objects.all(), agent).values('pk')
+        return queryset.filter(Q(rental__property__agent=agent) | Q(person__in=persons) | Q(created_by=agent))
+    return queryset
+
+
+def scope_for_user(queryset, user):
+    """La corredora del usuario y, si es un Corredor con "solo las propias", lo que tiene a su cargo."""
+    organization_id = getattr(user, 'organization_id', None) if user is not None and user.is_authenticated else None
+    queryset = scope_queryset(queryset, organization_id)
+    if organization_id is not None and not sees_all_properties(user):
+        queryset = filter_by_agent(queryset, user)
+    return queryset
 
 
 class IsOrganizationMember(BasePermission):
@@ -46,15 +100,29 @@ class IsOrganizationMember(BasePermission):
         return organization_id_of(request) is not None
 
 
+class OrganizationRolePolicy(BasePermission):
+    """En la cartera, el Invitado (GUEST) solo lee: pensado para un contador (plan, sección 4.2)."""
+
+    message = "Tu rol es Invitado: solo puedes consultar."
+
+    def has_permission(self, request, view):
+        from accounts.permissions import can_write_portfolio
+
+        return request.method in SAFE_METHODS or can_write_portfolio(request.user)
+
+
 class OrganizationScopedMixin:
     """
-    Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven la corredora del usuario
-    (un id ajeno da 404) y lo que se crea queda en esa corredora. Las acciones propias (summary,
-    dashboard) usan self.scope(queryset) con el mismo criterio.
+    Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve
+    (un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones
+    propias (summary, dashboard) usan self.scope(queryset) con el mismo criterio.
     """
 
+    def get_permissions(self):
+        return [*super().get_permissions(), OrganizationRolePolicy()]
+
     def scope(self, queryset):
-        return scope_queryset(queryset, organization_id_of(self.request))
+        return scope_for_user(queryset, self.request.user)
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -63,19 +131,22 @@ class OrganizationScopedMixin:
         return self.scope(queryset)
 
     def perform_create(self, serializer):
-        serializer.save(organization_id=organization_id_of(self.request))
+        extra = {'organization_id': organization_id_of(self.request)}
+        if any(f.name == 'created_by' for f in serializer.Meta.model._meta.get_fields()):
+            extra['created_by'] = self.request.user
+        serializer.save(**extra)
 
 
 class OrganizationScopedSerializer(serializers.ModelSerializer):
     """
     ModelSerializer que deja `organization` de solo lectura y limita los querysets de sus campos FK
-    (simples o múltiples) a la corredora de quien hace la petición. Sin request no acepta ninguno.
+    (simples o múltiples) a lo que ve quien hace la petición. Sin request no acepta ninguno.
     """
 
     def get_fields(self):
         fields = super().get_fields()
         request = self.context.get('request')
-        organization_id = organization_id_of(request)
+        user = getattr(request, 'user', None)
         for name, field in fields.items():
             if name == 'organization':
                 fields[name] = serializers.PrimaryKeyRelatedField(read_only=True)
@@ -83,20 +154,20 @@ class OrganizationScopedSerializer(serializers.ModelSerializer):
             relation = getattr(field, 'child_relation', field)
             queryset = getattr(relation, 'queryset', None)
             if queryset is not None and not relation.read_only and has_organization_field(queryset.model):
-                relation.queryset = scope_queryset(queryset, organization_id)
+                relation.queryset = scope_for_user(queryset, user)
         return fields
 
 
 class OrganizationFilterSet(filters.FilterSet):
-    """FilterSet que limita los filtros por FK (?property=, ?rental=…) a la corredora del usuario."""
+    """FilterSet que limita los filtros por FK (?property=, ?rental=…) a lo que ve el usuario."""
 
     def __init__(self, *args, request=None, **kwargs):
         super().__init__(*args, request=request, **kwargs)
-        organization_id = organization_id_of(request)
+        user = getattr(request, 'user', None)
         for f in self.filters.values():
             queryset = getattr(f, 'queryset', None)
             if queryset is not None and not callable(queryset) and has_organization_field(queryset.model):
-                f.queryset = scope_queryset(queryset, organization_id)
+                f.queryset = scope_for_user(queryset, user)
 
 
 class OrganizationFilterBackend(filters.DjangoFilterBackend):

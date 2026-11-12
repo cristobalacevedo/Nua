@@ -33,7 +33,7 @@ class TeamTests(TestCase):
     def test_login_records_last_login(self):
         self.assertIsNone(self.user.last_login)
         client = APIClient()
-        response = client.post(reverse('token_obtain_pair'), {'username': 'plain', 'password': 'Pl4in!pass'})
+        response = client.post(reverse('token_obtain_pair'), {'email': 'plain@ejemplo.cl', 'password': 'Pl4in!pass'})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.user.refresh_from_db()
         self.assertIsNotNone(self.user.last_login)
@@ -57,17 +57,22 @@ class TeamTests(TestCase):
         def permissions(user):
             return self.as_user(user).get(reverse('user-me')).data['permissions']
 
-        everything = ['MASTER', 'ADMIN', 'SUPERUSER', 'USER', 'GUEST']
+        # El rol de titular (MASTER) no se asigna: se transfiere.
+        below_titular = ['ADMIN', 'SUPERUSER', 'USER', 'GUEST']
         self.assertEqual(permissions(self.master),
                          {'manage_users': True, 'manage_catalogs': True, 'manage_organization': True,
-                          'assignable_roles': everything})
-        self.assertEqual(permissions(self.root)['assignable_roles'], everything)
+                          'assignable_roles': below_titular, 'transfer_ownership': True, 'assign_agents': True,
+                          'write_portfolio': True, 'see_all_properties': True})
+        self.assertEqual(permissions(self.root)['assignable_roles'], below_titular)
+        self.assertFalse(permissions(self.root)['transfer_ownership'])
         self.assertEqual(permissions(self.admin),
                          {'manage_users': True, 'manage_catalogs': True, 'manage_organization': True,
-                          'assignable_roles': ['SUPERUSER', 'USER', 'GUEST']})
+                          'assignable_roles': ['SUPERUSER', 'USER', 'GUEST'], 'transfer_ownership': False,
+                          'assign_agents': True, 'write_portfolio': True, 'see_all_properties': True})
         self.assertEqual(permissions(self.user),
                          {'manage_users': False, 'manage_catalogs': False, 'manage_organization': False,
-                          'assignable_roles': []})
+                          'assignable_roles': [], 'transfer_ownership': False, 'assign_agents': False,
+                          'write_portfolio': True, 'see_all_properties': True})
 
     def test_team_marks_which_accounts_the_actor_can_manage(self):
         team = {u['username']: u['manageable'] for u in self.as_user(self.admin).get(reverse('user-list')).data['results']}
@@ -89,15 +94,18 @@ class TeamTests(TestCase):
 
     def test_api_messages_are_in_spanish(self):
         client = self.as_user(self.admin)
-        weak = client.post(reverse('user-list'), {'username': 'nuevo', 'password': 'password'}, format='json')
+        weak = client.post(reverse('user-list'), {'email': 'nuevo@ejemplo.cl', 'rut': '9.876.543-3',
+                                                  'password': 'password'}, format='json')
         self.assertEqual(weak.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('Esta contraseña es demasiado común.', weak.data['password'])
 
-        taken = client.post(reverse('user-list'), {'username': 'plain', 'password': 'Otr4!segura'}, format='json')
+        # Se ingresa con el correo: no puede repetirse, sin importar mayúsculas.
+        taken = client.post(reverse('user-list'), {'email': 'PLAIN@ejemplo.cl', 'rut': '9.876.543-3',
+                                                   'password': 'Otr4!segura'}, format='json')
         self.assertEqual(taken.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(taken.data['username'], ['Ya existe un usuario con este nombre.'])
+        self.assertEqual(taken.data['email'], ['Ese correo ya está en uso en Nua. Usa otro.'])
 
-        wrong = APIClient().post(reverse('token_obtain_pair'), {'username': 'plain', 'password': 'mala'})
+        wrong = APIClient().post(reverse('token_obtain_pair'), {'email': 'plain@ejemplo.cl', 'password': 'mala'})
         self.assertEqual(wrong.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertTrue(str(wrong.data['detail']).startswith('No se encontró una cuenta'))
 

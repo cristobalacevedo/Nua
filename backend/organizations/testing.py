@@ -49,7 +49,13 @@ def make_organization(name='Corredora de prueba', kind=OrganizationKind.LEGAL, *
     return Organization.objects.create(**data)
 
 
+def email_for(username):
+    """Se ingresa con el correo, que es obligatorio: los tests que no lo indican usan uno ficticio."""
+    return f'{username}@ejemplo.cl'
+
+
 def make_member(organization, username, role='USER', password='Cl4ve!segura', **fields):
+    fields.setdefault('email', email_for(username))
     return get_user_model().objects.create_user(
         username=username, password=password, role=role, organization=organization, **fields)
 
@@ -63,12 +69,16 @@ def default_organization():
 
 
 def create_member(username, password=None, **fields):
-    """Como User.objects.create_user, pero en la corredora de prueba (salvo que se indique otra)."""
+    """Como User.objects.create_user, pero en la corredora de prueba (salvo que se indique otra) y con correo."""
     fields.setdefault('organization', default_organization())
+    if not fields.get('email'):
+        fields['email'] = email_for(username)
     return get_user_model().objects.create_user(username=username, password=password, **fields)
 
 
 def create_superuser_member(username, password=None, **fields):
-    """Como User.objects.create_superuser, pero en la corredora de prueba."""
+    """Como User.objects.create_superuser, pero en la corredora de prueba y con correo."""
     fields.setdefault('organization', default_organization())
+    if not fields.get('email'):
+        fields['email'] = email_for(username)
     return get_user_model().objects.create_superuser(username=username, password=password, **fields)

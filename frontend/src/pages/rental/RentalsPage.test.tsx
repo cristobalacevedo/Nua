@@ -9,7 +9,12 @@ import { makeRental } from "../../test/fixtures";
 import type { RentalSummary } from "../../types/api";
 
 vi.mock("../../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
-vi.mock("../../hooks/useMe", () => ({ useToday: () => "2026-11-08" }));
+vi.mock("../../hooks/useMe", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../hooks/useMe")>()),
+  useToday: () => "2026-11-08",
+  useMe: vi.fn(() => ({ data: undefined })),
+  useCanWrite: vi.fn(() => ({ canWrite: true, reason: null })),
+}));
 vi.mock("../../hooks/useRental", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks/useRental")>()),
   useRentals: vi.fn(),

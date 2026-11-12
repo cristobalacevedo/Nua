@@ -159,6 +159,8 @@ export interface PropertySummary {
   all: { count: number; value_uf: number };
   rented: { count: number; value_uf: number };
   available: { count: number; value_uf: number };
+  /** Sin corredor a cargo (plan de la consola, 4.5). */
+  unassigned: { count: number; value_uf: number };
   /** Propietarios con propiedades en la selección. */
   landlords: number;
   oldest_available: { id: number; address: string; available_since: ISODate; days: number } | null;
@@ -225,6 +227,16 @@ export interface Property extends Timestamped, Audited {
   } | null;
   /** Cantidad de contratos (vigentes o no): con alguno, la propiedad no se puede eliminar. */
   rentals_count: number;
+  /** Corredor a cargo (plan de la consola, 4.5); null en las anteriores a ese campo. */
+  agent: number | null;
+  agent_detail: AgentRef | null;
+}
+
+/** Alguien del equipo que puede tener propiedades a cargo (api/users/agents/). */
+export interface AgentRef {
+  id: number;
+  full_name: string;
+  role: Role;
 }
 
 /** Métodos de pago de Rental y Payment (mismas opciones en el backend). */
@@ -452,6 +464,8 @@ export interface DashboardStats {
   /** "Hoy" con el que se calcularon los datos, en la zona del usuario. */
   today: ISODate;
   timezone: string;
+  /** Corredor a cargo por el que se filtró (?agent=); null, toda la cartera visible. */
+  agent: number | null;
 }
 
 /** GET api/uf/ */
@@ -487,8 +501,16 @@ export interface ProfilePermissions {
   manage_catalogs: boolean;
   /** Editar los datos de la corredora (titular y administradores). */
   manage_organization: boolean;
-  /** Roles que puede asignar a otros, de mayor a menor rango. */
+  /** Roles que puede asignar a otros, de mayor a menor rango (nunca el de titular: se transfiere). */
   assignable_roles: Role[];
+  /** Solo el titular de una persona jurídica. */
+  transfer_ownership: boolean;
+  /** Reasignar el corredor a cargo: titular, administradores y supervisores. */
+  assign_agents: boolean;
+  /** Crear y editar en la cartera: todos menos el Invitado. */
+  write_portfolio: boolean;
+  /** Con "solo las propias", el Corredor ve solo lo que tiene a su cargo. */
+  see_all_properties: boolean;
 }
 
 /** La corredora de la persona, resumida (cabecera y menú de cuenta). */
@@ -496,7 +518,11 @@ export interface OrganizationSummary {
   id: number;
   kind: OrganizationKind;
   display_name: string;
+  property_access: PropertyAccess;
 }
+
+/** Qué propiedades ve un Corredor: todas, o solo las que tiene a su cargo. */
+export type PropertyAccess = "all" | "assigned";
 
 /** Perfil propio (GET/PATCH api/users/me/): usuario, rol y último acceso son de solo lectura. */
 export interface Profile extends AccountBase {
@@ -539,6 +565,9 @@ export interface Organization {
   bank: number | null;
   bank_account_type: number | null;
   bank_account_number: string;
+  property_access: PropertyAccess;
+  /** Propiedades sin corredor a cargo: con "solo las propias", solo las ven quienes ven todo. */
+  unassigned_properties: number;
   created_at: ISODateTime;
 }
 
@@ -546,12 +575,14 @@ export interface Organization {
 export interface User extends AccountBase {
   /** Si quien consulta puede editarlo o eliminarlo (can_manage_target); nunca la cuenta propia. */
   manageable: boolean;
+  /** Propiedades a su cargo: con alguna, no se puede eliminar la cuenta. */
+  assigned_properties: number;
 }
 
-/** Alta o edición de un usuario en Equipo. */
+/** Alta o edición de un usuario en Equipo. Se ingresa con el correo; el usuario lo arma el backend. */
 export interface UserInput {
-  username?: string;
   email: string;
+  rut?: string;
   first_name: string;
   last_name: string;
   role?: Role;

@@ -15,6 +15,7 @@ import {
   linkClasses,
   useToast,
 } from "../ui";
+import { useCanWrite } from "../../hooks/useMe";
 import { useLandlordProperties } from "../../hooks/useProperties";
 import { usePerson, usePersonActions, useTenantRentals, type PersonKind } from "../../hooks/usePeople";
 import { apiErrorMessage } from "../../utils/apiErrors";
@@ -85,8 +86,11 @@ export function PersonSheet({ kind, personId, onClose, onEdit, today }: PersonSh
     }
   };
 
+  const { canWrite } = useCanWrite();
   let footer: React.ReactNode = null;
-  if (data && confirmDelete) {
+  if (!canWrite) {
+    footer = null;
+  } else if (data && confirmDelete) {
     footer = (
       <>
         <p className="w-full text-sm">

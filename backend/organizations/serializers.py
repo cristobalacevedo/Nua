@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from core.utils import format_rut
-from .models import Organization, OrganizationKind
+from .models import Organization, OrganizationKind, PropertyAccess
 
 
 class OrganizationSerializer(serializers.ModelSerializer):
@@ -14,6 +14,8 @@ class OrganizationSerializer(serializers.ModelSerializer):
     kind_display = serializers.CharField(source='get_kind_display', read_only=True)
     legal_display = serializers.CharField(read_only=True)
     town_detail = serializers.SerializerMethodField()
+    # Propiedades sin corredor a cargo: con "solo las propias", solo las ven quienes ven todo (plan, 4.5).
+    unassigned_properties = serializers.SerializerMethodField()
 
     class Meta:
         model = Organization
@@ -21,7 +23,8 @@ class OrganizationSerializer(serializers.ModelSerializer):
             'id', 'kind', 'kind_display', 'rut', 'legal_display', 'display_name', 'first_names', 'last_names',
             'legal_name', 'legal_representative_name', 'legal_representative_rut', 'business_activity',
             'street', 'street_number', 'unit', 'town', 'town_detail', 'phone', 'email', 'billing_email',
-            'timezone', 'logo', 'bank', 'bank_account_type', 'bank_account_number', 'created_at',
+            'timezone', 'logo', 'bank', 'bank_account_type', 'bank_account_number', 'property_access',
+            'unassigned_properties', 'created_at',
         )
         read_only_fields = ('id', 'kind', 'rut', 'first_names', 'last_names', 'legal_name', 'created_at')
 
@@ -30,8 +33,16 @@ class OrganizationSerializer(serializers.ModelSerializer):
         region = town.region
         return {'id': town.id, 'name': town.name, 'region': {'id': region.id, 'name': region.name} if region else None}
 
+    def get_unassigned_properties(self, obj) -> int:
+        return obj.properties.filter(agent__isnull=True).count()
+
     def validate_legal_representative_rut(self, value):
         return format_rut(value) if value else value
+
+    def validate_property_access(self, value):
+        if self.instance is not None and self.instance.is_natural and value != PropertyAccess.ALL:
+            raise serializers.ValidationError("En persona natural hay un solo usuario: ve todas las propiedades.")
+        return value
 
     def validate(self, attrs):
         instance = self.instance
@@ -63,3 +74,31 @@ class OrganizationSerializer(serializers.ModelSerializer):
         if old_logo and 'logo' in validated_data and (not instance.logo or instance.logo.name != old_logo):
             instance.logo.storage.delete(old_logo)
         return instance
+
+
+class TransferOwnershipSerializer(serializers.Serializer):
+    """
+    El titular transfiere la titularidad a otra persona activa de su corredora y pasa a Administrador
+    (plan, sección 4.2). Confirma con su contraseña.
+    """
+
+    new_titular = serializers.IntegerField()
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_password(self, value):
+        if not self.context['request'].user.check_password(value):
+            raise serializers.ValidationError("La contraseña no es correcta.")
+        return value
+
+    def validate_new_titular(self, value):
+        from django.contrib.auth import get_user_model
+
+        actor = self.context['request'].user
+        candidate = get_user_model().objects.filter(pk=value, organization_id=actor.organization_id).first()
+        if candidate is None:
+            raise serializers.ValidationError("No encontramos a esa persona en tu corredora.")
+        if candidate.pk == actor.pk:
+            raise serializers.ValidationError("Ya eres el titular.")
+        if not candidate.is_active or candidate.last_login is None:
+            raise serializers.ValidationError("El nuevo titular debe tener su cuenta activa y haber ingresado al menos una vez.")
+        return candidate

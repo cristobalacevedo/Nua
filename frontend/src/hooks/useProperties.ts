@@ -2,12 +2,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { api } from "../utils/api";
 import type { Expense, Paginated, Property, PropertyImage, PropertySummary, Rental } from "../types/api";
 
-export type PropertyFilter = "todas" | "arrendadas" | "disponibles";
+export type PropertyFilter = "todas" | "arrendadas" | "disponibles" | "sin-corredor";
 
 const FILTER_PARAMS: Record<PropertyFilter, Record<string, string | boolean>> = {
   todas: {},
   arrendadas: { available: false },
   disponibles: { available: true },
+  "sin-corredor": { agent__isnull: true },
 };
 
 export const PROPERTIES_PAGE_SIZE = 25;
@@ -16,13 +17,15 @@ interface ListParams {
   filter: PropertyFilter;
   search: string;
   type: string;
+  /** Corredor a cargo (id); vacío, todos. */
+  agent?: string;
   page: number;
 }
 
 /** Propiedades de una página de la cartera, con contrato vigente y cantidad de contratos (B4). */
-export function useProperties({ filter, search, type, page }: ListParams) {
+export function useProperties({ filter, search, type, agent = "", page }: ListParams) {
   return useQuery({
-    queryKey: ["properties", "list", { filter, search, type, page }],
+    queryKey: ["properties", "list", { filter, search, type, agent, page }],
     queryFn: async () =>
       (
         await api.get<Paginated<Property>>("api/properties/", {
@@ -30,6 +33,7 @@ export function useProperties({ filter, search, type, page }: ListParams) {
             ...FILTER_PARAMS[filter],
             search: search || undefined,
             property_type: type || undefined,
+            agent: agent || undefined,
             ordering: "street_name",
             page,
             page_size: PROPERTIES_PAGE_SIZE,
@@ -40,14 +44,22 @@ export function useProperties({ filter, search, type, page }: ListParams) {
   });
 }
 
-/** Cantidad y valor en UF por estado (GET api/properties/summary/), con la misma búsqueda y tipo. */
-export function usePropertySummary({ search = "", type = "" }: { search?: string; type?: string } = {}) {
+/** Cantidad y valor en UF por estado (GET api/properties/summary/), con la misma búsqueda, tipo y corredor. */
+export function usePropertySummary({
+  search = "",
+  type = "",
+  agent = "",
+}: { search?: string; type?: string; agent?: string } = {}) {
   return useQuery({
-    queryKey: ["properties", "summary", { search, type }],
+    queryKey: ["properties", "summary", { search, type, agent }],
     queryFn: async () =>
       (
         await api.get<PropertySummary>("api/properties/summary/", {
-          params: { search: search || undefined, property_type: type || undefined },
+          params: {
+            search: search || undefined,
+            property_type: type || undefined,
+            agent: agent || undefined,
+          },
         })
       ).data,
     placeholderData: keepPreviousData,
@@ -69,7 +81,11 @@ export function useLandlordProperties(landlordId: number | null) {
     queryFn: async () =>
       (
         await api.get<Paginated<Property>>("api/properties/", {
-          params: { landlord: landlordId, ordering: "street_name", page_size: 1000 },
+          params: {
+            landlord: landlordId,
+            ordering: "street_name",
+            page_size: 1000,
+          },
         })
       ).data.results,
     enabled: landlordId != null,
@@ -83,7 +99,11 @@ export function usePropertyHistory(propertyId: number | null) {
     queryFn: async () =>
       (
         await api.get<Paginated<Rental>>("api/rentals/", {
-          params: { property: propertyId, ordering: "-created_at", page_size: 1000 },
+          params: {
+            property: propertyId,
+            ordering: "-created_at",
+            page_size: 1000,
+          },
         })
       ).data.results,
     enabled: propertyId != null,
@@ -91,7 +111,11 @@ export function usePropertyHistory(propertyId: number | null) {
   const expenses = useQuery({
     queryKey: ["expenses", "property", propertyId],
     queryFn: async () =>
-      (await api.get<Paginated<Expense>>("api/expenses/", { params: { property: propertyId, page_size: 1000 } })).data.results,
+      (
+        await api.get<Paginated<Expense>>("api/expenses/", {
+          params: { property: propertyId, page_size: 1000 },
+        })
+      ).data.results,
     enabled: propertyId != null,
   });
   return { rentals, expenses };
@@ -107,8 +131,8 @@ export function usePropertyActions() {
   const queryClient = useQueryClient();
   const refresh = () =>
     Promise.all(
-      [["properties"], ["properties-all"], ["dashboard"], ["people"], ["landlords-all"]].map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey }),
+      [["properties"], ["properties-all"], ["dashboard"], ["people"], ["landlords-all"], ["users"], ["organization"]].map(
+        (queryKey) => queryClient.invalidateQueries({ queryKey }),
       ),
     );
   const create = useMutation({
@@ -149,7 +173,13 @@ export function usePropertyActions() {
     },
     onSuccess: refresh,
   });
-  return { create, update, remove, addImages, removeImage };
+  // Reasignar el corredor a cargo de varias propiedades (titular, administradores y supervisores).
+  const assignAgent = useMutation({
+    mutationFn: async (input: { properties: number[]; agent: number }) =>
+      (await api.post<{ updated: number; agent: number }>("api/properties/assign-agent/", input)).data,
+    onSuccess: refresh,
+  });
+  return { create, update, remove, addImages, removeImage, assignAgent };
 }
 
 /** Todas las propiedades, para elegir una en un formulario (gastos). */
@@ -157,8 +187,11 @@ export function usePropertyOptions(enabled = true) {
   return useQuery({
     queryKey: ["properties", "options"],
     queryFn: async () =>
-      (await api.get<Paginated<Property>>("api/properties/", { params: { ordering: "street_name", page_size: 1000 } })).data
-        .results,
+      (
+        await api.get<Paginated<Property>>("api/properties/", {
+          params: { ordering: "street_name", page_size: 1000 },
+        })
+      ).data.results,
     enabled,
   });
 }

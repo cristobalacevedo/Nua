@@ -8,6 +8,7 @@ import {
   Leaders,
   LoadingBlock,
   Money,
+  Select,
   SidePanel,
   buttonClasses,
   cn,
@@ -16,14 +17,17 @@ import {
 } from "../ui";
 import { useUf } from "../../hooks/useDashboard";
 import { useRegions } from "../../hooks/useCoreData";
+import { useMe } from "../../hooks/useMe";
 import { useProperty, usePropertyActions, usePropertyHistory } from "../../hooks/useProperties";
+import { useAgents } from "../../hooks/useUsers";
+import { roleLabel } from "../../utils/roles";
 import { apiErrorMessage } from "../../utils/apiErrors";
 import { daysAgoLabel, formatDayMonth, formatLongDate, formatMediumDate } from "../../utils/dates";
 import { RENTAL_STATUS_LABEL } from "../../utils/installments";
 import { BUILDING_EXTRAS, PROPERTY_EXTRAS, formatUfValue, propertyAddress, propertyValue } from "../../utils/property";
 import { plural } from "../../utils/text";
 import { categoryLabel } from "../../utils/expenses";
-import type { Property } from "../../types/api";
+import type { Profile, Property } from "../../types/api";
 
 export const personLink = (kind: "propietarios" | "arrendatarios", id: number) =>
   `/dashboard/personas?tipo=${kind}&persona=${id}`;
@@ -32,7 +36,8 @@ interface PropertySheetProps {
   /** Propiedad a mostrar; con null el panel está cerrado. */
   propertyId: number | null;
   onClose: () => void;
-  onEdit: (id: number) => void;
+  /** Sin onEdit (el Invitado solo consulta), la ficha no ofrece editar, eliminar ni subir fotos. */
+  onEdit?: (id: number) => void;
   /** "Hoy" en la zona del usuario. */
   today: string;
 }
@@ -40,10 +45,13 @@ interface PropertySheetProps {
 /**
  * Ficha de una propiedad (anexos/mockup/libro/fichas.js): estado, características, valor en UF y en
  * pesos con la UF de hoy, propietario, contratos, gastos y fotos. Solo se elimina si nunca tuvo
- * contratos (la API lo impide con PROTECT); si no, se explica por qué.
+ * contratos (la API lo impide con PROTECT); si no, se explica por qué. En una persona jurídica muestra
+ * el corredor a cargo; el titular, los administradores y los supervisores lo cambian aquí mismo.
  */
 export function PropertySheet({ propertyId, onClose, onEdit, today }: PropertySheetProps) {
   const property = useProperty(propertyId);
+  const me = useMe().data;
+  const canWrite = onEdit != null;
   const actions = usePropertyActions();
   const toast = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -58,7 +66,9 @@ export function PropertySheet({ propertyId, onClose, onEdit, today }: PropertySh
       toast.show("Propiedad eliminada.");
       onClose();
     } catch (error) {
-      toast.show(apiErrorMessage(error, "No se pudo eliminar la propiedad."), { tone: "signal" });
+      toast.show(apiErrorMessage(error, "No se pudo eliminar la propiedad."), {
+        tone: "signal",
+      });
       setConfirmDelete(false);
     }
   };
@@ -76,7 +86,7 @@ export function PropertySheet({ propertyId, onClose, onEdit, today }: PropertySh
         </Button>
       </>
     );
-  } else if (data) {
+  } else if (data && onEdit) {
     const blocked = data.rentals_count > 0;
     footer = (
       <>
@@ -116,7 +126,7 @@ export function PropertySheet({ propertyId, onClose, onEdit, today }: PropertySh
       ) : property.isError || !data ? (
         <Alert severity="error">No se pudo cargar la propiedad. Intenta de nuevo en unos segundos.</Alert>
       ) : (
-        <PropertyDetails property={data} today={today} />
+        <PropertyDetails property={data} today={today} me={me} canWrite={canWrite} />
       )}
     </SidePanel>
   );
@@ -140,7 +150,17 @@ const Subtitle = ({ children, aside }: { children: React.ReactNode; aside?: Reac
   </div>
 );
 
-function PropertyDetails({ property, today }: { property: Property; today: string }) {
+function PropertyDetails({
+  property,
+  today,
+  me,
+  canWrite,
+}: {
+  property: Property;
+  today: string;
+  me?: Profile;
+  canWrite: boolean;
+}) {
   const uf = useUf();
   const { rentals, expenses } = usePropertyHistory(property.id);
   const value = propertyValue(property, uf.data?.value);
@@ -233,6 +253,8 @@ function PropertyDetails({ property, today }: { property: Property; today: strin
         </Link>
       </p>
 
+      {me?.organization?.kind === "legal" ? <AgentSection property={property} me={me} canWrite={canWrite} /> : null}
+
       <Subtitle
         aside={rentals.data?.length ? plural(rentals.data.length, "1 contrato", `${rentals.data.length} contratos`) : null}
       >
@@ -292,12 +314,87 @@ function PropertyDetails({ property, today }: { property: Property; today: strin
         <p className="mt-3 text-sm text-tinta-3">Sin gastos registrados.</p>
       )}
 
-      <Photos property={property} />
+      <Photos property={property} canWrite={canWrite} />
     </div>
   );
 }
 
-function Photos({ property }: { property: Property }) {
+/**
+ * Corredor a cargo (plan de la consola, 4.5). El titular, los administradores y los supervisores lo
+ * cambian con el selector; el resto lo ve como texto. Con "solo las propias", solo esa persona (y
+ * quienes ven todo) ve la propiedad.
+ */
+function AgentSection({ property, me, canWrite }: { property: Property; me: Profile; canWrite: boolean }) {
+  const canAssign = canWrite && me.permissions.assign_agents && property.active;
+  const agents = useAgents({ enabled: canAssign });
+  const { update } = usePropertyActions();
+  const toast = useToast();
+  const agent = property.agent_detail;
+  const ownOnly = me.organization?.property_access === "assigned";
+
+  const change = async (value: string) => {
+    if (!value) return;
+    try {
+      const saved = await update.mutateAsync({
+        id: property.id,
+        data: { agent: Number(value) },
+      });
+      toast.show(`Ahora está a cargo de ${saved.agent_detail?.full_name ?? "esa persona"}.`);
+    } catch (error) {
+      toast.show(apiErrorMessage(error, "No se pudo cambiar el corredor a cargo."), { tone: "signal" });
+    }
+  };
+
+  if (!canAssign) {
+    return (
+      <>
+        <Subtitle>Corredor a cargo</Subtitle>
+        <p className="mt-3 text-sm">
+          {agent ? (
+            <>
+              {agent.full_name}
+              {agent.id === me.id ? <span className="text-tinta-3"> (tú)</span> : null}
+            </>
+          ) : (
+            <span className="text-ladrillo">Sin corredor a cargo</span>
+          )}
+        </p>
+      </>
+    );
+  }
+  return (
+    <>
+      <Subtitle>Corredor a cargo</Subtitle>
+      <div className="mt-3">
+        <Select
+          aria-label="Corredor a cargo"
+          value={agent ? String(agent.id) : ""}
+          onChange={(e) => change(e.target.value)}
+          disabled={update.isPending || agents.isLoading}
+          helperText={
+            ownOnly
+              ? "La corredora usa «solo las propias»: solo esta persona (y quienes ven todo) la verá."
+              : "Con «todas las propiedades», todo el equipo la ve igual."
+          }
+        >
+          {!agent ? <option value="">Sin corredor a cargo</option> : null}
+          {/* Si quien la tiene ya no está en la lista (p. ej. pasó a invitado), igual se muestra. */}
+          {agent && !(agents.data ?? []).some((a) => a.id === agent.id) ? (
+            <option value={agent.id}>{agent.full_name}</option>
+          ) : null}
+          {(agents.data ?? []).map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.full_name}
+              {a.id === me.id ? " (tú)" : ""} · {roleLabel(a.role)}
+            </option>
+          ))}
+        </Select>
+      </div>
+    </>
+  );
+}
+
+function Photos({ property, canWrite }: { property: Property; canWrite: boolean }) {
   const { addImages, removeImage } = usePropertyActions();
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
@@ -305,10 +402,15 @@ function Photos({ property }: { property: Property }) {
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
     try {
-      await addImages.mutateAsync({ propertyId: property.id, files: Array.from(files) });
+      await addImages.mutateAsync({
+        propertyId: property.id,
+        files: Array.from(files),
+      });
       toast.show(files.length === 1 ? "Foto agregada." : `${files.length} fotos agregadas.`);
     } catch (error) {
-      toast.show(apiErrorMessage(error, "No se pudieron subir las fotos."), { tone: "signal" });
+      toast.show(apiErrorMessage(error, "No se pudieron subir las fotos."), {
+        tone: "signal",
+      });
     } finally {
       if (input.current) input.current.value = "";
     }
@@ -319,7 +421,9 @@ function Photos({ property }: { property: Property }) {
       await removeImage.mutateAsync(id);
       toast.show("Foto quitada.");
     } catch (error) {
-      toast.show(apiErrorMessage(error, "No se pudo quitar la foto."), { tone: "signal" });
+      toast.show(apiErrorMessage(error, "No se pudo quitar la foto."), {
+        tone: "signal",
+      });
     }
   };
 
@@ -339,34 +443,42 @@ function Photos({ property }: { property: Property }) {
                 alt={`Foto de ${propertyAddress(property)}`}
                 className="aspect-[4/3] w-full rounded-sm border border-linea object-cover"
               />
-              <button
-                type="button"
-                className={cn(linkClasses, "mt-1 text-xs text-tinta-3")}
-                onClick={() => remove(image.id)}
-                disabled={removeImage.isPending}
-              >
-                Quitar
-              </button>
+              {canWrite ? (
+                <button
+                  type="button"
+                  className={cn(linkClasses, "mt-1 text-xs text-tinta-3")}
+                  onClick={() => remove(image.id)}
+                  disabled={removeImage.isPending}
+                >
+                  Quitar
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>
       ) : (
         <p className="mt-3 text-sm text-tinta-3">Sin fotos todavía.</p>
       )}
-      <label
-        className={cn(linkClasses, "mt-3 inline-block cursor-pointer text-sm text-tinta-2", addImages.isPending && "opacity-60")}
-      >
-        {addImages.isPending ? "Subiendo…" : "Agregar fotos"}
-        <input
-          ref={input}
-          type="file"
-          accept="image/*"
-          multiple
-          className="sr-only"
-          disabled={addImages.isPending}
-          onChange={(e) => upload(e.target.files)}
-        />
-      </label>
+      {canWrite ? (
+        <label
+          className={cn(
+            linkClasses,
+            "mt-3 inline-block cursor-pointer text-sm text-tinta-2",
+            addImages.isPending && "opacity-60",
+          )}
+        >
+          {addImages.isPending ? "Subiendo…" : "Agregar fotos"}
+          <input
+            ref={input}
+            type="file"
+            accept="image/*"
+            multiple
+            className="sr-only"
+            disabled={addImages.isPending}
+            onChange={(e) => upload(e.target.files)}
+          />
+        </label>
+      ) : null}
     </>
   );
 }

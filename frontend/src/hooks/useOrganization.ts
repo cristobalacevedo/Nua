@@ -35,3 +35,16 @@ export function useOrganizationActions() {
   });
   return { update, uploadLogo };
 }
+
+/** El titular entrega la titularidad (POST api/organization/transfer-ownership/) y pasa a Administrador. */
+export function useTransferOwnership() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { new_titular: number; password: string }) =>
+      (await api.post<{ titular: number; detail: string }>("api/organization/transfer-ownership/", input)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["me"] });
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+    },
+  });
+}

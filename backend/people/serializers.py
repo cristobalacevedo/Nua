@@ -1,7 +1,7 @@
 from django.db.models import Prefetch, Sum
 from rest_framework import serializers
 from core.utils import format_rut
-from organizations.scoping import OrganizationScopedSerializer, organization_id_of
+from organizations.scoping import OrganizationScopedSerializer, organization_id_of, scope_for_user
 from properties.refs import property_ref
 from .models import Person, PersonType
 
@@ -121,6 +121,12 @@ class PersonSerializer(OrganizationScopedSerializer):
             if self.instance is not None:
                 query = query.exclude(pk=self.instance.pk)
             if query.exists():
+                # Con "solo las propias", el RUT puede ser de un cliente de otro corredor de la corredora:
+                # dentro de la corredora se puede decir que existe, no de quién es (plan, 4.5).
+                user = getattr(self.context.get('request'), 'user', None)
+                if not scope_for_user(query, user).exists():
+                    raise serializers.ValidationError({"rut": "Este RUT ya está registrado en la corredora. "
+                                                              "Pide a un administrador que te lo asigne."})
                 type_label = TYPE_LABELS.get(person_type, "persona")
                 raise serializers.ValidationError({"rut": f"Ya existe un {type_label} registrado con este RUT."})
         return attrs

@@ -8,7 +8,12 @@ import { useRental } from "../../hooks/useRental";
 import { makePayment, makeRental, placeRef, personRef } from "../../test/fixtures";
 
 vi.mock("../../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
-vi.mock("../../hooks/useMe", () => ({ useToday: () => "2026-11-08" }));
+vi.mock("../../hooks/useMe", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../hooks/useMe")>()),
+  useToday: () => "2026-11-08",
+  useMe: vi.fn(() => ({ data: undefined })),
+  useCanWrite: vi.fn(() => ({ canWrite: true, reason: null })),
+}));
 vi.mock("../../hooks/usePayments", () => ({
   useMonthPayments: vi.fn(),
   useRentalPayments: vi.fn(),

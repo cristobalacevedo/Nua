@@ -6,7 +6,12 @@ import ExpensesPage from "./ExpensesPage";
 import { useExpense, useExpenseActions, useExpenses } from "../../hooks/useExpenses";
 import type { Expense } from "../../types/api";
 
-vi.mock("../../hooks/useMe", () => ({ useToday: () => "2026-11-09" }));
+vi.mock("../../hooks/useMe", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../hooks/useMe")>()),
+  useToday: () => "2026-11-09",
+  useMe: vi.fn(() => ({ data: undefined })),
+  useCanWrite: vi.fn(() => ({ canWrite: true, reason: null })),
+}));
 vi.mock("../../hooks/useExpenses", () => ({ useExpenses: vi.fn(), useExpense: vi.fn(), useExpenseActions: vi.fn() }));
 vi.mock("../../hooks/useProperties", () => ({
   usePropertyOptions: () => ({

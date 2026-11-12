@@ -1,13 +1,17 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "../utils/api";
 import type { DashboardStats, UfValue } from "../types/api";
 
-/** Resumen del mes (GET api/dashboard-stats/). Registrar un pago o un gasto debe invalidar ["dashboard"]. */
-export function useDashboard() {
+/**
+ * Resumen del mes (GET api/dashboard-stats/), de toda la cartera visible o de un corredor a cargo
+ * (?agent=ID). Registrar un pago o un gasto debe invalidar ["dashboard"].
+ */
+export function useDashboard(agent = "") {
   return useQuery({
-    queryKey: ["dashboard"],
-    queryFn: async () => (await api.get<DashboardStats>("api/dashboard-stats/")).data,
+    queryKey: ["dashboard", agent],
+    queryFn: async () => (await api.get<DashboardStats>("api/dashboard-stats/", { params: { agent: agent || undefined } })).data,
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
   });
 }
 
