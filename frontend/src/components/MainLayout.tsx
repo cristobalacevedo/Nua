@@ -2,6 +2,7 @@ import React from "react";
 import { Outlet } from "react-router-dom";
 import { AppHeader } from "./layout/AppHeader";
 import { AppFooter } from "./layout/AppFooter";
+import { SubscriptionBanner } from "./layout/SubscriptionBanner";
 import { useUf } from "../hooks/useDashboard";
 
 /**
@@ -28,6 +29,8 @@ const MainLayout: React.FC = () => {
         Saltar al contenido
       </a>
       <AppHeader ufValue={uf.data?.value} />
+      {/* Prueba, pago pendiente o cuenta suspendida (plan de la consola, 4.6). */}
+      <SubscriptionBanner />
       <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-libro flex-1 px-4 pb-20 pt-8 outline-none sm:px-8">
         <Outlet />
       </main>

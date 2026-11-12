@@ -55,6 +55,7 @@ export {
 export { FilterTabs } from "./FilterTabs";
 export type { FilterOption } from "./FilterTabs";
 export { SidePanel } from "./SidePanel";
+export { GuardedActions } from "./GuardedActions";
 export type { SidePanelProps } from "./SidePanel";
 export { ToastProvider, useToast } from "./Toast";
 export { RutField } from "./RutField";

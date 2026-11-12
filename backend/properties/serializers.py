@@ -1,5 +1,6 @@
 from django.utils import timezone
 from rest_framework import serializers
+from organizations.plans import check_storage_quota
 from organizations.scoping import OrganizationScopedSerializer, organization_id_of, scope_queryset
 from people.models import PersonType
 from .models import Property, PropertyType, Rental, PropertyImage, Payment, Expense
@@ -8,11 +9,30 @@ from .refs import person_ref, property_ref
 # Todos heredan OrganizationScopedSerializer: `organization` es de solo lectura y los campos FK
 # (propiedad, arrendatario, contrato…) solo aceptan registros de la corredora de quien pide.
 
+ARCHIVED_MESSAGE = "La propiedad está archivada: desarchívala para {}."
+
+
+def _check_upload(serializer, upload, replaced_bytes=0):
+    """Fotos y boletas cuentan para el almacenamiento del plan (plan, sección 4.6)."""
+    request = serializer.context.get('request')
+    organization = getattr(getattr(request, 'user', None), 'organization', None)
+    if upload and organization is not None:
+        check_storage_quota(organization, upload.size, freed_bytes=replaced_bytes)
+
+
 class PropertyImageSerializer(OrganizationScopedSerializer):
     class Meta:
         model = PropertyImage
         # property se escribe al subir una foto desde la ficha; las fotos vienen anidadas en la propiedad.
-        fields = ('id', 'property', 'image', 'is_main', 'created_at')
+        fields = ('id', 'property', 'image', 'is_main', 'file_size', 'created_at')
+        read_only_fields = ('file_size',)
+
+    def validate(self, attrs):
+        prop = attrs.get('property') or getattr(self.instance, 'property', None)
+        if prop is not None and prop.is_archived and 'image' in attrs:
+            raise serializers.ValidationError({'property': ARCHIVED_MESSAGE.format('agregarle fotos')})
+        _check_upload(self, attrs.get('image'), getattr(self.instance, 'file_size', 0))
+        return attrs
 
 class PropertyTypeSerializer(OrganizationScopedSerializer):
     """
@@ -69,7 +89,9 @@ class PropertySerializer(OrganizationScopedSerializer):
     class Meta:
         model = Property
         fields = '__all__'
-        read_only_fields = ('created_at', 'updated_at', 'created_by', 'updated_by', 'available_since')
+        # Se archiva y desarchiva con sus acciones (POST .../archive/ y .../unarchive/), no con PATCH.
+        read_only_fields = ('created_at', 'updated_at', 'created_by', 'updated_by', 'available_since',
+                            'archived_at', 'archive_reason')
 
     def get_agent_detail(self, obj):
         agent = obj.agent
@@ -171,6 +193,8 @@ class PropertySerializer(OrganizationScopedSerializer):
 
     def validate(self, attrs):
         creating = self.instance is None
+        if not creating and self.instance.is_archived:
+            raise serializers.ValidationError({'detail': ARCHIVED_MESSAGE.format('editarla')})
         self._assign_agent(attrs)
 
         def current(field):
@@ -331,6 +355,8 @@ class RentalSerializer(OrganizationScopedSerializer):
                 raise serializers.ValidationError({
                     'property': 'Esta propiedad se encuentra inactiva.'
                 })
+            if prop.is_archived:
+                raise serializers.ValidationError({'property': ARCHIVED_MESSAGE.format('arrendarla')})
 
         price = attrs.get('price_clp')
         if price is not None and price <= 0:
@@ -417,7 +443,12 @@ class ExpenseSerializer(OrganizationScopedSerializer):
     class Meta:
         model = Expense
         fields = '__all__'
-        read_only_fields = ('created_at', 'updated_at')
+        read_only_fields = ('created_at', 'updated_at', 'file_size')
+
+    def validate(self, attrs):
+        if attrs.get('invoice_image'):
+            _check_upload(self, attrs['invoice_image'], getattr(self.instance, 'file_size', 0))
+        return attrs
 
     def get_property_detail(self, obj):
         prop = obj.property

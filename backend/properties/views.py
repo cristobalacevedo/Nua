@@ -8,6 +8,8 @@ from organizations.scoping import (
     OrganizationFilterBackend, OrganizationScopedMixin, filter_by_agent, organization_id_of, sees_all_properties,
 )
 from people.models import Person
+from organizations.models import Organization
+from organizations.plans import check_property_quota
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from .filters import PaymentFilter, RentalFilter
 from .models import Property, PropertyType, Rental, RentalStatus, PropertyImage, Payment, Expense, RiskAssessment
@@ -22,7 +24,7 @@ from rest_framework import filters
 from django.utils import timezone
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
-from core.dates import month_bounds, month_short_es
+from core.dates import month_bounds, month_name_es, month_short_es
 from core.uf_utils import get_cached_uf_value
 
 from .dashboard import month_movements, month_receivables, pending_items
@@ -75,7 +77,9 @@ class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
         today = timezone.localdate()
         month_start, next_month_start = month_bounds(today)
         self.agent = self._agent_from_params(request)
-        properties, persons = self.scope(Property.objects.all()), self.scope(Person.objects.all())
+        # Las archivadas no son parte de la cartera que se administra (plan, sección 4.6).
+        properties = self.scope(Property.objects.filter(archived_at__isnull=True))
+        persons = self.scope(Person.objects.all())
         payments = self.scope(Payment.objects.all())
 
         def amount_sum(queryset):
@@ -327,6 +331,62 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
         'agent': ['exact', 'isnull'],
     }
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        # La lista no trae las archivadas (plan, sección 4.6); ?archived=true trae solo esas. La ficha
+        # (detalle) sí abre una archivada.
+        if self.action == 'list':
+            archived = self.request.query_params.get('archived') in ('true', 'True', '1')
+            queryset = queryset.filter(archived_at__isnull=not archived)
+        return queryset
+
+    def perform_create(self, serializer):
+        # El cupo de propiedades del plan se revisa con la corredora bloqueada: dos altas a la vez no
+        # lo pasan. Las archivadas no cuentan.
+        with transaction.atomic():
+            organization = Organization.objects.select_for_update().get(pk=self.request.user.organization_id)
+            check_property_quota(organization)
+            super().perform_create(serializer)
+
+    @action(detail=True, methods=['post'])
+    def archive(self, request, pk=None):
+        """
+        Archiva una propiedad (POST {reason?}): sale de las listas, deja de contar para el límite del
+        plan y no admite contratos ni ediciones; conserva su historial. No se archiva con un contrato
+        vigente, por terminar o por comenzar (plan, sección 4.6).
+        """
+        prop = self.get_object()
+        if prop.is_archived:
+            raise ValidationError({'detail': 'La propiedad ya está archivada.'})
+        rental = prop.rentals.filter(active=True).order_by('-end_date').first()
+        if rental is not None:
+            raise ValidationError({'detail': (
+                "No se puede archivar: tiene un contrato activo"
+                f"{f' hasta el {rental.end_date.day} de {month_name_es(rental.end_date.month)} de {rental.end_date.year}' if rental.end_date else ''}"
+                ". Finalízalo primero."
+            )})
+        reason = str(request.data.get('reason') or '').strip()[:255]
+        prop.archived_at = timezone.now()
+        prop.archive_reason = reason
+        prop.updated_by = request.user
+        prop.save(update_fields=['archived_at', 'archive_reason', 'updated_by', 'updated_at'])
+        return Response(self.get_serializer(self.get_queryset().get(pk=prop.pk)).data)
+
+    @action(detail=True, methods=['post'])
+    def unarchive(self, request, pk=None):
+        """Desarchiva una propiedad si el cupo del plan lo permite."""
+        prop = self.get_object()
+        if not prop.is_archived:
+            raise ValidationError({'detail': 'La propiedad no está archivada.'})
+        with transaction.atomic():
+            organization = Organization.objects.select_for_update().get(pk=request.user.organization_id)
+            check_property_quota(organization)
+            prop.archived_at = None
+            prop.archive_reason = ''
+            prop.updated_by = request.user
+            prop.save(update_fields=['archived_at', 'archive_reason', 'updated_by', 'updated_at'])
+        return Response(self.get_serializer(self.get_queryset().get(pk=prop.pk)).data)
+
     @action(detail=False, methods=['post'], url_path='assign-agent')
     def assign_agent(self, request):
         """
@@ -348,6 +408,8 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
         properties = list(self.scope(Property.objects.filter(pk__in=ids)))
         if len(properties) != len(set(ids)):
             raise ValidationError({'properties': 'Alguna propiedad no existe.'})
+        if any(prop.is_archived for prop in properties):
+            raise ValidationError({'properties': 'Alguna propiedad está archivada: desarchívala para reasignarla.'})
         with transaction.atomic():
             for prop in properties:
                 prop.agent = agent
@@ -359,21 +421,26 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
     @action(detail=False, methods=['get'])
     def summary(self, request):
         """
-        Cantidad y valor total en UF de la cartera, arrendadas y disponibles (B4), con ?search=,
+        Cantidad y valor total en UF de la cartera (sin las archivadas, que van aparte), arrendadas y
+        disponibles (B4), con ?search=,
         ?property_type= y ?agent= (no ?available= ni ?agent__isnull=, que es lo que se cuenta). Las
         propiedades con valor solo en pesos se convierten con la UF del día; si la UF no está
         disponible, no suman al valor. También cuenta los propietarios y cuál propiedad lleva más
         tiempo disponible.
         """
-        queryset = SearchFilter().filter_queryset(request, self.scope(Property.objects.all()), self)
+        scoped = self.scope(Property.objects.all())
+        queryset = SearchFilter().filter_queryset(request, scoped.filter(archived_at__isnull=True), self)
+        archived = SearchFilter().filter_queryset(request, scoped.filter(archived_at__isnull=False), self)
         property_type = request.query_params.get('property_type')
         if property_type:
             queryset = queryset.filter(property_type=property_type)
+            archived = archived.filter(property_type=property_type)
         agent = request.query_params.get('agent')
         if agent:
             if not agent.isdigit():
                 raise ValidationError({'agent': 'El corredor no es válido.'})
             queryset = queryset.filter(agent_id=int(agent))
+            archived = archived.filter(agent_id=int(agent))
         today = timezone.localdate()
         uf_value = get_cached_uf_value(today)
 
@@ -394,6 +461,8 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
             'available': totals(available),
             # Sin corredor a cargo: con el modo "solo las propias" solo las ven quienes ven todo.
             'unassigned': totals(queryset.filter(agent__isnull=True)),
+            # Archivadas (no están en las demás cifras ni cuentan para el límite del plan).
+            'archived': totals(archived),
             'landlords': queryset.values('landlord').distinct().count(),
             'oldest_available': {
                 'id': oldest.id,
@@ -407,7 +476,7 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
 
     @action(detail=False, methods=['get'])
     def filters(self, request):
-        prop_qs = self.scope(Property.objects.filter(active=True))
+        prop_qs = self.scope(Property.objects.filter(active=True, archived_at__isnull=True))
         town_ids = prop_qs.values_list('town_id', flat=True).distinct()
         type_ids = prop_qs.values_list('property_type_id', flat=True).distinct()
         landlord_ids = prop_qs.values_list('landlord_id', flat=True).distinct()

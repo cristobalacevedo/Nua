@@ -87,10 +87,10 @@ export function RentalSheet({ rentalId, onClose, today }: RentalSheetProps) {
     delete: ["¿Eliminar el contrato y sus cuotas? Esta acción no se puede deshacer.", "Eliminar"],
   };
 
-  const { canWrite } = useCanWrite();
+  const { canWrite, reason } = useCanWrite();
   let footer: React.ReactNode = null;
   if (!canWrite) {
-    footer = null;
+    footer = <p className="w-full text-xs text-tinta-3">{reason}</p>;
   } else if (data && confirm) {
     footer = (
       <>

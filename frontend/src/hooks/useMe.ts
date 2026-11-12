@@ -23,13 +23,28 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const READ_ONLY_REASON = "Tu rol es Invitado: solo puedes consultar.";
 
 /**
- * Si la persona puede crear y editar en la cartera (permissions.write_portfolio del backend): el
- * Invitado solo lee. Mientras carga el perfil se asume que sí; la API igual responde 403.
+ * Si la persona puede crear y editar en la cartera (permissions.write_portfolio del backend) y, si no,
+ * por qué: la cuenta de la corredora está en solo lectura (suspendida o con la prueba vencida) o su
+ * rol es Invitado. Mientras carga el perfil se asume que sí; la API igual responde 403.
  */
 export function useCanWrite(): { canWrite: boolean; reason: string | null } {
   const { data } = useMe();
-  const canWrite = data?.permissions?.write_portfolio !== false;
+  return writeAccess(data);
+}
+
+export function writeAccess(profile?: Profile | null): { canWrite: boolean; reason: string | null } {
+  if (!profile) return { canWrite: true, reason: null };
+  const organization = profile.organization;
+  if (organization?.access === "read_only")
+    return { canWrite: false, reason: organization.read_only_reason ?? "La cuenta de la corredora está en solo lectura." };
+  const canWrite = profile.permissions?.write_portfolio !== false;
   return { canWrite, reason: canWrite ? null : READ_ONLY_REASON };
+}
+
+/** Si el plan de la corredora incluye la estimación de riesgo (sin perfil todavía, se asume que sí). */
+export function useHasRisk(): boolean {
+  const { data } = useMe();
+  return data?.organization?.features?.risk !== false;
 }
 
 /** Nombre para mostrar: nombre y apellido si existen; si no, el usuario. */

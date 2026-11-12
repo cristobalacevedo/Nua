@@ -86,10 +86,10 @@ export function PersonSheet({ kind, personId, onClose, onEdit, today }: PersonSh
     }
   };
 
-  const { canWrite } = useCanWrite();
+  const { canWrite, reason } = useCanWrite();
   let footer: React.ReactNode = null;
   if (!canWrite) {
-    footer = null;
+    footer = <p className="w-full text-xs text-tinta-3">{reason}</p>;
   } else if (data && confirmDelete) {
     footer = (
       <>

@@ -130,4 +130,20 @@ describe("LoginForm (Libro)", () => {
     renderLogin("/login?motivo=expirada");
     expect(await screen.findByText(/Tu sesión expiró/)).toBeInTheDocument();
   });
+
+  it("con la corredora cancelada muestra el motivo, al ingresar y al perder la sesión", async () => {
+    const user = userEvent.setup();
+    const detail = "La suscripción de tu corredora está cancelada: ya no puedes ingresar. Escribe a Nua si necesitas tus datos.";
+    vi.mocked(api.post).mockRejectedValue({ response: { status: 403, data: { detail, code: "organization_cancelled" } } });
+    const { unmount } = renderLogin();
+    await user.type(screen.getByLabelText("Correo"), "carla@fuentes.cl");
+    await user.type(screen.getByLabelText("Contraseña"), "una-clave");
+    await user.click(screen.getByRole("button", { name: "Ingresar" }));
+    expect(await screen.findByText(detail)).toBeInTheDocument();
+    unmount();
+
+    // Con la sesión abierta, la API lleva a /login?motivo=cancelada (utils/api.ts).
+    renderLogin("/login?motivo=cancelada");
+    expect(await screen.findByText(detail)).toBeInTheDocument();
+  });
 });

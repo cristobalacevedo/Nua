@@ -31,6 +31,7 @@ const MESSAGES = {
   offline: "No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.",
   unexpected: "No se pudo iniciar sesión por un error inesperado. Intenta de nuevo en unos minutos.",
   expired: "Tu sesión expiró. Vuelve a ingresar para seguir donde estabas.",
+  cancelled: "La suscripción de tu corredora está cancelada: ya no puedes ingresar. Escribe a Nua si necesitas tus datos.",
 };
 
 
@@ -47,6 +48,7 @@ const LoginForm: React.FC = () => {
   const [apiAvailable, setApiAvailable] = useState<boolean | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
   const sessionExpired = params.get("motivo") === "expirada";
+  const subscriptionCancelled = params.get("motivo") === "cancelada";
 
   // Con una sesión vigente no tiene sentido ver el login: ir al resumen (o limpiar si expiró).
   useEffect(() => {
@@ -122,9 +124,11 @@ const LoginForm: React.FC = () => {
     ? { text: loginError, severity: "error" }
     : apiAvailable === false
       ? { text: MESSAGES.offline, severity: "error" }
-      : sessionExpired
-        ? { text: MESSAGES.expired, severity: "info" }
-        : null;
+      : subscriptionCancelled
+        ? { text: MESSAGES.cancelled, severity: "error" }
+        : sessionExpired
+          ? { text: MESSAGES.expired, severity: "info" }
+          : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-papel text-tinta lg:flex-row">

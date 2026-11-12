@@ -82,3 +82,34 @@ def create_superuser_member(username, password=None, **fields):
     if not fields.get('email'):
         fields['email'] = email_for(username)
     return get_user_model().objects.create_superuser(username=username, password=password, **fields)
+
+
+_plan_codes = count(1)
+
+
+def make_plan(kind=OrganizationKind.LEGAL, **fields):
+    """Un plan de prueba: sin límites ni Riesgo, salvo lo que se indique."""
+    from .models import Plan
+
+    number = next(_plan_codes)
+    data = {'code': f'plan-prueba-{number}', 'name': f'Plan {number}', 'organization_kind': kind, 'price_uf': 1}
+    data.update(fields)
+    return Plan.objects.create(**data)
+
+
+def subscribe(organization, plan=None, status='active', **fields):
+    """
+    Suscribe la corredora a un plan (uno sin límites si no se indica). Los tests que no prueban la
+    suscripción no la necesitan: sin suscripción, la corredora tiene acceso completo y sin límites.
+    """
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from .models import Subscription
+
+    plan = plan or make_plan(kind=organization.kind, includes_risk=True)
+    if status == 'trial':
+        fields.setdefault('trial_ends_at', timezone.localdate() + timedelta(days=30))
+    return Subscription.objects.create(organization=organization, plan=plan, status=status,
+                                       status_changed_at=timezone.now(), **fields)

@@ -32,6 +32,12 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig): InternalAxios
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // Corredora cancelada (plan de la consola, 4.6): la sesión ya no sirve; el login explica por qué.
+    if (error.response?.status === 403 && error.response.data?.code === "organization_cancelled") {
+      useAuthStore.getState().logout();
+      if (window.location.pathname !== "/login") window.location.href = "/login?motivo=cancelada";
+      return Promise.reject(error);
+    }
     if (error.response && error.response.status === 401) {
       const isAuthUrl = error.config?.url?.includes("api/auth/");
       if (!isAuthUrl) {

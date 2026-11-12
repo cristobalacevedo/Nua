@@ -107,4 +107,21 @@ test("crea un propietario y una propiedad suya desde los paneles", async ({ page
   await expect(page.getByRole("row", { name: new RegExp(street) })).toContainText("Disponible");
   await page.goto(`/dashboard/personas?tipo=propietarios&q=${name}`);
   await expect(page.getByRole("row", { name: new RegExp(name) })).toContainText("1 propiedad");
+
+  // 4. Archivarla la saca de la cartera (y del límite del plan); desarchivarla la devuelve.
+  await page.goto(`/dashboard/propiedades?propiedad=${created.property}`);
+  const toArchive = page.getByRole("dialog", { name: `${street} 100` });
+  await toArchive.getByRole("button", { name: "Archivar" }).click();
+  await toArchive.getByLabel(/Motivo/).fill("El propietario la vendió");
+  await toArchive.getByRole("button", { name: "Archivar" }).click();
+  await expect(page.getByText(`${street} 100 quedó archivada.`, { exact: false })).toBeVisible();
+  await expect(toArchive).toContainText("Archivada el");
+  await expect(toArchive.getByRole("button", { name: "Editar" })).toHaveCount(0);
+  await toArchive.getByRole("button", { name: "Cerrar" }).first().click();
+  await page.getByRole("searchbox", { name: "Buscar propiedades" }).fill(street);
+  await expect(page.getByRole("row", { name: new RegExp(street) })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Archivadas/ }).click();
+  await page.getByRole("row", { name: new RegExp(street) }).getByRole("button").first().click();
+  await toArchive.getByRole("button", { name: "Desarchivar" }).click();
+  await expect(page.getByText(`${street} 100 volvió a la cartera.`)).toBeVisible();
 });

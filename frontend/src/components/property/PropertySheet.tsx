@@ -9,6 +9,7 @@ import {
   LoadingBlock,
   Money,
   Select,
+  TextField,
   SidePanel,
   buttonClasses,
   cn,
@@ -17,7 +18,7 @@ import {
 } from "../ui";
 import { useUf } from "../../hooks/useDashboard";
 import { useRegions } from "../../hooks/useCoreData";
-import { useMe } from "../../hooks/useMe";
+import { useMe, writeAccess } from "../../hooks/useMe";
 import { useProperty, usePropertyActions, usePropertyHistory } from "../../hooks/useProperties";
 import { useAgents } from "../../hooks/useUsers";
 import { roleLabel } from "../../utils/roles";
@@ -51,13 +52,44 @@ interface PropertySheetProps {
 export function PropertySheet({ propertyId, onClose, onEdit, today }: PropertySheetProps) {
   const property = useProperty(propertyId);
   const me = useMe().data;
-  const canWrite = onEdit != null;
+  const { reason } = writeAccess(me);
   const actions = usePropertyActions();
   const toast = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [archiveReason, setArchiveReason] = useState("");
   const data = property.data;
+  // Una archivada no se edita (se desarchiva primero); sin onEdit (solo lectura) tampoco.
+  const canWrite = onEdit != null;
+  const editable = canWrite && !data?.archived_at;
 
-  useEffect(() => setConfirmDelete(false), [propertyId]);
+  useEffect(() => {
+    setConfirmDelete(false);
+    setConfirmArchive(false);
+    setArchiveReason("");
+  }, [propertyId]);
+
+  const archive = async () => {
+    if (!data) return;
+    try {
+      await actions.archive.mutateAsync({ id: data.id, reason: archiveReason.trim() });
+      toast.show(`${propertyAddress(data)} quedó archivada. Liberaste un cupo de tu plan.`);
+      setConfirmArchive(false);
+    } catch (error) {
+      toast.show(apiErrorMessage(error, "No se pudo archivar la propiedad."), { tone: "signal" });
+      setConfirmArchive(false);
+    }
+  };
+
+  const unarchive = async () => {
+    if (!data) return;
+    try {
+      await actions.unarchive.mutateAsync(data.id);
+      toast.show(`${propertyAddress(data)} volvió a la cartera.`);
+    } catch (error) {
+      toast.show(apiErrorMessage(error, "No se pudo desarchivar la propiedad."), { tone: "signal" });
+    }
+  };
 
   const remove = async () => {
     if (!data) return;
@@ -73,8 +105,48 @@ export function PropertySheet({ propertyId, onClose, onEdit, today }: PropertySh
     }
   };
 
+  const archiving = actions.archive.isPending || actions.unarchive.isPending;
   let footer: React.ReactNode = null;
-  if (data && confirmDelete) {
+  if (data && !canWrite) {
+    footer = reason ? <p className="w-full text-xs text-tinta-3">{reason}</p> : null;
+  } else if (data && data.archived_at) {
+    footer = (
+      <>
+        <Button onClick={unarchive} loading={actions.unarchive.isPending}>
+          Desarchivar
+        </Button>
+        <p className="w-full text-xs text-tinta-3">Al desarchivarla vuelve a contar para el límite de tu plan.</p>
+      </>
+    );
+  } else if (data && confirmArchive) {
+    footer = (
+      <>
+        <p className="w-full text-sm">
+          ¿Archivar {propertyAddress(data)}? Sale de las listas y deja de contar para el límite de tu plan. Conserva sus
+          contratos, cuotas y gastos, y puedes desarchivarla después.
+        </p>
+        <div className="w-full">
+          <TextField
+            label={
+              <>
+                Motivo <span className="text-tinta-3">· opcional</span>
+              </>
+            }
+            placeholder="Por ejemplo: el propietario la vendió"
+            value={archiveReason}
+            maxLength={255}
+            onChange={(e) => setArchiveReason(e.target.value)}
+          />
+        </div>
+        <Button onClick={archive} loading={actions.archive.isPending} autoFocus>
+          Archivar
+        </Button>
+        <Button variant="outline" color="neutral" disabled={archiving} onClick={() => setConfirmArchive(false)}>
+          Cancelar
+        </Button>
+      </>
+    );
+  } else if (data && confirmDelete) {
     footer = (
       <>
         <p className="w-full text-sm">¿Eliminar la propiedad y sus fotos? Esta acción no se puede deshacer.</p>
@@ -88,6 +160,7 @@ export function PropertySheet({ propertyId, onClose, onEdit, today }: PropertySh
     );
   } else if (data && onEdit) {
     const blocked = data.rentals_count > 0;
+    const rented = data.current_rental;
     footer = (
       <>
         {data.available && data.active ? (
@@ -98,9 +171,18 @@ export function PropertySheet({ propertyId, onClose, onEdit, today }: PropertySh
         <Button variant="outline" color="neutral" onClick={() => onEdit(data.id)}>
           Editar
         </Button>
-        <Button variant="outline" color="danger" className="ml-auto" disabled={blocked} onClick={() => setConfirmDelete(true)}>
+        <Button variant="outline" color="neutral" className="ml-auto" disabled={Boolean(rented)} onClick={() => setConfirmArchive(true)}>
+          Archivar
+        </Button>
+        <Button variant="outline" color="danger" disabled={blocked} onClick={() => setConfirmDelete(true)}>
           Eliminar
         </Button>
+        {rented ? (
+          <p className="w-full text-xs text-tinta-3">
+            No se puede archivar: tiene un contrato {rented.status === "upcoming" ? "por comenzar" : "vigente"}
+            {rented.end_date ? ` hasta el ${formatMediumDate(rented.end_date)}` : ""}.
+          </p>
+        ) : null}
         {blocked ? (
           <p className="w-full text-xs text-tinta-3">
             No se puede eliminar: tiene{" "}
@@ -115,7 +197,7 @@ export function PropertySheet({ propertyId, onClose, onEdit, today }: PropertySh
     <SidePanel
       open={propertyId != null}
       onClose={onClose}
-      disableDismiss={actions.remove.isPending}
+      disableDismiss={actions.remove.isPending || archiving}
       label="Ficha de la propiedad"
       title={data ? propertyAddress(data) : property.isError ? "Propiedad" : "Cargando…"}
       subtitle={data ? <RegionLine property={data} /> : null}
@@ -126,7 +208,7 @@ export function PropertySheet({ propertyId, onClose, onEdit, today }: PropertySh
       ) : property.isError || !data ? (
         <Alert severity="error">No se pudo cargar la propiedad. Intenta de nuevo en unos segundos.</Alert>
       ) : (
-        <PropertyDetails property={data} today={today} me={me} canWrite={canWrite} />
+        <PropertyDetails property={data} today={today} me={me} canWrite={editable} />
       )}
     </SidePanel>
   );
@@ -170,7 +252,15 @@ function PropertyDetails({
   const expenseTotal = (expenses.data ?? []).reduce((total, e) => total + e.amount, 0);
 
   let note: React.ReactNode;
-  if (current) {
+  if (property.archived_at) {
+    note = (
+      <>
+        Archivada el {formatLongDate(property.archived_at.slice(0, 10))}
+        {property.archive_reason ? `: ${property.archive_reason.replace(/\.?$/, ".")}` : "."} No aparece en las listas ni
+        cuenta para el límite de tu plan. Conserva su historial.
+      </>
+    );
+  } else if (current) {
     note = (
       <>
         Arrendada a{" "}

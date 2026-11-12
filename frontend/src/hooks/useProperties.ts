@@ -2,13 +2,14 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { api } from "../utils/api";
 import type { Expense, Paginated, Property, PropertyImage, PropertySummary, Rental } from "../types/api";
 
-export type PropertyFilter = "todas" | "arrendadas" | "disponibles" | "sin-corredor";
+export type PropertyFilter = "todas" | "arrendadas" | "disponibles" | "sin-corredor" | "archivadas";
 
 const FILTER_PARAMS: Record<PropertyFilter, Record<string, string | boolean>> = {
   todas: {},
   arrendadas: { available: false },
   disponibles: { available: true },
   "sin-corredor": { agent__isnull: true },
+  archivadas: { archived: true },
 };
 
 export const PROPERTIES_PAGE_SIZE = 25;
@@ -131,7 +132,8 @@ export function usePropertyActions() {
   const queryClient = useQueryClient();
   const refresh = () =>
     Promise.all(
-      [["properties"], ["properties-all"], ["dashboard"], ["people"], ["landlords-all"], ["users"], ["organization"]].map(
+      // El perfil trae el uso del plan (propiedades y almacenamiento): también se refresca.
+      [["properties"], ["properties-all"], ["dashboard"], ["people"], ["landlords-all"], ["users"], ["organization"], ["me"]].map(
         (queryKey) => queryClient.invalidateQueries({ queryKey }),
       ),
     );
@@ -173,13 +175,29 @@ export function usePropertyActions() {
     },
     onSuccess: refresh,
   });
+  // Archivar y desarchivar (plan de la consola, 4.6): la ficha se actualiza con la respuesta.
+  const archive = useMutation({
+    mutationFn: async ({ id, reason }: { id: number; reason: string }) =>
+      (await api.post<Property>(`api/properties/${id}/archive/`, { reason })).data,
+    onSuccess: (property) => {
+      queryClient.setQueryData(["properties", "detail", property.id], property);
+      return refresh();
+    },
+  });
+  const unarchive = useMutation({
+    mutationFn: async (id: number) => (await api.post<Property>(`api/properties/${id}/unarchive/`)).data,
+    onSuccess: (property) => {
+      queryClient.setQueryData(["properties", "detail", property.id], property);
+      return refresh();
+    },
+  });
   // Reasignar el corredor a cargo de varias propiedades (titular, administradores y supervisores).
   const assignAgent = useMutation({
     mutationFn: async (input: { properties: number[]; agent: number }) =>
       (await api.post<{ updated: number; agent: number }>("api/properties/assign-agent/", input)).data,
     onSuccess: refresh,
   });
-  return { create, update, remove, addImages, removeImage, assignAgent };
+  return { create, update, remove, addImages, removeImage, assignAgent, archive, unarchive };
 }
 
 /** Todas las propiedades, para elegir una en un formulario (gastos). */

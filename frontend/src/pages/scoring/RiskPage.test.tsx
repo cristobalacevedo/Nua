@@ -6,6 +6,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import RiskPage from "./RiskPage";
 import { RiskSection } from "../../components/risk/RiskSection";
 import { usePredict, useRiskAssessments, useSaveAssessment, useScoringOptions } from "../../hooks/useRisk";
+import { useHasRisk, useMe } from "../../hooks/useMe";
+import { makeOrganizationSummary, makeProfile } from "../../test/fixtures";
 import type { RiskAssessment, ScoringOptions, ScoringResult } from "../../types/api";
 
 vi.mock("../../hooks/useRisk", () => ({
@@ -13,6 +15,11 @@ vi.mock("../../hooks/useRisk", () => ({
   usePredict: vi.fn(),
   useSaveAssessment: vi.fn(),
   useRiskAssessments: vi.fn(),
+}));
+vi.mock("../../hooks/useMe", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../hooks/useMe")>()),
+  useMe: vi.fn(() => ({ data: undefined })),
+  useHasRisk: vi.fn(() => true),
 }));
 vi.mock("../../utils/api", () => ({
   api: {
@@ -203,5 +210,24 @@ describe("Riesgo en las fichas", () => {
     renderSection({ personId: 1 });
     expect(screen.getByText("Sin evaluación guardada.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Evaluar riesgo" })).toHaveAttribute("href", "/dashboard/riesgo?arrendatario=1");
+  });
+});
+
+describe("Riesgo según el plan", () => {
+  it("sin Riesgo en el plan, la página lo explica y la ficha no muestra la sección", () => {
+    vi.clearAllMocks();
+    const organization = makeOrganizationSummary({
+      kind: "natural",
+      features: { risk: false },
+      subscription: { ...makeOrganizationSummary().subscription!, plan: { code: "independiente", name: "Independiente", includes_risk: false, price_uf: null } },
+    });
+    vi.mocked(useMe).mockReturnValue({ data: makeProfile({ organization }) } as never);
+    vi.mocked(useHasRisk).mockReturnValue(false);
+    renderPage();
+    expect(screen.getByText(/Riesgo no está incluido en tu plan Independiente/)).toBeInTheDocument();
+    expect(useScoringOptions).not.toHaveBeenCalled();
+
+    render(<RiskSection personId={1} />);
+    expect(screen.queryByText("Sin evaluación guardada.")).not.toBeInTheDocument();
   });
 });

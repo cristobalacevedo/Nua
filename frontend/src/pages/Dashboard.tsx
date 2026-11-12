@@ -33,7 +33,7 @@ import { MovementList } from "../components/dashboard/Movements";
 import { PendingSection } from "../components/dashboard/Pending";
 import { RentalSheet } from "../components/rental/RentalSheet";
 import { useDashboard } from "../hooks/useDashboard";
-import { READ_ONLY_REASON, useMe } from "../hooks/useMe";
+import { useMe, writeAccess } from "../hooks/useMe";
 import { useAgents } from "../hooks/useUsers";
 import { useUrlPanel, useUrlState } from "../hooks/useUrlState";
 import { useUIStore } from "../store/useUIStore";
@@ -77,7 +77,7 @@ export default function Dashboard(): React.ReactElement {
       </Alert>
     );
   }
-  return <Summary stats={data} agentFilter={agentFilter} agent={agent} canWrite={me ? me.permissions.write_portfolio : true} />;
+  return <Summary stats={data} agentFilter={agentFilter} agent={agent} readOnlyReason={writeAccess(me).reason} />;
 }
 
 /** Elegir el corredor a cargo del Resumen: "Toda la corredora" o una persona del equipo. */
@@ -104,13 +104,15 @@ function Summary({
   stats,
   agentFilter = false,
   agent = "",
-  canWrite = true,
+  readOnlyReason = null,
 }: {
   stats: DashboardStats;
   agentFilter?: boolean;
   agent?: string;
-  canWrite?: boolean;
+  /** Por qué no se puede registrar ni crear (cuenta en solo lectura o Invitado). */
+  readOnlyReason?: string | null;
 }) {
+  const canWrite = !readOnlyReason;
   const showPending = useUIStore((s) => s.showCollectionAlert);
   const [filterParam, setFilter] = useUrlState("filtro", "todo");
   const filter: Filter = FILTERS.includes(filterParam as Filter) ? (filterParam as Filter) : "todo";
@@ -175,7 +177,7 @@ function Summary({
           overdue={overdueRows.length}
           onShowOverdue={showOverdue}
         />
-        {!canWrite ? <span className="mt-2 block text-sm text-tinta-3">{READ_ONLY_REASON}</span> : null}
+        {readOnlyReason ? <span className="mt-2 block text-sm text-tinta-3">{readOnlyReason}</span> : null}
       </PageIntro>
 
       <MonthRuler className="mt-9" expected={kpis.total_expected} collected={kpis.total_collected} overdue={overdueAmount} />

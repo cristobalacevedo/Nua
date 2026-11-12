@@ -62,17 +62,17 @@ class TeamTests(TestCase):
         self.assertEqual(permissions(self.master),
                          {'manage_users': True, 'manage_catalogs': True, 'manage_organization': True,
                           'assignable_roles': below_titular, 'transfer_ownership': True, 'assign_agents': True,
-                          'write_portfolio': True, 'see_all_properties': True})
+                          'write_portfolio': True, 'see_all_properties': True, 'view_plan': True})
         self.assertEqual(permissions(self.root)['assignable_roles'], below_titular)
         self.assertFalse(permissions(self.root)['transfer_ownership'])
         self.assertEqual(permissions(self.admin),
                          {'manage_users': True, 'manage_catalogs': True, 'manage_organization': True,
                           'assignable_roles': ['SUPERUSER', 'USER', 'GUEST'], 'transfer_ownership': False,
-                          'assign_agents': True, 'write_portfolio': True, 'see_all_properties': True})
+                          'assign_agents': True, 'write_portfolio': True, 'see_all_properties': True, 'view_plan': True})
         self.assertEqual(permissions(self.user),
                          {'manage_users': False, 'manage_catalogs': False, 'manage_organization': False,
                           'assignable_roles': [], 'transfer_ownership': False, 'assign_agents': False,
-                          'write_portfolio': True, 'see_all_properties': True})
+                          'write_portfolio': True, 'see_all_properties': True, 'view_plan': False})
 
     def test_team_marks_which_accounts_the_actor_can_manage(self):
         team = {u['username']: u['manageable'] for u in self.as_user(self.admin).get(reverse('user-list')).data['results']}

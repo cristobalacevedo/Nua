@@ -14,6 +14,7 @@ vi.mock("../../hooks/useMe", async (importOriginal) => ({
   useToday: () => "2026-11-08",
   useMe: vi.fn(() => ({ data: undefined })),
   useCanWrite: vi.fn(() => ({ canWrite: true, reason: null })),
+  useHasRisk: vi.fn(() => true),
 }));
 vi.mock("../../hooks/useRental", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks/useRental")>()),

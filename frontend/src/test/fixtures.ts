@@ -1,5 +1,5 @@
 /** Datos de prueba con la forma de la API (types/api.ts), para los tests de contratos y pagos. */
-import type { Payment, Profile, ProfilePermissions, Rental, ScheduleItem } from "../types/api";
+import type { OrganizationSummary, Payment, Profile, ProfilePermissions, Rental, ScheduleItem } from "../types/api";
 
 export const personRef = (id: number, full_name: string) => ({ id, full_name });
 export const placeRef = (id: number, address: string, unit = "", town = "Ñuñoa") => ({ id, address, unit, town });
@@ -89,7 +89,7 @@ export function makeProfile(
     last_login: "2026-11-09T09:00:00-03:00",
     is_superuser: false,
     rut: "15.234.567-4",
-    organization: { id: 1, kind: "legal", display_name: "Fuentes Propiedades", property_access: "all" },
+    organization: makeOrganizationSummary(),
     ...overrides,
     permissions: {
       manage_users: true,
@@ -100,7 +100,36 @@ export function makeProfile(
       assign_agents: true,
       write_portfolio: true,
       see_all_properties: true,
+      view_plan: true,
       ...overrides.permissions,
     },
+  };
+}
+
+/**
+ * La corredora del perfil (me.organization): persona jurídica al día en el plan Corredora, con acceso
+ * completo. Para una cuenta suspendida: { access: "read_only", read_only_reason: "…" }.
+ */
+export function makeOrganizationSummary(overrides: Partial<OrganizationSummary> = {}): OrganizationSummary {
+  return {
+    id: 1,
+    kind: "legal",
+    display_name: "Fuentes Propiedades",
+    property_access: "all",
+    access: "full",
+    read_only_reason: null,
+    customer_since: "2026-03-02",
+    subscription: {
+      status: "active",
+      trial_ends_at: null,
+      trial_days_left: null,
+      next_billing_date: "2026-12-10",
+      status_since: "2026-03-02",
+      plan: { code: "corredora", name: "Corredora", includes_risk: true, price_uf: "2.50" },
+    },
+    features: { risk: true },
+    limits: { properties: 150, users: 6, storage_mb: 10240 },
+    usage: { properties: 24, archived_properties: 2, users: 4, storage_bytes: 850 * 1024 * 1024 },
+    ...overrides,
   };
 }

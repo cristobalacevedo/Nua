@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import {
   Alert,
   Button,
+  GuardedActions,
   Cifra,
   FilterTabs,
   Highlight,
@@ -42,7 +43,7 @@ const NEW_KIND: Record<string, PersonKind> = { propietario: "propietarios", arre
  */
 export default function PeoplePage(): React.ReactElement {
   const today = useToday();
-  const { canWrite } = useCanWrite();
+  const { canWrite, reason } = useCanWrite();
   const [, setSearchParams] = useSearchParams();
   const [kindParam] = useUrlState("tipo", "propietarios");
   const kind: PersonKind = kindParam === "arrendatarios" ? "arrendatarios" : "propietarios";
@@ -105,14 +106,14 @@ export default function PeoplePage(): React.ReactElement {
         title="Personas"
         titleId="t-personas"
         actions={
-          canWrite ? (
-            <>
-              <Button variant="outline" color="neutral" onClick={() => openNew("propietario")}>
-                Nuevo propietario
-              </Button>
-              <Button onClick={() => openNew("arrendatario")}>Nuevo arrendatario</Button>
-            </>
-          ) : null
+          <GuardedActions reason={reason}>
+            <Button variant="outline" color="neutral" onClick={() => openNew("propietario")} disabled={!canWrite}>
+              Nuevo propietario
+            </Button>
+            <Button onClick={() => openNew("arrendatario")} disabled={!canWrite}>
+              Nuevo arrendatario
+            </Button>
+          </GuardedActions>
         }
       >
         {summary.data ? <PeopleSentence summary={summary.data} /> : null}

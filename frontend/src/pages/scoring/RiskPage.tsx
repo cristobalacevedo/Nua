@@ -18,6 +18,7 @@ import {
   useToast,
 } from "../../components/ui";
 import { usePredict, useSaveAssessment, useScoringOptions } from "../../hooks/useRisk";
+import { useMe } from "../../hooks/useMe";
 import { useUrlState } from "../../hooks/useUrlState";
 import { api } from "../../utils/api";
 import { apiErrorMessage } from "../../utils/apiErrors";
@@ -53,7 +54,23 @@ const percent = (value: number) => `${value.toLocaleString("es-CL", { maximumFra
  * carga del arriendo, factores y recomendación, y (B7) guardar la evaluación en la ficha de un
  * arrendatario (?arrendatario=ID lo deja elegido).
  */
+/** Sin Riesgo en el plan, la página lo explica (y "Riesgo" tampoco aparece en el menú). */
 export default function RiskPage(): React.ReactElement {
+  const { data: me } = useMe();
+  if (me && me.organization?.features?.risk === false) return <RiskNotIncluded plan={me.organization.subscription?.plan.name ?? null} />;
+  return <RiskEvaluator />;
+}
+
+function RiskNotIncluded({ plan }: { plan: string | null }) {
+  return (
+    <PageIntro eyebrow="Evaluación de postulantes" title="Riesgo" titleId="t-riesgo">
+      Riesgo no está incluido en tu plan{plan ? ` ${plan}` : ""}. Escribe a Nua para cambiar a un plan que incluya la
+      estimación de riesgo de atraso.
+    </PageIntro>
+  );
+}
+
+function RiskEvaluator(): React.ReactElement {
   const options = useScoringOptions();
   const predict = usePredict();
   const [input, setInput] = useState<ScoringInput>(EMPTY);

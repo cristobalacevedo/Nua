@@ -25,9 +25,24 @@ export function apiFieldErrors(error: unknown): Record<string, string> {
   const fields: Record<string, string> = {};
   if (!data || typeof data !== "object" || Array.isArray(data)) return fields;
   for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-    if (key === "detail" || key === "non_field_errors") continue;
+    // `code` acompaña a detail en los 403 de la suscripción y el plan: no es un campo.
+    if (key === "detail" || key === "non_field_errors" || key === "code") continue;
     const first = Array.isArray(value) ? value[0] : value;
     if (typeof first === "string") fields[key] = first;
   }
   return fields;
+}
+
+/**
+ * Código de un 403 de la API de la corredora (plan de la consola, 4.6): "plan_limit" (límite del
+ * plan), "plan_feature" (función que el plan no incluye), "organization_suspended" (solo lectura) u
+ * "organization_cancelled". null si la respuesta no trae uno.
+ */
+export function apiErrorCode(error: unknown): string | null {
+  const data = (error as { response?: { data?: unknown } })?.response?.data;
+  if (data && typeof data === "object" && !Array.isArray(data)) {
+    const code = (data as Record<string, unknown>).code;
+    if (typeof code === "string") return code;
+  }
+  return null;
 }

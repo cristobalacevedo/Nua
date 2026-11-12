@@ -156,11 +156,13 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'accounts.authentication.UserTimezoneJWTAuthentication',
     ),
-    # La API de la corredora exige pertenecer a una (organizations/scoping.py). Un endpoint nuevo
-    # queda cubierto por defecto; los que fijan sus propios permisos deben incluirlo.
+    # La API de la corredora exige pertenecer a una (organizations/scoping.py) y respeta el estado de
+    # su suscripción (organizations/policies.py: suspendida, solo lectura; cancelada, nada). Un endpoint
+    # nuevo queda cubierto por defecto; los que fijan sus propios permisos usan ORGANIZATION_PERMISSIONS.
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
         'organizations.scoping.IsOrganizationMember',
+        'organizations.policies.SubscriptionAccessPolicy',
     ),
     # Los filtros por FK (?property=, ?tenant=…) solo aceptan registros de la corredora.
     'DEFAULT_FILTER_BACKENDS': ['organizations.scoping.OrganizationFilterBackend'],

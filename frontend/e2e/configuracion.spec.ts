@@ -37,6 +37,10 @@ const typeName = `Tipo E2E ${stamp}`;
 
 let api: APIRequestContext;
 
+// Un solo worker para este archivo: con fullyParallel, cada worker corría el beforeAll y creaba sus tres
+// usuarios, y la corredora de prueba llegaba al cupo de usuarios de su plan (plan_limit).
+test.describe.configure({ mode: "default" });
+
 test.beforeAll(async () => {
   const login = await (
     await request.newContext({ baseURL: API_URL })
@@ -151,7 +155,7 @@ test("el invitado solo consulta la cartera", async ({ page }) => {
   await signIn(page, prefsUser.email, prefsUser.password);
   await page.goto("/dashboard/propiedades");
   await expect(page.getByText("Tu rol es Invitado: solo puedes consultar.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Nueva propiedad" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Nueva propiedad" })).toBeDisabled();
   // La API también lo impide.
   const login = await (await request.newContext({ baseURL: API_URL })).post("/api/auth/login/", {
     data: { email: prefsUser.email, password: prefsUser.password },

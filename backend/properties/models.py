@@ -6,7 +6,7 @@ from django.db.models import F, Q
 from django.conf import settings
 from django.utils import timezone
 from core.models import Town
-from organizations.models import inherit_organization
+from organizations.models import _file_size, inherit_organization
 from people.models import Person
 from core.models_base import TimeStampedModel
 
@@ -82,6 +82,11 @@ class Property(TimeStampedModel):
     agent = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='assigned_properties', on_delete=models.PROTECT,
                               null=True, blank=True)
 
+    # Archivada (plan, sección 4.6): sale de las listas, no cuenta para el límite del plan, no admite
+    # contratos ni ediciones y conserva su historial. Solo sin contratos activos (POST .../archive/).
+    archived_at = models.DateTimeField(null=True, blank=True)
+    archive_reason = models.CharField(max_length=255, blank=True)
+
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='properties_created', on_delete=models.SET_NULL, null=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='properties_updated', on_delete=models.SET_NULL, null=True)
 
@@ -91,7 +96,8 @@ class Property(TimeStampedModel):
                                     name='unique_property_rol_sii_per_organization'),
         ]
         indexes = [models.Index(fields=['organization', 'available'], name='property_org_available_idx'),
-                   models.Index(fields=['organization', 'agent'], name='property_org_agent_idx')]
+                   models.Index(fields=['organization', 'agent'], name='property_org_agent_idx'),
+                   models.Index(fields=['organization', 'archived_at'], name='property_org_archived_idx')]
 
     def save(self, *args, **kwargs):
         inherit_organization(self, 'landlord')
@@ -100,6 +106,10 @@ class Property(TimeStampedModel):
         if self._state.adding and self.available and self.available_since is None:
             self.available_since = timezone.localdate()
         super().save(*args, **kwargs)
+
+    @property
+    def is_archived(self):
+        return self.archived_at is not None
 
     def mark_available(self, available, today=None):
         """Cambia la disponibilidad y su fecha (no guarda)."""
@@ -259,9 +269,12 @@ class Expense(TimeStampedModel):
     amount = models.IntegerField()
     date = models.DateField(db_index=True)
     invoice_image = models.ImageField(upload_to='expenses/', null=True, blank=True)
+    # Tamaño de la boleta en bytes: cuenta para el límite de almacenamiento del plan.
+    file_size = models.PositiveBigIntegerField(default=0, editable=False)
 
     def save(self, *args, **kwargs):
         inherit_organization(self, 'property')
+        self.file_size = _file_size(self.invoice_image)
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -272,9 +285,12 @@ class PropertyImage(TimeStampedModel):
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='images')
     image = models.ImageField(upload_to='properties/')
     is_main = models.BooleanField(default=False)
+    # Tamaño de la foto en bytes: cuenta para el límite de almacenamiento del plan.
+    file_size = models.PositiveBigIntegerField(default=0, editable=False)
 
     def save(self, *args, **kwargs):
         inherit_organization(self, 'property')
+        self.file_size = _file_size(self.image)
         super().save(*args, **kwargs)
 
     def __str__(self):

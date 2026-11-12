@@ -194,7 +194,19 @@ def seed_organizations(admin_user):
         if created:
             user.set_password('admin123')
             user.save()
-    print("Corredoras de ejemplo listas: Corredora demo (admin), Corredora B y Marcela Tapia Propiedades.")
+
+    # Planes y suscripciones (plan, sección 4.6). Una corredora que ya tiene suscripción se respeta.
+    from organizations.initial_plans import plan_rows
+    from organizations.models import Plan, SubscriptionStatus
+    from organizations.subscriptions import start_subscription
+
+    for row in plan_rows():
+        Plan.objects.get_or_create(code=row['code'], defaults=row)
+    for org, code in ((demo, 'corredora-pro'), (other, 'corredora'), (independiente, 'independiente')):
+        if org.subscription_or_none is None:
+            start_subscription(org, Plan.objects.get(code=code), status=SubscriptionStatus.ACTIVE)
+    print("Corredoras de ejemplo listas: Corredora demo (admin), Corredora B y Marcela Tapia Propiedades "
+          "(plan Independiente: sin Riesgo y hasta 25 propiedades).")
 
 if __name__ == '__main__':
     seed_all()

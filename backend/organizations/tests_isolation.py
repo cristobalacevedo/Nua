@@ -281,8 +281,9 @@ class UserIsolationTests(IsolationTestCase):
 
     def test_me_includes_the_organization(self):
         me = self.client.get(reverse('user-me')).data
-        self.assertEqual(me['organization'], {'id': self.org_a.pk, 'kind': 'legal', 'display_name': 'Corredora A',
-                                              'property_access': 'all'})
+        organization = {key: me['organization'][key] for key in ('id', 'kind', 'display_name', 'property_access', 'access')}
+        self.assertEqual(organization, {'id': self.org_a.pk, 'kind': 'legal', 'display_name': 'Corredora A',
+                                        'property_access': 'all', 'access': 'full'})
 
 
 class OrganizationEndpointTests(IsolationTestCase):

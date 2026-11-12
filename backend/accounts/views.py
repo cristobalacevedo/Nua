@@ -1,12 +1,15 @@
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Count
-from rest_framework import permissions, viewsets
+from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from organizations.scoping import IsOrganizationMember
+from organizations.models import Organization
+from organizations.plans import check_user_quota
+from organizations.policies import ORGANIZATION_PERMISSIONS
 from .permissions import UserAccessPolicy, can_manage_users
 from .serializers import (
     ChangePasswordSerializer,
@@ -24,7 +27,9 @@ class UserViewSet(viewsets.ModelViewSet):
     corredora de quien pide. Quien no administra usuarios solo ve y edita su propia cuenta.
     """
 
-    permission_classes = [permissions.IsAuthenticated, IsOrganizationMember, UserAccessPolicy]
+    permission_classes = [*ORGANIZATION_PERMISSIONS, UserAccessPolicy]
+    # Con la cuenta suspendida (solo lectura) igual se edita el perfil propio y se cambia la contraseña.
+    allowed_when_read_only = ('me', 'change_password')
 
     def get_queryset(self):
         user = self.request.user
@@ -36,7 +41,11 @@ class UserViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         # La cuenta nueva queda en la corredora de quien la crea; nunca se elige desde el cliente.
-        serializer.save(organization_id=self.request.user.organization_id)
+        # El cupo de usuarios del plan se revisa con la corredora bloqueada (dos altas a la vez no lo pasan).
+        with transaction.atomic():
+            organization = Organization.objects.select_for_update().get(pk=self.request.user.organization_id)
+            check_user_quota(organization)
+            serializer.save(organization_id=organization.pk)
 
     def perform_destroy(self, instance):
         # Los datos son de la corredora: si alguien se va, su cartera se reasigna antes (plan, 4.5).

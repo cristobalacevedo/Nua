@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Button, RutField, Select, SidePanel, TextField, linkClasses, useToast } from "../ui";
+import { Alert, Button, RutField, Select, SidePanel, TextField, buttonClasses, linkClasses, useToast } from "../ui";
 import { timeZoneOptionsFor } from "./timezones";
 import { displayName } from "../../hooks/useMe";
 import { useUserActions } from "../../hooks/useUsers";
@@ -34,7 +34,61 @@ const FIELDS: (keyof TeamUserFormData)[] = ["first_name", "last_name", "email", 
  */
 export function UserFormPanel(props: UserFormPanelProps) {
   if (!props.open) return null;
+  const organization = props.me.organization;
+  const limit = organization?.limits?.users ?? null;
+  // Al agregar con el cupo del plan lleno, se explica qué hacer en vez del formulario (plan de la consola, 4.6).
+  if (props.user == null && limit != null && (organization?.usage?.users ?? 0) >= limit)
+    return (
+      <UserLimitPanel
+        limit={limit}
+        used={organization?.usage?.users ?? 0}
+        plan={organization?.subscription?.plan.name ?? null}
+        canViewPlan={props.me.permissions.view_plan}
+        onClose={props.onClose}
+      />
+    );
   return <UserForm key={props.user?.id ?? "nuevo"} {...props} />;
+}
+
+function UserLimitPanel({
+  limit,
+  used,
+  plan,
+  canViewPlan,
+  onClose,
+}: {
+  limit: number;
+  used: number;
+  plan: string | null;
+  canViewPlan: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <SidePanel
+      open
+      onClose={onClose}
+      label="Límite del plan"
+      title="Usas todos los usuarios de tu plan"
+      footer={
+        <>
+          {canViewPlan ? (
+            <Link to="/dashboard/configuracion/plan" className={buttonClasses({ variant: "outline", color: "neutral" })}>
+              Ver plan y uso
+            </Link>
+          ) : null}
+          <Button variant="outline" color="neutral" onClick={onClose}>
+            Cerrar
+          </Button>
+        </>
+      }
+    >
+      <p className="mt-6 text-sm text-tinta-2">
+        {plan ? `Tu plan ${plan}` : "Tu cuenta"} permite <span className="cifra">{limit}</span> usuarios y ya tienes{" "}
+        <span className="cifra">{used}</span> activos. Elimina la cuenta de alguien que ya no trabaje en la corredora o escribe a
+        Nua para ampliar el cupo.
+      </p>
+    </SidePanel>
+  );
 }
 
 function UserForm({ user, me, team, today, onClose }: UserFormPanelProps) {

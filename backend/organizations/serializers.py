@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from core.utils import format_rut
 from .models import Organization, OrganizationKind, PropertyAccess
+from .plans import check_storage_quota
 
 
 class OrganizationSerializer(serializers.ModelSerializer):
@@ -65,6 +66,10 @@ class OrganizationSerializer(serializers.ModelSerializer):
                     errors[field] = message
         if errors:
             raise serializers.ValidationError(errors)
+        logo = attrs.get('logo')
+        if logo and instance is not None:
+            # El logo cuenta para el almacenamiento del plan; el anterior se libera al reemplazarlo.
+            check_storage_quota(instance, logo.size, freed_bytes=instance.logo_size)
         return attrs
 
     def update(self, instance, validated_data):

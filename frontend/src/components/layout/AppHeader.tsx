@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { Wordmark, cn } from "../ui";
 import { useAppTheme } from "../../theme/AppThemeProvider";
+import { useHasRisk } from "../../hooks/useMe";
 import { formatUF } from "../../utils/formatters";
 import { prefersReducedMotion } from "../../utils/motion";
 import { AccountMenu } from "./AccountMenu";
@@ -79,6 +80,9 @@ export function AppHeader({ ufValue }: { ufValue?: number | null }) {
   const { mode, toggleTheme } = useAppTheme();
   const { pathname } = useLocation();
   const nav = useScrollableNav(pathname);
+  // "Riesgo" no aparece si el plan de la corredora no lo incluye (plan de la consola, 4.6).
+  const hasRisk = useHasRisk();
+  const items = hasRisk ? NAV_ITEMS : NAV_ITEMS.filter((item) => item.to !== "/dashboard/riesgo");
 
   return (
     <header className="border-b border-linea">
@@ -95,7 +99,7 @@ export function AppHeader({ ufValue }: { ufValue?: number | null }) {
           )}
           style={{ maskImage: nav.mask, WebkitMaskImage: nav.mask }}
         >
-          {NAV_ITEMS.map((item) => (
+          {items.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className={navLinkClass}>
               {item.label}
             </NavLink>

@@ -161,6 +161,8 @@ export interface PropertySummary {
   available: { count: number; value_uf: number };
   /** Sin corredor a cargo (plan de la consola, 4.5). */
   unassigned: { count: number; value_uf: number };
+  /** Archivadas: no están en las demás cifras ni cuentan para el límite del plan. */
+  archived: { count: number; value_uf: number };
   /** Propietarios con propiedades en la selección. */
   landlords: number;
   oldest_available: { id: number; address: string; available_since: ISODate; days: number } | null;
@@ -230,6 +232,9 @@ export interface Property extends Timestamped, Audited {
   /** Corredor a cargo (plan de la consola, 4.5); null en las anteriores a ese campo. */
   agent: number | null;
   agent_detail: AgentRef | null;
+  /** Archivada (plan de la consola, 4.6): fuera de las listas y del límite, sin contratos ni ediciones. */
+  archived_at: string | null;
+  archive_reason: string;
 }
 
 /** Alguien del equipo que puede tener propiedades a cargo (api/users/agents/). */
@@ -511,14 +516,63 @@ export interface ProfilePermissions {
   write_portfolio: boolean;
   /** Con "solo las propias", el Corredor ve solo lo que tiene a su cargo. */
   see_all_properties: boolean;
+  /** Plan y uso (Configuración): titular y administradores. */
+  view_plan: boolean;
 }
 
-/** La corredora de la persona, resumida (cabecera y menú de cuenta). */
+/** Estado de la suscripción; `trial_expired` es una prueba vencida (solo lectura hasta que Nua actúe). */
+export type SubscriptionStatus = "trial" | "active" | "past_due" | "suspended" | "cancelled" | "trial_expired";
+
+/** Acceso de la corredora según su suscripción: suspendida o con la prueba vencida, solo lectura. */
+export type OrganizationAccess = "full" | "read_only";
+
+export interface SubscriptionSummary {
+  status: SubscriptionStatus;
+  trial_ends_at: ISODate | null;
+  /** Días que quedan de prueba (negativo si ya terminó). */
+  trial_days_left: number | null;
+  next_billing_date: ISODate | null;
+  /** Desde cuándo está en el estado actual. */
+  status_since: ISODate | null;
+  plan: {
+    code: string;
+    name: string;
+    includes_risk: boolean;
+    /** Solo para el titular y los administradores. */
+    price_uf: string | null;
+  };
+}
+
+/** Límites efectivos (el ajuste de Nua o el del plan); null es sin límite. */
+export interface OrganizationLimits {
+  properties: number | null;
+  users: number | null;
+  storage_mb: number | null;
+}
+
+export interface OrganizationUsageSummary {
+  /** Propiedades no archivadas: las que cuentan para el límite. */
+  properties: number;
+  archived_properties: number;
+  users: number;
+  storage_bytes: number;
+}
+
+/** La corredora de la persona: cabecera, menú de cuenta, avisos y límites del plan. */
 export interface OrganizationSummary {
   id: number;
   kind: OrganizationKind;
   display_name: string;
   property_access: PropertyAccess;
+  access: OrganizationAccess;
+  /** Por qué la cuenta está en solo lectura (null con acceso completo). */
+  read_only_reason: string | null;
+  customer_since: ISODate;
+  /** null en una corredora sin suscripción (acceso completo y sin límites). */
+  subscription: SubscriptionSummary | null;
+  features: { risk: boolean };
+  limits: OrganizationLimits;
+  usage: OrganizationUsageSummary;
 }
 
 /** Qué propiedades ve un Corredor: todas, o solo las que tiene a su cargo. */

@@ -1,9 +1,9 @@
 import React, { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button, LoadingBlock, SectionHeader, Table, TableContainer, TBody, TD, TH, THead, TR, linkClasses } from "../ui";
+import { Alert, Button, GuardedActions, LoadingBlock, SectionHeader, Table, TableContainer, TBody, TD, TH, THead, TR, linkClasses } from "../ui";
 import { UserFormPanel } from "./UserFormPanel";
 import { shortZoneLabel } from "./timezones";
-import { displayName, useToday } from "../../hooks/useMe";
+import { displayName, useToday, writeAccess } from "../../hooks/useMe";
 import { useUsers } from "../../hooks/useUsers";
 import { useUrlPanel } from "../../hooks/useUrlState";
 import { accessLabel, timeZoneOffsetLabel } from "../../utils/dates";
@@ -40,6 +40,12 @@ export function TeamSection({ me }: { me: Profile }) {
   const selected = panel && panel !== "nuevo" ? (list.find((u) => String(u.id) === panel) ?? null) : null;
   const top = me.role === "MASTER" || me.is_superuser;
   const ownOnly = me.organization?.property_access === "assigned";
+  // Cuenta en solo lectura (suspendida o prueba vencida): se ve el equipo, pero no se agrega a nadie.
+  const { reason } = writeAccess(me);
+  const readOnly = me.organization?.access === "read_only";
+  const userLimit = me.organization?.limits?.users ?? null;
+  const usersUsed = me.organization?.usage?.users ?? list.length;
+  const planName = me.organization?.subscription?.plan.name;
 
   return (
     <section aria-labelledby="t-equipo">
@@ -47,9 +53,11 @@ export function TeamSection({ me }: { me: Profile }) {
         id="t-equipo"
         title="Equipo"
         aside={
-          <Button size="sm" onClick={() => openPanel("nuevo")}>
-            Agregar usuario
-          </Button>
+          <GuardedActions reason={readOnly ? reason : null}>
+            <Button size="sm" onClick={() => openPanel("nuevo")} disabled={readOnly}>
+              Agregar usuario
+            </Button>
+          </GuardedActions>
         }
       />
       {users.data ? (
@@ -59,8 +67,14 @@ export function TeamSection({ me }: { me: Profile }) {
               feminine: true,
             }),
           )}{" "}
-          acceso a Nua. Como {accountRoleLabel(me)}, puedes administrar a{" "}
-          {top ? "todo el equipo" : "quienes tienen un rango menor al tuyo"}.
+          acceso a Nua
+          {userLimit != null ? (
+            <>
+              : usas <span className="cifra">{usersUsed}</span> de los <span className="cifra">{userLimit}</span> usuarios de tu
+              plan{planName ? ` ${planName}` : ""}
+            </>
+          ) : null}
+          . Como {accountRoleLabel(me)}, puedes administrar a {top ? "todo el equipo" : "quienes tienen un rango menor al tuyo"}.
         </p>
       ) : null}
 

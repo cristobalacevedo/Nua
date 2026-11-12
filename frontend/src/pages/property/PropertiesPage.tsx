@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Button,
+  GuardedActions,
   Checkbox,
   FilterTabs,
   Highlight,
@@ -11,6 +12,7 @@ import {
   Pagination,
   SectionHeader,
   Select,
+  SidePanel,
   TBody,
   TD,
   TH,
@@ -28,7 +30,7 @@ import { PropertyFormPanel } from "../../components/property/PropertyFormPanel";
 import { PropertySheet } from "../../components/property/PropertySheet";
 import { usePropertyTypes } from "../../hooks/useCoreData";
 import { useUf } from "../../hooks/useDashboard";
-import { READ_ONLY_REASON, useMe, useToday } from "../../hooks/useMe";
+import { useMe, useToday, writeAccess } from "../../hooks/useMe";
 import {
   PROPERTIES_PAGE_SIZE,
   useProperties,
@@ -46,18 +48,20 @@ import { formatPropertyValue, formatUfValue, propertyAddress, propertyBrief } fr
 import { capitalize, countWords } from "../../utils/text";
 import type { AgentRef, Property, PropertySummary } from "../../types/api";
 
-const FILTERS: PropertyFilter[] = ["todas", "arrendadas", "disponibles", "sin-corredor"];
+const FILTERS: PropertyFilter[] = ["todas", "arrendadas", "disponibles", "sin-corredor", "archivadas"];
 const FILTER_LABEL: Record<PropertyFilter, string> = {
   todas: "Todas",
   arrendadas: "Arrendadas",
   disponibles: "Disponibles",
   "sin-corredor": "Sin corredor",
+  archivadas: "Archivadas",
 };
-const SUMMARY_KEY: Record<PropertyFilter, "all" | "rented" | "available" | "unassigned"> = {
+const SUMMARY_KEY: Record<PropertyFilter, "all" | "rented" | "available" | "unassigned" | "archived"> = {
   todas: "all",
   arrendadas: "rented",
   disponibles: "available",
   "sin-corredor": "unassigned",
+  archivadas: "archived",
 };
 
 /**
@@ -68,6 +72,9 @@ const SUMMARY_KEY: Record<PropertyFilter, "all" | "rented" | "available" | "unas
  * En una persona jurídica, quienes ven toda la cartera tienen la columna y el filtro del corredor a
  * cargo (?corredor=ID); el titular, los administradores y los supervisores además ven las que no
  * tienen corredor (?filtro=sin-corredor) y las reasignan en lote (plan de la consola, 4.5).
+ *
+ * Las archivadas (?filtro=archivadas) no cuentan para el límite del plan; al llegar al límite,
+ * "Nueva propiedad" explica qué hacer en vez de abrir el formulario (plan de la consola, 4.6).
  */
 export default function PropertiesPage(): React.ReactElement {
   const today = useToday();
@@ -75,7 +82,7 @@ export default function PropertiesPage(): React.ReactElement {
   const types = usePropertyTypes();
   const me = useMe().data;
   const legal = me?.organization?.kind === "legal";
-  const canWrite = me ? me.permissions.write_portfolio : true;
+  const { canWrite, reason: readOnlyReason } = writeAccess(me);
   const canAssign = Boolean(me?.permissions.assign_agents);
   const agentColumn = legal && Boolean(me?.permissions.see_all_properties);
   const agents = useAgents({ enabled: agentColumn });
@@ -91,6 +98,10 @@ export default function PropertiesPage(): React.ReactElement {
   const page = Math.max(1, Number(pageParam) || 1);
   const [propertyParam, openProperty, closeProperty] = useUrlPanel("propiedad");
   const [newParam, openNew, closeNew] = useUrlPanel("nueva");
+  const [limitOpen, setLimitOpen] = useState(false);
+  const organization = me?.organization;
+  const propertyLimit = organization?.limits?.properties ?? null;
+  const atLimit = propertyLimit != null && (organization?.usage?.properties ?? 0) >= propertyLimit;
   const [editParam, openEdit, closeEdit] = useUrlPanel("editar");
   const propertyId = /^\d+$/.test(propertyParam) ? Number(propertyParam) : null;
   const editId = /^\d+$/.test(editParam) ? Number(editParam) : null;
@@ -136,8 +147,8 @@ export default function PropertiesPage(): React.ReactElement {
   const ufValue = uf.data?.value;
   const agentName = agents.data?.find((a) => String(a.id) === agent)?.full_name;
 
-  // Selección para reasignar en lote; se vacía al cambiar la lista.
-  const selecting = canAssign && canWrite;
+  // Selección para reasignar en lote (no entre las archivadas); se vacía al cambiar la lista.
+  const selecting = canAssign && canWrite && filter !== "archivadas";
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const listKey = JSON.stringify([filter, search, type, agent, page]);
   useEffect(() => setSelected(new Set()), [listKey]);
@@ -155,16 +166,26 @@ export default function PropertiesPage(): React.ReactElement {
         eyebrow="Cartera administrada"
         title="Propiedades"
         titleId="t-propiedades"
-        actions={canWrite ? <Button onClick={() => openNew("1")}>Nueva propiedad</Button> : null}
+        actions={
+          <GuardedActions reason={readOnlyReason}>
+            <Button onClick={() => (atLimit ? setLimitOpen(true) : openNew("1"))} disabled={!canWrite}>
+              Nueva propiedad
+            </Button>
+          </GuardedActions>
+        }
       >
         {overall.data ? (
           <PortfolioSentence
             summary={overall.data}
             unassigned={canAssign ? overall.data.unassigned.count : 0}
             onUnassigned={() => setListParam("filtro", "sin-corredor", "todas")}
+            quota={
+              organization?.kind === "natural" && propertyLimit != null
+                ? { limit: propertyLimit, plan: organization.subscription?.plan.name ?? null }
+                : undefined
+            }
           />
         ) : null}
-        {!canWrite ? <span className="mt-2 block text-sm text-tinta-3">{READ_ONLY_REASON}</span> : null}
       </PageIntro>
 
       <section className="mt-14" aria-labelledby="t-cartera">
@@ -275,6 +296,8 @@ export default function PropertiesPage(): React.ReactElement {
                   <TableEmptyRow colSpan={5 + (selecting ? 1 : 0) + (agentColumn ? 1 : 0)}>
                     {filter === "sin-corredor" && !search && !type && !agent
                       ? "Todas las propiedades tienen corredor a cargo."
+                      : filter === "archivadas" && !search && !type && !agent
+                        ? "No hay propiedades archivadas."
                       : search || type || agent || filter !== "todas"
                         ? `No hay propiedades que coincidan con la búsqueda${agentName ? ` a cargo de ${agentName}` : ""}.`
                         : canWrite
@@ -307,6 +330,18 @@ export default function PropertiesPage(): React.ReactElement {
         today={today}
       />
       <PropertyFormPanel open={newParam !== ""} onClose={closeNew} onSaved={showSaved} />
+      <LimitPanel
+        open={limitOpen}
+        onClose={() => setLimitOpen(false)}
+        limit={propertyLimit}
+        used={organization?.usage?.properties ?? 0}
+        plan={organization?.subscription?.plan.name ?? null}
+        canViewPlan={Boolean(me?.permissions.view_plan)}
+        onShowAvailable={() => {
+          setLimitOpen(false);
+          setListParam("filtro", "disponibles", "todas");
+        }}
+      />
       <PropertyFormPanel open={editId != null} propertyId={editId} onClose={closeEdit} onSaved={showSaved} />
     </>
   );
@@ -367,15 +402,74 @@ function BulkReassign({ ids, agents, meId, onDone }: { ids: number[]; agents: Ag
   );
 }
 
+/**
+ * Al llegar al límite de propiedades del plan (las archivadas no cuentan): qué pasa y qué hacer.
+ * La API igual responde 403 `plan_limit` si alguien crea una de más.
+ */
+function LimitPanel({
+  open,
+  onClose,
+  limit,
+  used,
+  plan,
+  canViewPlan,
+  onShowAvailable,
+}: {
+  open: boolean;
+  onClose: () => void;
+  limit: number | null;
+  used: number;
+  plan: string | null;
+  canViewPlan: boolean;
+  onShowAvailable: () => void;
+}) {
+  return (
+    <SidePanel
+      open={open}
+      onClose={onClose}
+      label="Límite del plan"
+      title="Llegaste al límite de tu plan"
+      footer={
+        <Button variant="outline" color="neutral" onClick={onClose}>
+          Entendido
+        </Button>
+      }
+    >
+      <p className="mt-6 text-sm text-tinta-2">
+        {plan ? `Tu plan ${plan}` : "Tu cuenta"} permite <span className="cifra">{limit}</span> propiedades y ya administras{" "}
+        <span className="cifra">{used}</span>. Archiva las que ya no administras (no cuentan para el límite) o escribe a Nua para
+        ampliar el cupo.
+      </p>
+      <ul className="mt-6 space-y-2 text-sm">
+        <li>
+          <button type="button" className={cn(linkClasses, "tactil-sobre")} onClick={onShowAvailable}>
+            Ver las disponibles, para archivar las que ya no administras
+          </button>
+        </li>
+        {canViewPlan ? (
+          <li>
+            <Link to="/dashboard/configuracion/plan" className={linkClasses}>
+              Ver tu plan y uso
+            </Link>
+          </li>
+        ) : null}
+      </ul>
+    </SidePanel>
+  );
+}
+
 /** "Administras 24 propiedades de 14 propietarios. 21 están arrendadas y 3 disponibles; Av. Matta 820 lleva 23 días sin arrendatario." */
 function PortfolioSentence({
   summary,
   unassigned = 0,
   onUnassigned,
+  quota,
 }: {
   summary: PropertySummary;
   unassigned?: number;
   onUnassigned?: () => void;
+  /** Persona natural: el cupo del plan va en la frase (como en el mockup). */
+  quota?: { limit: number; plan: string | null };
 }) {
   const { all, rented, available, landlords, oldest_available: oldest } = summary;
   if (!all.count) return <>Todavía no administras propiedades. Crea la primera con «Nueva propiedad».</>;
@@ -401,6 +495,13 @@ function PortfolioSentence({
         </>
       ) : null}
       .
+      {quota ? (
+        <>
+          {" "}
+          Tu plan{quota.plan ? ` ${quota.plan}` : ""} permite <span className="cifra">{quota.limit}</span>; las archivadas no
+          cuentan.
+        </>
+      ) : null}
       {unassigned > 0 ? (
         <>
           {" "}
@@ -451,7 +552,14 @@ function PropertyRow({
   );
   const rental = p.current_rental;
   let status: React.ReactNode;
-  if (rental) {
+  if (p.archived_at) {
+    status = (
+      <>
+        <span className="text-tinta-3">Archivada</span>
+        <div className="mt-0.5 text-xs text-tinta-3">{formatMediumDate(p.archived_at.slice(0, 10))}</div>
+      </>
+    );
+  } else if (rental) {
     status = (
       <>
         <span className="text-tinta-2">Arrendada</span>

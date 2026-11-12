@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import {
   Alert,
   Button,
+  GuardedActions,
   Cifra,
   FilterTabs,
   Highlight,
@@ -68,7 +69,7 @@ const EMPTY: Record<RentalFilter, string> = {
  */
 export default function RentalsPage(): React.ReactElement {
   const today = useToday();
-  const { canWrite } = useCanWrite();
+  const { canWrite, reason } = useCanWrite();
   const [, setSearchParams] = useSearchParams();
   const [filterParam, setFilterParam] = useUrlState("filtro", "vigentes");
   const filter: RentalFilter = FILTERS.includes(filterParam as RentalFilter) ? (filterParam as RentalFilter) : "vigentes";
@@ -137,7 +138,13 @@ export default function RentalsPage(): React.ReactElement {
         eyebrow="Contratos de arriendo"
         title="Arriendos"
         titleId="t-arriendos"
-        actions={canWrite ? <Button onClick={() => openNew("1")}>Nuevo arriendo</Button> : null}
+        actions={
+          <GuardedActions reason={reason}>
+            <Button onClick={() => openNew("1")} disabled={!canWrite}>
+              Nuevo arriendo
+            </Button>
+          </GuardedActions>
+        }
       >
         {overall.data ? <PortfolioSentence summary={overall.data} /> : null}
       </PageIntro>

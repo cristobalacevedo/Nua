@@ -12,7 +12,7 @@ import {
 } from "../../hooks/useProperties";
 import { useMe } from "../../hooks/useMe";
 import { useAgents } from "../../hooks/useUsers";
-import { makeProfile } from "../../test/fixtures";
+import { makeOrganizationSummary, makeProfile } from "../../test/fixtures";
 import type { Property, PropertySummary } from "../../types/api";
 
 vi.mock("../../hooks/useMe", async (importOriginal) => ({
@@ -20,6 +20,7 @@ vi.mock("../../hooks/useMe", async (importOriginal) => ({
   useToday: () => "2026-11-09",
   useMe: vi.fn(() => ({ data: undefined })),
   useCanWrite: vi.fn(() => ({ canWrite: true, reason: null })),
+  useHasRisk: vi.fn(() => true),
 }));
 vi.mock("../../hooks/useUsers", () => ({ useAgents: vi.fn(() => ({ data: [], isLoading: false })) }));
 vi.mock("../../hooks/useDashboard", () => ({ useUf: () => ({ data: { date: "2026-11-09", value: 40000 } }) }));
@@ -114,6 +115,7 @@ const summary: PropertySummary = {
   available: { count: 1, value_uf: 1900 },
   landlords: 1,
   unassigned: { count: 0, value_uf: 0 },
+  archived: { count: 0, value_uf: 0 },
   oldest_available: { id: 4, address: "Carmen 1250", available_since: "2026-10-17", days: 23 },
   uf_value: 40000,
 };
@@ -124,6 +126,8 @@ const actions = {
   remove: { mutateAsync: vi.fn(() => Promise.resolve()), isPending: false },
   addImages: { mutateAsync: vi.fn(), isPending: false },
   removeImage: { mutateAsync: vi.fn(), isPending: false },
+  archive: { mutateAsync: vi.fn(() => Promise.resolve({ id: 4 })), isPending: false },
+  unarchive: { mutateAsync: vi.fn(() => Promise.resolve({ id: 4 })), isPending: false },
   assignAgent: { mutateAsync: vi.fn(() => Promise.resolve({ updated: 1, agent: 5 })), isPending: false },
 };
 
@@ -376,8 +380,9 @@ describe("Propiedades: corredor a cargo y roles", () => {
       }),
     } as never);
     renderPage("/dashboard/propiedades?propiedad=4");
-    expect(screen.queryByRole("button", { name: "Nueva propiedad" })).not.toBeInTheDocument();
-    expect(screen.getByText("Tu rol es Invitado: solo puedes consultar.")).toBeInTheDocument();
+    // Deshabilitado y con la razón a la vista (mockup de avisos), no escondido.
+    expect(screen.getByRole("button", { name: "Nueva propiedad" })).toBeDisabled();
+    expect(screen.getAllByText("Tu rol es Invitado: solo puedes consultar.").length).toBeGreaterThan(0);
     expect(screen.queryByRole("checkbox", { name: /Seleccionar/ })).not.toBeInTheDocument();
     const ficha = screen.getByRole("dialog");
     expect(within(ficha).queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
@@ -391,7 +396,7 @@ describe("Propiedades: corredor a cargo y roles", () => {
       data: makeProfile({
         id: 5,
         role: "USER",
-        organization: { id: 1, kind: "legal", display_name: "Fuentes Propiedades", property_access: "assigned" },
+        organization: makeOrganizationSummary({ property_access: "assigned" }),
         permissions: { manage_users: false, manage_organization: false, assign_agents: false, see_all_properties: false },
       }),
     } as never);
@@ -400,5 +405,107 @@ describe("Propiedades: corredor a cargo y roles", () => {
     expect(screen.queryByRole("button", { name: /Sin corredor/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/no tiene corredor a cargo/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Nueva propiedad" })).toBeInTheDocument();
+  });
+});
+
+describe("Propiedades: archivar y límites del plan", () => {
+  const archived: Property = {
+    ...free,
+    id: 7,
+    street_name: "Bellavista",
+    num1: "0112",
+    archived_at: "2026-08-30T10:00:00-03:00",
+    archive_reason: "El propietario la vendió",
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useProperties).mockReturnValue({
+      data: { count: 2, next: null, previous: null, results: [rented, free] },
+      isLoading: false,
+    } as never);
+    vi.mocked(usePropertySummary).mockReturnValue({ data: { ...summary, archived: { count: 1, value_uf: 3300 } } } as never);
+    vi.mocked(useProperty).mockImplementation(((id: number | null) => ({
+      data: id === 3 ? rented : id === 4 ? free : id === 7 ? archived : undefined,
+      isLoading: false,
+      isError: false,
+    })) as never);
+    vi.mocked(usePropertyHistory).mockReturnValue({
+      rentals: { data: [], isLoading: false },
+      expenses: { data: [], isLoading: false },
+    } as never);
+    vi.mocked(usePropertyActions).mockReturnValue(actions as never);
+    vi.mocked(useMe).mockReturnValue({ data: makeProfile() } as never);
+  });
+
+  it("archiva una propiedad sin contrato, con motivo, y no deja archivar una arrendada", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderPage("/dashboard/propiedades?propiedad=3");
+    const arrendada = screen.getByRole("dialog");
+    expect(within(arrendada).getByRole("button", { name: "Archivar" })).toBeDisabled();
+    expect(arrendada).toHaveTextContent("No se puede archivar: tiene un contrato vigente hasta el 1 mar 2027.");
+    unmount();
+
+    renderPage("/dashboard/propiedades?propiedad=4");
+    const ficha = screen.getByRole("dialog");
+    await user.click(within(ficha).getByRole("button", { name: "Archivar" }));
+    expect(ficha).toHaveTextContent("Sale de las listas y deja de contar para el límite de tu plan.");
+    await user.type(within(ficha).getByLabelText(/Motivo/), "El propietario la vendió");
+    await user.click(within(ficha).getByRole("button", { name: "Archivar" }));
+    expect(actions.archive.mutateAsync).toHaveBeenCalledWith({ id: 4, reason: "El propietario la vendió" });
+  });
+
+  it("una archivada se lista aparte, no se edita y se desarchiva", async () => {
+    const user = userEvent.setup();
+    renderPage("/dashboard/propiedades?filtro=archivadas&propiedad=7");
+    expect(screen.getByRole("button", { name: "Archivadas 1" })).toBeInTheDocument();
+    expect(useProperties).toHaveBeenLastCalledWith({ filter: "archivadas", search: "", type: "", agent: "", page: 1 });
+    const ficha = screen.getByRole("dialog");
+    expect(ficha).toHaveTextContent("Archivada el 30 de agosto de 2026: El propietario la vendió. No aparece en las listas");
+    expect(within(ficha).queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
+    expect(within(ficha).queryByText("Agregar fotos")).not.toBeInTheDocument();
+    await user.click(within(ficha).getByRole("button", { name: "Desarchivar" }));
+    expect(actions.unarchive.mutateAsync).toHaveBeenCalledWith(7);
+  });
+
+  it("al llegar al límite del plan, «Nueva propiedad» explica qué hacer en vez de abrir el formulario", async () => {
+    const user = userEvent.setup();
+    const organization = makeOrganizationSummary({
+      kind: "natural",
+      limits: { properties: 25, users: 1, storage_mb: 2048 },
+      usage: { properties: 25, archived_properties: 2, users: 1, storage_bytes: 0 },
+      subscription: {
+        ...makeOrganizationSummary().subscription!,
+        plan: { code: "independiente", name: "Independiente", includes_risk: false, price_uf: "0.80" },
+      },
+    });
+    vi.mocked(useMe).mockReturnValue({ data: makeProfile({ role: "MASTER", organization }) } as never);
+    renderPage();
+    // Persona natural: el cupo del plan va en la frase.
+    expect(screen.getByText(/Administras/).closest("p")).toHaveTextContent("Tu plan Independiente permite 25; las archivadas no cuentan.");
+    await user.click(screen.getByRole("button", { name: "Nueva propiedad" }));
+    const panel = screen.getByRole("dialog", { name: "Llegaste al límite de tu plan" });
+    expect(panel).toHaveTextContent("Tu plan Independiente permite 25 propiedades y ya administras 25.");
+    expect(within(panel).getByRole("link", { name: "Ver tu plan y uso" })).toHaveAttribute("href", "/dashboard/configuracion/plan");
+    await user.click(within(panel).getByRole("button", { name: /Ver las disponibles/ }));
+    expect(ubicacion()).toBe("?filtro=disponibles");
+    expect(screen.queryByRole("dialog", { name: "Nueva propiedad" })).not.toBeInTheDocument();
+  });
+
+  it("con la cuenta suspendida, crear y editar quedan deshabilitados con la razón a la vista", () => {
+    vi.mocked(useMe).mockReturnValue({
+      data: makeProfile({
+        role: "MASTER",
+        organization: makeOrganizationSummary({
+          access: "read_only",
+          read_only_reason: "La cuenta de la corredora está suspendida: solo lectura.",
+        }),
+        permissions: { write_portfolio: false, assign_agents: false },
+      }),
+    } as never);
+    renderPage("/dashboard/propiedades?propiedad=4");
+    expect(screen.getByRole("button", { name: "Nueva propiedad" })).toBeDisabled();
+    expect(screen.getAllByText("La cuenta de la corredora está suspendida: solo lectura.").length).toBe(2);
+    expect(within(screen.getByRole("dialog")).queryByRole("button", { name: "Archivar" })).not.toBeInTheDocument();
   });
 });

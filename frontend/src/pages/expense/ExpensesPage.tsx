@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Button,
+  GuardedActions,
   FilterTabs,
   Highlight,
   LeaderRow,
@@ -40,7 +41,7 @@ const monthTitle = (month: string) => capitalize(`${monthNameFromISO(month)} ${m
  */
 export default function ExpensesPage(): React.ReactElement {
   const today = useToday();
-  const { canWrite } = useCanWrite();
+  const { canWrite, reason } = useCanWrite();
   const [, setSearchParams] = useSearchParams();
   const [periodParam] = useUrlState("periodo", "3m");
   const period: ExpensePeriod = PERIODS.includes(periodParam as ExpensePeriod) ? (periodParam as ExpensePeriod) : "3m";
@@ -96,7 +97,13 @@ export default function ExpensesPage(): React.ReactElement {
         eyebrow="Mantenciones, reparaciones y otros egresos"
         title="Gastos"
         titleId="t-gastos"
-        actions={canWrite ? <Button onClick={() => openNew("1")}>Registrar gasto</Button> : null}
+        actions={
+          <GuardedActions reason={reason}>
+            <Button onClick={() => openNew("1")} disabled={!canWrite}>
+              Registrar gasto
+            </Button>
+          </GuardedActions>
+        }
       >
         {expenses.data ? <ExpensesSentence expenses={all} today={today} from={from} /> : null}
       </PageIntro>

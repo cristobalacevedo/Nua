@@ -61,7 +61,7 @@ def pending_items(scope, today, month_start):
 
     # Desde cuándo está disponible (B4: Property.available_since; si faltara, desde que se creó).
     available = []
-    for prop in scope(Property.objects.filter(active=True, available=True)).select_related('town'):
+    for prop in scope(Property.objects.filter(active=True, available=True, archived_at__isnull=True)).select_related('town'):
         since = prop.available_since or timezone.localdate(prop.created_at)
         available.append({
             'property': property_ref(prop),

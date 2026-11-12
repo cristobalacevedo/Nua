@@ -7,21 +7,23 @@ import { PreferencesSection } from "../../components/settings/PreferencesSection
 import { OrganizationSection } from "../../components/settings/OrganizationSection";
 import { TeamSection } from "../../components/settings/TeamSection";
 import { CatalogsSection } from "../../components/settings/CatalogsSection";
+import { PlanSection } from "../../components/settings/PlanSection";
 import { displayName, useMe } from "../../hooks/useMe";
 import { accountRoleLabel } from "../../utils/roles";
 import type { Profile } from "../../types/api";
 
-type Slug = "cuenta" | "seguridad" | "preferencias" | "corredora" | "equipo" | "catalogos";
+type Slug = "cuenta" | "seguridad" | "preferencias" | "corredora" | "equipo" | "plan" | "catalogos";
 
 interface NavGroup {
   label: string;
   items: { slug: Slug; label: string }[];
 }
 
-/** Secciones que ve cada persona: Equipo solo con permiso para administrar usuarios. */
+/** Secciones que ve cada persona: Equipo solo con permiso para administrar usuarios; Plan y uso, titular y administradores. */
 function navGroups(me: Profile | undefined): NavGroup[] {
   const company: NavGroup["items"] = [{ slug: "corredora", label: "Datos de la corredora" }];
   if (me?.permissions.manage_users) company.push({ slug: "equipo", label: "Equipo" });
+  if (me?.permissions.view_plan) company.push({ slug: "plan", label: "Plan y uso" });
   company.push({ slug: "catalogos", label: "Catálogos" });
   return [
     {
@@ -36,7 +38,7 @@ function navGroups(me: Profile | undefined): NavGroup[] {
   ];
 }
 
-const KNOWN: Slug[] = ["cuenta", "seguridad", "preferencias", "corredora", "equipo", "catalogos"];
+const KNOWN: Slug[] = ["cuenta", "seguridad", "preferencias", "corredora", "equipo", "plan", "catalogos"];
 
 /**
  * Configuración (anexos/mockup/consola/app-configuracion.html): tu cuenta y la de tu corredora (datos,
@@ -127,6 +129,8 @@ function Section({ slug, me }: { slug: Slug; me: Profile }): React.ReactElement 
       return <OrganizationSection me={me} />;
     case "equipo":
       return <TeamSection me={me} />;
+    case "plan":
+      return <PlanSection me={me} />;
     case "catalogos":
       return <CatalogsSection me={me} />;
     default:

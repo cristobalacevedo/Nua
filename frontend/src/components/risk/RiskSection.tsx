@@ -2,13 +2,21 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { LoadingBlock, RiskScale, cn, linkClasses } from "../ui";
 import { useRiskAssessments } from "../../hooks/useRisk";
+import { useHasRisk } from "../../hooks/useMe";
 import { formatMediumDate } from "../../utils/dates";
 
 /**
  * "Riesgo de atraso" en las fichas (B7): la evaluación guardada del contrato o, si no tiene, la
  * última del arrendatario. Sin evaluaciones, invita a evaluar en la página Riesgo.
  */
-export function RiskSection({ rentalId = null, personId }: { rentalId?: number | null; personId: number | null }) {
+type RiskSectionProps = { rentalId?: number | null; personId: number | null };
+
+/** Sin Riesgo en el plan de la corredora, la sección no aparece (plan de la consola, 4.6). */
+export function RiskSection(props: RiskSectionProps) {
+  return useHasRisk() ? <RiskSectionContent {...props} /> : null;
+}
+
+function RiskSectionContent({ rentalId = null, personId }: RiskSectionProps) {
   const byRental = useRiskAssessments({ rental: rentalId });
   const needsPerson = rentalId == null || (byRental.isSuccess && byRental.data.length === 0);
   const byPerson = useRiskAssessments({ person: needsPerson ? personId : null });

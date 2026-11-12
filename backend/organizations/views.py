@@ -2,14 +2,13 @@ from django.db import transaction
 from rest_framework import generics, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import RoleChoices
 from accounts.permissions import IsAdminRoleOrReadOnly, is_titular
 from .models import Organization
-from .scoping import IsOrganizationMember
+from .policies import ORGANIZATION_PERMISSIONS
 from .serializers import OrganizationSerializer, TransferOwnershipSerializer
 
 
@@ -21,7 +20,7 @@ class OrganizationView(generics.RetrieveUpdateAPIView):
     """
 
     serializer_class = OrganizationSerializer
-    permission_classes = [IsAuthenticated, IsOrganizationMember, IsAdminRoleOrReadOnly]
+    permission_classes = [*ORGANIZATION_PERMISSIONS, IsAdminRoleOrReadOnly]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_object(self):
@@ -37,7 +36,7 @@ class TransferOwnershipView(APIView):
     no puede hacerlo, lo hará el staff de Nua desde la consola, con verificación de identidad.
     """
 
-    permission_classes = [IsAuthenticated, IsOrganizationMember]
+    permission_classes = ORGANIZATION_PERMISSIONS
 
     def post(self, request):
         user = request.user

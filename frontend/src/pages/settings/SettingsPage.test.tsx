@@ -9,6 +9,7 @@ import { AppThemeProvider } from "../../theme/AppThemeProvider";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useUIStore } from "../../store/useUIStore";
 import { api } from "../../utils/api";
+import { makeOrganizationSummary } from "../../test/fixtures";
 import type { Organization, Profile, PropertyType, User } from "../../types/api";
 
 vi.mock("../../utils/api", () => ({
@@ -36,8 +37,9 @@ const ADMIN: Profile = {
     assign_agents: true,
     write_portfolio: true,
     see_all_properties: true,
+    view_plan: true,
   },
-  organization: { id: 1, kind: "legal", display_name: "Fuentes Propiedades", property_access: "all" },
+  organization: makeOrganizationSummary(),
 };
 const PLAIN: Profile = {
   ...ADMIN,
@@ -56,6 +58,7 @@ const PLAIN: Profile = {
     assign_agents: false,
     write_portfolio: true,
     see_all_properties: true,
+    view_plan: false,
   },
 };
 const TITULAR: Profile = {
@@ -593,7 +596,7 @@ describe("Configuración: datos de la corredora", () => {
   it("una persona natural no tiene modo de acceso", async () => {
     profile = {
       ...TITULAR,
-      organization: { id: 3, kind: "natural", display_name: "Marcela Tapia Propiedades", property_access: "all" },
+      organization: makeOrganizationSummary({ id: 3, kind: "natural", display_name: "Marcela Tapia Propiedades" }),
     };
     mockedApi.get.mockImplementation((url: string) =>
       Promise.resolve(
@@ -610,6 +613,57 @@ describe("Configuración: datos de la corredora", () => {
     await waitFor(() => expect(screen.getByTestId("ubicacion")).toHaveTextContent("/dashboard/configuracion/corredora"));
     const nav = screen.getByRole("navigation", { name: "Secciones de configuración" });
     expect(await within(nav).findByText("Fuentes Propiedades")).toBeInTheDocument();
+  });
+});
+
+describe("Configuración: plan y uso", () => {
+  it("el titular y los administradores ven el plan, el estado y el uso contra los límites", async () => {
+    renderAt("plan");
+    expect(await screen.findByRole("heading", { name: "Plan y uso" })).toBeInTheDocument();
+    expect(screen.getByText("Plan").parentElement).toHaveTextContent("Corredora · 2,5 UF al mes");
+    expect(screen.getByText("Estado").parentElement).toHaveTextContent("Al día");
+    expect(screen.getByText("Próximo cobro").parentElement).toHaveTextContent("10 dic 2026");
+    expect(screen.getByRole("progressbar", { name: "Propiedades usadas del plan" })).toHaveAttribute("aria-valuenow", "16");
+    expect(screen.getByText(/más dos archivadas/)).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Usuarios usados del plan" })).toHaveAttribute("aria-valuenow", "67");
+    expect(screen.getByText("850 MB")).toBeInTheDocument();
+  });
+
+  it("sin permiso, la sección no aparece y lleva a Mi cuenta", async () => {
+    profile = PLAIN;
+    renderAt("plan");
+    await waitFor(() => expect(screen.getByTestId("ubicacion")).toHaveTextContent("/dashboard/configuracion/cuenta"));
+  });
+
+  it("con los usuarios del plan agotados, agregar explica qué hacer", async () => {
+    profile = {
+      ...ADMIN,
+      organization: makeOrganizationSummary({ usage: { ...makeOrganizationSummary().usage, users: 6 } }),
+    };
+    const user = userEvent.setup();
+    renderAt("equipo");
+    expect(await screen.findByText(/Cuatro personas tienen acceso a Nua/)).toHaveTextContent("usas 6 de los 6 usuarios de tu plan Corredora");
+    await user.click(screen.getByRole("button", { name: "Agregar usuario" }));
+    const panel = await screen.findByRole("dialog", { name: "Usas todos los usuarios de tu plan" });
+    expect(panel).toHaveTextContent("Tu plan Corredora permite 6 usuarios y ya tienes 6 activos.");
+    expect(within(panel).queryByLabelText("Correo")).not.toBeInTheDocument();
+  });
+
+  it("con la cuenta suspendida, Equipo y los datos de la corredora quedan en solo lectura con la razón", async () => {
+    const reason = "La cuenta de la corredora está suspendida: solo lectura.";
+    profile = {
+      ...ADMIN,
+      organization: makeOrganizationSummary({ access: "read_only", read_only_reason: reason }),
+      permissions: { ...ADMIN.permissions, manage_organization: false, manage_catalogs: false, assignable_roles: [] },
+    };
+    const { unmount } = renderAt("equipo");
+    expect(await screen.findByRole("button", { name: "Agregar usuario" })).toBeDisabled();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    unmount();
+
+    renderAt("corredora");
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(screen.getByLabelText("Nombre que ven tus clientes")).toBeDisabled();
   });
 });
 

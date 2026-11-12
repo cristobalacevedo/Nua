@@ -1,11 +1,11 @@
 from django.db import transaction
 from django.db.models import ProtectedError
 from rest_framework import status, viewsets
-from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 
 from accounts.permissions import IsAdminRoleOrReadOnly
-from organizations.scoping import IsOrganizationMember
+from organizations.policies import ORGANIZATION_PERMISSIONS
 
 
 class ProtectedDestroyMixin:
@@ -29,7 +29,7 @@ class CatalogViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
     corredora los lee, pero solo un administrador los modifica.
     """
 
-    permission_classes = [IsAuthenticated, IsOrganizationMember, IsAdminRoleOrReadOnly]
+    permission_classes = [*ORGANIZATION_PERMISSIONS, IsAdminRoleOrReadOnly]
     pagination_class = None
 
 
@@ -47,4 +47,4 @@ class GlobalCatalogViewSet(CatalogViewSet):
     (por ahora en el admin de Django; después, desde la consola de plataforma).
     """
 
-    permission_classes = [IsAuthenticated, IsOrganizationMember, NuaCatalogReadOnly]
+    permission_classes = [*ORGANIZATION_PERMISSIONS, NuaCatalogReadOnly]

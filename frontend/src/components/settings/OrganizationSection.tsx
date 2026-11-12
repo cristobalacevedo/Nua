@@ -55,7 +55,9 @@ export function OrganizationSection({ me }: { me: Profile }) {
   const { data: org, isLoading, isError } = useOrganization();
   if (isError) return <Alert severity="error">No se pudieron cargar los datos de la corredora.</Alert>;
   if (isLoading || !org) return <LoadingBlock label="Cargando la corredora" />;
-  return <OrganizationForm org={org} editable={me.permissions.manage_organization} />;
+  // Con la cuenta en solo lectura (suspendida o prueba vencida) nadie edita: se dice por qué.
+  const readOnlyReason = me.organization?.access === "read_only" ? me.organization.read_only_reason : null;
+  return <OrganizationForm org={org} editable={me.permissions.manage_organization} readOnlyReason={readOnlyReason} />;
 }
 
 const ACCESS_OPTIONS: {
@@ -171,7 +173,15 @@ const FIELDS = [
   "bank_account_number",
 ] as const;
 
-function OrganizationForm({ org, editable }: { org: Organization; editable: boolean }) {
+function OrganizationForm({
+  org,
+  editable,
+  readOnlyReason = null,
+}: {
+  org: Organization;
+  editable: boolean;
+  readOnlyReason?: string | null;
+}) {
   const legal = org.kind === "legal";
   const toast = useToast();
   const { update, uploadLogo } = useOrganizationActions();
@@ -302,7 +312,7 @@ function OrganizationForm({ org, editable }: { org: Organization; editable: bool
 
       {!editable ? (
         <p className="mt-8 max-w-2xl border-l-2 border-linea pl-3 text-sm text-tinta-2">
-          Solo el titular y los administradores editan estos datos.
+          {readOnlyReason ?? "Solo el titular y los administradores editan estos datos."}
         </p>
       ) : null}
 

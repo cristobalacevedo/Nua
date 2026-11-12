@@ -2,6 +2,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import mixins, status, viewsets
 from drf_spectacular.utils import extend_schema
+from organizations.policies import ORGANIZATION_PERMISSIONS, RiskFeaturePolicy
 from organizations.scoping import OrganizationScopedMixin
 from properties.models import RiskAssessment
 from .serializers import RiskAssessmentSerializer, ScoringInputSerializer, ScoringOutputSerializer
@@ -10,8 +11,12 @@ from .services import ScoringService
 class ScoringPredictView(APIView):
     """
     Endpoint para calcular el Scoring de Riesgo de Morosidad con IA (LightGBM).
-    Requiere sesión (permiso por defecto de DRF); antes era AllowAny.
+    Requiere sesión y que el plan de la corredora incluya Riesgo (plan_feature). Calcular no guarda
+    nada: también funciona con la cuenta en solo lectura.
     """
+
+    permission_classes = [*ORGANIZATION_PERMISSIONS, RiskFeaturePolicy]
+    allowed_when_read_only = True
 
     @extend_schema(
         request=ScoringInputSerializer,
@@ -37,6 +42,8 @@ class ScoringOptionsView(APIView):
     """
     Retorna opciones de configuración, regiones y comunas completas de Chile y perfiles de prueba.
     """
+
+    permission_classes = [*ORGANIZATION_PERMISSIONS, RiskFeaturePolicy]
 
     def get(self, request):
         import os
@@ -136,4 +143,7 @@ class RiskAssessmentViewSet(OrganizationScopedMixin, mixins.CreateModelMixin, mi
     """
     queryset = RiskAssessment.objects.select_related('person').order_by('-created_at', '-id')
     serializer_class = RiskAssessmentSerializer
+    # Guardar una evaluación exige que el plan incluya Riesgo; leer las guardadas, no.
+    permission_classes = [*ORGANIZATION_PERMISSIONS, RiskFeaturePolicy]
+    risk_feature_create_only = True
     filterset_fields = ['person', 'rental']

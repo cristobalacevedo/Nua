@@ -33,9 +33,10 @@ export function ExpenseSheet({ expenseId, onClose }: { expenseId: number | null;
     }
   };
 
-  const { canWrite } = useCanWrite();
-  const footer =
-    data && canWrite ? (
+  const { canWrite, reason } = useCanWrite();
+  const footer = !data ? null : !canWrite ? (
+    <p className="w-full text-xs text-tinta-3">{reason}</p>
+  ) : (
       confirm ? (
         <>
           <p className="w-full text-sm">¿Eliminar este gasto? No se puede deshacer.</p>
@@ -51,7 +52,7 @@ export function ExpenseSheet({ expenseId, onClose }: { expenseId: number | null;
           Eliminar gasto
         </Button>
       )
-    ) : null;
+    );
 
   return (
     <SidePanel

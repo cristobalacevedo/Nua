@@ -1,7 +1,9 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from core.utils import format_rut
@@ -114,8 +116,13 @@ class UserSerializer(serializers.ModelSerializer):
         return obj.assigned_properties.count() if count is None else count
 
     def get_manageable(self, obj) -> bool:
+        from organizations.subscriptions import Access, organization_access
+
         actor = self._actor()
         if actor is None or not actor.is_authenticated or actor.pk == obj.pk:
+            return False
+        # Con la cuenta en solo lectura (suspendida o prueba vencida) no se edita a nadie.
+        if actor.organization is not None and organization_access(actor.organization) != Access.FULL:
             return False
         return can_manage_target(actor, obj)
 
@@ -185,29 +192,68 @@ class ProfileSerializer(serializers.ModelSerializer):
         return _validate_unique_email(self, value)
 
     def get_organization(self, obj):
-        """La corredora del usuario, para la cabecera, el menú de cuenta y lo que la interfaz muestra."""
+        """
+        La corredora del usuario, para la cabecera, el menú de cuenta y lo que la interfaz muestra:
+        acceso según la suscripción (plan, sección 4.6), plan, límites efectivos y uso en vivo. Con eso
+        se dibujan los avisos y los mensajes de límite sin repetir reglas en la interfaz.
+        """
+        from organizations.plans import includes_risk, usage_summary
+        from organizations.subscriptions import Access, effective_status, organization_access, read_only_message
+
         org = obj.organization
         if org is None:
             return None
-        return {'id': org.id, 'kind': org.kind, 'display_name': org.display_name,
-                'property_access': org.property_access}
+        access = organization_access(org)
+        subscription = org.subscription_or_none
+        today = timezone.localdate()
+        summary = None
+        if subscription is not None:
+            status = effective_status(org, today)
+            plan = subscription.plan
+            summary = {
+                'status': status,
+                'trial_ends_at': subscription.trial_ends_at,
+                'trial_days_left': (subscription.trial_ends_at - today).days if subscription.trial_ends_at else None,
+                'next_billing_date': subscription.next_billing_date,
+                'status_since': timezone.localdate(subscription.status_changed_at) if subscription.status_changed_at else None,
+                'plan': {'code': plan.code, 'name': plan.name, 'includes_risk': plan.includes_risk,
+                         # El precio, solo para quienes ven "Plan y uso" (titular y administradores).
+                         'price_uf': str(plan.price_uf) if is_admin_role(obj) else None},
+            }
+        return {
+            'id': org.id, 'kind': org.kind, 'display_name': org.display_name,
+            'property_access': org.property_access,
+            'access': access,
+            'read_only_reason': read_only_message(org) if access == Access.READ_ONLY else None,
+            'customer_since': timezone.localdate(org.created_at),
+            'subscription': summary,
+            'features': {'risk': includes_risk(org)},
+            'limits': {'properties': org.property_limit, 'users': org.user_limit, 'storage_mb': org.storage_limit_mb},
+            'usage': usage_summary(org),
+        }
 
     def get_permissions(self, obj) -> dict:
         from organizations.scoping import sees_all_properties
+        from organizations.subscriptions import Access, organization_access
 
+        # Con la cuenta suspendida o la prueba vencida (solo lectura) nada se crea ni se edita; la API
+        # igual lo impide (SubscriptionAccessPolicy). Equipo y Configuración siguen visibles.
+        writable = obj.organization is None or organization_access(obj.organization) == Access.FULL
         return {
             # Equipo: titular y administradores de una persona jurídica.
             'manage_users': can_manage_users(obj),
-            'manage_catalogs': is_admin_role(obj),
+            'manage_catalogs': is_admin_role(obj) and writable,
             # Datos de la corredora (Configuración > Corredora): titular y administradores.
-            'manage_organization': is_admin_role(obj),
-            'assignable_roles': [role for role in RoleChoices.values if can_assign_role(obj, role)],
+            'manage_organization': is_admin_role(obj) and writable,
+            # Plan y uso (Configuración): titular y administradores.
+            'view_plan': is_admin_role(obj),
+            'assignable_roles': [role for role in RoleChoices.values if writable and can_assign_role(obj, role)],
             # Solo el titular de una persona jurídica transfiere la titularidad.
-            'transfer_ownership': is_titular(obj) and not in_natural_organization(obj),
+            'transfer_ownership': is_titular(obj) and not in_natural_organization(obj) and writable,
             # Reasignar el corredor a cargo: titular, administradores y supervisores.
-            'assign_agents': can_assign_agents(obj),
+            'assign_agents': can_assign_agents(obj) and writable,
             # Crear y editar en la cartera: todos menos el Invitado.
-            'write_portfolio': can_write_portfolio(obj),
+            'write_portfolio': can_write_portfolio(obj) and writable,
             # Con "solo las propias", el Corredor ve solo lo que tiene a su cargo.
             'see_all_properties': sees_all_properties(obj),
         }
@@ -260,6 +306,11 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     @classmethod
     def get_token(cls, user):
+        # Corredora cancelada: no se entrega token (y, como esto corre antes, no se fija last_login).
+        from organizations.subscriptions import CANCELLED_MESSAGE, Access, organization_access
+
+        if user.organization is not None and organization_access(user.organization) == Access.NONE:
+            raise PermissionDenied({'detail': CANCELLED_MESSAGE, 'code': 'organization_cancelled'})
         token = super().get_token(user)
 
         # Add custom claims

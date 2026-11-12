@@ -134,3 +134,39 @@ class EmailAndTitularMigrationTests(TransactionTestCase):
         apps = self.migrate(self.AFTER)
         roles = dict(apps.get_model('accounts', 'User').objects.values_list('username', 'role'))
         self.assertEqual(roles, {'primera': 'MASTER', 'segunda': 'ADMIN'})
+
+
+class PlansMigrationTests(TransactionTestCase):
+    """organizations 0005: planes iniciales y una suscripción al día para cada corredora existente (plan, 4.6)."""
+
+    BEFORE = [('organizations', '0004_planes_y_suscripciones')]
+    AFTER = [('organizations', '0005_planes_iniciales')]
+
+    def executor(self):
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        return executor
+
+    def migrate(self, targets):
+        executor = self.executor()
+        executor.migrate(targets)
+        return executor.loader.project_state(targets).apps
+
+    def tearDown(self):
+        executor = self.executor()
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_existing_organizations_get_the_widest_plan_of_their_kind(self):
+        apps = self.migrate(self.BEFORE)
+        Organization, Town = apps.get_model('organizations', 'Organization'), apps.get_model('core', 'Town')
+        town = Town.objects.create(name='Arica')
+        Organization.objects.create(kind='legal', rut='76.000.000-0', display_name='Jurídica', legal_name='J SpA',
+                                    business_activity='Corretaje', legal_representative_name='J',
+                                    legal_representative_rut='76.000.000-0', street='C', street_number='1', town=town)
+        Organization.objects.create(kind='natural', rut='13.456.789-9', display_name='Natural', first_names='M',
+                                    last_names='T', street='C', street_number='2', town=town)
+        apps = self.migrate(self.AFTER)
+        Subscription = apps.get_model('organizations', 'Subscription')
+        plans = dict(Subscription.objects.values_list('organization__display_name', 'plan__code'))
+        self.assertEqual(plans, {'Jurídica': 'corredora-pro', 'Natural': 'independiente-plus'})
+        self.assertEqual(set(Subscription.objects.values_list('status', flat=True)), {'active'})

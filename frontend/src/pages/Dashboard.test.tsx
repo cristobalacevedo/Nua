@@ -7,7 +7,7 @@ import { useDashboard } from "../hooks/useDashboard";
 import { useRental } from "../hooks/useRental";
 import { useMe } from "../hooks/useMe";
 import { useAgents } from "../hooks/useUsers";
-import { makeProfile, makeRental } from "../test/fixtures";
+import { makeOrganizationSummary, makeProfile, makeRental } from "../test/fixtures";
 import type { DashboardStats } from "../types/api";
 
 vi.mock("../hooks/useDashboard", () => ({ useDashboard: vi.fn() }));
@@ -15,6 +15,7 @@ vi.mock("../hooks/useMe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../hooks/useMe")>()),
   useMe: vi.fn(() => ({ data: undefined })),
   useCanWrite: vi.fn(() => ({ canWrite: true, reason: null })),
+  useHasRisk: vi.fn(() => true),
 }));
 vi.mock("../hooks/useUsers", () => ({ useAgents: vi.fn(() => ({ data: [], isLoading: false })) }));
 vi.mock("../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
@@ -342,7 +343,7 @@ describe("Resumen: corredor a cargo y roles", () => {
     vi.mocked(useMe).mockReturnValue({
       data: makeProfile({
         role: "GUEST",
-        organization: { id: 3, kind: "natural", display_name: "Marcela Tapia Propiedades", property_access: "all" },
+        organization: makeOrganizationSummary({ id: 3, kind: "natural", display_name: "Marcela Tapia Propiedades" }),
         permissions: { write_portfolio: false },
       }),
     } as never);
