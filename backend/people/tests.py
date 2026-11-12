@@ -1,4 +1,5 @@
 from django.test import TestCase
+from organizations.testing import create_member, create_superuser_member, default_organization
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -10,12 +11,12 @@ User = get_user_model()
 
 class PeopleModelTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user(username='peopleuser', password='password')
+        self.user = create_member(username='peopleuser', password='password')
         self.bank = Bank.objects.create(name='Test Bank')
         self.account_type = BankAccountType.objects.create(name='Savings')
 
     def test_person_creation(self):
-        person = Person.objects.create(
+        person = Person.objects.create(organization=default_organization(), 
             rut='11111111-1',
             name='John',
             surname='Doe',
@@ -29,7 +30,7 @@ class PeopleModelTests(TestCase):
         self.assertEqual(str(person), 'John Doe')
 
     def test_landlord_creation(self):
-        landlord = Person.objects.create(
+        landlord = Person.objects.create(organization=default_organization(), 
             rut='11111111-1',
             name='Jane',
             surname='Smith',
@@ -44,7 +45,7 @@ class PeopleModelTests(TestCase):
         self.assertEqual(str(landlord), 'Jane Smith')
 
     def test_tenant_creation(self):
-        tenant = Person.objects.create(
+        tenant = Person.objects.create(organization=default_organization(), 
             rut='11111111-1',
             name='Bob',
             surname='Brown',
@@ -60,13 +61,13 @@ class PeopleModelTests(TestCase):
 class PeopleAPITests(TestCase):
     def setUp(self):
         self.client = APIClient()
-        self.user = User.objects.create_user(username='apiuser', password='password')
+        self.user = create_member(username='apiuser', password='password')
         self.client.force_authenticate(user=self.user)
         
         self.bank = Bank.objects.create(name='Bank API')
         self.account_type = BankAccountType.objects.create(name='Checking API')
         
-        self.person = Person.objects.create(
+        self.person = Person.objects.create(organization=default_organization(), 
             rut='11111111-1',
             name='Test',
             surname='Person',
@@ -77,7 +78,7 @@ class PeopleAPITests(TestCase):
             account_num='000'
         )
         
-        self.landlord = Person.objects.create(
+        self.landlord = Person.objects.create(organization=default_organization(), 
             rut='11111111-1',
             name='Test',
             surname='Landlord',
@@ -88,7 +89,7 @@ class PeopleAPITests(TestCase):
             account_num='111'
         )
         
-        self.tenant = Person.objects.create(
+        self.tenant = Person.objects.create(organization=default_organization(), 
             rut='11111111-1',
             name='Test',
             surname='Tenant',
@@ -121,7 +122,7 @@ class PeopleListingTests(TestCase):
 
     def setUp(self):
         self.client = APIClient(raise_request_exception=False)
-        self.client.force_authenticate(user=User.objects.create_user(username='broker', password='Br0ker!pass'))
+        self.client.force_authenticate(user=create_member(username='broker', password='Br0ker!pass'))
         self.common = dict(email='p@ex.com', phone='1', bank=Bank.objects.create(name='Banco'),
                            bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1')
 
@@ -132,7 +133,7 @@ class PeopleListingTests(TestCase):
         # Apellidos repetidos a propósito: el desempate por id debe mantener el orden estable.
         for i in range(15):
             # El ORM no valida el dígito verificador; basta con que cada RUT sea distinto.
-            Person.objects.create(rut=f'{20000000 + i}-0', name=f'Nombre{i:02d}', surname=f'Apellido{i % 4}',
+            Person.objects.create(organization=default_organization(), rut=f'{20000000 + i}-0', name=f'Nombre{i:02d}', surname=f'Apellido{i % 4}',
                                   type='tenant', **self.common)
         with warnings.catch_warnings():
             warnings.simplefilter('error', UnorderedObjectListWarning)
@@ -149,7 +150,7 @@ class PeopleListingTests(TestCase):
         from core.models import Town
         from properties.models import Property, PropertyType
 
-        landlord = Person.objects.create(rut='11111111-1', name='Ana', surname='Pérez', type='landlord', **self.common)
+        landlord = Person.objects.create(organization=default_organization(), rut='11111111-1', name='Ana', surname='Pérez', type='landlord', **self.common)
         Property.objects.create(street_name='Calle', num1='1', town=Town.objects.create(name='Santiago'),
                                 landlord=landlord, property_type=PropertyType.objects.create(name='Casa'), size=50)
 
@@ -163,7 +164,7 @@ class PersonValidationTests(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.client.force_authenticate(user=User.objects.create_user(username='broker', password='Br0ker!pass'))
+        self.client.force_authenticate(user=create_member(username='broker', password='Br0ker!pass'))
         self.bank = Bank.objects.create(name='Banco')
         self.account_type = BankAccountType.objects.create(name='Vista')
 
@@ -212,9 +213,9 @@ class PersonValidationTests(TestCase):
 
         common = dict(name='A', surname='B', email='a@b.cl', phone='1', bank=self.bank,
                       bank_account_type=self.account_type, account_num='1', type='tenant')
-        Person.objects.create(rut='12.345.678-5', **common)
+        Person.objects.create(organization=default_organization(), rut='12.345.678-5', **common)
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Person.objects.create(rut='12345678-5', **common)  # save() lo normaliza al mismo valor
+            Person.objects.create(organization=default_organization(), rut='12345678-5', **common)  # save() lo normaliza al mismo valor
 
     # --- Tipo de persona (B06) ---
 

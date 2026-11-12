@@ -9,7 +9,7 @@ import { AppThemeProvider } from "../../theme/AppThemeProvider";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useUIStore } from "../../store/useUIStore";
 import { api } from "../../utils/api";
-import type { Profile, PropertyType, User } from "../../types/api";
+import type { Organization, Profile, PropertyType, User } from "../../types/api";
 
 vi.mock("../../utils/api", () => ({
   api: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), delete: vi.fn(), defaults: { headers: { common: {} } } },
@@ -26,7 +26,14 @@ const ADMIN: Profile = {
   timezone: "America/Santiago",
   last_login: "2026-11-10T09:12:41-03:00",
   is_superuser: false,
-  permissions: { manage_users: true, manage_catalogs: true, assignable_roles: ["SUPERUSER", "USER", "GUEST"] },
+  rut: "",
+  permissions: {
+    manage_users: true,
+    manage_catalogs: true,
+    manage_organization: true,
+    assignable_roles: ["SUPERUSER", "USER", "GUEST"],
+  },
+  organization: { id: 1, kind: "legal", display_name: "Fuentes Propiedades" },
 };
 const PLAIN: Profile = {
   ...ADMIN,
@@ -35,7 +42,7 @@ const PLAIN: Profile = {
   first_name: "Luis",
   last_name: "Soto",
   role: "USER",
-  permissions: { manage_users: false, manage_catalogs: false, assignable_roles: [] },
+  permissions: { manage_users: false, manage_catalogs: false, manage_organization: false, assignable_roles: [] },
 };
 
 const member = (p: Partial<User> & Pick<User, "id" | "username" | "role">): User => ({
@@ -46,6 +53,7 @@ const member = (p: Partial<User> & Pick<User, "id" | "username" | "role">): User
   last_login: null,
   manageable: false,
   is_superuser: false,
+  rut: "",
   ...p,
 });
 const TEAM: User[] = [
@@ -63,15 +71,53 @@ const TEAM: User[] = [
   member({ id: 9, username: "root", role: "USER", is_superuser: true }),
 ];
 const TYPES: PropertyType[] = [
-  { id: 1, name: "Departamento", properties_count: 2, created_at: "", updated_at: "" },
-  { id: 2, name: "Bodega", properties_count: 0, created_at: "", updated_at: "" },
+  // Departamento es global de Nua; Bodega y Loft, propios de la corredora.
+  { id: 1, name: "Departamento", properties_count: 2, organization: null, is_global: true, created_at: "", updated_at: "" },
+  { id: 2, name: "Bodega", properties_count: 0, organization: 1, is_global: false, created_at: "", updated_at: "" },
+  { id: 3, name: "Loft", properties_count: 1, organization: 1, is_global: false, created_at: "", updated_at: "" },
 ];
+const ORG: Organization = {
+  id: 1,
+  kind: "legal",
+  kind_display: "Persona jurídica",
+  rut: "77.345.678-5",
+  legal_display: "Fuentes Propiedades SpA",
+  display_name: "Fuentes Propiedades",
+  first_names: "",
+  last_names: "",
+  legal_name: "Fuentes Propiedades SpA",
+  legal_representative_name: "Carla Fuentes Arriagada",
+  legal_representative_rut: "12.345.678-5",
+  business_activity: "Corretaje de propiedades",
+  street: "Av. Providencia",
+  street_number: "1208",
+  unit: "oficina 503",
+  town: 101,
+  town_detail: { id: 101, name: "Providencia", region: { id: 13, name: "Metropolitana" } },
+  phone: "+56 2 2345 6789",
+  email: "contacto@ejemplo.cl",
+  billing_email: "",
+  timezone: "America/Santiago",
+  logo: null,
+  bank: null,
+  bank_account_type: null,
+  bank_account_number: "",
+  created_at: "2026-03-02T10:00:00-03:00",
+};
 
 let profile: Profile = ADMIN;
 
 function serve(url: string) {
   if (url === "api/users/me/") return { data: profile };
   if (url === "api/users/") return { data: { count: TEAM.length, next: null, previous: null, results: TEAM } };
+  if (url === "api/organization/") return { data: ORG };
+  if (url.includes("towns"))
+    return {
+      data: [
+        { id: 101, name: "Providencia" },
+        { id: 102, name: "Ñuñoa" },
+      ],
+    };
   if (url.includes("property-types")) return { data: TYPES };
   if (url.includes("bank-account-types"))
     return {
@@ -129,7 +175,9 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-11-10T15:00:00Z"));
   profile = ADMIN;
   mockedApi.get.mockImplementation((url: string) => Promise.resolve(serve(url)));
-  mockedApi.patch.mockImplementation((url: string, body: object) => Promise.resolve({ data: { ...profile, ...body } }));
+  mockedApi.patch.mockImplementation((url: string, body: object) =>
+    Promise.resolve({ data: url === "api/organization/" ? { ...ORG, ...body } : { ...profile, ...body } }),
+  );
   mockedApi.post.mockResolvedValue({ data: {} });
   mockedApi.delete.mockResolvedValue({ data: null });
   useAuthStore.getState().setSession(SEVEN_DAYS_TOKEN, { id: 2, username: "aperez", email: "ana@nua.cl" });
@@ -144,7 +192,10 @@ afterEach(() => {
 describe("Configuración: tu cuenta", () => {
   it("presenta a la persona y su rol, y muestra los datos fijos de la cuenta", async () => {
     renderAt("cuenta");
-    expect(await screen.findByText(/Entraste como/)).toHaveTextContent("Entraste como Ana Pérez, con el rol Admin.");
+    expect(await screen.findByText(/Entraste como/)).toHaveTextContent(
+      "Entraste como Ana Pérez, con el rol Admin en Fuentes Propiedades.",
+    );
+    expect(screen.getByText("Corredora").parentElement).toHaveTextContent("Fuentes Propiedades");
     expect(screen.getByLabelText("Nombre")).toHaveValue("Ana");
     expect(screen.getByText("aperez")).toBeInTheDocument();
     expect(screen.getByText(/no puedes cambiar tu propio rol/)).toBeInTheDocument();
@@ -375,12 +426,74 @@ describe("Configuración: equipo", () => {
   });
 });
 
+describe("Configuración: datos de la corredora", () => {
+  it("muestra la identidad legal fija y guarda el resto en api/organization/", async () => {
+    const user = userEvent.setup();
+    renderAt("corredora");
+    expect(await screen.findByText("77.345.678-5")).toBeInTheDocument();
+    expect(screen.getByText("Razón social").parentElement).toHaveTextContent("Fuentes Propiedades SpA");
+    expect(screen.queryByLabelText("RUT de la empresa")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Comuna")).toHaveValue("101"));
+
+    const name = screen.getByLabelText("Nombre que ven tus clientes");
+    await user.clear(name);
+    await user.type(name, "Fuentes & Asociados");
+    await user.click(screen.getByRole("button", { name: "Guardar datos de la corredora" }));
+    await waitFor(() =>
+      expect(mockedApi.patch).toHaveBeenCalledWith(
+        "api/organization/",
+        expect.objectContaining({ display_name: "Fuentes & Asociados", town: 101, unit: "oficina 503" }),
+      ),
+    );
+    expect(mockedApi.patch.mock.calls[0][1]).not.toHaveProperty("regionId");
+    expect(await screen.findByText("Datos de la corredora guardados.")).toBeInTheDocument();
+  });
+
+  it("en persona jurídica exige el giro y el representante legal", async () => {
+    const user = userEvent.setup();
+    renderAt("corredora");
+    await user.clear(await screen.findByLabelText("Giro"));
+    await user.clear(screen.getByLabelText("Representante legal"));
+    await user.click(screen.getByRole("button", { name: "Guardar datos de la corredora" }));
+    expect(await screen.findByText("Falta el giro de la empresa.")).toBeInTheDocument();
+    expect(screen.getByText("Falta el nombre del representante legal.")).toBeInTheDocument();
+    expect(mockedApi.patch).not.toHaveBeenCalled();
+  });
+
+  it("al cambiar de región pide elegir la comuna de nuevo", async () => {
+    const user = userEvent.setup();
+    renderAt("corredora");
+    await waitFor(() => expect(screen.getByLabelText("Comuna")).toHaveValue("101"));
+    await user.selectOptions(screen.getByLabelText("Región"), "11");
+    await user.click(screen.getByRole("button", { name: "Guardar datos de la corredora" }));
+    expect(await screen.findByText("Elige la comuna.")).toBeInTheDocument();
+  });
+
+  it("sin permiso, los datos se ven pero no se editan", async () => {
+    profile = PLAIN;
+    renderAt("corredora");
+    expect(await screen.findByText("Solo el titular y los administradores editan estos datos.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nombre que ven tus clientes")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Guardar datos de la corredora" })).not.toBeInTheDocument();
+  });
+
+  it("la antigua sección «empresa» lleva a la corredora", async () => {
+    renderAt("empresa");
+    await waitFor(() => expect(screen.getByTestId("ubicacion")).toHaveTextContent("/dashboard/configuracion/corredora"));
+    const nav = screen.getByRole("navigation", { name: "Secciones de configuración" });
+    expect(await within(nav).findByText("Fuentes Propiedades")).toBeInTheDocument();
+  });
+});
+
 describe("Configuración: catálogos", () => {
-  it("muestra el uso de cada tipo y solo deja quitar los que no se usan", async () => {
+  it("muestra el uso de cada tipo y solo deja quitar los propios que no se usan", async () => {
     const user = userEvent.setup();
     renderAt("catalogos");
     expect(await screen.findByText("dos propiedades")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Quitar Departamento" })).toBeDisabled();
+    // Departamento es de Nua: no se quita desde la corredora.
+    expect(screen.queryByRole("button", { name: "Quitar Departamento" })).not.toBeInTheDocument();
+    expect(screen.getByText("de Nua")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quitar Loft" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Quitar Bodega" }));
     await waitFor(() => expect(mockedApi.delete).toHaveBeenCalledWith("api/property-types/2/"));
     expect(await screen.findByText("Se quitó «Bodega».")).toBeInTheDocument();
@@ -388,20 +501,21 @@ describe("Configuración: catálogos", () => {
   });
 
   it("agrega un tipo nuevo y avisa si ya existe", async () => {
-    mockedApi.post.mockResolvedValueOnce({ data: { id: 9, name: "Loft", properties_count: 0 } });
+    mockedApi.post.mockResolvedValueOnce({ data: { id: 9, name: "Galpón", properties_count: 0 } });
     const user = userEvent.setup();
     renderAt("catalogos");
     const input = await screen.findByRole("textbox", { name: "Nuevo tipo de propiedad" });
-    await user.type(input, "bodega");
+    // Tampoco puede repetir un tipo de Nua.
+    await user.type(input, "departamento");
     await user.click(screen.getByRole("button", { name: "Agregar" }));
-    expect(await screen.findByText("Ya existe el tipo «bodega».")).toBeInTheDocument();
+    expect(await screen.findByText("Ya existe el tipo «departamento».")).toBeInTheDocument();
     expect(mockedApi.post).not.toHaveBeenCalled();
 
     await user.clear(input);
-    await user.type(input, "Loft");
+    await user.type(input, "Galpón");
     await user.click(screen.getByRole("button", { name: "Agregar" }));
-    await waitFor(() => expect(mockedApi.post).toHaveBeenCalledWith("api/property-types/", { name: "Loft" }));
-    expect(await screen.findByText("Se agregó «Loft».")).toBeInTheDocument();
+    await waitFor(() => expect(mockedApi.post).toHaveBeenCalledWith("api/property-types/", { name: "Galpón" }));
+    expect(await screen.findByText("Se agregó «Galpón».")).toBeInTheDocument();
   });
 
   it("sin permiso de administración, los catálogos son de solo lectura", async () => {

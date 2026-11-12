@@ -23,6 +23,7 @@ const PAGES = [
   "/dashboard/configuracion/cuenta",
   "/dashboard/configuracion/seguridad",
   "/dashboard/configuracion/preferencias",
+  "/dashboard/configuracion/corredora",
   "/dashboard/configuracion/equipo",
   "/dashboard/configuracion/equipo?usuario=nuevo",
   "/dashboard/configuracion/catalogos",

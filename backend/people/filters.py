@@ -2,10 +2,11 @@ import django_filters
 from django.db.models import Exists, OuterRef
 
 from core.utils import format_rut
+from organizations.scoping import OrganizationFilterSet
 from .models import Person
 
 
-class PersonFilter(django_filters.FilterSet):
+class PersonFilter(OrganizationFilterSet):
     # El RUT se guarda en formato canónico: se normaliza también el valor buscado para que
     # ?rut=11111111-1 y ?rut=11.111.111-1 encuentren a la misma persona.
     rut = django_filters.CharFilter(method='filter_rut')

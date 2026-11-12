@@ -1,4 +1,5 @@
 from django.test import TestCase
+from organizations.testing import create_member, create_superuser_member, default_organization
 from django.urls import reverse
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -66,7 +67,7 @@ class ScoringAPITestCase(TestCase):
 
         # El scoring ya no es AllowAny: requiere sesión.
         self.client = APIClient()
-        self.client.force_authenticate(user=get_user_model().objects.create_user(username='broker', password='Br0ker!pass'))
+        self.client.force_authenticate(user=create_member(username='broker', password='Br0ker!pass'))
 
     def test_scoring_requires_authentication(self):
         anonymous = APIClient()

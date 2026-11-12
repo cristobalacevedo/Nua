@@ -4,6 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from organizations.scoping import IsOrganizationMember
 from .permissions import UserAccessPolicy, can_manage_users
 from .serializers import (
     ChangePasswordSerializer,
@@ -17,17 +18,22 @@ User = get_user_model()
 
 class UserViewSet(viewsets.ModelViewSet):
     """
-    Gestión de usuarios con control de acceso por rol (ver accounts/permissions.py).
-    Quien no administra usuarios solo ve y edita su propia cuenta, sin poder cambiar su rol.
+    Gestión de usuarios con control de acceso por rol (ver accounts/permissions.py), solo dentro de la
+    corredora de quien pide. Quien no administra usuarios solo ve y edita su propia cuenta.
     """
 
-    permission_classes = [permissions.IsAuthenticated, UserAccessPolicy]
+    permission_classes = [permissions.IsAuthenticated, IsOrganizationMember, UserAccessPolicy]
 
     def get_queryset(self):
-        queryset = User.objects.all().order_by('-id')
-        if can_manage_users(self.request.user):
+        user = self.request.user
+        queryset = User.objects.filter(organization_id=user.organization_id).order_by('-id')
+        if can_manage_users(user):
             return queryset
-        return queryset.filter(pk=self.request.user.pk)
+        return queryset.filter(pk=user.pk)
+
+    def perform_create(self, serializer):
+        # La cuenta nueva queda en la corredora de quien la crea; nunca se elige desde el cliente.
+        serializer.save(organization_id=self.request.user.organization_id)
 
     def _is_self_lookup(self):
         lookup = self.kwargs.get(self.lookup_url_kwarg or self.lookup_field)

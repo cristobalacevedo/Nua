@@ -5,6 +5,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase
+from organizations.testing import create_member, create_superuser_member, default_organization
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
@@ -27,10 +28,10 @@ class RentalStatusAndInstallmentsTests(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.client.force_authenticate(user=User.objects.create_user(username='broker', password='Br0ker!pass'))
+        self.client.force_authenticate(user=create_member(username='broker', password='Br0ker!pass'))
         self.common = dict(email='p@ex.com', bank=Bank.objects.create(name='Banco'),
                            bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1')
-        self.landlord = Person.objects.create(rut='11111111-1', name='LL', surname='A', type='landlord', **self.common)
+        self.landlord = Person.objects.create(organization=default_organization(), rut='11111111-1', name='LL', surname='A', type='landlord', **self.common)
         self.town = Town.objects.create(name='Santiago')
         self.property_type = PropertyType.objects.create(name='Casa')
         self.counter = 0
@@ -42,7 +43,7 @@ class RentalStatusAndInstallmentsTests(TestCase):
 
     def make_tenant(self, name='TT'):
         self.counter += 1
-        return Person.objects.create(rut=f'{10000000 + self.counter}-{self.counter % 10}', name=name, surname='B',
+        return Person.objects.create(organization=default_organization(), rut=f'{10000000 + self.counter}-{self.counter % 10}', name=name, surname='B',
                                      type='tenant', **self.common)
 
     def make_rental(self, start, months, price=100000, street='Calle', tenant_name='TT', **kw):
@@ -173,11 +174,11 @@ class PaymentFilterTests(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.client.force_authenticate(user=User.objects.create_user(username='broker', password='Br0ker!pass'))
+        self.client.force_authenticate(user=create_member(username='broker', password='Br0ker!pass'))
         common = dict(email='p@ex.com', bank=Bank.objects.create(name='Banco'),
                       bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1')
-        landlord = Person.objects.create(rut='11111111-1', name='LL', surname='A', type='landlord', **common)
-        tenant = Person.objects.create(rut='12345678-5', name='Camila', surname='Rojas', type='tenant', **common)
+        landlord = Person.objects.create(organization=default_organization(), rut='11111111-1', name='LL', surname='A', type='landlord', **common)
+        tenant = Person.objects.create(organization=default_organization(), rut='12345678-5', name='Camila', surname='Rojas', type='tenant', **common)
         prop = Property.objects.create(street_name='Av. Italia', num1='1420', num2='depto 52',
                                        town=Town.objects.create(name='Ñuñoa'), landlord=landlord,
                                        property_type=PropertyType.objects.create(name='Casa'), size=50, available=False)

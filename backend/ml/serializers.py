@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from organizations.scoping import OrganizationScopedSerializer
 from people.models import PersonType
 from properties.models import RiskAssessment
 from properties.refs import person_ref
@@ -53,7 +54,7 @@ class ScoringOutputSerializer(serializers.Serializer):
     evaluated_features = serializers.DictField()
 
 
-class RiskAssessmentSerializer(serializers.ModelSerializer):
+class RiskAssessmentSerializer(OrganizationScopedSerializer):
     """
     Evaluación guardada (B7). Al crearla se envían las entradas del modelo y, opcionalmente, el
     arrendatario y su contrato; el resultado lo calcula el backend (no se confía en el cliente).
@@ -63,7 +64,7 @@ class RiskAssessmentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = RiskAssessment
-        fields = ('id', 'person', 'person_detail', 'rental', 'inputs', 'score', 'probability', 'level',
+        fields = ('id', 'organization', 'person', 'person_detail', 'rental', 'inputs', 'score', 'probability', 'level',
                   'rent_to_income', 'factors', 'recommendation', 'model_version', 'created_at', 'created_by')
         read_only_fields = ('score', 'probability', 'level', 'rent_to_income', 'factors', 'recommendation',
                             'model_version', 'created_at', 'created_by')

@@ -8,8 +8,10 @@ import type { Bank, BankAccountType, Profile, PropertyType, Region } from "../..
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "es");
 
 /**
- * Catálogos: las listas que usan los formularios. Todos las ven; solo Master y Admin agregan o
- * quitan tipos de propiedad (IsAdminRoleOrReadOnly), y un tipo con propiedades no se quita.
+ * Catálogos: las listas que usan los formularios. Los de Nua (bancos, tipos de cuenta, regiones y
+ * comunas, y los tipos de propiedad globales) son iguales para todas las corredoras y aquí son de solo
+ * lectura. Los tipos de propiedad propios los agregan o quitan el titular y los administradores; uno
+ * con propiedades no se quita.
  */
 export function CatalogsSection({ me }: { me: Profile }) {
   const canEdit = me.permissions.manage_catalogs;
@@ -29,11 +31,12 @@ export function CatalogsSection({ me }: { me: Profile }) {
       <SectionHeader
         id="t-catalogos"
         title="Catálogos"
-        aside={<span className="text-xs text-tinta-3">solo Master y Admin pueden modificarlos</span>}
+        aside={<span className="text-xs text-tinta-3">los tipos propios los editan el titular y los administradores</span>}
       />
       <p className="mt-3 max-w-[60ch] text-sm text-tinta-2">
-        Las listas que usan los formularios.{" "}
-        {canEdit ? "El resto del equipo las ve, pero no las cambia." : "Puedes verlas, pero no cambiarlas."}
+        Las listas que usan los formularios. Las de Nua son iguales para todas las corredoras y no se editan aquí; si falta
+        un banco, escríbenos.{" "}
+        {canEdit ? "Puedes agregar tipos de propiedad propios de tu corredora." : "Puedes verlas, pero no cambiarlas."}
       </p>
 
       <div className="mt-8 grid gap-x-12 gap-y-12 md:grid-cols-2">
@@ -140,10 +143,13 @@ function PropertyTypeList({ types, canEdit }: { types: PropertyType[]; canEdit: 
           const usage = used ? countWords(used, "propiedad", "propiedades", { feminine: true }) : "sin uso";
           return (
             <li key={type.id} className="flex items-baseline justify-between gap-4 border-b border-linea-2 py-2.5">
-              <span className="text-tinta">{type.name}</span>
+              <span className="text-tinta">
+                {type.name}
+                {type.is_global ? <span className="ml-2 text-xs text-tinta-3">de Nua</span> : null}
+              </span>
               <span className="flex items-baseline gap-4">
                 <span className="text-xs text-tinta-3">{usage}</span>
-                {canEdit ? (
+                {canEdit && !type.is_global ? (
                   <button
                     type="button"
                     className={cn("tactil text-xs", used ? "cursor-not-allowed text-tinta-3/50" : signalLinkClasses)}

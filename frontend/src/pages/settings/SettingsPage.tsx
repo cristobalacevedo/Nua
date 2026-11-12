@@ -4,15 +4,14 @@ import { Alert, Highlight, LoadingBlock, PageIntro, cn } from "../../components/
 import { AccountSection } from "../../components/settings/AccountSection";
 import { SecuritySection } from "../../components/settings/SecuritySection";
 import { PreferencesSection } from "../../components/settings/PreferencesSection";
-import { CompanySection } from "../../components/settings/CompanySection";
+import { OrganizationSection } from "../../components/settings/OrganizationSection";
 import { TeamSection } from "../../components/settings/TeamSection";
 import { CatalogsSection } from "../../components/settings/CatalogsSection";
 import { displayName, useMe } from "../../hooks/useMe";
 import { accountRoleLabel } from "../../utils/roles";
-import { FEATURES } from "../../utils/flags";
 import type { Profile } from "../../types/api";
 
-type Slug = "cuenta" | "seguridad" | "preferencias" | "empresa" | "equipo" | "catalogos";
+type Slug = "cuenta" | "seguridad" | "preferencias" | "corredora" | "equipo" | "catalogos";
 
 interface NavGroup {
   label: string;
@@ -21,8 +20,7 @@ interface NavGroup {
 
 /** Secciones que ve cada persona: Equipo solo con permiso para administrar usuarios. */
 function navGroups(me: Profile | undefined): NavGroup[] {
-  const company: NavGroup["items"] = [];
-  if (FEATURES.companySettings) company.push({ slug: "empresa", label: "Datos de la empresa" });
+  const company: NavGroup["items"] = [{ slug: "corredora", label: "Datos de la corredora" }];
   if (me?.permissions.manage_users) company.push({ slug: "equipo", label: "Equipo" });
   company.push({ slug: "catalogos", label: "Catálogos" });
   return [
@@ -34,34 +32,40 @@ function navGroups(me: Profile | undefined): NavGroup[] {
         { slug: "preferencias", label: "Preferencias" },
       ],
     },
-    { label: "Empresa", items: company },
+    { label: me?.organization?.display_name || "Corredora", items: company },
   ];
 }
 
-const KNOWN: Slug[] = ["cuenta", "seguridad", "preferencias", "empresa", "equipo", "catalogos"];
+const KNOWN: Slug[] = ["cuenta", "seguridad", "preferencias", "corredora", "equipo", "catalogos"];
 
-/** Configuración (anexos/mockup/libro/configuracion.html): tu cuenta y, según el rol, el equipo y los catálogos. */
+/**
+ * Configuración (anexos/mockup/consola/app-configuracion.html): tu cuenta y la de tu corredora (datos,
+ * equipo y catálogos, según el rol).
+ */
 export default function SettingsPage() {
   const { seccion = "cuenta" } = useParams<{ seccion?: string }>();
   const { data: me, isLoading, isError } = useMe();
   const groups = navGroups(me);
+  // La antigua "Datos de la empresa" (vista previa detrás de una bandera) es ahora "Datos de la corredora".
+  if (seccion === "empresa") return <Navigate to="/dashboard/configuracion/corredora" replace />;
   const slug = seccion as Slug;
 
   // Sección desconocida, o que este rol no ve (con el perfil ya cargado): a Mi cuenta.
   const hidden = me != null && !groups.some((g) => g.items.some((i) => i.slug === slug));
-  if (!KNOWN.includes(slug) || hidden || (slug === "empresa" && !FEATURES.companySettings)) {
+  if (!KNOWN.includes(slug) || hidden) {
     return <Navigate to="/dashboard/configuracion/cuenta" replace />;
   }
 
   return (
     <>
-      <PageIntro eyebrow="Tu cuenta y la de tu empresa" title="Configuración" titleId="t-configuracion">
+      <PageIntro eyebrow="Tu cuenta y la de tu corredora" title="Configuración" titleId="t-configuracion">
         {me ? (
           <>
-            Entraste como <Highlight>{displayName(me)}</Highlight>, con el rol {accountRoleLabel(me)}.{" "}
+            Entraste como <Highlight>{displayName(me)}</Highlight>, con el rol {accountRoleLabel(me)}
+            {me.organization ? ` en ${me.organization.display_name}` : ""}.{" "}
             {me.permissions.manage_users
-              ? "Aquí ajustas tu cuenta y, por tu rol, también el equipo y los catálogos."
-              : "Aquí ajustas tu cuenta y ves los catálogos que usan los formularios."}
+              ? "Aquí ajustas tu cuenta y, por tu rol, también los datos de la corredora, el equipo y los catálogos."
+              : "Aquí ajustas tu cuenta y ves los datos de la corredora y los catálogos."}
           </>
         ) : null}
       </PageIntro>
@@ -119,8 +123,8 @@ function Section({ slug, me }: { slug: Slug; me: Profile }): React.ReactElement 
       return <SecuritySection me={me} />;
     case "preferencias":
       return <PreferencesSection me={me} />;
-    case "empresa":
-      return <CompanySection me={me} />;
+    case "corredora":
+      return <OrganizationSection me={me} />;
     case "equipo":
       return <TeamSection me={me} />;
     case "catalogos":

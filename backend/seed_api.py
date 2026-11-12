@@ -7,30 +7,21 @@ django.setup()
 from rest_framework.test import APIClient
 from accounts.models import User
 
-# Ensure admin exists
-if not User.objects.filter(username='admin').exists():
-    User.objects.create_superuser('admin', 'admin@nua.cl', 'admin123')
+# El admin y su corredora los crea seed_core_data.py: la API de la corredora exige pertenecer a una.
+admin = User.objects.filter(username='admin').first()
+if admin is None or admin.organization_id is None:
+    raise SystemExit("Primero corre seed_core_data.py: crea al usuario admin y su corredora.")
 
 client = APIClient()
 response = client.post('/api/auth/login/', {'username': 'admin', 'password': 'admin123'})
 token = response.data['access']
 client.credentials(HTTP_AUTHORIZATION='Bearer ' + token)
 
-# 1. Config
-r_reg = client.post('/api/regions/', {'name': 'Metropolitana'})
-reg_id = r_reg.data['id'] if r_reg.status_code == 201 else 1
-
-r_town = client.post('/api/towns/', {'name': 'Santiago', 'region': reg_id})
-town_id = r_town.data['id'] if r_town.status_code == 201 else 1
-
-r_pt = client.post('/api/property-types/', {'name': 'Casa'})
-pt_id = r_pt.data['id'] if r_pt.status_code == 201 else 1
-
-r_bank = client.post('/api/banks/', {'name': 'Banco'})
-bank_id = r_bank.data['id'] if r_bank.status_code == 201 else 1
-
-r_acc = client.post('/api/bank-account-types/', {'name': 'Corriente'})
-acc_id = r_acc.data['id'] if r_acc.status_code == 201 else 1
+# 1. Catálogos de Nua (los carga seed_core_data.py; desde la API de la corredora solo se leen).
+town_id = client.get('/api/towns/').data[0]['id']
+pt_id = client.get('/api/property-types/').data[0]['id']
+bank_id = client.get('/api/banks/').data[0]['id']
+acc_id = client.get('/api/bank-account-types/').data[0]['id']
 
 # 2. People
 r_landlord = client.post('/api/people/', {

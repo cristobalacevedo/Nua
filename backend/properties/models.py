@@ -6,16 +6,28 @@ from django.db.models import F, Q
 from django.conf import settings
 from django.utils import timezone
 from core.models import Town
+from organizations.models import inherit_organization
 from people.models import Person
 from core.models_base import TimeStampedModel
 
+
+def organization_fk(related_name, null=False):
+    """FK a la corredora dueña del registro (plan, sección 4.3). Va en cada tabla de la cartera,
+    desnormalizada, para que el filtro (y más adelante la RLS) no necesite joins."""
+    return models.ForeignKey('organizations.Organization', on_delete=models.PROTECT, related_name=related_name,
+                             null=null, blank=null)
+
+
 class PropertyType(TimeStampedModel):
+    # Sin corredora: tipo global de Nua (lo edita el staff). Con corredora: propio de esa corredora.
+    organization = organization_fk('property_types', null=True)
     name = models.CharField(max_length=255)
 
     def __str__(self):
         return self.name
 
 class Property(TimeStampedModel):
+    organization = organization_fk('properties')
     # Address Embeddable Equivalent
     street_name = models.CharField(max_length=255)
     num1 = models.CharField(max_length=50)
@@ -27,7 +39,8 @@ class Property(TimeStampedModel):
     property_type = models.ForeignKey(PropertyType, on_delete=models.PROTECT)
     
     size = models.IntegerField()
-    rol_sii = models.CharField(max_length=50, unique=True, null=True, blank=True)
+    # Único dentro de la corredora (constraint en Meta): otra corredora puede administrar la misma propiedad.
+    rol_sii = models.CharField(max_length=50, null=True, blank=True)
     price_uf = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     price_clp = models.IntegerField(null=True, blank=True)
     is_uf = models.BooleanField(default=False)
@@ -67,7 +80,15 @@ class Property(TimeStampedModel):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='properties_created', on_delete=models.SET_NULL, null=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='properties_updated', on_delete=models.SET_NULL, null=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['organization', 'rol_sii'], condition=Q(rol_sii__isnull=False) & ~Q(rol_sii=''),
+                                    name='unique_property_rol_sii_per_organization'),
+        ]
+        indexes = [models.Index(fields=['organization', 'available'], name='property_org_available_idx')]
+
     def save(self, *args, **kwargs):
+        inherit_organization(self, 'landlord')
         if self._state.adding and self.available and self.available_since is None:
             self.available_since = timezone.localdate()
         super().save(*args, **kwargs)
@@ -114,6 +135,7 @@ class RentalQuerySet(models.QuerySet):
 
 
 class Rental(TimeStampedModel):
+    organization = organization_fk('rentals')
     property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name='rentals')
     tenant = models.ForeignKey(Person, on_delete=models.PROTECT, related_name='rentals')
     price_clp = models.IntegerField()
@@ -143,7 +165,11 @@ class Rental(TimeStampedModel):
 
     objects = RentalQuerySet.as_manager()
 
+    class Meta:
+        indexes = [models.Index(fields=['organization', 'active'], name='rental_org_active_idx')]
+
     def save(self, *args, **kwargs):
+        inherit_organization(self, 'property', 'tenant')
         if self.start_date and self.duration_months:
             self.end_date = self.start_date + relativedelta(months=self.duration_months)
         super().save(*args, **kwargs)
@@ -184,6 +210,7 @@ class Payment(TimeStampedModel):
         ('Cheque', 'Cheque'),
         ('Otro', 'Otro')
     ]
+    organization = organization_fk('payments')
     rental = models.ForeignKey(Rental, on_delete=models.CASCADE, related_name='payments')
     due_date = models.DateField(db_index=True)
     payment_date = models.DateField(null=True, blank=True, db_index=True)
@@ -192,6 +219,14 @@ class Payment(TimeStampedModel):
     receipt_pdf = models.FileField(upload_to='receipts/', null=True, blank=True)
 
     objects = PaymentQuerySet.as_manager()
+
+    class Meta:
+        indexes = [models.Index(fields=['organization', 'due_date'], name='payment_org_due_idx')]
+
+    def save(self, *args, **kwargs):
+        # bulk_create no pasa por aquí: quien lo use debe fijar la corredora (RentalViewSet lo hace).
+        inherit_organization(self, 'rental')
+        super().save(*args, **kwargs)
 
     @property
     def voided(self):
@@ -203,6 +238,7 @@ class Payment(TimeStampedModel):
         return f"Payment for {self.rental} - Due: {self.due_date}"
 
 class Expense(TimeStampedModel):
+    organization = organization_fk('expenses')
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='expenses')
     description = models.CharField(max_length=255)
     category = models.CharField(max_length=100, choices=[
@@ -216,13 +252,22 @@ class Expense(TimeStampedModel):
     date = models.DateField(db_index=True)
     invoice_image = models.ImageField(upload_to='expenses/', null=True, blank=True)
 
+    def save(self, *args, **kwargs):
+        inherit_organization(self, 'property')
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.category}: {self.description} (${self.amount})"
 
 class PropertyImage(TimeStampedModel):
+    organization = organization_fk('property_images')
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='images')
     image = models.ImageField(upload_to='properties/')
     is_main = models.BooleanField(default=False)
+
+    def save(self, *args, **kwargs):
+        inherit_organization(self, 'property')
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Image for {self.property}"
@@ -235,6 +280,7 @@ class RiskAssessment(TimeStampedModel):
     página Riesgo (con el arrendatario y, opcional, su contrato) y, al crear un contrato, la última
     evaluación sin contrato de ese arrendatario se le asocia.
     """
+    organization = organization_fk('risk_assessments')
     person = models.ForeignKey(Person, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_assessments')
     rental = models.ForeignKey(Rental, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_assessments')
     inputs = models.JSONField()
@@ -250,6 +296,11 @@ class RiskAssessment(TimeStampedModel):
 
     class Meta:
         ordering = ('-created_at', '-id')
+
+    def save(self, *args, **kwargs):
+        # Sin arrendatario ni contrato (un postulante), la corredora la fija la vista.
+        inherit_organization(self, 'rental', 'person')
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Riesgo {self.level} ({self.score:.0f}) de {self.person or 'postulante'}"

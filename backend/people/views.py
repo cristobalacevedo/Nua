@@ -6,8 +6,8 @@ from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Prefetch, ProtectedError, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
-from django_filters.rest_framework import DjangoFilterBackend
 from core.viewsets import ProtectedDestroyMixin
+from organizations.scoping import OrganizationFilterBackend, OrganizationScopedMixin
 from properties.models import Payment, Property, Rental
 from .filters import PersonFilter
 from .models import Person, PersonType
@@ -53,7 +53,7 @@ class TypedPersonMixin:
         return context
 
 
-class PersonViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
+class PersonViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.ModelViewSet):
     queryset = Person.objects.all().select_related('bank', 'bank_account_type').order_by(*PERSON_ORDERING)
     serializer_class = PersonSerializer
     filterset_class = PersonFilter
@@ -62,23 +62,24 @@ class PersonViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def summary(self, request):
         """Cuántos propietarios y arrendatarios hay, cuántos arrendatarios tienen contrato vigente y cuántos deben cuotas."""
-        tenants = Person.objects.filter(type=PersonType.TENANT)
-        overdue = Payment.objects.in_force().filter(payment_date__isnull=True, due_date__lt=timezone.localdate(),
-                                                    rental__active=True)
+        persons = self.scope(Person.objects.all())
+        tenants = persons.filter(type=PersonType.TENANT)
+        overdue = self.scope(Payment.objects.all()).in_force().filter(
+            payment_date__isnull=True, due_date__lt=timezone.localdate(), rental__active=True)
         return Response({
-            'landlords': Person.objects.filter(type=PersonType.LANDLORD).count(),
+            'landlords': persons.filter(type=PersonType.LANDLORD).count(),
             'tenants': tenants.count(),
             'tenants_with_rental': tenants.filter(Exists(Rental.objects.filter(tenant=OuterRef('pk'), active=True))).count(),
             'tenants_overdue': overdue.values('rental__tenant').distinct().count(),
         })
 
-class LandlordViewSet(TypedPersonMixin, viewsets.ModelViewSet):
+class LandlordViewSet(OrganizationScopedMixin, TypedPersonMixin, viewsets.ModelViewSet):
     person_type = PersonType.LANDLORD
     queryset = (Person.objects.filter(type=PersonType.LANDLORD).select_related('bank', 'bank_account_type')
                 .annotate(**LANDLORD_SUMMARY).order_by(*PERSON_ORDERING))
     serializer_class = PersonSerializer
     filterset_class = PersonFilter
-    filter_backends = [DjangoFilterBackend, SearchFilter]
+    filter_backends = [OrganizationFilterBackend, SearchFilter]
     search_fields = PERSON_SEARCH_FIELDS
 
     def destroy(self, request, *args, **kwargs):
@@ -101,7 +102,7 @@ class LandlordViewSet(TypedPersonMixin, viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-class TenantViewSet(TypedPersonMixin, viewsets.ModelViewSet):
+class TenantViewSet(OrganizationScopedMixin, TypedPersonMixin, viewsets.ModelViewSet):
     person_type = PersonType.TENANT
     queryset = (Person.objects.filter(type=PersonType.TENANT).select_related('bank', 'bank_account_type')
                 .prefetch_related(TENANT_ACTIVE_RENTALS)
@@ -109,7 +110,7 @@ class TenantViewSet(TypedPersonMixin, viewsets.ModelViewSet):
                 .order_by(*PERSON_ORDERING))
     serializer_class = PersonSerializer
     filterset_class = PersonFilter
-    filter_backends = [DjangoFilterBackend, SearchFilter]
+    filter_backends = [OrganizationFilterBackend, SearchFilter]
     search_fields = PERSON_SEARCH_FIELDS
 
     def destroy(self, request, *args, **kwargs):

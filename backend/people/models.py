@@ -9,12 +9,18 @@ from core.models_base import TimeStampedModel
 class PersonType(models.TextChoices):
     LANDLORD = 'landlord', 'Propietario'
     TENANT = 'tenant', 'Arrendatario'
-    BROKER = 'broker', 'Corredor'
+    # Los corredores de la corredora son usuarios (accounts.User); este es el corredor de otra
+    # corredora que trae al arrendatario en un canje o comisión compartida.
+    BROKER = 'broker', 'Corredor externo'
     DOORMAN = 'doorman', 'Conserje'
     ADMIN = 'admin', 'Administrador'
 
 
 class Person(TimeStampedModel):
+    # Corredora dueña del registro: la misma persona puede ser cliente de dos corredoras, con
+    # un registro en cada una que la otra no ve.
+    organization = models.ForeignKey('organizations.Organization', on_delete=models.PROTECT,
+                                     related_name='persons')
     rut = models.CharField(max_length=20, validators=[rut_validator])
     name = models.CharField(max_length=255)
     surname = models.CharField(max_length=255)
@@ -34,8 +40,9 @@ class Person(TimeStampedModel):
 
     class Meta:
         constraints = [
-            # Una persona puede ser propietario y arrendatario a la vez, pero no dos veces del mismo tipo.
-            models.UniqueConstraint(fields=['rut', 'type'], name='unique_person_rut_per_type'),
+            # En una corredora, una persona puede ser propietario y arrendatario a la vez, pero no dos
+            # veces del mismo tipo. Otra corredora puede tener a la misma persona sin saberlo.
+            models.UniqueConstraint(fields=['organization', 'rut', 'type'], name='unique_person_rut_type_per_organization'),
         ]
 
     def save(self, *args, **kwargs):

@@ -4,6 +4,7 @@ mensajes en español).
 """
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from organizations.testing import create_member, create_superuser_member, default_organization
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -18,11 +19,11 @@ User = get_user_model()
 
 class TeamTests(TestCase):
     def setUp(self):
-        self.master = User.objects.create_user(username='master', password='M4ster!pass', role=RoleChoices.MASTER)
-        self.admin = User.objects.create_user(username='admin1', password='Adm1n!pass', role=RoleChoices.ADMIN)
-        self.other_admin = User.objects.create_user(username='admin2', password='Adm2n!pass', role=RoleChoices.ADMIN)
-        self.user = User.objects.create_user(username='plain', password='Pl4in!pass', role=RoleChoices.USER)
-        self.root = User.objects.create_superuser(username='root', password='R00t!pass')
+        self.master = create_member(username='master', password='M4ster!pass', role=RoleChoices.MASTER)
+        self.admin = create_member(username='admin1', password='Adm1n!pass', role=RoleChoices.ADMIN)
+        self.other_admin = create_member(username='admin2', password='Adm2n!pass', role=RoleChoices.ADMIN)
+        self.user = create_member(username='plain', password='Pl4in!pass', role=RoleChoices.USER)
+        self.root = create_superuser_member(username='root', password='R00t!pass')
 
     def as_user(self, user):
         client = APIClient()
@@ -58,13 +59,15 @@ class TeamTests(TestCase):
 
         everything = ['MASTER', 'ADMIN', 'SUPERUSER', 'USER', 'GUEST']
         self.assertEqual(permissions(self.master),
-                         {'manage_users': True, 'manage_catalogs': True, 'assignable_roles': everything})
+                         {'manage_users': True, 'manage_catalogs': True, 'manage_organization': True,
+                          'assignable_roles': everything})
         self.assertEqual(permissions(self.root)['assignable_roles'], everything)
         self.assertEqual(permissions(self.admin),
-                         {'manage_users': True, 'manage_catalogs': True,
+                         {'manage_users': True, 'manage_catalogs': True, 'manage_organization': True,
                           'assignable_roles': ['SUPERUSER', 'USER', 'GUEST']})
         self.assertEqual(permissions(self.user),
-                         {'manage_users': False, 'manage_catalogs': False, 'assignable_roles': []})
+                         {'manage_users': False, 'manage_catalogs': False, 'manage_organization': False,
+                          'assignable_roles': []})
 
     def test_team_marks_which_accounts_the_actor_can_manage(self):
         team = {u['username']: u['manageable'] for u in self.as_user(self.admin).get(reverse('user-list')).data['results']}
@@ -101,15 +104,17 @@ class TeamTests(TestCase):
 
 class CatalogTests(TestCase):
     def setUp(self):
-        self.admin = User.objects.create_user(username='admin1', password='Adm1n!pass', role=RoleChoices.ADMIN)
-        self.user = User.objects.create_user(username='plain', password='Pl4in!pass', role=RoleChoices.USER)
+        # Las comunas van antes que los usuarios: la corredora de prueba usa una que ya existe.
         self.region = Region.objects.create(name='Metropolitana')
         self.town = Town.objects.create(name='Ñuñoa', region=self.region)
         Town.objects.create(name='Providencia', region=self.region)
         Region.objects.create(name='Aysén')
-        self.house = PropertyType.objects.create(name='Casa')
-        self.loft = PropertyType.objects.create(name='Loft')
-        landlord = Person.objects.create(
+        self.admin = create_member(username='admin1', password='Adm1n!pass', role=RoleChoices.ADMIN)
+        self.user = create_member(username='plain', password='Pl4in!pass', role=RoleChoices.USER)
+        # Tipos propios de la corredora: los que su administrador puede renombrar y eliminar.
+        self.house = PropertyType.objects.create(name='Casa', organization=default_organization())
+        self.loft = PropertyType.objects.create(name='Loft', organization=default_organization())
+        landlord = Person.objects.create(organization=default_organization(), 
             type=PersonType.LANDLORD, name='Ana', surname='Rojas', rut='11.111.111-1', email='ana@nua.cl',
             phone='+56911111111', bank=Bank.objects.create(name='Banco Uno'),
             bank_account_type=BankAccountType.objects.create(name='Corriente'), account_num='123',

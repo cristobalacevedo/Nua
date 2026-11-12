@@ -140,7 +140,60 @@ def seed_all():
                 cursor.execute(f"SELECT setval(pg_get_serial_sequence('\"{table}\"', 'id'), coalesce(max(id), 1), max(id) IS NOT null) FROM \"{table}\";")
         print("Secuencias de PostgreSQL sincronizadas correctamente.")
 
+    seed_organizations(admin_user)
+
     print("\n¡Siembra de datos iniciales completada con éxito!")
+
+
+def seed_organizations(admin_user):
+    """
+    Corredoras de ejemplo (plan de la consola, sección 6.3): "Corredora demo" (jurídica) con el admin
+    como titular, "Corredora B" (jurídica) para probar el aislamiento y un corredor independiente
+    (persona natural). Si el admin ya tiene corredora (p. ej. la "Corredora inicial" que creó la
+    migración en una base existente), se respeta.
+    """
+    from organizations.models import Organization, OrganizationKind
+
+    town = Town.objects.filter(name='Providencia').first() or Town.objects.order_by('id').first()
+    if town is None:
+        print("Sin comunas: no se crearon las corredoras de ejemplo.")
+        return
+
+    def corredora(rut, **fields):
+        org, _ = Organization.objects.get_or_create(rut=rut, defaults={'town': town, **fields})
+        return org
+
+    demo = corredora(
+        '77.345.678-K', kind=OrganizationKind.LEGAL, display_name='Corredora demo', legal_name='Corredora Demo SpA',
+        business_activity='Corretaje y administración de propiedades', legal_representative_name='Administrador Demo',
+        legal_representative_rut='12.345.678-5', street='Av. Providencia', street_number='1208', unit='oficina 503',
+        email='contacto@demo.ejemplo.cl',
+    )
+    other = corredora(
+        '76.543.210-3', kind=OrganizationKind.LEGAL, display_name='Corredora B', legal_name='Corredora B Ltda.',
+        business_activity='Corretaje de propiedades', legal_representative_name='Beatriz Bravo',
+        legal_representative_rut='11.111.111-1', street='Huérfanos', street_number='1160', email='contacto@b.ejemplo.cl',
+    )
+    independiente = corredora(
+        '13.456.789-9', kind=OrganizationKind.NATURAL, display_name='Marcela Tapia Propiedades',
+        first_names='Marcela', last_names='Tapia Godoy', street='Av. Irarrázaval', street_number='3150',
+        unit='depto 702', email='marcela.tapia@ejemplo.cl',
+    )
+
+    if admin_user.organization_id is None:
+        admin_user.organization = demo
+        admin_user.role = 'MASTER'
+        admin_user.save(update_fields=['organization', 'role'])
+
+    # Titulares de las otras dos (misma clave de desarrollo que el admin).
+    for username, org, email in (('corredora_b', other, 'beatriz.bravo@ejemplo.cl'),
+                                 ('independiente', independiente, 'marcela.tapia@ejemplo.cl')):
+        user, created = User.objects.get_or_create(
+            username=username, defaults={'organization': org, 'role': 'MASTER', 'email': email})
+        if created:
+            user.set_password('admin123')
+            user.save()
+    print("Corredoras de ejemplo listas: Corredora demo (admin), Corredora B y Marcela Tapia Propiedades.")
 
 if __name__ == '__main__':
     seed_all()

@@ -1,13 +1,14 @@
 from django.db.models import Prefetch, Sum
 from rest_framework import serializers
 from core.utils import format_rut
+from organizations.scoping import OrganizationScopedSerializer, organization_id_of
 from properties.refs import property_ref
 from .models import Person, PersonType
 
 TYPE_LABELS = {PersonType.LANDLORD: "propietario", PersonType.TENANT: "arrendatario"}
 
 
-class PersonSerializer(serializers.ModelSerializer):
+class PersonSerializer(OrganizationScopedSerializer):
     full_name = serializers.SerializerMethodField()
     bank_name = serializers.CharField(source='bank.name', read_only=True)
     bank_account_type_display = serializers.CharField(source='bank_account_type.name', read_only=True)
@@ -114,7 +115,9 @@ class PersonSerializer(serializers.ModelSerializer):
 
         rut = attrs.get('rut') or getattr(self.instance, 'rut', None)
         if rut:
-            query = Person.objects.filter(rut=rut, type=person_type)
+            # Solo dentro de la corredora: otra corredora puede tener a la misma persona y no se revela.
+            organization_id = getattr(self.instance, 'organization_id', None) or organization_id_of(self.context.get('request'))
+            query = Person.objects.filter(organization_id=organization_id, rut=rut, type=person_type)
             if self.instance is not None:
                 query = query.exclude(pk=self.instance.pk)
             if query.exists():

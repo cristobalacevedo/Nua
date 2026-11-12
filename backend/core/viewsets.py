@@ -1,10 +1,11 @@
 from django.db import transaction
 from django.db.models import ProtectedError
 from rest_framework import status, viewsets
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
 from accounts.permissions import IsAdminRoleOrReadOnly
+from organizations.scoping import IsOrganizationMember
 
 
 class ProtectedDestroyMixin:
@@ -24,9 +25,26 @@ class ProtectedDestroyMixin:
 
 class CatalogViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
     """
-    Datos maestros (países, regiones, comunas, bancos, tipos de cuenta y de propiedad):
-    cualquier usuario autenticado los lee, pero solo un administrador los modifica.
+    Datos maestros que la corredora puede ampliar (tipos de propiedad): cualquier usuario de la
+    corredora los lee, pero solo un administrador los modifica.
     """
 
-    permission_classes = [IsAuthenticated, IsAdminRoleOrReadOnly]
+    permission_classes = [IsAuthenticated, IsOrganizationMember, IsAdminRoleOrReadOnly]
     pagination_class = None
+
+
+class NuaCatalogReadOnly(BasePermission):
+    message = "Este catálogo lo mantiene el equipo de Nua para todas las corredoras: aquí es de solo lectura."
+
+    def has_permission(self, request, view):
+        return request.method in SAFE_METHODS
+
+
+class GlobalCatalogViewSet(CatalogViewSet):
+    """
+    Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para
+    todas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua
+    (por ahora en el admin de Django; después, desde la consola de plataforma).
+    """
+
+    permission_classes = [IsAuthenticated, IsOrganizationMember, NuaCatalogReadOnly]

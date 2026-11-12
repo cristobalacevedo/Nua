@@ -71,6 +71,7 @@ export function AccountSection({ me }: { me: Profile }) {
           <LeaderRow label="Usuario">
             <Cifra>{me.username}</Cifra>
           </LeaderRow>
+          {me.organization ? <LeaderRow label="Corredora">{me.organization.display_name}</LeaderRow> : null}
           <LeaderRow label="Rol">
             {accountRoleLabel(me)} <span className="text-tinta-3">· no puedes cambiar tu propio rol</span>
           </LeaderRow>

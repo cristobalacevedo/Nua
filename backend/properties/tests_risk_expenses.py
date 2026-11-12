@@ -5,6 +5,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
+from organizations.testing import create_member, create_superuser_member, default_organization
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -32,13 +33,13 @@ class Base(TestCase):
         uf_patch = mock.patch('core.uf_utils.get_uf_value', return_value=40000.0)
         uf_patch.start()
         self.addCleanup(uf_patch.stop)
-        self.user = User.objects.create_user(username='broker', password='Br0ker!pass')
+        self.user = create_member(username='broker', password='Br0ker!pass')
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
         self.common = dict(email='p@ex.com', phone='+56911111111', bank=Bank.objects.create(name='Banco'),
                            bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1')
-        self.landlord = Person.objects.create(rut='11111111-1', name='Dueña', surname='A', type='landlord', **self.common)
-        self.tenant = Person.objects.create(rut='12345678-5', name='Camila', surname='Rojas', type='tenant', **self.common)
+        self.landlord = Person.objects.create(organization=default_organization(), rut='11111111-1', name='Dueña', surname='A', type='landlord', **self.common)
+        self.tenant = Person.objects.create(organization=default_organization(), rut='12345678-5', name='Camila', surname='Rojas', type='tenant', **self.common)
         self.town = Town.objects.create(name='Ñuñoa')
         self.prop = Property.objects.create(street_name='Av. Italia', num1='1420', town=self.town, landlord=self.landlord,
                                             property_type=PropertyType.objects.create(name='Departamento'), size=52)
@@ -115,7 +116,7 @@ class RiskAssessmentTests(Base):
     def test_validation_of_person_rental_and_inputs(self):
         rental = Rental.objects.create(property=self.prop, tenant=self.tenant, price_clp=480000, duration_months=12,
                                        start_date=date(2026, 9, 1))
-        other = Person.objects.create(rut='22222222-2', name='Otra', surname='B', type='tenant', **self.common)
+        other = Person.objects.create(organization=default_organization(), rut='22222222-2', name='Otra', surname='B', type='tenant', **self.common)
         self.assertIn('person', self.post(person=self.landlord.id).data)
         self.assertIn('rental', self.post(person=other.id, rental=rental.id).data)
         bad = self.client.post(reverse('risk-assessment-list'), {'inputs': {**INPUTS, 'comuna': 'Atlántida'}}, format='json')

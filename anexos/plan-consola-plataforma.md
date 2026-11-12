@@ -6,6 +6,8 @@ Plan para construir el panel interno con el que el equipo de Nua administra a la
 
 > **Estado (11 de noviembre de 2026):**
 > - Fase 0: mockup en [`mockup/consola/`](mockup/consola/login.html), aprobado. Las decisiones de la sección 10.2 siguen abiertas; ninguna bloquea las fases 1 y 2.
+> - Fase 1: hecha en la rama `feat/consola-f1-corredora`. App `organizations`, corredora en toda la cartera (migración en tres pasos), aislamiento en vistas, serializers y filtros, usuarios y catálogos por corredora, `api/organization/` y "Configuración > Corredora". 194 tests de backend (29 nuevos: matriz de aislamiento, guardia, unicidad, API de la corredora y migración), 179 de Vitest y 21 e2e en verde.
+> - Ajustes respecto del texto de la fase 1: el superusuario de Django conserva el rango de Master, pero solo dentro de su corredora; el RUT del usuario es opcional hasta la fase 2, cuando Equipo lo pida; los límites del plan y `property_access` llegan con sus fases (3 y 2), no en la fase 1.
 
 > **Nombres usados en este documento.**
 > - "Corredora" es el suscriptor (el *tenant* del SaaS), sea persona natural o jurídica.

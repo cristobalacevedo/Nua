@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
+from core.utils import format_rut
 from .models import RoleChoices
 from .permissions import can_assign_role, can_manage_target, can_manage_users, is_admin_role
 
@@ -22,6 +23,21 @@ def _request_user(serializer):
     return getattr(request, 'user', None)
 
 
+def _validate_member_rut(serializer, value):
+    """RUT de la persona: formato canónico y único dentro de la corredora (vacío está permitido)."""
+    value = (value or '').strip()
+    if not value:
+        return ''
+    rut = format_rut(value)
+    organization_id = getattr(serializer.instance, 'organization_id', None) or getattr(_request_user(serializer), 'organization_id', None)
+    duplicates = User.objects.filter(organization_id=organization_id, rut=rut)
+    if serializer.instance is not None:
+        duplicates = duplicates.exclude(pk=serializer.instance.pk)
+    if organization_id is not None and duplicates.exists():
+        raise serializers.ValidationError("Ya hay una cuenta con este RUT en tu corredora.")
+    return rut
+
+
 class UserSerializer(serializers.ModelSerializer):
     """
     Serializer de administración: lo usan MASTER/ADMIN para gestionar otras cuentas (Equipo).
@@ -35,12 +51,15 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         # is_superuser: el superusuario de Django tiene el alcance de MASTER sea cual sea su rol.
-        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'timezone', 'password',
+        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'rut', 'role', 'timezone', 'password',
                   'last_login', 'is_superuser', 'manageable')
         read_only_fields = ('last_login', 'is_superuser')
 
     def _actor(self):
         return _request_user(self)
+
+    def validate_rut(self, value):
+        return _validate_member_rut(self, value)
 
     def get_manageable(self, obj) -> bool:
         actor = self._actor()
@@ -92,17 +111,30 @@ class ProfileSerializer(serializers.ModelSerializer):
     """
 
     permissions = serializers.SerializerMethodField()
+    organization = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'timezone', 'last_login',
-                  'is_superuser', 'permissions')
+        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'rut', 'role', 'timezone', 'last_login',
+                  'is_superuser', 'permissions', 'organization')
         read_only_fields = ('id', 'username', 'role', 'last_login', 'is_superuser')
+
+    def validate_rut(self, value):
+        return _validate_member_rut(self, value)
+
+    def get_organization(self, obj):
+        """La corredora del usuario, para la cabecera y el menú de cuenta."""
+        org = obj.organization
+        if org is None:
+            return None
+        return {'id': org.id, 'kind': org.kind, 'display_name': org.display_name}
 
     def get_permissions(self, obj) -> dict:
         return {
             'manage_users': can_manage_users(obj),
             'manage_catalogs': is_admin_role(obj),
+            # Datos de la corredora (Configuración > Corredora): titular y administradores.
+            'manage_organization': is_admin_role(obj),
             'assignable_roles': [role for role in RoleChoices.values if can_assign_role(obj, role)],
         }
 

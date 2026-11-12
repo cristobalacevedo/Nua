@@ -6,12 +6,13 @@ from dateutil.relativedelta import relativedelta
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from organizations.scoping import OrganizationFilterSet
 from .models import Payment, Rental, RentalStatus, voided_q
 
 MONTH_RE = re.compile(r'^(\d{4})-(0[1-9]|1[0-2])$')
 
 
-class RentalFilter(django_filters.FilterSet):
+class RentalFilter(OrganizationFilterSet):
     """?status=current|ending|upcoming|ended, con "hoy" en la zona del usuario."""
     status = django_filters.ChoiceFilter(choices=RentalStatus.choices, method='filter_status')
 
@@ -23,7 +24,7 @@ class RentalFilter(django_filters.FilterSet):
         return queryset.with_status(value, timezone.localdate())
 
 
-class PaymentFilter(django_filters.FilterSet):
+class PaymentFilter(OrganizationFilterSet):
     """
     Cuotas por mes de vencimiento (?month=2026-11), por rango (?due_date__gte=&due_date__lt=),
     por estado (?state=paid|unpaid|overdue|pending) y vigencia (?in_force=true excluye las cuotas

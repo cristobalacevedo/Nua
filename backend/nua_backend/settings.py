@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     # Local apps
     'simple_history',
     'accounts',
+    'organizations',
     'core',
     'people',
     'properties',
@@ -150,10 +151,14 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'accounts.authentication.UserTimezoneJWTAuthentication',
     ),
+    # La API de la corredora exige pertenecer a una (organizations/scoping.py). Un endpoint nuevo
+    # queda cubierto por defecto; los que fijan sus propios permisos deben incluirlo.
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
+        'organizations.scoping.IsOrganizationMember',
     ),
-    'DEFAULT_FILTER_BACKENDS': ['django_filters.rest_framework.DjangoFilterBackend'],
+    # Los filtros por FK (?property=, ?tenant=…) solo aceptan registros de la corredora.
+    'DEFAULT_FILTER_BACKENDS': ['organizations.scoping.OrganizationFilterBackend'],
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_PAGINATION_CLASS': 'core.pagination.StandardResultsSetPagination',
     'PAGE_SIZE': 10,

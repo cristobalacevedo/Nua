@@ -2,9 +2,9 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.filters import SearchFilter
-from django_filters.rest_framework import DjangoFilterBackend
 from core.models import Region, Town, Notification
 from core.viewsets import CatalogViewSet, ProtectedDestroyMixin
+from organizations.scoping import OrganizationFilterBackend, OrganizationScopedMixin, organization_id_of
 from people.models import Person
 from rest_framework.exceptions import ValidationError
 from .filters import PaymentFilter, RentalFilter
@@ -30,8 +30,9 @@ CASHFLOW_MONTHS = 12
 
 # Todos los listados paginados llevan un orden total (con id como desempate). Sin él,
 # PostgreSQL no garantiza el orden entre consultas y la paginación repite u omite filas.
+# Todos los ViewSets de la cartera usan OrganizationScopedMixin: solo ven la corredora del usuario.
 
-class ExpenseViewSet(viewsets.ModelViewSet):
+class ExpenseViewSet(OrganizationScopedMixin, viewsets.ModelViewSet):
     queryset = (Expense.objects.all().select_related('property__town', 'property__landlord')
                 .order_by('-date', '-id'))
     serializer_class = ExpenseSerializer
@@ -39,9 +40,9 @@ class ExpenseViewSet(viewsets.ModelViewSet):
     # por categoría y por propiedad se calculan en el cliente mientras el volumen sea bajo.
     filterset_fields = {'property': ['exact'], 'category': ['exact'], 'date': ['exact', 'gte', 'lte', 'lt']}
 
-class DashboardViewSet(viewsets.ViewSet):
+class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
     """
-    ViewSet for dashboard statistics.
+    Estadísticas del Resumen, solo de la corredora del usuario (todas las consultas pasan por self.scope).
     """
     pagination_class = None
 
@@ -53,18 +54,21 @@ class DashboardViewSet(viewsets.ViewSet):
         # (accounts/timezones.py). Define el mes en curso y qué cuotas están vencidas.
         today = timezone.localdate()
         month_start, next_month_start = month_bounds(today)
+        organization_id = organization_id_of(request)
+        properties, persons = self.scope(Property.objects.all()), self.scope(Person.objects.all())
+        payments = self.scope(Payment.objects.all())
 
         def amount_sum(queryset):
             return queryset.aggregate(total=Sum('amount'))['total'] or 0
 
         # 1. Total KPI Cards
-        total_properties = Property.objects.count()
-        rented_properties = Property.objects.filter(available=False).count()
-        total_tenants = Person.objects.filter(type='tenant').count()
+        total_properties = properties.count()
+        rented_properties = properties.filter(available=False).count()
+        total_tenants = persons.filter(type='tenant').count()
 
         # 2. KPIs financieros del mes en curso, sobre las cuotas que vencen este mes.
         unpaid, paid_q = Q(payment_date__isnull=True), Q(payment_date__isnull=False)
-        due_this_month = Payment.objects.in_force().filter(due_date__gte=month_start, due_date__lt=next_month_start)
+        due_this_month = payments.in_force().filter(due_date__gte=month_start, due_date__lt=next_month_start)
         month = due_this_month.aggregate(
             expected=Sum('amount'),
             paid=Sum('amount', filter=paid_q),
@@ -80,15 +84,15 @@ class DashboardViewSet(viewsets.ViewSet):
         # anteriores, contra lo que vence en el mes, y la tasa podía superar el 100 %.)
         total_collected = month['paid'] or 0
         # Caja del mes: todo lo que entró este mes, también cuotas atrasadas de otros meses.
-        cash_received = amount_sum(Payment.objects.filter(payment_date__gte=month_start,
-                                                          payment_date__lt=next_month_start))
+        cash_received = amount_sum(payments.filter(payment_date__gte=month_start,
+                                                   payment_date__lt=next_month_start))
 
         # 3. Flujo de caja de los últimos 12 meses: esperado por vencimiento, cobrado por fecha de
         # pago. Dos consultas agrupadas por mes en vez de dos por mes.
         first_month = month_start - relativedelta(months=CASHFLOW_MONTHS - 1)
 
         def by_month(date_field):
-            rows = (Payment.objects.in_force()
+            rows = (payments.in_force()
                     .filter(**{f'{date_field}__gte': first_month, f'{date_field}__lt': next_month_start})
                     .annotate(month=TruncMonth(date_field)).values('month')
                     .annotate(total=Sum('amount')).values_list('month', 'total'))
@@ -120,7 +124,7 @@ class DashboardViewSet(viewsets.ViewSet):
         ]
 
         # 6. Real Collection Alert Data
-        unpaid_qs = Payment.objects.in_force().filter(payment_date__isnull=True).select_related('rental__tenant', 'rental__property').order_by('due_date')
+        unpaid_qs = payments.in_force().filter(payment_date__isnull=True).select_related('rental__tenant', 'rental__property').order_by('due_date')
         overdue_qs = unpaid_qs.filter(due_date__lt=today)
         overdue_count = overdue_qs.count()
         overdue_sum = amount_sum(overdue_qs)
@@ -184,7 +188,7 @@ class DashboardViewSet(viewsets.ViewSet):
                 'available_properties': total_properties - rented_properties,
                 'occupancy_rate': round((rented_properties / total_properties * 100), 1) if total_properties > 0 else 0,
                 'total_tenants': total_tenants,
-                'total_landlords': Person.objects.filter(type='landlord').count(),
+                'total_landlords': persons.filter(type='landlord').count(),
                 'monthly_collection_rate': round((total_collected / total_expected * 100), 1) if total_expected > 0 else 0,
                 'total_collected': total_collected,
                 'total_expected': total_expected,
@@ -197,9 +201,9 @@ class DashboardViewSet(viewsets.ViewSet):
             'payment_status_chart': payment_status_data,
             'collection_alert': collection_alert,
             # Resumen del Libro: cuotas del mes sin pagar, pendientes y movimientos del mes.
-            'receivables': month_receivables(today, month_start, next_month_start),
-            'pending': pending_items(today, month_start),
-            'movements': month_movements(month_start, next_month_start),
+            'receivables': month_receivables(organization_id, today, month_start, next_month_start),
+            'pending': pending_items(organization_id, today, month_start),
+            'movements': month_movements(organization_id, month_start, next_month_start),
             # Con qué "hoy" y en qué zona horaria se calcularon los datos.
             'today': today.isoformat(),
             'timezone': timezone.get_current_timezone_name(),
@@ -214,7 +218,7 @@ class DashboardViewSet(viewsets.ViewSet):
         next_month = today + timedelta(days=30)
 
         # 1. Check for payments due in 3 days
-        upcoming_payments = Payment.objects.in_force().filter(
+        upcoming_payments = self.scope(Payment.objects.all()).in_force().filter(
             payment_date__isnull=True,
             due_date__lte=three_days_from_now,
             due_date__gte=today
@@ -229,7 +233,7 @@ class DashboardViewSet(viewsets.ViewSet):
                 Notification.objects.create(user=user, title=title, message=msg, type='payment_due', link=link)
 
         # 2. Check for rentals expiring in the next month
-        expiring_rentals = Rental.objects.filter(active=True, expiration_notified=False).select_related('tenant', 'property')
+        expiring_rentals = self.scope(Rental.objects.all()).filter(active=True, expiration_notified=False).select_related('tenant', 'property')
         for rental in expiring_rentals:
             end_date = rental.end_date
             if today <= end_date <= next_month:
@@ -241,7 +245,7 @@ class DashboardViewSet(viewsets.ViewSet):
                 rental.expiration_notified = True
                 rental.save()
 
-class PaymentViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
+class PaymentViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.ModelViewSet):
     # Número de la cuota dentro de su contrato (1, 2, …): cuántas vencen antes, más uno.
     _earlier = (Payment.objects.filter(rental=OuterRef('rental'), due_date__lt=OuterRef('due_date'))
                 .order_by().values('rental').annotate(n=Count('id')).values('n'))
@@ -258,17 +262,30 @@ class PaymentViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
         if instance.payment_date and not instance.receipt_pdf:
             pass # TODO: generate_payment_receipt(instance) moved to Celery background task
 
-class PropertyImageViewSet(viewsets.ModelViewSet):
+class PropertyImageViewSet(OrganizationScopedMixin, viewsets.ModelViewSet):
     queryset = PropertyImage.objects.all().order_by('-is_main', 'id')
     serializer_class = PropertyImageSerializer
 
-class PropertyTypeViewSet(CatalogViewSet):
-    queryset = PropertyType.objects.annotate(properties_count=Count('property')).order_by('name')
+class PropertyTypeViewSet(OrganizationScopedMixin, CatalogViewSet):
+    """
+    Tipos de propiedad: los globales de Nua (sin corredora, solo lectura aquí) más los propios de la
+    corredora, que su titular o un administrador crea y elimina. `properties_count` cuenta solo las
+    propiedades de la corredora, también en los tipos globales.
+    """
+    queryset = PropertyType.objects.order_by('name', 'id')
     serializer_class = PropertyTypeSerializer
     protected_error_message = "No se puede eliminar el tipo de propiedad porque hay propiedades que lo usan."
 
+    def get_queryset(self):
+        queryset = super().get_queryset().annotate(
+            properties_count=Count('property', filter=Q(property__organization_id=organization_id_of(self.request))))
+        if self.request.method not in ('GET', 'HEAD', 'OPTIONS'):
+            # Los globales no se editan ni se borran desde la corredora: para ella no existen (404).
+            queryset = queryset.filter(organization__isnull=False)
+        return queryset
 
-class PropertyViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
+
+class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.ModelViewSet):
     # Los contratos vienen precargados (con su arrendatario) para el contrato vigente de la ficha y
     # la lista, y se anota cuántos tiene: sin ellos se puede eliminar la propiedad (B4).
     queryset = (Property.objects.all().select_related('town', 'property_type', 'landlord', 'town__region')
@@ -277,7 +294,7 @@ class PropertyViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
                 .order_by('-created_at', '-id'))
     protected_error_message = "No se puede eliminar la propiedad porque tiene contratos de arriendo asociados."
     serializer_class = PropertySerializer
-    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [OrganizationFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = {
         'town': ['exact'],
         'town__region': ['exact'],
@@ -297,7 +314,7 @@ class PropertyViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
         pesos se convierten con la UF del día; si la UF no está disponible, no suman al valor.
         También cuenta los propietarios y cuál propiedad lleva más tiempo disponible.
         """
-        queryset = SearchFilter().filter_queryset(request, Property.objects.all(), self)
+        queryset = SearchFilter().filter_queryset(request, self.scope(Property.objects.all()), self)
         property_type = request.query_params.get('property_type')
         if property_type:
             queryset = queryset.filter(property_type=property_type)
@@ -332,7 +349,7 @@ class PropertyViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def filters(self, request):
-        prop_qs = Property.objects.filter(active=True)
+        prop_qs = self.scope(Property.objects.filter(active=True))
         town_ids = prop_qs.values_list('town_id', flat=True).distinct()
         type_ids = prop_qs.values_list('property_type_id', flat=True).distinct()
         landlord_ids = prop_qs.values_list('landlord_id', flat=True).distinct()
@@ -353,14 +370,14 @@ class PropertyViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
 
 
 
-class RentalViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
+class RentalViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.ModelViewSet):
     # Más recientes primero salvo ?ordering= (p. ej. end_date para los que terminan pronto).
     # Las cuotas vienen precargadas y ordenadas: el serializer arma con ellas el resumen y la grilla.
     queryset = (Rental.objects.all().select_related('property', 'tenant', 'property__town', 'property__landlord')
                 .prefetch_related(Prefetch('payments', queryset=Payment.objects.order_by('due_date', 'id')))
                 .order_by('-created_at', '-id'))
     serializer_class = RentalSerializer
-    filter_backends = [DjangoFilterBackend, SearchFilter, filters.OrderingFilter]
+    filter_backends = [OrganizationFilterBackend, SearchFilter, filters.OrderingFilter]
     filterset_class = RentalFilter
     search_fields = ['property__street_name', 'property__num1', 'property__town__name',
                      'tenant__name', 'tenant__surname', 'tenant__rut']
@@ -376,7 +393,7 @@ class RentalViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
         Cantidad y suma mensual de los contratos por estado, para los filtros y el total de Arriendos.
         Respeta ?search= (no los filtros de estado, que son justamente lo que se cuenta).
         """
-        queryset = SearchFilter().filter_queryset(request, Rental.objects.all(), self)
+        queryset = SearchFilter().filter_queryset(request, self.scope(Rental.objects.all()), self)
         today = timezone.localdate()
 
         def totals(qs):
@@ -414,7 +431,7 @@ class RentalViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
 
             # Un contrato nuevo siempre parte activo (con form-data, DRF lee un booleano
             # ausente como False y el contrato quedaba inactivo con la propiedad bloqueada).
-            rental = serializer.save(active=True)
+            rental = serializer.save(active=True, organization_id=organization_id_of(self.request))
             start_date = rental.start_date
 
             payments_to_create = []
@@ -427,7 +444,9 @@ class RentalViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
                     payment_amount = rental.prorated_amount
 
                 payments_to_create.append(
+                    # bulk_create no llama a save(): la corredora se fija aquí.
                     Payment(
+                        organization_id=rental.organization_id,
                         rental=rental,
                         due_date=due_date,
                         amount=payment_amount

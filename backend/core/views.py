@@ -9,32 +9,32 @@ from .serializers import (
     CountrySerializer, RegionSerializer, TownSerializer,
     BankSerializer, BankAccountTypeSerializer, NotificationSerializer
 )
-from .viewsets import CatalogViewSet
+from .viewsets import GlobalCatalogViewSet
 from .uf_utils import get_cached_uf_value
 
-class CountryViewSet(CatalogViewSet):
+class CountryViewSet(GlobalCatalogViewSet):
     queryset = Country.objects.all()
     serializer_class = CountrySerializer
     protected_error_message = "No se puede eliminar el país porque tiene regiones asociadas."
 
-class RegionViewSet(CatalogViewSet):
+class RegionViewSet(GlobalCatalogViewSet):
     queryset = Region.objects.annotate(towns_count=Count('towns')).order_by('id')
     serializer_class = RegionSerializer
     filterset_fields = ['country']
     protected_error_message = "No se puede eliminar la región porque tiene comunas asociadas."
 
-class TownViewSet(CatalogViewSet):
+class TownViewSet(GlobalCatalogViewSet):
     queryset = Town.objects.all()
     serializer_class = TownSerializer
     filterset_fields = ['region']
     protected_error_message = "No se puede eliminar la comuna porque tiene propiedades asociadas."
 
-class BankViewSet(CatalogViewSet):
+class BankViewSet(GlobalCatalogViewSet):
     queryset = Bank.objects.all()
     serializer_class = BankSerializer
     protected_error_message = "No se puede eliminar el banco porque hay personas que lo usan."
 
-class BankAccountTypeViewSet(CatalogViewSet):
+class BankAccountTypeViewSet(GlobalCatalogViewSet):
     queryset = BankAccountType.objects.all()
     serializer_class = BankAccountTypeSerializer
     protected_error_message = "No se puede eliminar el tipo de cuenta porque hay personas que lo usan."

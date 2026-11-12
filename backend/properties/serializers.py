@@ -1,22 +1,28 @@
 from django.utils import timezone
 from rest_framework import serializers
+from organizations.scoping import OrganizationScopedSerializer, organization_id_of, scope_queryset
 from people.models import PersonType
 from .models import Property, PropertyType, Rental, PropertyImage, Payment, Expense
 from .refs import person_ref, property_ref
 
-class PropertyImageSerializer(serializers.ModelSerializer):
+# Todos heredan OrganizationScopedSerializer: `organization` es de solo lectura y los campos FK
+# (propiedad, arrendatario, contrato…) solo aceptan registros de la corredora de quien pide.
+
+class PropertyImageSerializer(OrganizationScopedSerializer):
     class Meta:
         model = PropertyImage
         # property se escribe al subir una foto desde la ficha; las fotos vienen anidadas en la propiedad.
         fields = ('id', 'property', 'image', 'is_main', 'created_at')
 
-class PropertyTypeSerializer(serializers.ModelSerializer):
+class PropertyTypeSerializer(OrganizationScopedSerializer):
     """
-    Catálogo de tipos de propiedad. `properties_count` dice cuántas propiedades lo usan: con alguna,
-    no se puede eliminar (PROTECT). El nombre no se repite, sin importar mayúsculas (B9).
+    Catálogo de tipos de propiedad: los globales de Nua (`is_global`) y los propios de la corredora.
+    `properties_count` dice cuántas propiedades de la corredora lo usan: con alguna, no se puede
+    eliminar (PROTECT). El nombre no se repite entre los globales y los propios, sin importar mayúsculas.
     """
 
     properties_count = serializers.SerializerMethodField()
+    is_global = serializers.SerializerMethodField()
 
     class Meta:
         model = PropertyType
@@ -24,20 +30,26 @@ class PropertyTypeSerializer(serializers.ModelSerializer):
 
     def get_properties_count(self, obj) -> int:
         count = getattr(obj, 'properties_count', None)  # anotado en PropertyTypeViewSet
-        return obj.property_set.count() if count is None else count
+        if count is None:
+            count = obj.property_set.filter(organization_id=organization_id_of(self.context.get('request'))).count()
+        return count
+
+    def get_is_global(self, obj) -> bool:
+        return obj.organization_id is None
 
     def validate_name(self, value):
         name = value.strip()
         if not name:
             raise serializers.ValidationError("Falta el nombre del tipo.")
-        duplicates = PropertyType.objects.filter(name__iexact=name)
+        visible = scope_queryset(PropertyType.objects.all(), organization_id_of(self.context.get('request')))
+        duplicates = visible.filter(name__iexact=name)
         if self.instance is not None:
             duplicates = duplicates.exclude(pk=self.instance.pk)
         if duplicates.exists():
             raise serializers.ValidationError(f"Ya existe el tipo «{name}».")
         return name
 
-class PropertySerializer(serializers.ModelSerializer):
+class PropertySerializer(OrganizationScopedSerializer):
     town_name = serializers.CharField(source='town.name', read_only=True)
     property_type_name = serializers.CharField(source='property_type.name', read_only=True)
     landlord_name = serializers.SerializerMethodField()
@@ -111,6 +123,18 @@ class PropertySerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("La persona seleccionada no está registrada como propietario.")
         return value
 
+    def validate_rol_sii(self, value):
+        # Único dentro de la corredora (constraint unique_property_rol_sii_per_organization).
+        value = (value or '').strip() or None
+        if value:
+            organization_id = getattr(self.instance, 'organization_id', None) or organization_id_of(self.context.get('request'))
+            duplicates = Property.objects.filter(organization_id=organization_id, rol_sii=value)
+            if self.instance is not None:
+                duplicates = duplicates.exclude(pk=self.instance.pk)
+            if duplicates.exists():
+                raise serializers.ValidationError("Ya hay una propiedad con este rol SII en tu corredora.")
+        return value
+
     def validate(self, attrs):
         creating = self.instance is None
 
@@ -139,7 +163,7 @@ class PropertySerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(errors)
         return attrs
 
-class RentalSerializer(serializers.ModelSerializer):
+class RentalSerializer(OrganizationScopedSerializer):
     tenant_detail = serializers.SerializerMethodField()
     property_detail = serializers.SerializerMethodField()
     # Estado y cuotas (B3), calculados con "hoy" en la zona del usuario y con las cuotas precargadas
@@ -298,7 +322,7 @@ class RentalSerializer(serializers.ModelSerializer):
 
         return attrs
 
-class PaymentSerializer(serializers.ModelSerializer):
+class PaymentSerializer(OrganizationScopedSerializer):
     # Sin pagar y con vencimiento desde la finalización del contrato: no se cobra (B3).
     voided = serializers.BooleanField(read_only=True)
     # Número de la cuota en su contrato; lo anota PaymentViewSet (null al crear una cuota suelta).
@@ -350,7 +374,7 @@ class PaymentSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(errors)
         return attrs
 
-class ExpenseSerializer(serializers.ModelSerializer):
+class ExpenseSerializer(OrganizationScopedSerializer):
     property_name = serializers.CharField(source='property.street_name', read_only=True)
     # Dirección, comuna y propietario de la propiedad, para la lista y la ficha del gasto.
     property_detail = serializers.SerializerMethodField()

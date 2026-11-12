@@ -67,8 +67,12 @@ export interface BankAccountType extends Timestamped {
 export interface PropertyType extends Timestamped {
   id: number;
   name: string;
-  /** Propiedades que lo usan: con alguna, no se puede eliminar. */
+  /** Propiedades de la corredora que lo usan: con alguna, no se puede eliminar. */
   properties_count: number;
+  /** Corredora dueña del tipo; null en los globales de Nua. */
+  organization: number | null;
+  /** Tipo global de Nua: la corredora lo ve, pero no lo edita ni lo quita. */
+  is_global: boolean;
 }
 
 export type NotificationType = "payment_due" | "rental_expiring" | "system";
@@ -471,21 +475,71 @@ interface AccountBase {
   timezone: string;
   /** Último ingreso (B8), en la zona de quien consulta; null si nunca ha entrado. */
   last_login: string | null;
-  /** Superusuario de Django: tiene el alcance de Master sea cual sea su rol. */
+  /** Superusuario de Django: tiene el alcance de Master (dentro de su corredora) sea cual sea su rol. */
   is_superuser: boolean;
+  /** RUT de la persona, único dentro de su corredora ("" si no se ha registrado). */
+  rut: string;
 }
 
 /** Lo que el rol deja hacer en Configuración (mismas reglas que accounts/permissions.py). */
 export interface ProfilePermissions {
   manage_users: boolean;
   manage_catalogs: boolean;
+  /** Editar los datos de la corredora (titular y administradores). */
+  manage_organization: boolean;
   /** Roles que puede asignar a otros, de mayor a menor rango. */
   assignable_roles: Role[];
+}
+
+/** La corredora de la persona, resumida (cabecera y menú de cuenta). */
+export interface OrganizationSummary {
+  id: number;
+  kind: OrganizationKind;
+  display_name: string;
 }
 
 /** Perfil propio (GET/PATCH api/users/me/): usuario, rol y último acceso son de solo lectura. */
 export interface Profile extends AccountBase {
   permissions: ProfilePermissions;
+  organization: OrganizationSummary | null;
+}
+
+// ── Corredora (organizations) ─────────────────────────────────────────────────────────────────
+
+export type OrganizationKind = "natural" | "legal";
+
+/**
+ * Datos de la corredora (GET/PATCH api/organization/). El tipo, el RUT y el nombre legal son de
+ * solo lectura: los corrige el equipo de Nua. El resto lo editan el titular y los administradores.
+ */
+export interface Organization {
+  id: number;
+  kind: OrganizationKind;
+  kind_display: string;
+  rut: string;
+  /** Razón social, o nombres y apellidos en persona natural. */
+  legal_display: string;
+  display_name: string;
+  first_names: string;
+  last_names: string;
+  legal_name: string;
+  legal_representative_name: string;
+  legal_representative_rut: string;
+  business_activity: string;
+  street: string;
+  street_number: string;
+  unit: string;
+  town: number;
+  town_detail: { id: number; name: string; region: { id: number; name: string } | null };
+  phone: string;
+  email: string;
+  billing_email: string;
+  timezone: string;
+  logo: string | null;
+  bank: number | null;
+  bank_account_type: number | null;
+  bank_account_number: string;
+  created_at: ISODateTime;
 }
 
 /** Usuario visto por un administrador (api/users/, Equipo). La contraseña solo se envía, nunca llega. */

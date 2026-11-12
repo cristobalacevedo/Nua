@@ -2,9 +2,9 @@ from rest_framework.permissions import BasePermission, SAFE_METHODS
 
 from .models import RoleChoices
 
-# Jerarquía de roles: un administrador solo gestiona usuarios y asigna roles
-# de rango estrictamente menor al suyo. MASTER (y el superusuario de Django)
-# está en la cima y puede gestionar a cualquiera.
+# Jerarquía de roles dentro de una corredora: un administrador solo gestiona usuarios y asigna
+# roles de rango estrictamente menor al suyo. MASTER (y el superusuario de Django) está en la cima
+# y puede gestionar a cualquiera de su misma corredora; las cuentas de otra corredora no las ve.
 ROLE_RANK = {
     RoleChoices.GUEST: 0,
     RoleChoices.USER: 1,
@@ -34,8 +34,13 @@ def can_manage_users(user) -> bool:
     return is_admin_role(user)
 
 
+def same_organization(actor, target) -> bool:
+    return actor.organization_id is not None and actor.organization_id == target.organization_id
+
+
 def can_manage_target(actor, target) -> bool:
-    if not can_manage_users(actor):
+    # Los rangos valen dentro de la corredora: nadie gestiona cuentas de otra (tampoco el superusuario).
+    if not can_manage_users(actor) or not same_organization(actor, target):
         return False
     rank = role_rank(actor)
     return rank == TOP_RANK or role_rank(target) < rank

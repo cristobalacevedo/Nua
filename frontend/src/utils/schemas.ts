@@ -168,3 +168,45 @@ export const teamUserSchema = (mode: "new" | "edit") =>
     });
 
 export type TeamUserFormData = z.infer<ReturnType<typeof teamUserSchema>>;
+
+const optionalEmail = z.string().trim().max(254, "Máximo 254 caracteres.").email("El correo no es válido.").or(z.literal(""));
+
+/**
+ * Datos de la corredora (PATCH api/organization/). El domicilio es obligatorio en ambos tipos; en
+ * persona jurídica también el giro y el representante legal (mismas reglas que OrganizationSerializer).
+ */
+export const organizationSchema = (kind: "natural" | "legal") =>
+  z
+    .object({
+      display_name: z.string().trim().min(1, "Falta el nombre que ven tus clientes.").max(255, "Máximo 255 caracteres."),
+      business_activity: z.string().trim().max(255, "Máximo 255 caracteres."),
+      legal_representative_name: z.string().trim().max(255, "Máximo 255 caracteres."),
+      legal_representative_rut: z.string().trim(),
+      street: z.string().trim().min(1, "Falta la calle.").max(255, "Máximo 255 caracteres."),
+      street_number: z.string().trim().min(1, "Falta el número.").max(50, "Máximo 50 caracteres."),
+      unit: z.string().trim().max(50, "Máximo 50 caracteres."),
+      regionId: z.number().nullable(),
+      town: z
+        .number()
+        .nullable()
+        .refine((val) => val != null, { message: "Elige la comuna." }),
+      phone: z.string().trim().max(50, "Máximo 50 caracteres."),
+      email: optionalEmail,
+      billing_email: optionalEmail,
+      bank: z.number().nullable(),
+      bank_account_type: z.number().nullable(),
+      bank_account_number: z.string().trim().max(100, "Máximo 100 caracteres."),
+    })
+    .superRefine((data, ctx) => {
+      if (kind !== "legal") return;
+      if (!data.business_activity)
+        ctx.addIssue({ code: "custom", path: ["business_activity"], message: "Falta el giro de la empresa." });
+      if (!data.legal_representative_name)
+        ctx.addIssue({ code: "custom", path: ["legal_representative_name"], message: "Falta el nombre del representante legal." });
+      if (!data.legal_representative_rut)
+        ctx.addIssue({ code: "custom", path: ["legal_representative_rut"], message: "Falta el RUT del representante legal." });
+      else if (!validateRUT(data.legal_representative_rut))
+        ctx.addIssue({ code: "custom", path: ["legal_representative_rut"], message: "El dígito verificador no corresponde." });
+    });
+
+export type OrganizationFormData = z.input<ReturnType<typeof organizationSchema>>;

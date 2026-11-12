@@ -2,6 +2,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import mixins, status, viewsets
 from drf_spectacular.utils import extend_schema
+from organizations.scoping import OrganizationScopedMixin
 from properties.models import RiskAssessment
 from .serializers import RiskAssessmentSerializer, ScoringInputSerializer, ScoringOutputSerializer
 from .services import ScoringService
@@ -127,8 +128,8 @@ class ScoringOptionsView(APIView):
 
 
 
-class RiskAssessmentViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin,
-                            mixins.DestroyModelMixin, viewsets.GenericViewSet):
+class RiskAssessmentViewSet(OrganizationScopedMixin, mixins.CreateModelMixin, mixins.ListModelMixin,
+                            mixins.RetrieveModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
     """
     Evaluaciones de riesgo guardadas (B7): ?person= y ?rental= para las fichas, de la más reciente
     a la más antigua. No se editan: si cambian los datos, se evalúa de nuevo.

@@ -20,7 +20,6 @@ Variables (`.env`, ver `.env.example`):
 | Variable | Para qué |
 | :--- | :--- |
 | `VITE_API_URL` | Base de la API, terminada en `/` (`http://localhost:8000/` en desarrollo, `/` en producción). |
-| `VITE_FEATURE_COMPANY` | `1` muestra "Datos de la empresa" en Configuración, una vista previa que espera el modelo de organización (B10). |
 
 ## Estructura (`src/`)
 

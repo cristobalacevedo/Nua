@@ -1,4 +1,5 @@
 from django.test import TestCase
+from organizations.testing import create_member, create_superuser_member, default_organization
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -12,18 +13,18 @@ User = get_user_model()
 
 class PropertiesModelTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user(username='propuser', password='password')
+        self.user = create_member(username='propuser', password='password')
         self.bank = Bank.objects.create(name='Test Bank')
         self.account_type = BankAccountType.objects.create(name='Savings')
         self.country = Country.objects.create(name='Chile')
         self.region = Region.objects.create(name='RM', country=self.country)
         self.town = Town.objects.create(name='Santiago', region=self.region)
 
-        self.landlord = Person.objects.create(
+        self.landlord = Person.objects.create(organization=default_organization(), 
             rut='11111111-1', name='LL', surname='Smith', email='ll@example.com',
             type='landlord', bank=self.bank, bank_account_type=self.account_type, account_num='1'
         )
-        self.tenant = Person.objects.create(
+        self.tenant = Person.objects.create(organization=default_organization(), 
             rut='11111111-1', name='TT', surname='Brown', email='tt@example.com',
             type='tenant', bank=self.bank, bank_account_type=self.account_type, account_num='2'
         )
@@ -60,17 +61,17 @@ class PropertiesModelTests(TestCase):
 class PropertiesAPITests(TestCase):
     def setUp(self):
         self.client = APIClient()
-        self.user = User.objects.create_user(username='apipropuser', password='password')
+        self.user = create_member(username='apipropuser', password='password')
         self.client.force_authenticate(user=self.user)
         
         self.bank = Bank.objects.create(name='Bank API')
         self.account_type = BankAccountType.objects.create(name='Checking API')
         self.town = Town.objects.create(name='Santiago API')
-        self.landlord = Person.objects.create(
+        self.landlord = Person.objects.create(organization=default_organization(), 
             rut='11111111-1', name='LL', surname='Smith', email='ll@ex.com',
             type='landlord', bank=self.bank, bank_account_type=self.account_type, account_num='1'
         )
-        self.tenant = Person.objects.create(
+        self.tenant = Person.objects.create(organization=default_organization(), 
             rut='11111111-1', name='TT', surname='Brown', email='tt@ex.com',
             type='tenant', bank=self.bank, bank_account_type=self.account_type, account_num='2'
         )
@@ -154,11 +155,11 @@ class ListingConsistencyTests(TestCase):
 
     def setUp(self):
         self.client = APIClient(raise_request_exception=False)
-        self.client.force_authenticate(user=User.objects.create_user(username='broker', password='Br0ker!pass'))
+        self.client.force_authenticate(user=create_member(username='broker', password='Br0ker!pass'))
         common = dict(email='p@ex.com', bank=Bank.objects.create(name='Banco'),
                       bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1')
-        self.landlord = Person.objects.create(rut='11111111-1', name='LL', surname='A', type='landlord', **common)
-        self.tenant = Person.objects.create(rut='12345678-5', name='TT', surname='B', type='tenant', **common)
+        self.landlord = Person.objects.create(organization=default_organization(), rut='11111111-1', name='LL', surname='A', type='landlord', **common)
+        self.tenant = Person.objects.create(organization=default_organization(), rut='12345678-5', name='TT', surname='B', type='tenant', **common)
         self.town = Town.objects.create(name='Santiago')
         self.ptype = PropertyType.objects.create(name='Casa')
 
@@ -229,11 +230,11 @@ class AmountAndTypeValidationTests(TestCase):
 
         self.tomorrow = str(date.today() + timedelta(days=1))
         self.client = APIClient()
-        self.client.force_authenticate(user=User.objects.create_user(username='broker', password='Br0ker!pass'))
+        self.client.force_authenticate(user=create_member(username='broker', password='Br0ker!pass'))
         common = dict(email='p@ex.com', bank=Bank.objects.create(name='Banco'),
                       bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1')
-        self.landlord = Person.objects.create(rut='11111111-1', name='LL', surname='A', type='landlord', **common)
-        self.tenant = Person.objects.create(rut='12345678-5', name='TT', surname='B', type='tenant', **common)
+        self.landlord = Person.objects.create(organization=default_organization(), rut='11111111-1', name='LL', surname='A', type='landlord', **common)
+        self.tenant = Person.objects.create(organization=default_organization(), rut='12345678-5', name='TT', surname='B', type='tenant', **common)
         self.town = Town.objects.create(name='Santiago')
         self.ptype = PropertyType.objects.create(name='Casa')
         self.property = Property.objects.create(street_name='Calle', num1='1', town=self.town,
@@ -350,11 +351,11 @@ class DashboardKpiTests(TestCase):
         self.addCleanup(uf_patch.stop)
 
         self.client = APIClient()
-        self.client.force_authenticate(user=User.objects.create_user(username='broker', password='Br0ker!pass'))
+        self.client.force_authenticate(user=create_member(username='broker', password='Br0ker!pass'))
         self.common = dict(email='p@ex.com', bank=Bank.objects.create(name='Banco'),
                            bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1')
-        self.landlord = Person.objects.create(rut='11111111-1', name='LL', surname='A', type='landlord', **self.common)
-        self.tenant = Person.objects.create(rut='12345678-5', name='TT', surname='B', type='tenant', **self.common)
+        self.landlord = Person.objects.create(organization=default_organization(), rut='11111111-1', name='LL', surname='A', type='landlord', **self.common)
+        self.tenant = Person.objects.create(organization=default_organization(), rut='12345678-5', name='TT', surname='B', type='tenant', **self.common)
         self.town = Town.objects.create(name='S')
         self.property_type = PropertyType.objects.create(name='Casa')
         self.property = self.make_property('Calle', '1', available=False)
@@ -367,7 +368,7 @@ class DashboardKpiTests(TestCase):
                                        property_type=self.property_type, size=50, **kw)
 
     def make_rental(self, prop, start, months, tenant_rut='13579246-K', **kw):
-        tenant = Person.objects.create(rut=tenant_rut, name='Otro', surname='C', type='tenant', **self.common)
+        tenant = Person.objects.create(organization=default_organization(), rut=tenant_rut, name='Otro', surname='C', type='tenant', **self.common)
         return Rental.objects.create(property=prop, tenant=tenant, price_clp=200000, duration_months=months,
                                      start_date=start, **kw)
 
@@ -543,15 +544,15 @@ class RentalIntegrityTests(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.user = User.objects.create_user(username='broker', password='Br0ker!pass')
+        self.user = create_member(username='broker', password='Br0ker!pass')
         self.client.force_authenticate(user=self.user)
         bank = Bank.objects.create(name='Banco')
         account_type = BankAccountType.objects.create(name='Vista')
         town = Town.objects.create(name='Santiago')
         person = dict(email='p@ex.com', bank=bank, bank_account_type=account_type, account_num='1')
-        landlord = Person.objects.create(rut='11111111-1', name='LL', surname='A', type='landlord', **person)
-        self.tenant = Person.objects.create(rut='12345678-5', name='TT', surname='B', type='tenant', **person)
-        self.tenant2 = Person.objects.create(rut='22222222-2', name='UU', surname='C', type='tenant', **person)
+        landlord = Person.objects.create(organization=default_organization(), rut='11111111-1', name='LL', surname='A', type='landlord', **person)
+        self.tenant = Person.objects.create(organization=default_organization(), rut='12345678-5', name='TT', surname='B', type='tenant', **person)
+        self.tenant2 = Person.objects.create(organization=default_organization(), rut='22222222-2', name='UU', surname='C', type='tenant', **person)
         self.property = Property.objects.create(
             street_name='Calle', num1='1', town=town, landlord=landlord,
             property_type=PropertyType.objects.create(name='Casa'), size=50,

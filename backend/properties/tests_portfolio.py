@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase
+from organizations.testing import create_member, create_superuser_member, default_organization
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
@@ -31,7 +32,7 @@ class PortfolioBase(TestCase):
         uf_patch.start()
         self.addCleanup(uf_patch.stop)
         self.client = APIClient()
-        self.client.force_authenticate(user=User.objects.create_user(username='broker', password='Br0ker!pass'))
+        self.client.force_authenticate(user=create_member(username='broker', password='Br0ker!pass'))
         self.common = dict(email='p@ex.com', phone='+56911111111', bank=Bank.objects.create(name='Banco'),
                            bank_account_type=BankAccountType.objects.create(name='Vista'), account_num='1')
         self.town = Town.objects.create(name='Ñuñoa')
@@ -41,7 +42,7 @@ class PortfolioBase(TestCase):
 
     def person(self, name, kind, surname='Prueba'):
         self.counter += 1
-        return Person.objects.create(rut=f'{10000000 + self.counter}-{self.counter % 10}', name=name, surname=surname,
+        return Person.objects.create(organization=default_organization(), rut=f'{10000000 + self.counter}-{self.counter % 10}', name=name, surname=surname,
                                      type=kind, **self.common)
 
     def prop(self, landlord, street='Calle', **kw):

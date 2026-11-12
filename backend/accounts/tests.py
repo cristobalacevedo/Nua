@@ -1,6 +1,7 @@
 from unittest import mock
 
 from django.test import TestCase
+from organizations.testing import create_member, create_superuser_member, default_organization
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -12,7 +13,7 @@ User = get_user_model()
 
 class AccountsModelTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
+        self.user = create_member(
             username='testuser',
             password='testpassword',
             email='test@example.com',
@@ -28,7 +29,7 @@ class AccountsModelTests(TestCase):
         self.assertEqual(str(self.user), 'testuser')
 
     def test_user_role_choices(self):
-        admin_user = User.objects.create_user(
+        admin_user = create_member(
             username='adminuser',
             password='testpassword',
             last_name='Admin',
@@ -47,7 +48,7 @@ class AccountsAPITests(TestCase):
             'last_name': 'User',
             'role': RoleChoices.USER
         }
-        self.user = User.objects.create_user(
+        self.user = create_member(
             username='existinguser',
             password='existingpassword',
             last_name='Existing'
@@ -68,7 +69,7 @@ class AccountsAPITests(TestCase):
 
     def test_create_user_api(self):
         # Crear usuarios es una acción de administración (ver UserAuthorizationTests).
-        admin = User.objects.create_user(username='creator', password='Cr3ator!pass', role=RoleChoices.ADMIN)
+        admin = create_member(username='creator', password='Cr3ator!pass', role=RoleChoices.ADMIN)
         self.client.force_authenticate(user=admin)
         response = self.client.post(reverse('user-list'), self.user_data)
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -107,11 +108,11 @@ class UserAuthorizationTests(TestCase):
     """Regresión del hallazgo C1 de la auditoría QA (2026-11-05): escalada de privilegios en /api/users/."""
 
     def setUp(self):
-        self.master = User.objects.create_user(username='master', password='M4ster!pass', role=RoleChoices.MASTER)
-        self.admin = User.objects.create_user(username='admin1', password='Adm1n!pass', role=RoleChoices.ADMIN)
-        self.user = User.objects.create_user(username='plain', password='Pl4in!pass', role=RoleChoices.USER)
-        self.guest = User.objects.create_user(username='guest', password='Gu3st!pass', role=RoleChoices.GUEST)
-        self.superuser = User.objects.create_superuser(username='root', password='R00t!pass')
+        self.master = create_member(username='master', password='M4ster!pass', role=RoleChoices.MASTER)
+        self.admin = create_member(username='admin1', password='Adm1n!pass', role=RoleChoices.ADMIN)
+        self.user = create_member(username='plain', password='Pl4in!pass', role=RoleChoices.USER)
+        self.guest = create_member(username='guest', password='Gu3st!pass', role=RoleChoices.GUEST)
+        self.superuser = create_superuser_member(username='root', password='R00t!pass')
         self.client = APIClient()
 
     def as_user(self, user):
@@ -292,12 +293,12 @@ class UserTimezoneTests(TestCase):
         from people.models import Person
         from properties.models import Payment, Property, PropertyType, Rental
 
-        self.santiago = User.objects.create_user(username='cl', password='Cl1ente!pass')  # zona por defecto
-        self.utc = User.objects.create_user(username='utc', password='Utc!pass123', timezone='UTC')
+        self.santiago = create_member(username='cl', password='Cl1ente!pass')  # zona por defecto
+        self.utc = create_member(username='utc', password='Utc!pass123', timezone='UTC')
         common = dict(email='p@x.cl', phone='1', bank=Bank.objects.create(name='B'),
                       bank_account_type=BankAccountType.objects.create(name='V'), account_num='1')
-        landlord = Person.objects.create(rut='11111111-1', name='L', surname='L', type='landlord', **common)
-        tenant = Person.objects.create(rut='12345678-5', name='T', surname='T', type='tenant', **common)
+        landlord = Person.objects.create(organization=default_organization(), rut='11111111-1', name='L', surname='L', type='landlord', **common)
+        tenant = Person.objects.create(organization=default_organization(), rut='12345678-5', name='T', surname='T', type='tenant', **common)
         prop = Property.objects.create(street_name='C', num1='1', town=Town.objects.create(name='S'),
                                        landlord=landlord, property_type=PropertyType.objects.create(name='Casa'),
                                        size=40, available=False)

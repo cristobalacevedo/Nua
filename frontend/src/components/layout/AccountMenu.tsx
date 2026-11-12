@@ -95,6 +95,16 @@ export function AccountMenu({ active }: { active?: boolean }) {
               {s.label}
             </MenuItem>
           ))}
+          {me?.organization ? (
+            <>
+              <p className="px-4 pb-1 pt-3 text-xs text-tinta-3">{me.organization.display_name}</p>
+              <MenuItem onClick={() => go("/dashboard/configuracion/corredora")}>Datos de la corredora</MenuItem>
+              {me.permissions.manage_users ? (
+                <MenuItem onClick={() => go("/dashboard/configuracion/equipo")}>Equipo</MenuItem>
+              ) : null}
+              <MenuItem onClick={() => go("/dashboard/configuracion/catalogos")}>Catálogos</MenuItem>
+            </>
+          ) : null}
           <div className="mt-2 border-t border-linea-2 pt-2">
             {/* En móvil la cabecera no muestra el botón de tema, así que siempre está también aquí. */}
             <MenuItem
