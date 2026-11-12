@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Consola · Planes</title>
+<!-- Mockup de la consola: planes (api/backoffice/plans/). Cada plan es de un tipo de corredora, con precio en UF,
+     límites (propiedades, usuarios y almacenamiento) y funciones (riesgo). Solo el rol Owner los crea y edita;
+     un plan con suscripciones no se borra, se retira de la oferta. Ver plan, sección 4.6. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="../libro/base.js"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+</head>
+<body data-pagina="planes">
+<div id="cabecera-consola"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Oferta de Nua</p>
+    <div class="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+      <h1 id="t-pagina" class="titulo-pagina">Planes</h1>
+      <button type="button" id="nuevo" class="btn btn-tinta">Nuevo plan</button>
+    </div>
+    <p id="frase" class="frase mt-7"></p>
+  </section>
+
+  <div id="tablas" class="mt-14 space-y-14"></div>
+
+  <section class="mt-16 max-w-3xl" aria-labelledby="t-reglas">
+    <div class="titulo-seccion"><h2 id="t-reglas">Cómo se aplican</h2></div>
+    <ul class="mt-4 space-y-2 text-sm text-tinta-2">
+      <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>El límite de cada corredora es el de su plan, salvo que la consola lo haya ajustado en su ficha.</span></li>
+      <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>Las propiedades archivadas no cuentan. En persona natural el usuario es siempre uno, sin importar el plan.</span></li>
+      <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>Bajar un límite por debajo del uso no borra nada: la corredora solo deja de poder crear más.</span></li>
+      <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>Un plan con suscripciones no se borra: se retira de la oferta y las corredoras que lo tienen lo conservan.</span></li>
+      <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>Sin «Riesgo», la corredora no ve esa página y la API responde que su plan no la incluye.</span></li>
+    </ul>
+  </section>
+</main>
+
+<div id="pie-consola"></div>
+
+<script>
+  const { uf, plural, renglon, panel, aviso, parametro } = Libro;
+  const { TIPOS, mb, titulo, campo, puede } = Consola;
+  const EDITA = puede('planes');
+  if (!EDITA) document.getElementById('nuevo').remove();
+
+  function pintar() {
+    const ofrecidos = CD.PLANES.filter((p) => p.ofrecido);
+    document.getElementById('frase').innerHTML =
+      `${plural(CD.PLANES.length, 'plan', 'planes')}: ${CD.PLANES.filter((p) => p.tipo === 'natural').length} para personas naturales y ${CD.PLANES.filter((p) => p.tipo === 'juridica').length} para jurídicas` +
+      `${CD.PLANES.length > ofrecidos.length ? `, ${plural(CD.PLANES.length - ofrecidos.length, 'retirado', 'retirados')} de la oferta` : ''}. ` +
+      `${EDITA ? 'Puedes crearlos y editarlos.' : 'Solo el rol Owner los crea y edita.'}`;
+    document.getElementById('tablas').innerHTML = ['natural', 'juridica'].map((tipo) => `
+      <section aria-labelledby="t-${tipo}">
+        <div class="titulo-seccion"><h2 id="t-${tipo}">${TIPOS[tipo]}</h2>
+          <span class="text-sm text-tinta-3">${tipo === 'natural' ? 'un usuario: el titular' : 'titular, administradores y equipo'}</span></div>
+        <div class="mt-4 overflow-x-auto">
+          <table class="tabla">
+            <caption class="sr-only">Planes para ${TIPOS[tipo].toLowerCase()}. Selecciona una fila para ${EDITA ? 'editarlo' : 'ver el detalle'}.</caption>
+            <thead><tr>
+              <th scope="col">Plan</th>
+              <th scope="col" class="text-right">Al mes</th>
+              <th scope="col" class="hidden text-right sm:table-cell">Propiedades</th>
+              <th scope="col" class="hidden text-right md:table-cell">Usuarios</th>
+              <th scope="col" class="hidden text-right md:table-cell">Almacenamiento</th>
+              <th scope="col" class="hidden lg:table-cell">Riesgo</th>
+              <th scope="col" class="text-right">Corredoras</th>
+            </tr></thead>
+            <tbody>${CD.PLANES.filter((p) => p.tipo === tipo).map((p) => `
+              <tr data-id="${p.id}">
+                <td><button type="button" class="text-left decoration-linea underline-offset-4 hover:underline">${p.nombre}</button>
+                  <div class="detalle">${p.ofrecido ? 'se ofrece' : 'retirado de la oferta'}</div></td>
+                <td class="cifra whitespace-nowrap text-right">${uf(p.precioUF)}</td>
+                <td class="cifra hidden text-right sm:table-cell">${p.propiedades}</td>
+                <td class="cifra hidden text-right md:table-cell">${p.usuarios}</td>
+                <td class="cifra hidden text-right md:table-cell">${mb(p.mb)}</td>
+                <td class="hidden text-tinta-2 lg:table-cell">${p.riesgo ? 'Incluido' : '<span class="text-tinta-3">No</span>'}</td>
+                <td class="cifra text-right">${CD.suscripcionesDe(p.id)}</td>
+              </tr>`).join('')}</tbody>
+          </table>
+        </div>
+      </section>`).join('');
+  }
+
+  function formPlan(p) {
+    const nuevo = !p, n = CD.suscripcionesDe(p ? p.id : '');
+    const dis = EDITA ? '' : ' disabled';
+    const numero = (nombre, etiqueta, valor, extra = '') => campo(etiqueta, `<input class="entrada cifra !text-sm" type="number" min="0" step="any" name="${nombre}" value="${valor ?? ''}"${dis}${extra}>`);
+    panel.abrir({
+      etiqueta: 'Plan',
+      cuerpo: `${titulo(nuevo ? 'Nuevo plan' : p.nombre, nuevo ? '' : `${TIPOS[p.tipo]} · ${plural(n, 'corredora lo tiene', 'corredoras lo tienen')}`)}
+        ${!EDITA ? '<p class="nota mt-6">Solo el rol Owner edita los planes.</p>' : ''}
+        <form id="form-plan" class="mt-8 space-y-5" novalidate>
+          ${campo('Nombre', `<input class="entrada" name="nombre" value="${p ? p.nombre : ''}"${dis}>`)}
+          ${campo('Tipo de corredora', `<select class="entrada" name="tipo"${nuevo && EDITA ? '' : ' disabled'}>${Object.entries(TIPOS).map(([v, t]) => `<option value="${v}"${p && p.tipo === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}
+          ${!nuevo ? '<p class="ayuda -mt-3">El tipo no cambia después de crear el plan.</p>' : ''}
+          <div class="grid grid-cols-2 gap-4">
+            ${numero('precio', 'Precio al mes (UF)', p ? p.precioUF : '')}
+            ${numero('propiedades', 'Propiedades', p ? p.propiedades : '')}
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            ${numero('usuarios', 'Usuarios', p ? p.usuarios : 5, p && p.tipo === 'natural' ? ' disabled' : '')}
+            ${numero('gb', 'Almacenamiento (GB)', p ? p.mb / 1024 : 10)}
+          </div>
+          <p id="ayuda-usuarios" class="ayuda -mt-3 ${p && p.tipo === 'natural' ? '' : 'hidden'}">En persona natural el usuario es siempre uno.</p>
+          <label class="flex items-center gap-2.5 text-sm"><input type="checkbox" class="casilla" name="riesgo"${!p || p.riesgo ? ' checked' : ''}${dis}> Incluye la página Riesgo</label>
+          <label class="flex items-center gap-2.5 text-sm"><input type="checkbox" class="casilla" name="ofrecido"${!p || p.ofrecido ? ' checked' : ''}${dis}> Se ofrece a corredoras nuevas</label>
+          ${!nuevo && EDITA ? campo('Motivo del cambio <span class="text-tinta-3">· queda en la auditoría</span>', '<textarea class="entrada-area" name="motivo"></textarea>') : ''}
+        </form>`,
+      pie: EDITA
+        ? `<button type="submit" form="form-plan" class="btn btn-tinta">${nuevo ? 'Crear plan' : 'Guardar cambios'}</button>
+           <button type="button" class="btn btn-linea" data-cerrar>Cancelar</button>
+           ${!nuevo ? `<button type="button" class="btn btn-peligro ml-auto"${n ? ` disabled title="Lo tienen ${plural(n, 'corredora', 'corredoras')}"` : ' data-eliminar'}>Eliminar</button>
+             ${n ? `<p class="w-full text-xs text-tinta-3">No se puede eliminar: lo ${n === 1 ? 'tiene una corredora' : `tienen ${n} corredoras`}. Desmarca «Se ofrece» para retirarlo.</p>` : ''}` : ''}`
+        : '<button type="button" class="btn btn-linea" data-cerrar>Cerrar</button>',
+      alAbrir(raiz) {
+        raiz.querySelector('[data-cerrar]').onclick = panel.cerrar;
+        const f = raiz.querySelector('#form-plan');
+        f.elements.tipo.addEventListener('change', () => {
+          const natural = f.elements.tipo.value === 'natural';
+          f.elements.usuarios.disabled = natural; if (natural) f.elements.usuarios.value = 1;
+          raiz.querySelector('#ayuda-usuarios').classList.toggle('hidden', !natural);
+        });
+        raiz.querySelector('[data-eliminar]')?.addEventListener('click', () => {
+          CD.PLANES.splice(CD.PLANES.indexOf(p), 1); panel.cerrar(); pintar(); aviso('Plan eliminado.');
+        });
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const v = (k) => f.elements[k].value.trim();
+          if (!v('nombre') || v('precio') === '' || !v('propiedades') || !v('gb')) { aviso('Completa el nombre, el precio y los límites.'); return; }
+          if (!nuevo && v('motivo').length < 8) { aviso('Escribe el motivo del cambio.'); return; }
+          const datos = { nombre: v('nombre'), precioUF: Number(v('precio')), propiedades: Number(v('propiedades')), usuarios: f.elements.tipo.value === 'natural' ? 1 : Number(v('usuarios')),
+            mb: Number(v('gb')) * 1024, riesgo: f.elements.riesgo.checked, ofrecido: f.elements.ofrecido.checked };
+          if (nuevo) {
+            CD.PLANES.push({ id: `plan${Date.now()}`, tipo: f.elements.tipo.value, ...datos });
+            CD.registrar('plan.create', null, '', `${datos.nombre} · ${uf(datos.precioUF)} · ${datos.propiedades} propiedades.`);
+          } else {
+            const antes = `${uf(p.precioUF)} · ${p.propiedades} propiedades`;
+            Object.assign(p, datos);
+            CD.registrar('plan.update', null, v('motivo'), `${p.nombre}: ${antes} → ${uf(p.precioUF)} · ${p.propiedades} propiedades.`);
+          }
+          panel.cerrar(); pintar(); aviso(nuevo ? 'Plan creado.' : 'Plan guardado.');
+        });
+      },
+    });
+  }
+
+  pintar();
+  document.getElementById('tablas').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (tr) formPlan(CD.plan(tr.dataset.id));
+  });
+  document.getElementById('nuevo')?.addEventListener('click', () => formPlan(null));
+  if (parametro('plan') && CD.plan(parametro('plan'))) formPlan(CD.plan(parametro('plan')));
+</script>
+</body>
+</html>

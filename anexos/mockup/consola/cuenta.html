@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Consola · Mi cuenta</title>
+<!-- Mockup de la consola: cuenta de la persona del staff. Datos (el correo y el rol los cambia un Owner),
+     contraseña con las reglas de Django, verificación en dos pasos (códigos de recuperación nuevos que se
+     muestran una vez) y la sesión: 15 minutos sin uso y 8 horas como máximo. Ver plan, sección 4.7. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="../libro/base.js"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+</head>
+<body data-pagina="cuenta">
+<div id="cabecera-consola"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Tu cuenta en la consola</p>
+    <h1 id="t-pagina" class="titulo-pagina mt-2">Mi cuenta</h1>
+    <p id="frase" class="frase mt-7"></p>
+  </section>
+
+  <div class="mt-14 grid max-w-4xl gap-16">
+    <section aria-labelledby="t-datos">
+      <div class="titulo-seccion"><h2 id="t-datos">Datos</h2></div>
+      <form id="form-datos" class="mt-6 max-w-xl space-y-5" novalidate>
+        <div class="grid grid-cols-2 gap-4">
+          <label class="campo"><span class="campo-etiqueta">Nombre</span><input class="entrada" name="nombre"></label>
+          <label class="campo"><span class="campo-etiqueta">Apellidos</span><input class="entrada" name="apellidos"></label>
+        </div>
+        <dl id="fijos" class="space-y-2.5 border-t border-linea pt-5 text-sm"></dl>
+        <button type="submit" class="btn btn-tinta">Guardar cambios</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="t-clave">
+      <div class="titulo-seccion"><h2 id="t-clave">Contraseña</h2></div>
+      <form id="form-clave" class="mt-6 max-w-xl space-y-5" novalidate>
+        <label class="campo"><span class="campo-etiqueta">Contraseña actual</span><input class="entrada" type="password" name="actual" autocomplete="current-password"></label>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="campo"><span class="campo-etiqueta">Nueva contraseña</span><input class="entrada" type="password" name="nueva" autocomplete="new-password"></label>
+          <label class="campo"><span class="campo-etiqueta">Repite la nueva</span><input class="entrada" type="password" name="repetida" autocomplete="new-password"></label>
+        </div>
+        <ul id="reglas" class="space-y-1 text-xs text-tinta-3"></ul>
+        <button type="submit" class="btn btn-tinta">Cambiar contraseña</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="t-mfa">
+      <div class="titulo-seccion"><h2 id="t-mfa">Verificación en dos pasos</h2><span class="text-sm text-tinta-2">Activa</span></div>
+      <dl class="mt-6 max-w-xl space-y-2.5 text-sm">
+        <div class="renglon"><dt class="text-tinta-3">App de autenticación</dt><span class="puntos" aria-hidden="true"></span><dd>configurada el 2 ago 2026</dd></div>
+        <div class="renglon"><dt class="text-tinta-3">Códigos de recuperación sin usar</dt><span class="puntos" aria-hidden="true"></span><dd id="sin-usar" class="cifra">7 de 10</dd></div>
+      </dl>
+      <p class="mt-5 max-w-[60ch] text-sm text-tinta-2">Si generas códigos nuevos, los anteriores dejan de servir. No se puede desactivar: es obligatoria para entrar a la consola.</p>
+      <button type="button" id="generar" class="btn btn-linea mt-5">Generar códigos nuevos</button>
+      <div id="codigos" class="hidden max-w-xl">
+        <p class="nota mt-6">Estos son tus códigos nuevos. <strong class="font-medium text-tinta">No se volverán a mostrar.</strong></p>
+        <ul id="lista-codigos" class="cifra mt-4 grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm"></ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="t-sesion">
+      <div class="titulo-seccion"><h2 id="t-sesion">Sesión</h2></div>
+      <dl id="sesion" class="mt-6 max-w-xl space-y-2.5 text-sm"></dl>
+      <a href="login.html" class="btn btn-linea mt-6">Cerrar sesión</a>
+    </section>
+  </div>
+</main>
+
+<div id="pie-consola"></div>
+
+<script>
+  const { renglon, aviso } = Libro;
+  const { ROLES, cuando } = Consola;
+  const yo = CD.staffActual();
+
+  document.getElementById('frase').innerHTML =
+    `Entraste como <span class="text-tinta">${yo.nombreCompleto}</span>, ${ROLES[yo.rol].nombre}. Tu sesión se cierra a los <span class="cifra">15</span> minutos sin uso y dura como máximo <span class="cifra">8</span> horas.`;
+
+  const fd = document.getElementById('form-datos');
+  fd.elements.nombre.value = yo.nombre; fd.elements.apellidos.value = yo.apellidos;
+  document.getElementById('fijos').innerHTML = [
+    renglon('Correo', `${yo.email} <span class="text-tinta-3">· lo cambia un Owner</span>`),
+    renglon('Rol', `${ROLES[yo.rol].nombre} <span class="text-tinta-3">· no puedes cambiar tu propio rol</span>`),
+  ].join('');
+  fd.addEventListener('submit', (e) => { e.preventDefault(); aviso(fd.elements.nombre.value.trim() ? 'Cambios guardados.' : 'Falta tu nombre.'); });
+
+  const fk = document.getElementById('form-clave');
+  const reglas = () => {
+    const n = fk.elements.nueva.value, r = fk.elements.repetida.value;
+    const l = [
+      [n.length >= 12, 'Al menos 12 caracteres (en la consola se pide más que en la app).'],
+      [n.length > 0 && !/^\d+$/.test(n), 'No puede ser solo números.'],
+      [n.length > 0 && !n.toLowerCase().includes(yo.nombre.toLowerCase()), 'No puede parecerse a tu nombre o correo.'],
+      [null, 'No puede ser una contraseña común (se revisa al guardar).'],
+      [n.length > 0 && n === r, 'Las dos contraseñas nuevas coinciden.'],
+    ];
+    document.getElementById('reglas').innerHTML = l.map(([ok, t]) =>
+      `<li class="flex gap-2"><span class="${ok === true ? 'text-tinta' : ''}" aria-hidden="true">${ok === true ? '✓' : '·'}</span><span class="${ok === true ? 'text-tinta-2' : ''}">${t}</span></li>`).join('');
+    return l.every(([ok]) => ok !== false);
+  };
+  fk.addEventListener('input', reglas); reglas();
+  fk.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!fk.elements.actual.value) { aviso('Falta tu contraseña actual.'); return; }
+    if (!reglas() || !fk.elements.nueva.value) { aviso('La nueva contraseña no cumple las reglas.'); return; }
+    fk.reset(); reglas(); aviso('Contraseña actualizada. Se cerraron tus otras sesiones.');
+  });
+
+  document.getElementById('generar').addEventListener('click', (e) => {
+    const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', parte = () => Array.from({ length: 4 }, () => letras[Math.floor(Math.random() * letras.length)]).join('');
+    document.getElementById('lista-codigos').innerHTML = Array.from({ length: 10 }, () => `<li>${parte()}-${parte()}</li>`).join('');
+    document.getElementById('codigos').classList.remove('hidden');
+    document.getElementById('sin-usar').textContent = '10 de 10';
+    e.target.disabled = true;
+    aviso('Códigos nuevos generados. Los anteriores ya no sirven.');
+  });
+
+  document.getElementById('sesion').innerHTML = [
+    renglon('Sin uso, se cierra a los', '<span class="cifra">15</span> minutos'),
+    renglon('Duración máxima', '<span class="cifra">8</span> horas'),
+    renglon('Ingreso actual', cuando(yo.ultimo)),
+    renglon('Recordar sesión', 'no disponible en la consola'),
+  ].join('');
+</script>
+</body>
+</html>

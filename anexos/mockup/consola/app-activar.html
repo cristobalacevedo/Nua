@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Activa tu cuenta</title>
+<!-- Mockup de la app de la corredora: página pública /activar (plan de la consola, sección 4.8). El enlace trae
+     el token en el fragmento (#uid.token), que el navegador no envía al servidor: no queda en los logs ni en el
+     Referer. La página lo manda por POST a api/auth/activate/ con la clave nueva. Sirve para la activación del
+     titular (alta en la consola), de un usuario nuevo y para restablecer la clave.
+     Estados: ?modo=activar | restablecer · ?estado=vencido -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="../libro/base.js"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+</head>
+<body data-pagina="activar">
+<div class="flex min-h-screen flex-col px-4 py-6 sm:px-10">
+  <div class="flex items-center justify-between gap-4 text-sm">
+    <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.04em]">nua<span class="text-acento-vivo">.</span></span>
+    <button id="tema-activar" type="button" class="enlace text-tinta-2">Oscuro</button>
+  </div>
+
+  <main id="contenido" class="mx-auto my-auto w-full max-w-sm py-12">
+    <section id="paso-form" aria-labelledby="t-activar">
+      <p id="corredora" class="text-sm text-tinta-3"></p>
+      <h1 id="t-activar" class="mt-2 text-[2.25rem] font-light leading-tight tracking-[-0.025em]"></h1>
+      <p id="saludo" class="mt-3 text-sm text-tinta-2"></p>
+      <form id="form-activar" class="mt-8 space-y-5" novalidate>
+        <label class="campo"><span class="campo-etiqueta">Correo <span class="text-tinta-3">· con él ingresarás</span></span>
+          <input class="entrada" type="email" name="email" autocomplete="username" readonly></label>
+        <label class="campo"><span class="campo-etiqueta">Nueva contraseña</span><input class="entrada" type="password" name="nueva" autocomplete="new-password"></label>
+        <label class="campo"><span class="campo-etiqueta">Repite la contraseña</span><input class="entrada" type="password" name="repetida" autocomplete="new-password"></label>
+        <ul id="reglas" class="space-y-1 text-xs text-tinta-3"></ul>
+        <button type="submit" class="btn btn-tinta w-full" id="boton"></button>
+      </form>
+      <p class="mt-6 text-xs text-tinta-3">El enlace sirve una sola vez y vence <span id="vence"></span>.</p>
+    </section>
+
+    <section id="paso-listo" class="hidden" aria-labelledby="t-listo">
+      <h1 id="t-listo" class="text-[2.25rem] font-light leading-tight tracking-[-0.025em]">Listo</h1>
+      <p id="listo-texto" class="mt-3 text-sm text-tinta-2"></p>
+      <a href="../libro/login.html" class="btn btn-tinta mt-8 w-full">Ingresar</a>
+    </section>
+
+    <section id="paso-vencido" class="hidden" aria-labelledby="t-vencido">
+      <h1 id="t-vencido" class="text-[2.25rem] font-light leading-tight tracking-[-0.025em]">Este enlace ya no sirve</h1>
+      <p class="nota-senal mt-6">Venció o ya se usó. Por seguridad, cada enlace sirve una sola vez y dura <span class="cifra">72</span> horas.</p>
+      <ul class="mt-6 space-y-2 text-sm text-tinta-2">
+        <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>Si eres parte de un equipo, pide un enlace nuevo al titular o a un administrador de tu corredora.</span></li>
+        <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>Si eres el titular o corredor independiente, escribe a <a href="mailto:soporte@nua.ejemplo.cl" class="enlace">soporte@nua.ejemplo.cl</a> desde tu correo registrado.</span></li>
+      </ul>
+      <a href="../libro/login.html" class="enlace mt-8 inline-block text-sm">Ir a ingresar</a>
+    </section>
+  </main>
+
+  <p class="text-center text-xs text-tinta-3">Mockup: <a href="?modo=activar" class="enlace">activar</a> · <a href="?modo=restablecer" class="enlace">restablecer</a> · <a href="?estado=vencido" class="enlace">enlace vencido</a> · <a href="resumen.html" class="enlace">consola</a></p>
+</div>
+
+<script>
+  const { parametro, aviso, fecha } = Libro;
+  const boton = document.getElementById('tema-activar');
+  const pintarTema = () => { boton.textContent = document.documentElement.classList.contains('dark') ? 'Claro' : 'Oscuro'; };
+  boton.addEventListener('click', () => { Libro.tema.fijar(document.documentElement.classList.contains('dark') ? 'claro' : 'oscuro'); pintarTema(); });
+  pintarTema();
+
+  // En la app real, aquí se lee el fragmento (#uid.token) y se quita de la barra de direcciones.
+  history.replaceState(null, '', `${location.pathname}${location.search}`);
+
+  const restablecer = parametro('modo') === 'restablecer';
+  const c = CD.corredora('fuentes'), persona = restablecer ? c.titular : c.equipo.find((m) => m.rol === 'USER');
+  if (parametro('estado') === 'vencido') {
+    document.getElementById('paso-form').classList.add('hidden');
+    document.getElementById('paso-vencido').classList.remove('hidden');
+  }
+  document.getElementById('corredora').textContent = c.nombre;
+  document.getElementById('t-activar').textContent = restablecer ? 'Crea una contraseña nueva' : 'Activa tu cuenta';
+  document.getElementById('saludo').innerHTML = restablecer
+    ? `Hola, ${persona.nombre}. Pediste restablecer tu contraseña. La anterior deja de servir apenas guardes la nueva.`
+    : `Hola, ${persona.nombre}. ${c.titular.nombreCompleto} te dio acceso a ${c.nombre} como <span class="text-tinta">${CD.ROLES_CORREDORA[persona.rol].nombre}</span>. Crea tu contraseña para entrar.`;
+  document.getElementById('boton').textContent = restablecer ? 'Guardar contraseña' : 'Activar mi cuenta';
+  document.getElementById('vence').textContent = `el ${fecha.diaMes(fecha.sumarDias(Libro.HOY, 3))}`;
+
+  const f = document.getElementById('form-activar');
+  f.elements.email.value = persona.email;
+  const reglas = () => {
+    const n = f.elements.nueva.value, r = f.elements.repetida.value;
+    const l = [
+      [n.length >= 8, 'Al menos 8 caracteres.'],
+      [n.length > 0 && !/^\d+$/.test(n), 'No puede ser solo números.'],
+      [n.length > 0 && !n.toLowerCase().includes(persona.nombre.toLowerCase()), 'No puede parecerse a tu nombre o correo.'],
+      [null, 'No puede ser una contraseña común (se revisa al guardar).'],
+      [n.length > 0 && n === r, 'Las dos contraseñas coinciden.'],
+    ];
+    document.getElementById('reglas').innerHTML = l.map(([ok, t]) =>
+      `<li class="flex gap-2"><span class="${ok === true ? 'text-tinta' : ''}" aria-hidden="true">${ok === true ? '✓' : '·'}</span><span class="${ok === true ? 'text-tinta-2' : ''}">${t}</span></li>`).join('');
+    return l.every(([ok]) => ok !== false);
+  };
+  f.addEventListener('input', reglas); reglas();
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!f.elements.nueva.value || !reglas()) { aviso('La contraseña no cumple las reglas.'); return; }
+    document.getElementById('paso-form').classList.add('hidden');
+    document.getElementById('paso-listo').classList.remove('hidden');
+    document.getElementById('listo-texto').innerHTML = `Desde ahora ingresas con tu correo, <span class="text-tinta">${persona.email}</span>, y la contraseña que acabas de crear.`;
+  });
+</script>
+</body>
+</html>

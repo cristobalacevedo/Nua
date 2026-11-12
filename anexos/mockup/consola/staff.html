@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Consola · Staff</title>
+<!-- Mockup de la consola: staff (api/backoffice/staff/). Solo el rol Owner agrega personas, cambia roles,
+     restablece la verificación en dos pasos y desactiva cuentas. Incluye la matriz de permisos de la
+     sección 5.2 del plan. Con "Ver como" Operador o Lectura la página explica que no tiene acceso. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="../libro/base.js"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+</head>
+<body data-pagina="staff">
+<div id="cabecera-consola"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Equipo de Nua</p>
+    <div class="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+      <h1 id="t-pagina" class="titulo-pagina">Staff</h1>
+      <button type="button" id="nuevo" class="btn btn-tinta">Agregar persona</button>
+    </div>
+    <p id="frase" class="frase mt-7"></p>
+  </section>
+
+  <div id="con-acceso">
+    <section class="mt-14" aria-labelledby="t-lista">
+      <div class="titulo-seccion"><h2 id="t-lista">Personas con acceso</h2></div>
+      <div class="mt-4 overflow-x-auto">
+        <table class="tabla">
+          <caption class="sr-only">Personas del staff. Selecciona una fila para editar.</caption>
+          <thead><tr>
+            <th scope="col">Nombre</th>
+            <th scope="col">Rol</th>
+            <th scope="col" class="hidden sm:table-cell">Verificación en dos pasos</th>
+            <th scope="col" class="hidden text-right md:table-cell">Último ingreso</th>
+          </tr></thead>
+          <tbody id="filas"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mt-16" aria-labelledby="t-permisos">
+      <div class="titulo-seccion"><h2 id="t-permisos">Qué puede cada rol</h2></div>
+      <div class="mt-4 overflow-x-auto">
+        <table class="tabla">
+          <caption class="sr-only">Permisos de cada rol del staff.</caption>
+          <thead><tr><th scope="col">Acción</th><th scope="col" class="text-center">Owner</th><th scope="col" class="text-center">Operador</th><th scope="col" class="text-center">Lectura</th></tr></thead>
+          <tbody id="permisos"></tbody>
+        </table>
+      </div>
+      <p class="mt-4 max-w-[64ch] text-sm text-tinta-2">Ningún rol ve la cartera de una corredora: propietarios, arrendatarios, contratos ni pagos. La consola solo ve la cuenta y conteos.</p>
+    </section>
+  </div>
+</main>
+
+<div id="pie-consola"></div>
+
+<script>
+  const { plural, renglon, panel, aviso } = Libro;
+  const { ROLES, titulo, campo, confirmar, enlaceUnaVez, tokenFicticio, cuando, puede } = Consola;
+  const yo = CD.staffActual();
+
+  if (!puede('staff')) {
+    document.getElementById('nuevo').remove();
+    document.getElementById('con-acceso').remove();
+    document.getElementById('frase').innerHTML = `Solo el rol Owner administra el staff. Entraste como <span class="text-tinta">${ROLES[yo.rol].nombre}</span>.`;
+  } else {
+    iniciar();
+  }
+
+  function iniciar() {
+    const pendientes = () => CD.STAFF.filter((s) => s.activo && !s.mfa).length;
+    function pintar() {
+      const activos = CD.STAFF.filter((s) => s.activo);
+      const cuenta = (r) => activos.filter((s) => s.rol === r).length;
+      document.getElementById('frase').innerHTML =
+        `${plural(activos.length, 'persona tiene', 'personas tienen')} acceso a la consola: ${cuenta('OWNER')} Owner, ${plural(cuenta('OPERATOR'), 'operador', 'operadores')} y ${cuenta('VIEWER')} de lectura.` +
+        (pendientes() ? ` <span class="text-ladrillo">${plural(pendientes(), 'todavía no activa', 'todavía no activan')}</span> la verificación en dos pasos.` : '');
+      document.getElementById('filas').innerHTML = [...CD.STAFF].sort((a, b) => Number(b.activo) - Number(a.activo)).map((s) => `
+        <tr data-id="${s.id}" class="${s.activo ? '' : 'text-tinta-3'}">
+          <td><button type="button" class="text-left decoration-linea underline-offset-4 hover:underline">${s.nombreCompleto}</button>${s.id === yo.id ? ' <span class="text-xs text-tinta-3">(tú)</span>' : ''}
+            <div class="detalle">${s.email}</div></td>
+          <td class="whitespace-nowrap">${s.activo ? ROLES[s.rol].nombre : 'Desactivada'}</td>
+          <td class="hidden sm:table-cell">${!s.activo ? '—' : s.mfa ? 'Activa' : '<span class="text-ladrillo">Pendiente</span><div class="detalle">no puede entrar hasta activarla</div>'}</td>
+          <td class="hidden whitespace-nowrap text-right text-tinta-2 md:table-cell">${cuando(s.ultimo)}</td>
+        </tr>`).join('');
+    }
+
+    const SI = '<span aria-label="sí">✓</span>', NO = '<span class="text-tinta-3" aria-label="no">—</span>';
+    document.getElementById('permisos').innerHTML = [
+      ['Ver resumen, corredoras, planes y auditoría', 1, 1, 1],
+      ['Ver el RUT completo de una corredora persona natural', 1, 1, 'enmascarado'],
+      ['Dar de alta y editar los datos de una corredora', 1, 1, 0],
+      ['Cambiar el estado o el plan de una suscripción', 1, 1, 0],
+      ['Ajustar límites, pasar a persona jurídica y transferir la titularidad', 1, 1, 0],
+      ['Emitir enlaces y activar o desactivar cuentas de la corredora', 1, 1, 0],
+      ['Crear y editar planes', 1, 0, 0],
+      ['Editar catálogos globales', 1, 0, 0],
+      ['Administrar el staff y restablecer su verificación', 1, 0, 0],
+      ['Ver la cartera de una corredora', 0, 0, 0],
+    ].map(([t, ...r]) => `<tr><td>${t}</td>${r.map((x) => `<td class="text-center text-sm">${x === 1 ? SI : x === 0 ? NO : `<span class="text-xs text-tinta-3">${x}</span>`}</td>`).join('')}</tr>`).join('');
+
+    function formStaff(s) {
+      const nuevo = !s, mismo = s && s.id === yo.id;
+      panel.abrir({
+        etiqueta: 'Staff',
+        cuerpo: `${titulo(nuevo ? 'Agregar persona' : s.nombreCompleto, s ? `${s.activo ? ROLES[s.rol].nombre : 'Desactivada'} · último ingreso ${cuando(s.ultimo)}` : '')}
+          ${nuevo ? '<p class="nota mt-6">Recibirá un enlace para crear su clave. La primera vez que entre deberá activar la verificación en dos pasos.</p>' : ''}
+          <form id="form-staff" class="mt-8 space-y-5" novalidate>
+            <div class="grid grid-cols-2 gap-4">
+              ${campo('Nombre', `<input class="entrada" name="nombre" value="${s ? s.nombre : ''}">`)}
+              ${campo('Apellidos', `<input class="entrada" name="apellidos" value="${s ? s.apellidos : ''}">`)}
+            </div>
+            ${campo('Correo', `<input class="entrada" type="email" name="email" value="${s ? s.email : ''}" placeholder="nombre@nua.ejemplo.cl">`)}
+            ${campo('Rol', `<select class="entrada" name="rol"${mismo ? ' disabled' : ''}>${Object.entries(ROLES).map(([id, r]) => `<option value="${id}"${(s ? s.rol : 'VIEWER') === id ? ' selected' : ''}>${r.nombre}</option>`).join('')}</select>`)}
+            <p id="rol-ayuda" class="ayuda -mt-3">${mismo ? 'No puedes cambiar tu propio rol.' : ROLES[s ? s.rol : 'VIEWER'].descripcion}</p>
+            ${s ? `<dl class="space-y-2.5 border-t border-linea pt-5 text-sm">${renglon('Verificación en dos pasos', s.mfa ? 'Activa' : '<span class="text-ladrillo">Pendiente</span>')}</dl>` : ''}
+          </form>
+          <div id="resultado"></div>`,
+        pie: `<button type="submit" form="form-staff" class="btn btn-tinta">${nuevo ? 'Agregar' : 'Guardar cambios'}</button>
+          <button type="button" class="btn btn-linea" data-cerrar>Cancelar</button>
+          ${s && !mismo && s.activo ? `<span class="ml-auto flex gap-4 text-sm">${s.mfa ? '<button type="button" class="enlace" data-mfa>Restablecer verificación</button>' : ''}<button type="button" class="enlace text-ladrillo" data-desactivar>Desactivar</button></span>` : ''}
+          ${mismo ? '<p class="w-full text-xs text-tinta-3">No puedes desactivarte ni restablecer tu propia verificación.</p>' : ''}`,
+        alAbrir(raiz) {
+          const f = raiz.querySelector('#form-staff');
+          raiz.querySelector('[data-cerrar]').onclick = panel.cerrar;
+          f.elements.rol.addEventListener('change', () => { raiz.querySelector('#rol-ayuda').textContent = ROLES[f.elements.rol.value].descripcion; });
+          raiz.querySelector('[data-mfa]')?.addEventListener('click', () => confirmar({
+            etiqueta: 'Staff', titulo: 'Restablecer la verificación', sub: s.nombreCompleto, volver: () => formStaff(s), boton: 'Restablecer',
+            texto: `<p>Se borran su app de autenticación y sus códigos de recuperación. La próxima vez que entre tendrá que activarla de nuevo. Úsalo si perdió su teléfono, después de confirmar que es esa persona.</p>`,
+            alConfirmar(cf) {
+              s.mfa = false; CD.registrar('staff.reset_mfa', null, cf.elements.motivo.value.trim(), `Verificación de ${s.nombreCompleto} restablecida.`);
+              pintar(); formStaff(s); aviso('Verificación restablecida.');
+            },
+          }));
+          raiz.querySelector('[data-desactivar]')?.addEventListener('click', () => confirmar({
+            etiqueta: 'Staff', titulo: `Desactivar a ${s.nombreCompleto}`, volver: () => formStaff(s), boton: 'Desactivar', peligro: true,
+            texto: '<p>Pierde el acceso de inmediato y se invalidan sus sesiones abiertas. Sus entradas en la auditoría se conservan.</p>',
+            alConfirmar(cf) {
+              s.activo = false; CD.registrar('staff.deactivate', null, cf.elements.motivo.value.trim(), `${s.nombreCompleto} desactivada.`);
+              pintar(); panel.cerrar(); aviso(`${s.nombre} ya no tiene acceso.`);
+            },
+          }));
+          f.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const v = (k) => f.elements[k].value.trim();
+            if (!v('nombre') || !/^\S+@\S+\.\S+$/.test(v('email'))) { aviso('Falta el nombre o un correo válido.'); return; }
+            if (nuevo) {
+              const n = { id: `s${Date.now()}`, nombre: v('nombre'), apellidos: v('apellidos'), nombreCompleto: `${v('nombre')} ${v('apellidos')}`, rol: v('rol'), mfa: false, ultimo: null, activo: true, email: v('email') };
+              CD.STAFF.push(n);
+              CD.registrar('staff.create', null, '', `${n.nombreCompleto} · ${ROLES[n.rol].nombre}. Verificación pendiente.`);
+              pintar();
+              f.classList.add('hidden');
+              raiz.querySelector('#resultado').innerHTML = `<p class="nota">${n.nombreCompleto} quedó como ${ROLES[n.rol].nombre}.</p>` +
+                enlaceUnaVez(`https://consola.nua.ejemplo.cl/activar#${n.id}.${tokenFicticio()}`, `${n.nombreCompleto} (${n.email})`);
+              Consola.activarCopiar(raiz);
+              raiz.querySelector('#panel-pie').innerHTML = '<button type="button" class="btn btn-tinta" data-listo>Listo</button>';
+              raiz.querySelector('[data-listo]').onclick = panel.cerrar;
+              return;
+            }
+            Object.assign(s, { nombre: v('nombre'), apellidos: v('apellidos'), nombreCompleto: `${v('nombre')} ${v('apellidos')}`, email: v('email'), rol: mismo ? s.rol : v('rol') });
+            pintar(); panel.cerrar(); aviso('Cambios guardados.');
+          });
+        },
+      });
+    }
+
+    pintar();
+    document.getElementById('filas').addEventListener('click', (e) => {
+      const tr = e.target.closest('tr[data-id]');
+      if (tr) formStaff(CD.staff(tr.dataset.id));
+    });
+    document.getElementById('nuevo').addEventListener('click', () => formStaff(null));
+  }
+</script>
+</body>
+</html>

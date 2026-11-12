@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Propiedades</title>
+<!-- Mockup de la app de la corredora: Propiedades con el modelo del plan de la consola (secciones 4.5 y 4.6).
+     Corredor a cargo (columna, filtro y reasignación en lote), modo "solo las propias" (con "Ver como" Corredor),
+     archivar y desarchivar, y el cupo de propiedades del plan (las archivadas no cuentan).
+     En persona natural no hay corredor a cargo y el plan Independiente permite 25 propiedades (usa 24).
+     Enlaces: ?filtro=sin-corredor | archivadas · ?corredor=m3 · ?propiedad=matta -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="../libro/base.js"></script>
+<script src="../libro/datos.js"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+<script src="app.js"></script>
+</head>
+<body data-pagina="propiedades">
+<div id="cabecera-app"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Cartera administrada</p>
+    <div class="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+      <h1 id="t-pagina" class="titulo-pagina">Propiedades</h1>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><button type="button" id="nueva" class="btn btn-tinta">Nueva propiedad</button></div>
+    </div>
+    <p id="frase" class="frase mt-7"></p>
+  </section>
+
+  <section class="mt-14" aria-labelledby="t-lista">
+    <div class="titulo-seccion">
+      <h2 id="t-lista">Cartera</h2>
+      <div id="filtros" class="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Filtrar propiedades"></div>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-3">
+      <label class="block w-full sm:w-96"><span class="sr-only">Buscar propiedades</span>
+        <input id="buscar" class="entrada" type="search" placeholder="Buscar por dirección, comuna, propietario o rol"></label>
+      <label id="caja-corredor" class="block w-full sm:w-60"><span class="sr-only">Corredor a cargo</span>
+        <select id="corredor" class="entrada"><option value="">Todos los corredores</option></select></label>
+    </div>
+    <div id="lote" class="mt-4 hidden flex-wrap items-center gap-3 border-y border-linea py-3 text-sm" role="region" aria-label="Reasignar en lote">
+      <span id="n-lote" class="font-medium"></span>
+      <label class="flex items-center gap-2"><span class="text-tinta-3">Reasignar a</span>
+        <select id="lote-a" class="entrada !h-9 !w-56"></select></label>
+      <button type="button" id="lote-ok" class="btn btn-tinta">Reasignar</button>
+      <button type="button" id="lote-no" class="enlace text-tinta-2">Quitar selección</button>
+    </div>
+    <div class="mt-3 overflow-x-auto">
+      <table class="tabla">
+        <caption class="sr-only">Propiedades de la cartera. Selecciona una fila para ver la ficha.</caption>
+        <thead><tr id="encabezado"></tr></thead>
+        <tbody id="filas"></tbody>
+      </table>
+      <p id="vacio" class="hidden py-10 text-center text-sm text-tinta-3"></p>
+    </div>
+    <div class="mt-6 grid gap-4 text-sm sm:grid-cols-2">
+      <div><span class="text-tinta-3">Cupo de tu plan</span><span id="cupo" class="mt-1 block"></span></div>
+      <div class="flex items-baseline justify-end gap-6"><span class="text-tinta-3">Valor de la lista</span>
+        <span id="total" class="cifra border-b-[3px] border-double border-acento-vivo pb-px font-medium"></span></div>
+    </div>
+  </section>
+</main>
+
+<div id="pie-app"></div>
+
+<script>
+  const { fecha, uf, plural, renglon, panel, aviso, filtros, parametro } = Libro;
+  const { barra, titulo, campo } = Consola;
+  const D = Datos, A = App;
+  const P = A.permisos;
+  const conCorredor = !A.NATURAL;
+  const columnaCorredor = conCorredor && P.verTodo;
+  const sinPrefijo = (s) => s.replace(/^Av\.\s*/, '');
+  const ordenar = (l) => [...l].sort((a, b) => sinPrefijo(a.direccion).localeCompare(sinPrefijo(b.direccion), 'es'));
+  const trabajan = A.USUARIOS.filter((m) => m.activo && m.rol !== 'GUEST');
+  const nombreCorto = (m) => `${m.nombre} ${m.apellidos.split(' ')[0]}`;
+
+  // ── Frase ──
+  function pintarFrase() {
+    const lim = A.limites(), activas = A.activas().length, mias = A.activas().filter((p) => p.agente === A.YO.id).length;
+    const sinCorredor = A.activas().filter((p) => !p.agente).length;
+    let f;
+    if (A.NATURAL) f = `Administras <span class="text-tinta">${activas} propiedades</span> de las ${lim.propiedades} que permite tu plan ${A.plan().nombre}. Las archivadas no cuentan.`;
+    else if (!P.verTodo) f = `Tienes <span class="text-tinta">${plural(mias, 'propiedad', 'propiedades')}</span> a tu cargo. ${A.ORG.nombre} usa el modo «solo las propias»: no ves las de tus compañeros.`;
+    else f = `${A.ORG.nombre} administra <span class="text-tinta">${activas} propiedades</span>${A.ROL === 'USER' ? `; ${mias} están a tu cargo` : ''}. ` +
+      (sinCorredor ? `<span class="text-ladrillo">${plural(sinCorredor, 'no tiene', 'no tienen')} corredor a cargo</span>${P.reasignar ? '' : '.'}` : 'Todas tienen corredor a cargo.') +
+      (sinCorredor && P.reasignar ? ': <button type="button" class="enlace" data-ir="sin-corredor">asígnalas</button>.' : '');
+    document.getElementById('frase').innerHTML = f;
+  }
+
+  // ── Lista ──
+  const FILTROS = {
+    todas: { texto: 'Todas', incluye: (p) => !p.archivada },
+    arrendadas: { texto: 'Arrendadas', incluye: (p) => !p.archivada && !p.disponible },
+    disponibles: { texto: 'Disponibles', incluye: (p) => !p.archivada && p.disponible },
+    'sin-corredor': { texto: 'Sin corredor a cargo', incluye: (p) => !p.archivada && !p.agente, solo: () => P.reasignar },
+    archivadas: { texto: 'Archivadas', incluye: (p) => Boolean(p.archivada) },
+  };
+  let filtro = FILTROS[parametro('filtro')] ? parametro('filtro') : 'todas', busqueda = '', corredor = parametro('corredor') || '';
+  const seleccion = new Set();
+  if (!columnaCorredor) document.getElementById('caja-corredor').remove();
+  else document.getElementById('corredor').insertAdjacentHTML('beforeend', trabajan.map((m) => `<option value="${m.id}"${m.id === corredor ? ' selected' : ''}>${m.nombreCompleto}</option>`).join(''));
+
+  document.getElementById('encabezado').innerHTML = `
+    ${P.reasignar ? '<th scope="col" class="w-8"><span class="sr-only">Seleccionar</span></th>' : ''}
+    <th scope="col">Dirección</th>
+    <th scope="col" class="hidden md:table-cell">Tipo</th>
+    ${columnaCorredor ? '<th scope="col" class="hidden lg:table-cell">Corredor a cargo</th>' : ''}
+    <th scope="col">Estado</th>
+    <th scope="col" class="hidden text-right sm:table-cell">Valor</th>`;
+
+  function estadoHTML(p) {
+    if (p.archivada) return `<span class="text-tinta-3">Archivada</span><div class="detalle">${fecha.media(p.archivada)}</div>`;
+    if (p.disponible) return `<span>Disponible</span><div class="detalle">${fecha.hace(p.disponibleDesde)}</div>`;
+    const a = D.arriendoVigente(p.id);
+    return `<span class="text-tinta-2">Arrendada</span><div class="detalle">${D.persona(a.arrendatario).nombreCompleto}</div>`;
+  }
+  function filaHTML(p) {
+    const m = p.agente ? A.usuario(p.agente) : null;
+    return `<tr data-id="${p.id}">
+      ${P.reasignar ? `<td class="!pr-2"><input type="checkbox" class="casilla mt-0.5" data-sel="${p.id}" aria-label="Seleccionar ${p.direccion}"${seleccion.has(p.id) ? ' checked' : ''}${p.archivada || !P.escribir ? ' disabled' : ''}></td>` : ''}
+      <td><button type="button" class="text-left decoration-linea underline-offset-4 hover:underline">${p.direccion}</button>
+        <div class="detalle">${p.comuna}${columnaCorredor ? `<span class="lg:hidden"> · ${m ? nombreCorto(m) : '<span class="text-ladrillo">sin corredor</span>'}</span>` : ''}</div></td>
+      <td class="hidden whitespace-nowrap text-tinta-2 md:table-cell">${p.tipo}<div class="detalle">rol <span class="cifra">${p.rol}</span></div></td>
+      ${columnaCorredor ? `<td class="hidden whitespace-nowrap lg:table-cell">${m ? `${m.nombreCompleto}${m.id === A.YO.id ? ' <span class="text-xs text-tinta-3">(tú)</span>' : ''}` : '<span class="text-ladrillo">Sin corredor a cargo</span>'}</td>` : ''}
+      <td>${estadoHTML(p)}</td>
+      <td class="cifra hidden whitespace-nowrap text-right sm:table-cell">${uf(p.valorUF)}</td>
+    </tr>`;
+  }
+  function lista() {
+    const q = busqueda.trim().toLowerCase();
+    return ordenar(A.visibles().filter(FILTROS[filtro].incluye).filter((p) => !corredor || p.agente === corredor).filter((p) => {
+      if (!q) return true;
+      return `${p.direccion} ${p.comuna} ${D.persona(p.propietario).nombreCompleto} ${p.rol}`.toLowerCase().includes(q);
+    }));
+  }
+  function pintar() {
+    const l = lista();
+    document.getElementById('filas').innerHTML = l.map(filaHTML).join('');
+    const vacio = document.getElementById('vacio');
+    vacio.classList.toggle('hidden', l.length > 0);
+    vacio.textContent = filtro === 'sin-corredor' ? 'Todas las propiedades tienen corredor a cargo.' : filtro === 'archivadas' ? 'No hay propiedades archivadas.' : 'No hay propiedades que coincidan con la búsqueda.';
+    document.getElementById('total').textContent = uf(l.reduce((s, p) => s + p.valorUF, 0));
+    const lim = A.limites();
+    document.getElementById('cupo').innerHTML = barra(A.activas().length, lim.propiedades) +
+      `<span class="detalle block">más ${plural(A.PROPIEDADES.length - A.activas().length, 'archivada', 'archivadas')}, que no cuentan</span>`;
+    pintarFrase(); pintarFiltros(); pintarLote();
+  }
+  function pintarFiltros() {
+    const visibles = Object.entries(FILTROS).filter(([, f]) => !f.solo || f.solo());
+    filtros(document.getElementById('filtros'), visibles.map(([clave, f]) => ({ clave, texto: f.texto, cuenta: A.visibles().filter(f.incluye).length })),
+      filtro, (clave) => { filtro = clave; pintar(); });
+  }
+
+  // ── Reasignación en lote ──
+  document.getElementById('lote-a').innerHTML = trabajan.map((m) => `<option value="${m.id}">${m.nombreCompleto} · ${A.ROLES[m.rol].nombre}</option>`).join('');
+  function pintarLote() {
+    const lote = document.getElementById('lote');
+    lote.classList.toggle('hidden', seleccion.size === 0);
+    lote.classList.toggle('flex', seleccion.size > 0);
+    document.getElementById('n-lote').textContent = plural(seleccion.size, 'seleccionada', 'seleccionadas');
+  }
+  document.getElementById('lote-ok').addEventListener('click', () => {
+    const a = document.getElementById('lote-a').value;
+    A.PROPIEDADES.filter((p) => seleccion.has(p.id)).forEach((p) => { p.agente = a; });
+    aviso(`${plural(seleccion.size, 'propiedad quedó', 'propiedades quedaron')} a cargo de ${A.usuario(a).nombreCompleto}.`);
+    seleccion.clear(); pintar();
+  });
+  document.getElementById('lote-no').addEventListener('click', () => { seleccion.clear(); pintar(); });
+
+  // ── Ficha ──
+  function ficha(p) {
+    const vigente = p.archivada ? null : D.arriendoVigente(p.id);
+    const m = p.agente ? A.usuario(p.agente) : null;
+    const puedeEditar = P.escribir && (P.verTodo || p.agente === A.YO.id);
+    const estado = p.archivada
+      ? `<p class="nota mt-6">Archivada el ${fecha.larga(p.archivada)}: ${p.motivoArchivo} No aparece en las listas ni cuenta para el límite de tu plan. Conserva su historial.</p>`
+      : vigente ? `<p class="nota mt-6">Arrendada a ${D.persona(vigente.arrendatario).nombreCompleto} hasta el ${fecha.larga(vigente.termino)}.</p>`
+      : `<p class="nota mt-6">Disponible desde el ${fecha.diaMes(p.disponibleDesde)} (${fecha.hace(p.disponibleDesde)}).</p>`;
+    const corredorHTML = !conCorredor ? '' : P.reasignar && !p.archivada && P.escribir
+      ? `<div class="mt-8">${campo('Corredor a cargo', `<select class="entrada" id="ficha-agente">${!p.agente ? '<option value="">Sin corredor a cargo</option>' : ''}${trabajan.map((u) => `<option value="${u.id}"${u.id === p.agente ? ' selected' : ''}>${u.nombreCompleto} · ${A.ROLES[u.rol].nombre}</option>`).join('')}</select>`)}
+         <p class="ayuda">${A.acceso.leer() === 'assigned' ? 'La corredora usa «solo las propias»: solo esta persona (y quienes ven todo) la verá.' : 'Con «todas las propiedades», todo el equipo la ve igual.'}</p></div>`
+      : `<dl class="mt-8 text-sm">${renglon('Corredor a cargo', m ? m.nombreCompleto : '<span class="text-ladrillo">Sin corredor a cargo</span>')}</dl>`;
+
+    let pie = '';
+    if (P.escribir && puedeEditar) {
+      pie = p.archivada
+        ? '<button type="button" class="btn btn-tinta" data-desarchivar>Desarchivar</button>'
+        : `${!p.archivada ? `<a href="../libro/propiedades.html?propiedad=${p.id}" class="btn btn-linea">Ver ficha completa</a>` : ''}
+           <button type="button" class="btn btn-linea ml-auto"${vigente ? ' disabled' : ' data-archivar'}>Archivar</button>
+           ${vigente ? `<p class="w-full text-xs text-tinta-3">No se puede archivar: tiene un contrato vigente hasta el ${fecha.media(vigente.termino)}.</p>` : ''}`;
+    } else {
+      pie = `<button type="button" class="btn btn-linea" data-cerrar>Cerrar</button>${!P.escribir ? `<p class="w-full text-xs text-tinta-3">${A.razonSoloLectura()}</p>` : ''}`;
+    }
+
+    panel.abrir({
+      etiqueta: 'Ficha de la propiedad',
+      cuerpo: `${titulo(p.direccion, `${p.comuna} · ${p.tipo}`)}
+        ${estado}
+        ${corredorHTML}
+        <dl class="mt-6 space-y-2.5 text-sm">
+          ${renglon('Superficie', `<span class="cifra">${p.m2}</span> m²`)}
+          ${renglon('Rol SII', p.rol, 'cifra')}
+          ${renglon('Valor', uf(p.valorUF), 'cifra')}
+          ${renglon('Propietario', D.persona(p.propietario).nombreCompleto)}
+        </dl>
+        <p class="mt-8 text-xs text-tinta-3">El resto de la ficha (características, contratos, gastos y fotos) es la misma del Libro.</p>`,
+      pie,
+      alAbrir(raiz) {
+        raiz.querySelector('[data-cerrar]')?.addEventListener('click', panel.cerrar);
+        raiz.querySelector('#ficha-agente')?.addEventListener('change', (e) => {
+          p.agente = e.target.value || null; pintar();
+          aviso(p.agente ? `Ahora está a cargo de ${A.usuario(p.agente).nombreCompleto}.` : 'Quedó sin corredor a cargo.');
+        });
+        raiz.querySelector('[data-archivar]')?.addEventListener('click', () => {
+          const pieP = raiz.querySelector('#panel-pie');
+          pieP.innerHTML = `<p class="w-full text-sm">¿Archivar ${p.corta}? Sale de las listas y deja de contar para el límite de tu plan. Conserva sus contratos, cuotas y gastos, y puedes desarchivarla después.</p>
+            ${campo('Motivo <span class="text-tinta-3">· opcional</span>', '<input class="entrada" id="motivo-archivo" placeholder="Por ejemplo: el propietario la vendió">', 'w-full')}
+            <button type="button" class="btn btn-tinta" data-si>Archivar</button><button type="button" class="btn btn-linea" data-no>Cancelar</button>`;
+          pieP.querySelector('[data-no]').onclick = () => ficha(p);
+          pieP.querySelector('[data-si]').onclick = () => {
+            p.archivada = Libro.HOY; p.motivoArchivo = pieP.querySelector('#motivo-archivo').value.trim() || 'Sin motivo indicado.';
+            seleccion.delete(p.id); pintar(); panel.cerrar(); aviso(`${p.corta} quedó archivada. Liberaste un cupo de tu plan.`);
+          };
+        });
+        raiz.querySelector('[data-desarchivar]')?.addEventListener('click', () => {
+          if (A.activas().length >= A.limites().propiedades) { limite(); return; }
+          p.archivada = null; p.disponible = true; p.disponibleDesde = p.disponibleDesde || Libro.HOY;
+          pintar(); ficha(p); aviso(`${p.corta} volvió a la cartera.`);
+        });
+      },
+    });
+  }
+
+  // ── Límite del plan y nueva propiedad ──
+  function limite() {
+    const lim = A.limites(), p = A.plan();
+    panel.abrir({
+      etiqueta: 'Límite del plan',
+      cuerpo: `${titulo('Llegaste al límite de tu plan')}
+        <p class="mt-6 text-sm text-tinta-2">Tu plan ${p.nombre} permite <span class="cifra">${lim.propiedades}</span> propiedades y ya administras ${A.activas().length}.
+          Archiva las que ya no administras (no cuentan para el límite) o escribe a Nua para ampliar el cupo.</p>
+        <ul class="mt-6 space-y-2 text-sm">
+          <li><button type="button" class="enlace" data-ir="disponibles">Ver las disponibles, para archivar las que ya no administras</button></li>
+          <li><a href="app-configuracion.html#plan" class="enlace">Ver tu plan y uso</a></li>
+        </ul>`,
+      pie: '<button type="button" class="btn btn-linea" data-cerrar>Entendido</button>',
+      alAbrir(raiz) {
+        raiz.querySelector('[data-cerrar]').onclick = panel.cerrar;
+        raiz.querySelector('[data-ir]').onclick = () => { panel.cerrar(); filtro = 'disponibles'; pintar(); };
+      },
+    });
+  }
+  function nueva() {
+    if (A.activas().length >= A.limites().propiedades) { limite(); return; }
+    const comunas = ['Las Condes', 'Macul', 'Ñuñoa', 'Providencia', 'San Miguel', 'Santiago'];
+    panel.abrir({
+      etiqueta: 'Propiedad', ancho: 'ancho',
+      cuerpo: `${titulo('Nueva propiedad')}
+        <p class="mt-2 text-sm text-tinta-3">Usarás ${A.activas().length + 1} de las ${A.limites().propiedades} propiedades de tu plan.</p>
+        <form id="form-nueva" class="mt-8 space-y-5" novalidate>
+          <div class="grid gap-4 sm:grid-cols-[1fr_6rem_7rem]">
+            ${campo('Calle', '<input class="entrada" name="calle" placeholder="Av. Matta">')}
+            ${campo('Número', '<input class="entrada cifra !text-sm" name="numero" placeholder="820">')}
+            ${campo('Depto / Of.', '<input class="entrada cifra !text-sm" name="depto">')}
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            ${campo('Comuna', `<select class="entrada" name="comuna">${comunas.map((c) => `<option>${c}</option>`).join('')}</select>`)}
+            ${campo('Tipo de propiedad', `<select class="entrada" name="tipo">${D.TIPOS_PROPIEDAD.map((t) => `<option>${t}</option>`).join('')}</select>`)}
+          </div>
+          ${conCorredor ? (P.reasignar
+            ? campo('Corredor a cargo', `<select class="entrada" name="agente">${trabajan.map((u) => `<option value="${u.id}"${u.id === A.YO.id ? ' selected' : ''}>${u.nombreCompleto}${u.id === A.YO.id ? ' (tú)' : ''}</option>`).join('')}</select>`)
+            : '<p class="nota">Quedará a tu cargo. Un administrador o supervisor puede reasignarla.</p>') : ''}
+          <p class="text-xs text-tinta-3">Los pasos de características, propietario y revisión son los mismos del Libro. Aquí cambia solo el corredor a cargo.</p>
+        </form>`,
+      pie: '<button type="submit" form="form-nueva" class="btn btn-tinta">Crear propiedad</button><button type="button" class="btn btn-linea" data-cerrar>Cancelar</button>',
+      alAbrir(raiz) {
+        raiz.querySelector('[data-cerrar]').onclick = panel.cerrar;
+        raiz.querySelector('#form-nueva').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const f = e.target, v = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
+          if (!v('calle') || !v('numero')) { aviso('Falta la calle o el número.'); return; }
+          const calle = `${v('calle')} ${v('numero')}`;
+          A.PROPIEDADES.push({ id: `nueva${Date.now()}`, calle, depto: v('depto'), comuna: v('comuna'), tipo: v('tipo'), propietario: 'l1',
+            direccion: v('depto') ? `${calle}, depto ${v('depto')}` : calle, corta: calle, m2: 50, rol: '—', valorUF: 0,
+            disponible: true, disponibleDesde: Libro.HOY, agente: A.NATURAL ? 'm0' : v('agente') || A.YO.id, archivada: null });
+          panel.cerrar(); pintar(); aviso(`Propiedad creada: ${calle}.`);
+        });
+      },
+    });
+  }
+
+  // ── Eventos y arranque ──
+  const botonNueva = document.getElementById('nueva');
+  if (!P.escribir) App.deshabilitar(botonNueva, A.razonSoloLectura());
+  botonNueva.addEventListener('click', nueva);
+  document.getElementById('buscar').addEventListener('input', (e) => { busqueda = e.target.value; pintar(); });
+  document.getElementById('corredor')?.addEventListener('change', (e) => { corredor = e.target.value; pintar(); });
+  document.getElementById('frase').addEventListener('click', (e) => { if (e.target.closest('[data-ir]')) { filtro = 'sin-corredor'; pintar(); } });
+  document.getElementById('filas').addEventListener('click', (e) => {
+    const sel = e.target.closest('[data-sel]');
+    if (sel) { if (sel.checked) seleccion.add(sel.dataset.sel); else seleccion.delete(sel.dataset.sel); pintarLote(); return; }
+    const tr = e.target.closest('tr[data-id]');
+    if (tr) ficha(A.PROPIEDADES.find((p) => p.id === tr.dataset.id));
+  });
+  pintar();
+  const pedida = A.visibles().find((p) => p.id === parametro('propiedad'));
+  if (pedida) ficha(pedida);
+  else if (parametro('propiedad')) aviso('No encontramos esa propiedad.');
+</script>
+</body>
+</html>

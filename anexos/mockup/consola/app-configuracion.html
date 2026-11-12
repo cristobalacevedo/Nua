@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Configuración</title>
+<!-- Mockup de la app de la corredora: Configuración con el modelo del plan de la consola (secciones 4.1 a 4.6
+     y 4.12). Reemplaza "Datos de la empresa" por "Datos de la corredora" (campos según el tipo; RUT y tipo de
+     solo lectura), suma el modo de acceso a las propiedades, el Equipo con titular, roles con significado y
+     transferencia, y "Plan y uso" con lo que Nua hizo en la cuenta. "Tu cuenta" no cambia (ver ../libro).
+     Secciones: #corredora · #equipo · #plan · #catalogos. Con "Ver como" en el pie cambian el tipo, el rol y el estado. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="../libro/base.js"></script>
+<script src="../libro/datos.js"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+<script src="app.js"></script>
+</head>
+<body data-pagina="configuracion">
+<div id="cabecera-app"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Tu cuenta y la de tu corredora</p>
+    <h1 id="t-pagina" class="titulo-pagina mt-2 !text-[2.75rem] sm:!text-7xl">Configuración</h1>
+    <p id="frase" class="frase mt-7"></p>
+  </section>
+
+  <div class="mt-14 grid gap-x-12 gap-y-10 lg:grid-cols-12">
+    <nav class="lg:col-span-3" aria-label="Secciones de configuración">
+      <div class="space-y-4 lg:sticky lg:top-8 lg:space-y-8">
+        <div>
+          <p class="mb-1 text-xs text-tinta-3 lg:mb-2">Tu cuenta <span class="text-tinta-3">· sin cambios</span></p>
+          <ul class="flex flex-wrap gap-x-5 gap-y-1 text-sm lg:block lg:space-y-1">
+            <li><a href="../libro/configuracion.html#cuenta" class="seccion-enlace">Mi cuenta</a></li>
+            <li><a href="../libro/configuracion.html#seguridad" class="seccion-enlace">Seguridad</a></li>
+            <li><a href="../libro/configuracion.html#preferencias" class="seccion-enlace">Preferencias</a></li>
+          </ul>
+        </div>
+        <div>
+          <p id="nav-corredora" class="mb-1 text-xs text-tinta-3 lg:mb-2"></p>
+          <ul id="nav-secciones" class="flex flex-wrap gap-x-5 gap-y-1 text-sm lg:block lg:space-y-1"></ul>
+        </div>
+      </div>
+    </nav>
+
+    <div class="min-w-0 lg:col-span-9">
+      <!-- ───────── Datos de la corredora ───────── -->
+      <section data-seccion="corredora" aria-labelledby="t-corredora">
+        <div class="titulo-seccion"><h2 id="t-corredora">Datos de la corredora</h2><span id="quien-edita" class="text-xs text-tinta-3"></span></div>
+        <dl id="identidad" class="mt-6 max-w-2xl space-y-2.5 text-sm"></dl>
+        <p id="identidad-nota" class="mt-3 max-w-2xl text-xs text-tinta-3"></p>
+        <form id="form-corredora" class="mt-8 max-w-2xl space-y-5" novalidate></form>
+
+        <div id="acceso" class="mt-14 max-w-2xl">
+          <h3 class="text-lg font-medium">Acceso a las propiedades</h3>
+          <p class="mt-1 text-sm text-tinta-2">Define qué propiedades ve cada corredor. El titular, los administradores, los supervisores y los invitados ven siempre todas.</p>
+          <div id="acceso-opciones" role="radiogroup" aria-label="Acceso a las propiedades" class="mt-5 space-y-2"></div>
+          <p id="acceso-nota" class="mt-4 text-sm"></p>
+        </div>
+      </section>
+
+      <!-- ───────── Equipo ───────── -->
+      <section data-seccion="equipo" aria-labelledby="t-equipo" class="hidden">
+        <div class="titulo-seccion"><h2 id="t-equipo">Equipo</h2><span class="flex flex-wrap items-center gap-x-3 gap-y-1"><button type="button" id="nuevo-usuario" class="btn btn-tinta btn-sm">Agregar usuario</button></span></div>
+        <p id="equipo-frase" class="mt-3 max-w-[64ch] text-sm text-tinta-2"></p>
+        <div id="equipo-tabla" class="relative mt-4 overflow-x-auto">
+          <table class="tabla">
+            <caption class="sr-only">Usuarios de la corredora. Selecciona una fila para ver o editar.</caption>
+            <thead><tr>
+              <th scope="col">Nombre</th>
+              <th scope="col">Rol</th>
+              <th scope="col" class="hidden text-right sm:table-cell">Propiedades a cargo</th>
+              <th scope="col" class="hidden text-right md:table-cell">Último acceso</th>
+            </tr></thead>
+            <tbody id="usuarios"></tbody>
+          </table>
+        </div>
+        <div class="mt-12 grid gap-10 md:grid-cols-2">
+          <div><h3 class="text-lg font-medium">Roles</h3><dl id="roles" class="mt-3 text-sm"></dl></div>
+          <div><h3 class="text-lg font-medium">Reglas</h3>
+            <ul class="mt-3 space-y-2 text-sm text-tinta-2">
+              <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>Hay un solo titular. Solo él transfiere la titularidad, y pasa a ser Administrador.</span></li>
+              <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>El titular y los administradores agregan, editan y desactivan usuarios de rango menor al suyo.</span></li>
+              <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>Antes de desactivar a un corredor hay que reasignar sus propiedades.</span></li>
+              <li class="flex gap-2"><span class="text-tinta-3" aria-hidden="true">—</span><span>Los datos son de la corredora: si alguien se va, su cartera queda en la corredora.</span></li>
+            </ul></div>
+        </div>
+      </section>
+
+      <!-- ───────── Plan y uso ───────── -->
+      <section data-seccion="plan" aria-labelledby="t-plan" class="hidden">
+        <div class="titulo-seccion"><h2 id="t-plan">Plan y uso</h2></div>
+        <dl id="plan-datos" class="mt-6 max-w-2xl space-y-2.5 text-sm"></dl>
+        <h3 class="mt-12 text-lg font-medium">Uso</h3>
+        <dl id="plan-uso" class="mt-4 max-w-2xl space-y-4 text-sm"></dl>
+        <p class="mt-6 max-w-2xl text-sm text-tinta-2">Para cambiar de plan o ampliar un límite, escribe a <a href="mailto:soporte@nua.ejemplo.cl" class="enlace">soporte@nua.ejemplo.cl</a>. Las propiedades archivadas no cuentan para el límite.</p>
+        <h3 class="mt-12 text-lg font-medium">Lo que Nua hizo en tu cuenta</h3>
+        <p class="mt-1 text-sm text-tinta-3">Cada cambio que el equipo de Nua hace sobre tu suscripción o tus cuentas queda aquí, con su motivo.</p>
+        <ol id="nua-hizo" class="mt-3 max-w-2xl text-sm"></ol>
+      </section>
+
+      <!-- ───────── Catálogos ───────── -->
+      <section data-seccion="catalogos" aria-labelledby="t-catalogos" class="hidden">
+        <div class="titulo-seccion"><h2 id="t-catalogos">Catálogos</h2><span id="catalogos-quien" class="text-xs text-tinta-3"></span></div>
+        <p class="mt-3 max-w-[60ch] text-sm text-tinta-2">Las listas que usan los formularios. Las de Nua son iguales para todas las corredoras y no se editan aquí; los tipos de propiedad propios son solo de tu corredora.</p>
+        <div class="mt-8 grid gap-x-12 gap-y-12 md:grid-cols-2">
+          <div>
+            <h3 class="text-lg font-medium">Tipos de propiedad</h3>
+            <p class="mt-3 text-xs text-tinta-3">De Nua</p>
+            <ul id="tipos-nua" class="mt-1 text-sm"></ul>
+            <p class="mt-6 text-xs text-tinta-3">Propios de <span data-org></span></p>
+            <ul id="tipos-propios" class="mt-1 text-sm"></ul>
+            <form id="form-tipo" class="mt-4 flex gap-2" novalidate>
+              <label class="flex-1"><span class="sr-only">Nuevo tipo de propiedad</span><input class="entrada" name="tipo" placeholder="Nuevo tipo, por ejemplo: Loft"></label>
+              <button type="submit" class="btn btn-linea">Agregar</button>
+            </form>
+          </div>
+          <div class="space-y-6 text-sm">
+            <h3 class="text-lg font-medium">De Nua, solo lectura</h3>
+            <dl class="space-y-2.5">
+              <div class="renglon"><dt class="text-tinta-3">Bancos</dt><span class="puntos" aria-hidden="true"></span><dd class="cifra">27</dd></div>
+              <div class="renglon"><dt class="text-tinta-3">Tipos de cuenta bancaria</dt><span class="puntos" aria-hidden="true"></span><dd class="cifra">3</dd></div>
+              <div class="renglon"><dt class="text-tinta-3">Regiones y comunas</dt><span class="puntos" aria-hidden="true"></span><dd><span class="cifra">16</span> y <span class="cifra">345</span></dd></div>
+            </dl>
+            <p class="text-tinta-2">Si falta un banco, escribe a Nua: lo agregamos para todas las corredoras.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<div id="pie-app"></div>
+
+<script>
+  const { fecha, uf, plural, renglon, panel, aviso, rut } = Libro;
+  const { barra, mb, titulo, campo, cuando } = Consola;
+  const A = App, O = A.ORG, P = A.permisos, YO = A.YO;
+  const EDITA = P.gestionarCorredora && P.escribir;
+  const SECCIONES = A.NATURAL ? ['corredora', 'plan', 'catalogos'] : ['corredora', 'equipo', 'plan', 'catalogos'];
+  const NOMBRES = { corredora: 'Datos de la corredora', equipo: 'Equipo', plan: 'Plan y uso', catalogos: 'Catálogos' };
+
+  document.head.insertAdjacentHTML('beforeend', `<style type="text/tailwindcss">
+    .seccion-enlace { @apply text-tinta-3 decoration-1 underline-offset-[6px] transition-colors hover:text-tinta lg:-ml-3 lg:block lg:border-l-2 lg:border-transparent lg:py-1 lg:pl-3; }
+    .seccion-enlace[aria-current="true"] { @apply text-tinta underline decoration-acento-vivo lg:border-acento-vivo lg:no-underline; }
+  </style>`);
+
+  document.getElementById('frase').innerHTML = A.NATURAL
+    ? `Entraste como <span class="text-tinta">${YO.nombreCompleto}</span>, corredor independiente y titular de tu cuenta. Como persona natural, tu cuenta tiene un solo usuario: tú.`
+    : `Entraste como <span class="text-tinta">${YO.nombreCompleto}</span>, ${A.ROLES[A.ROL].nombre} de ${O.nombre}. ` +
+      (EDITA ? 'Puedes ajustar los datos de la corredora, el acceso a las propiedades y el equipo.' : P.escribir ? 'Puedes ver la configuración de la corredora, pero no cambiarla.' : A.razonSoloLectura());
+  document.getElementById('nav-corredora').textContent = O.nombre;
+  document.querySelectorAll('[data-org]').forEach((e) => { e.textContent = O.nombre; });
+  document.getElementById('nav-secciones').innerHTML = SECCIONES.map((s) => `<li><a href="#${s}" data-ir="${s}" class="seccion-enlace">${NOMBRES[s]}</a></li>`).join('');
+
+  function mostrar(seccion) {
+    if (seccion === 'equipo' && A.NATURAL) { equipoNatural(); seccion = 'corredora'; }
+    if (!SECCIONES.includes(seccion)) seccion = 'corredora';
+    document.querySelectorAll('[data-seccion]').forEach((s) => s.classList.toggle('hidden', s.dataset.seccion !== seccion));
+    document.querySelectorAll('[data-ir]').forEach((a) => a.setAttribute('aria-current', String(a.dataset.ir === seccion)));
+  }
+  function equipoNatural() {
+    panel.abrir({
+      etiqueta: 'Equipo',
+      cuerpo: `${titulo('Tu cuenta tiene un solo usuario')}
+        <p class="mt-6 text-sm text-tinta-2">Como corredor independiente (persona natural), tu cuenta es solo tuya: no se pueden agregar asistentes ni otros corredores.</p>
+        <p class="mt-3 text-sm text-tinta-2">Si formaste una empresa y quieres sumar personas, escribe a Nua: pasamos tu cuenta a persona jurídica y conservas tus propiedades, contratos e historial.</p>`,
+      pie: '<a href="mailto:soporte@nua.ejemplo.cl" class="btn btn-tinta">Escribir a Nua</a><button type="button" class="btn btn-linea" data-cerrar>Cerrar</button>',
+      alAbrir(r) { r.querySelector('[data-cerrar]').onclick = panel.cerrar; },
+    });
+  }
+  window.addEventListener('hashchange', () => { panel.cerrar(); mostrar(location.hash.slice(1)); window.scrollTo(0, 0); });
+
+  // ── Datos de la corredora ──
+  document.getElementById('quien-edita').textContent = A.NATURAL ? '' : 'los editan el titular y los administradores';
+  document.getElementById('identidad').innerHTML = [
+    renglon('Tipo', A.NATURAL ? 'Persona natural · corredor independiente' : 'Persona jurídica'),
+    renglon('RUT', O.rut, 'cifra'),
+    A.NATURAL ? renglon('Nombre', `${O.nombres} ${O.apellidos}`) : renglon('Razón social', O.razonSocial),
+  ].join('');
+  document.getElementById('identidad-nota').textContent = 'Son la identidad legal de la corredora: para corregirlos, escribe a Nua.';
+  const dis = EDITA ? '' : ' disabled';
+  const t = (nombre, etiqueta, valor, clase = '') => campo(etiqueta, `<input class="entrada ${clase}" name="${nombre}" value="${valor || ''}"${dis}>`);
+  document.getElementById('form-corredora').innerHTML = `
+    <div class="grid gap-4 sm:grid-cols-2">
+      ${t('nombre', 'Nombre que ven tus clientes', O.nombre)}
+      ${t('giro', `Giro${A.NATURAL ? ' <span class="text-tinta-3">· si tienes inicio de actividades</span>' : ''}`, O.giro)}
+    </div>
+    ${!A.NATURAL ? `<div class="grid gap-4 sm:grid-cols-2">${t('rep', 'Representante legal', O.representante.nombre)}${t('reprut', 'RUT del representante', O.representante.rut, 'cifra !text-sm')}</div>` : ''}
+    <fieldset class="space-y-4 border-t border-linea pt-5">
+      <legend class="pr-3 text-sm font-medium">Domicilio <span class="font-normal text-tinta-3">· obligatorio</span></legend>
+      <div class="grid gap-4 sm:grid-cols-[1fr_10rem]">${t('calle', 'Calle y número', O.domicilio.calle)}${t('unidad', 'Depto u oficina', O.domicilio.unidad)}</div>
+      ${campo('Comuna', `<select class="entrada" name="comuna"${dis}>${CD.COMUNAS.map((c) => `<option${c === O.domicilio.comuna ? ' selected' : ''}>${c}</option>`).join('')}</select>`)}
+    </fieldset>
+    <fieldset class="space-y-4 border-t border-linea pt-5">
+      <legend class="pr-3 text-sm font-medium">Contacto</legend>
+      <div class="grid gap-4 sm:grid-cols-2">${t('telefono', 'Teléfono', O.telefono, 'cifra !text-sm')}${t('email', 'Correo de contacto', O.email)}</div>
+      ${t('facturacion', 'Correo de facturación <span class="text-tinta-3">· donde Nua envía los cobros</span>', O.facturacion)}
+    </fieldset>
+    <fieldset class="space-y-4 border-t border-linea pt-5">
+      <legend class="pr-3 text-sm font-medium">Cuenta para recibir arriendos <span class="font-normal text-tinta-3">· opcional, aparece en comprobantes</span></legend>
+      <div class="grid gap-4 sm:grid-cols-3">
+        ${campo('Banco', `<select class="entrada" name="banco"${dis}>${Datos.BANCOS.map((b) => `<option${b === 'Banco de Chile - Edwards' ? ' selected' : ''}>${b}</option>`).join('')}</select>`)}
+        ${campo('Tipo de cuenta', `<select class="entrada" name="tipoCuenta"${dis}>${Datos.TIPOS_CUENTA.map((b) => `<option>${b}</option>`).join('')}</select>`)}
+        ${t('cuenta', 'Número', '00-123-45678-09', 'cifra !text-sm')}
+      </div>
+    </fieldset>
+    ${EDITA ? '<div class="pt-2"><button type="submit" class="btn btn-tinta">Guardar datos de la corredora</button></div>'
+      : `<p class="nota">${P.escribir ? 'Solo el titular y los administradores editan estos datos.' : A.razonSoloLectura()}</p>`}`;
+  document.getElementById('form-corredora').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    if (!f.elements.calle.value.trim() || !f.elements.comuna.value) { aviso('El domicilio es obligatorio: calle, número y comuna.'); return; }
+    if (!A.NATURAL && !rut.revisar(f.elements.reprut.value).valido) { aviso('Revisa el RUT del representante legal.'); return; }
+    aviso('Datos de la corredora guardados.');
+  });
+
+  // Modo de acceso
+  function pintarAcceso() {
+    const caja = document.getElementById('acceso');
+    if (A.NATURAL) { caja.remove(); return; }
+    const actual = A.acceso.leer();
+    const sinCorredor = A.activas().filter((p) => !p.agente).length;
+    document.getElementById('acceso-opciones').innerHTML = [
+      ['all', 'Todas las propiedades', 'Todo el equipo ve y trabaja toda la cartera, según su rol.'],
+      ['assigned', 'Solo las propias', 'Cada corredor ve y trabaja solo las propiedades a su cargo, con sus propietarios, arrendatarios, contratos, pagos y gastos.'],
+    ].map(([v, tt, d]) => `<label class="flex cursor-pointer items-start gap-3 border border-linea p-4 has-[:checked]:border-tinta">
+        <input type="radio" class="casilla mt-1" name="acceso" value="${v}"${v === actual ? ' checked' : ''}${dis}>
+        <span><span class="font-medium">${tt}</span><span class="mt-1 block text-sm text-tinta-2">${d}</span></span></label>`).join('');
+    document.getElementById('acceso-nota').innerHTML = actual === 'assigned' && sinCorredor
+      ? `<span class="text-ladrillo">${plural(sinCorredor, 'propiedad no tiene', 'propiedades no tienen')} corredor a cargo</span>: solo las ven quienes ven todo. <a href="app-propiedades.html?filtro=sin-corredor" class="enlace">Asignarlas</a>`
+      : sinCorredor ? `<span class="text-tinta-3">${plural(sinCorredor, 'propiedad no tiene', 'propiedades no tienen')} corredor a cargo. Si cambias a «solo las propias», solo las verán quienes ven todo. <a href="app-propiedades.html?filtro=sin-corredor" class="enlace">Asignarlas</a></span>` : '';
+  }
+  document.getElementById('acceso-opciones').addEventListener('change', (e) => {
+    A.acceso.guardar(e.target.value); pintarAcceso();
+    aviso(e.target.value === 'assigned' ? 'Desde ahora cada corredor ve solo sus propiedades.' : 'Desde ahora todo el equipo ve todas las propiedades.');
+  });
+  pintarAcceso();
+
+  // ── Equipo ──
+  const RANGO = { MASTER: 4, ADMIN: 3, SUPERUSER: 2, USER: 1, GUEST: 0 };
+  const puedeGestionar = (m) => EDITA && m.id !== YO.id && m.rol !== 'MASTER' && RANGO[m.rol] < RANGO[A.ROL];
+  const rolesAsignables = () => Object.keys(A.ROLES).filter((r) => r !== 'MASTER' && RANGO[r] < RANGO[A.ROL]);
+  const aCargo = (m) => A.activas().filter((p) => p.agente === m.id).length;
+
+  function pintarEquipo() {
+    if (A.NATURAL) return;
+    const lim = A.limites(), activos = A.USUARIOS.filter((m) => m.activo).length;
+    const usuarios = [...A.USUARIOS].sort((a, b) => Number(b.activo) - Number(a.activo) || RANGO[b.rol] - RANGO[a.rol]);
+    document.getElementById('equipo-frase').innerHTML =
+      `${plural(activos, 'persona tiene', 'personas tienen')} acceso a ${O.nombre}: usas <span class="cifra">${activos}</span> de los <span class="cifra">${lim.usuarios}</span> usuarios de tu plan ${A.plan().nombre}.` +
+      (EDITA ? ` Como ${A.ROLES[A.ROL].nombre}, administras a ${A.ROL === 'MASTER' ? 'todo el equipo' : 'quienes tienen un rango menor al tuyo'}.` : '');
+    document.getElementById('usuarios').innerHTML = usuarios.map((m) => `
+      <tr data-id="${m.id}" class="${m.activo ? '' : 'text-tinta-3'}">
+        <td><button type="button" class="text-left decoration-linea underline-offset-4 hover:underline">${m.nombreCompleto}</button>${m.id === YO.id ? ' <span class="text-xs text-tinta-3">(tú)</span>' : ''}
+          <div class="detalle">${m.email}</div></td>
+        <td class="whitespace-nowrap">${m.activo ? A.ROLES[m.rol].nombre : 'Desactivado'}${m.rol === 'MASTER' ? '<div class="detalle">responde ante Nua</div>' : ''}</td>
+        <td class="cifra hidden text-right sm:table-cell">${['GUEST'].includes(m.rol) ? '<span class="text-tinta-3">—</span>' : aCargo(m)}</td>
+        <td class="hidden whitespace-nowrap text-right text-tinta-2 md:table-cell">${cuando(m.ultimo)}</td>
+      </tr>`).join('');
+    document.getElementById('roles').innerHTML = Object.entries(A.ROLES).map(([id, r]) => `
+      <div class="border-b border-linea-2 py-2.5 last:border-b-0"><dt class="font-medium">${r.nombre}${id === 'MASTER' ? ' <span class="text-xs font-normal text-tinta-3">· uno por corredora</span>' : ''}</dt><dd class="detalle !text-sm">${r.descripcion}</dd></div>`).join('');
+    const boton = document.getElementById('nuevo-usuario');
+    boton.disabled = false; boton.nextElementSibling?.remove(); boton.removeAttribute('title');
+    if (!EDITA) App.deshabilitar(boton, P.escribir ? 'Solo el titular y los administradores agregan usuarios.' : A.razonSoloLectura());
+  }
+
+  function formUsuario(m) {
+    const nuevo = !m, mismo = m && m.id === YO.id, editable = nuevo || puedeGestionar(m);
+    const lim = A.limites(), activos = A.USUARIOS.filter((u) => u.activo).length;
+    if (nuevo && activos >= lim.usuarios) {
+      panel.abrir({
+        etiqueta: 'Equipo',
+        cuerpo: `${titulo('Usas todos los usuarios de tu plan')}
+          <p class="mt-6 text-sm text-tinta-2">Tu plan ${A.plan().nombre} permite <span class="cifra">${lim.usuarios}</span> usuarios y ya tienes ${activos} activos. Desactiva a alguien que ya no trabaje en la corredora o escribe a Nua para ampliar el cupo.</p>`,
+        pie: '<a href="#plan" class="btn btn-linea">Ver plan y uso</a><button type="button" class="btn btn-linea" data-cerrar>Cerrar</button>',
+        alAbrir(r) { r.querySelector('[data-cerrar]').onclick = panel.cerrar; r.querySelector('a').onclick = panel.cerrar; },
+      });
+      return;
+    }
+    const d = editable ? '' : ' disabled';
+    panel.abrir({
+      etiqueta: 'Usuario',
+      cuerpo: `${titulo(nuevo ? 'Agregar usuario' : m.nombreCompleto, m ? `${A.ROLES[m.rol].nombre} · último acceso ${cuando(m.ultimo)}` : `Usarás ${activos + 1} de ${lim.usuarios} usuarios de tu plan.`)}
+        ${m && m.rol === 'MASTER' && !mismo ? '<p class="nota mt-6">Es el titular: responde por la corredora ante Nua. Solo él puede transferir la titularidad.</p>' : ''}
+        ${m && !editable && m.rol !== 'MASTER' && !mismo ? '<p class="nota mt-6">Tiene un rango igual o mayor al tuyo: puedes ver su cuenta, pero no modificarla.</p>' : ''}
+        <form id="form-usuario" class="mt-8 space-y-5" novalidate>
+          <div class="grid grid-cols-2 gap-4">
+            ${campo('Nombre', `<input class="entrada" name="nombre" value="${m ? m.nombre : ''}"${d}>`)}
+            ${campo('Apellidos', `<input class="entrada" name="apellidos" value="${m ? m.apellidos : ''}"${d}>`)}
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            ${campo('RUT', `<input class="entrada cifra !text-sm" name="rut" value="${m ? m.rut || '' : ''}" placeholder="12.345.678-5"${d}>`)}
+            ${campo('Correo <span class="text-tinta-3">· con él ingresa</span>', `<input class="entrada" type="email" name="email" value="${m ? m.email : ''}"${d}>`)}
+          </div>
+          ${campo('Rol', mismo || (m && m.rol === 'MASTER')
+            ? `<input class="entrada" value="${A.ROLES[m.rol].nombre}" disabled>`
+            : `<select class="entrada" name="rol"${d}>${(editable ? rolesAsignables() : [m.rol]).map((r) => `<option value="${r}"${(m ? m.rol : 'USER') === r ? ' selected' : ''}>${A.ROLES[r].nombre}</option>`).join('')}</select>`)}
+          <p id="rol-ayuda" class="ayuda -mt-3">${mismo ? 'No puedes cambiar tu propio rol.' : A.ROLES[m ? m.rol : 'USER'].descripcion}</p>
+          ${m && aCargo(m) ? `<p class="text-sm"><span class="text-tinta-3">A su cargo:</span> <a href="app-propiedades.html?corredor=${m.id}" class="enlace">${plural(aCargo(m), 'propiedad', 'propiedades')}</a></p>` : ''}
+          ${nuevo ? '<p class="nota">Recibirá un enlace en su correo para crear su clave. El correo debe ser único en Nua.</p>' : ''}
+        </form>`,
+      pie: (editable
+        ? `<button type="submit" form="form-usuario" class="btn btn-tinta">${nuevo ? 'Agregar y enviar enlace' : 'Guardar cambios'}</button>
+           <button type="button" class="btn btn-linea" data-cerrar>Cancelar</button>
+           ${m ? '<button type="button" class="btn btn-peligro ml-auto" data-desactivar>Desactivar</button>' : ''}`
+        : '<button type="button" class="btn btn-linea" data-cerrar>Cerrar</button>') +
+        (mismo && P.transferir && P.escribir ? '<button type="button" class="btn btn-linea ml-auto" data-transferir>Transferir la titularidad</button>' : ''),
+      alAbrir(raiz) {
+        raiz.querySelector('[data-cerrar]').onclick = panel.cerrar;
+        const f = raiz.querySelector('#form-usuario');
+        f.elements.rol?.addEventListener('change', () => { raiz.querySelector('#rol-ayuda').textContent = A.ROLES[f.elements.rol.value].descripcion; });
+        raiz.querySelector('[data-desactivar]')?.addEventListener('click', () => {
+          const pie = raiz.querySelector('#panel-pie'), n = aCargo(m);
+          pie.innerHTML = n
+            ? `<p class="w-full text-sm"><span class="text-ladrillo">No se puede desactivar todavía:</span> ${m.nombre} tiene ${plural(n, 'propiedad', 'propiedades')} a su cargo. Reasígnalas primero; si se va, su cartera queda en la corredora.</p>
+               <a href="app-propiedades.html?corredor=${m.id}" class="btn btn-tinta">Reasignar sus propiedades</a><button type="button" class="btn btn-linea" data-no>Volver</button>`
+            : `<p class="w-full text-sm">¿Desactivar a ${m.nombreCompleto}? Pierde el acceso de inmediato. Sus registros quedan en el historial.</p>
+               <button type="button" class="btn btn-tinta" data-si>Desactivar</button><button type="button" class="btn btn-linea" data-no>Cancelar</button>`;
+          pie.querySelector('[data-no]').onclick = () => formUsuario(m);
+          pie.querySelector('[data-si]')?.addEventListener('click', () => { m.activo = false; panel.cerrar(); pintarEquipo(); aviso(`${m.nombre} ya no tiene acceso.`); });
+        });
+        raiz.querySelector('[data-transferir]')?.addEventListener('click', transferir);
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const v = (k) => (f.elements[k] ? f.elements[k].value.trim() : '');
+          if (!v('nombre') || !/^\S+@\S+\.\S+$/.test(v('email'))) { aviso('Falta el nombre o un correo válido.'); return; }
+          if (!rut.revisar(v('rut')).valido) { aviso('Revisa el RUT.'); return; }
+          if (nuevo && CD.CORREDORAS.some((c) => c.equipo.some((u) => u.email === v('email').toLowerCase()))) { aviso('Ese correo ya tiene una cuenta en Nua.'); return; }
+          if (nuevo) A.USUARIOS.push({ id: `m${Date.now()}`, nombre: v('nombre'), apellidos: v('apellidos'), nombreCompleto: `${v('nombre')} ${v('apellidos')}`, rol: v('rol'), email: v('email'), rut: rut.revisar(v('rut')).texto, ultimo: null, activo: true, pendiente: true });
+          else Object.assign(m, { nombre: v('nombre'), apellidos: v('apellidos'), nombreCompleto: `${v('nombre')} ${v('apellidos')}`, email: v('email'), rol: f.elements.rol ? v('rol') : m.rol });
+          panel.cerrar(); pintarEquipo();
+          aviso(nuevo ? `Enviamos el enlace de activación a ${v('email')}.` : 'Cambios guardados.');
+        });
+      },
+    });
+  }
+
+  function transferir() {
+    const candidatos = A.USUARIOS.filter((m) => m.activo && !m.pendiente && m.id !== YO.id);
+    panel.abrir({
+      etiqueta: 'Titularidad',
+      cuerpo: `${titulo('Transferir la titularidad')}
+        <p class="mt-6 text-sm text-tinta-2">El titular responde por ${O.nombre} ante Nua y es el único que puede transferir este rol. Tú pasarás a ser Administrador.</p>
+        <form id="form-transferir" class="mt-8 space-y-5" novalidate>
+          ${campo('Nuevo titular', `<select class="entrada" name="nuevo"><option value="">Elige a alguien del equipo</option>${candidatos.map((m) => `<option value="${m.id}">${m.nombreCompleto} · ${A.ROLES[m.rol].nombre}</option>`).join('')}</select>`)}
+          ${campo('Tu contraseña <span class="text-tinta-3">· para confirmar que eres tú</span>', '<input class="entrada" type="password" name="clave" autocomplete="current-password">')}
+        </form>`,
+      pie: '<button type="submit" form="form-transferir" class="btn btn-tinta">Transferir</button><button type="button" class="btn btn-linea" data-cerrar>Cancelar</button>',
+      alAbrir(raiz) {
+        raiz.querySelector('[data-cerrar]').onclick = () => formUsuario(YO);
+        raiz.querySelector('#form-transferir').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const f = e.target;
+          if (!f.elements.nuevo.value) { aviso('Elige al nuevo titular.'); return; }
+          if (!f.elements.clave.value) { aviso('Escribe tu contraseña.'); return; }
+          const nuevo = A.USUARIOS.find((m) => m.id === f.elements.nuevo.value);
+          YO.rol = 'ADMIN'; nuevo.rol = 'MASTER';
+          panel.cerrar(); pintarEquipo();
+          aviso(`${nuevo.nombreCompleto} es ahora titular. Tú quedaste como Administrador.`);
+        });
+      },
+    });
+  }
+  document.getElementById('usuarios').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (tr) formUsuario(A.USUARIOS.find((m) => m.id === tr.dataset.id));
+  });
+  document.getElementById('nuevo-usuario').addEventListener('click', () => formUsuario(null));
+  pintarEquipo();
+
+  // ── Plan y uso ──
+  const p = A.plan(), lim = A.limites();
+  const ESTADO_TEXTO = { active: 'Al día', trial: 'En prueba', vencida: 'Prueba terminada · solo lectura', past_due: 'Pago pendiente', suspended: 'Suspendida · solo lectura' };
+  document.getElementById('plan-datos').innerHTML = [
+    renglon('Plan', `${p.nombre} <span class="text-tinta-3">· <span class="cifra">${uf(p.precioUF)}</span> al mes</span>`),
+    renglon('Estado', `<span class="${['vencida', 'past_due', 'suspended'].includes(A.ESTADO) ? 'text-ladrillo' : ''}">${ESTADO_TEXTO[A.ESTADO]}</span>`),
+    A.ESTADO === 'active' ? renglon('Próximo cobro', fecha.media(O.proximoCobro)) : A.ESTADO === 'trial' ? renglon('Prueba hasta', fecha.media(A.DEMO.trial)) : '',
+    renglon('Riesgo', p.riesgo ? 'incluido' : '<span class="text-tinta-3">no incluido en tu plan</span>'),
+    renglon('Cliente desde', fecha.media(O.alta)),
+  ].join('');
+  const fila = (etq, html) => `<div class="grid grid-cols-[9rem_1fr] gap-3"><dt class="text-tinta-3">${etq}</dt><dd>${html}</dd></div>`;
+  document.getElementById('plan-uso').innerHTML = [
+    fila('Propiedades', barra(A.activas().length, lim.propiedades) + `<span class="detalle block">más ${plural(A.PROPIEDADES.length - A.activas().length, 'archivada', 'archivadas')}, que no cuentan</span>`),
+    fila('Usuarios', A.NATURAL ? '<span class="cifra">1</span> <span class="text-tinta-3">· persona natural: solo tú</span>' : barra(A.USUARIOS.filter((m) => m.activo).length, lim.usuarios)),
+    fila('Almacenamiento', `${barra(O.uso.mb, lim.mb, mb)}<span class="detalle block">fotos de propiedades, boletas de gastos y logo</span>`),
+  ].join('');
+  const hizo = CD.auditoriaDe(O.id).filter((a) => !a.accion.startsWith('auth.'));
+  document.getElementById('nua-hizo').innerHTML = hizo.length
+    ? hizo.map((a) => `<li class="border-b border-linea-2 py-2.5">${CD.ACCIONES[a.accion].texto}<span class="detalle block">${cuando(a.cuando)}${a.motivo ? ` · «${a.motivo}»` : ''}</span></li>`).join('')
+    : '<li class="py-2.5 text-tinta-3">Nua no ha hecho cambios en tu cuenta.</li>';
+
+  // ── Catálogos ──
+  const propios = A.NATURAL ? [] : ['Casa en condominio', 'Loft'];
+  document.getElementById('catalogos-quien').textContent = EDITA ? 'los propios los editan el titular y los administradores' : '';
+  document.getElementById('tipos-nua').innerHTML = Datos.TIPOS_PROPIEDAD.map((x) => `<li class="border-b border-linea-2 py-2">${x}</li>`).join('');
+  function pintarTipos() {
+    document.getElementById('tipos-propios').innerHTML = propios.length ? propios.map((x) => `<li class="flex items-baseline justify-between gap-4 border-b border-linea-2 py-2">
+      <span>${x}</span>${EDITA ? `<button type="button" class="enlace text-xs text-ladrillo" data-quitar="${x}">Quitar</button>` : ''}</li>`).join('')
+      : '<li class="py-2 text-tinta-3">Todavía no tienes tipos propios.</li>';
+  }
+  pintarTipos();
+  const formTipo = document.getElementById('form-tipo');
+  if (!EDITA) formTipo.remove();
+  else formTipo.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = e.target.elements.tipo.value.trim();
+    if (!v) return;
+    if ([...Datos.TIPOS_PROPIEDAD, ...propios].some((x) => x.toLowerCase() === v.toLowerCase())) { aviso('Ese tipo ya existe (en los de Nua o en los tuyos).'); return; }
+    propios.push(v); e.target.reset(); pintarTipos(); aviso(`Se agregó «${v}».`);
+  });
+  document.getElementById('tipos-propios').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-quitar]');
+    if (b) { propios.splice(propios.indexOf(b.dataset.quitar), 1); pintarTipos(); aviso(`Se quitó «${b.dataset.quitar}».`); }
+  });
+
+  mostrar(location.hash.slice(1));
+</script>
+</body>
+</html>

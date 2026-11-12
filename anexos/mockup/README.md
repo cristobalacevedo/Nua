@@ -13,6 +13,7 @@ Este directorio contiene una colección de prototipos visuales e interactivos de
 | [`2020s.html`](file:///c:/Users/crist/OneDrive/Documents/GitHub/Nua/anexos/mockup/2020s.html) | **2020 - 2026** | Pure Modern CSS | **Modern SaaS Bento Grid**: Esquinas de `16px`, micro-interacciones, curvas vectoriales SVG de área, modo oscuro/claro con variables CSS y resplandor *Aurora Glow*. |
 | [`2020sTailwind.html`](file:///c:/Users/crist/OneDrive/Documents/GitHub/Nua/anexos/mockup/2020sTailwind.html) | **2020 - 2026** | **Tailwind CSS v3** | **Bento Grid con Utility Classes**: Todo el diseño moderno implementado con clases utilitarias de Tailwind (`grid-cols-12`, `bg-slate-900/90`, `backdrop-blur-xl`, `border-slate-800`), selector de tema dark/light, Copilot IA modal y atajo `Ctrl+K`. |
 | [`libro/`](libro/resumen.html) | **Propuesta 2026** | Tailwind CSS v3 + variables CSS | **"Libro"**: minimalista, inspirado en el libro de arriendos de la corredora. Siete páginas navegables con datos compartidos. Papel cálido, tinta y un solo color de señal (ladrillo), sin tarjetas, sombras ni degradados. Reddit Sans + Reddit Mono. `2026Libro.html` redirige aquí. |
+| [`consola/`](consola/resumen.html) | **Propuesta 2026** | Libro + cabecera invertida | **Consola de plataforma**: el panel interno con que el equipo de Nua administra a las corredoras suscritas (fase 0 de [`plan-consola-plataforma.md`](../plan-consola-plataforma.md)). Siete páginas de la consola y cuatro de la app de la corredora con el modelo de corredora (persona natural o jurídica, titular, roles, acceso a propiedades, límites del plan). |
 
 ---
 
@@ -83,6 +84,51 @@ En oscuro, el oro y el ladrillo casi no se distinguen por luminosidad (~1,1:1). 
 
 ---
 
+## 🛠️ Consola de plataforma ([`consola/login.html`](consola/login.html))
+
+Fase 0 del [plan de la consola](../plan-consola-plataforma.md), hecha el 11 de noviembre de 2026. Usa la base del Libro (tokens, kit, panel lateral y formatos de `libro/base.js`) y le agrega `consola/base.js` (cabecera de la consola, "Ver como", estados de suscripción, barras de uso y confirmaciones), `consola/datos.js` (datos ficticios) y `consola/app.js` (piezas de la app de la corredora).
+
+### Páginas de la consola
+
+| Página | Equivale a | Qué muestra y permite |
+| :--- | :--- | :--- |
+| [`login.html`](consola/login.html) | `backoffice/auth/*` | Correo y clave, luego el código TOTP; código de recuperación; enrolamiento la primera vez (QR, clave manual y 10 códigos que se muestran una vez). `?paso=`, `?motivo=expirada`; con `ignacio.vera@nua.ejemplo.cl` se ve el enrolamiento y con `000000`, el error. |
+| [`resumen.html`](consola/resumen.html) | `summary/` | Corredoras por estado, ingreso mensual recurrente en UF (al día, morosas y en prueba), lo que requiere atención (pruebas por vencer o vencidas, morosas, suspendidas, al límite, sin actividad) y la actividad reciente. |
+| [`corredoras.html`](consola/corredoras.html) | `organizations/` | Lista con filtros por estado, tipo y plan. Ficha con suscripción, uso contra límites, identidad legal, equipo y bitácora. Acciones: activar o registrar pago, marcar morosa, suspender, reactivar, extender la prueba, cambiar plan, ajustar límites, editar, pasar a persona jurídica, transferir la titularidad, enlace para el titular, desactivar una cuenta y cancelar. Alta en cinco pasos según el tipo (`?nueva=1`). |
+| [`planes.html`](consola/planes.html) | `plans/` | Planes por tipo de corredora, con precio, límites, Riesgo y cuántas corredoras los tienen. Solo el Owner los edita; un plan con suscripciones se retira, no se borra. |
+| [`auditoria.html`](consola/auditoria.html) | `audit/` | Entradas con filtros por período, corredora, persona y tipo de acción; detalle con motivo, verificación, IP y navegador. Solo lectura. |
+| [`staff.html`](consola/staff.html) | `staff/` | Personas del staff, rol y estado de la verificación; agregar (con enlace), cambiar rol, restablecer verificación y desactivar. Matriz de permisos. Solo Owner. |
+| [`cuenta.html`](consola/cuenta.html) | `me/` | Datos, contraseña, códigos de recuperación nuevos y la sesión (15 minutos sin uso, 8 horas como máximo). |
+
+### Páginas de la app de la corredora
+
+| Página | Qué cambia respecto del Libro |
+| :--- | :--- |
+| [`app-configuracion.html`](consola/app-configuracion.html) | "Datos de la empresa" pasa a "Datos de la corredora" (campos según el tipo; RUT y tipo de solo lectura) con el modo de acceso a las propiedades. Equipo con titular, roles con significado (Titular, Administrador, Supervisor, Corredor, Invitado), transferencia de la titularidad, límite de usuarios y reasignación antes de desactivar. "Plan y uso", con lo que Nua hizo en la cuenta. Catálogos de Nua (solo lectura) y tipos de propiedad propios. |
+| [`app-propiedades.html`](consola/app-propiedades.html) | Corredor a cargo (columna, filtro, ficha y reasignación en lote), "solo las propias", archivar y desarchivar, y el cupo del plan. |
+| [`app-avisos.html`](consola/app-avisos.html) | Avisos de cada estado de la suscripción, solo lectura con la razón a la vista, mensajes de límite (propiedades, usuarios, almacenamiento y Riesgo) e ingreso con correo. |
+| [`app-activar.html`](consola/app-activar.html) | Página pública `/activar` para crear la clave (activación o restablecimiento) y el enlace vencido. |
+
+### Controles del mockup
+
+- **Consola:** "Ver la consola como" en el pie (Owner, Operador o Lectura), o `?rol=owner|operador|lectura`. Con Lectura desaparecen las acciones y el RUT de las personas naturales se enmascara; Staff solo aparece para Owner.
+- **App:** en el pie se elige la corredora (jurídica: Fuentes Propiedades, la del Libro; natural: Marcela Tapia), el usuario (titular, administrador, supervisor, corredor o invitado) y el estado de la suscripción. También por URL: `?tipo=`, `?ver=`, `?estado=`. Se recuerdan en el navegador.
+- Lo que se cambia (altas, suspensiones, reasignaciones) vive en memoria; al recargar vuelven los datos de ejemplo. El modo de acceso elegido en Configuración se recuerda para que Propiedades lo use.
+
+### Decisiones de diseño tomadas en el mockup
+
+1. **Identidad de la consola:** cabecera invertida (fondo de tinta, texto de papel) y la marca "nua. consola", con los mismos tokens del Libro. El foco y el subrayado de la navegación van en papel para que contrasten: los enlaces quedan sobre 8:1 en claro y 6:1 en oscuro.
+2. **El ladrillo marca solo lo que requiere atención:** morosa, suspendida, prueba vencida, al límite del plan, ingresos fallidos y acciones como suspender o cancelar.
+3. **Acciones sensibles en el panel lateral:** motivo obligatorio; cancelar exige escribir el nombre de la corredora; emitir un enlace al titular y transferir la titularidad exigen la verificación de identidad; los enlaces se muestran una sola vez.
+4. **En la app, los botones deshabilitados dicen por qué** (cuenta suspendida, prueba terminada o rol Invitado), a la vista y no solo en un tooltip.
+5. **Propuesta para el staff:** contraseña de al menos 12 caracteres (en la app son 8) y sin "recordar sesión".
+
+El mockup asume las opciones recomendadas de las decisiones pendientes del plan (sección 10.2): corredora suspendida en solo lectura, sin acceso de soporte a la cartera, enlace copiable en vez de correo y la consola en un subdominio `consola.`. Los precios y límites de los planes son ficticios.
+
+Datos de ejemplo: 15 corredoras (7 personas naturales y 8 jurídicas, en todos los estados), 5 planes (uno retirado), 4 personas del staff y 26 entradas de auditoría, todos ficticios.
+
+---
+
 ## 🔍 Detalles del Mockup con Tailwind CSS ([`2020sTailwind.html`](file:///c:/Users/crist/OneDrive/Documents/GitHub/Nua/anexos/mockup/2020sTailwind.html))
 
 - **Motor Tailwind autónomo**: Utiliza la CDN de Tailwind CSS con configuración extendida para modo oscuro y sombras resplandecientes (`shadow-glow-blue`, `shadow-glow-purple`).
@@ -102,7 +148,7 @@ En oscuro, el oro y el ladrillo casi no se distinguen por luminosidad (~1,1:1). 
 
 ## 🚀 Cómo Visualizarlos en el Navegador
 
-Todos los archivos son 100% autónomos y pueden abrirse directamente con doble clic o desde PowerShell:
+Todos los archivos son 100% autónomos y pueden abrirse directamente con doble clic o desde PowerShell. En el navegador integrado de la app de Claude, que no carga los scripts relativos desde `file://`, usa la configuración `mockups` de `.claude/launch.json`: sirve esta carpeta en `http://localhost:5180` (por ejemplo, `http://localhost:5180/consola/login.html`).
 
 ```powershell
 # Abrir el nuevo mockup con Tailwind CSS:
@@ -110,6 +156,9 @@ Start-Process "c:\Users\crist\OneDrive\Documents\GitHub\Nua\anexos\mockup\2020sT
 
 # Abrir la propuesta minimalista "Libro" (empieza en el resumen):
 Start-Process "c:\Users\crist\OneDrive\Documents\GitHub\Nua\anexos\mockup\libro\resumen.html"
+
+# Abrir la consola de plataforma (empieza en el ingreso):
+Start-Process "c:\Users\crist\OneDrive\Documents\GitHub\Nua\anexos\mockup\consola\login.html"
 
 # O abrir cualquiera de los anteriores:
 Start-Process "c:\Users\crist\OneDrive\Documents\GitHub\Nua\anexos\mockup\2020s.html"

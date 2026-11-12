@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Consola · Corredoras</title>
+<!-- Mockup de la consola: corredoras (api/backoffice/organizations/). Lista con filtros por estado, tipo y
+     plan; ficha con suscripción, uso contra límites, identidad legal, equipo y bitácora; acciones con motivo
+     (y verificación de identidad para enlaces y titularidad); alta en cinco pasos según el tipo.
+     Enlaces: ?corredora=fuentes · ?nueva=1 · ?estado=morosas · ?q=texto. Ver plan, secciones 3.1, 4.1 a 4.6 y 4.11. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="../libro/base.js"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+</head>
+<body data-pagina="corredoras">
+<div id="cabecera-consola"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Suscriptores de Nua</p>
+    <div class="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+      <h1 id="t-pagina" class="titulo-pagina">Corredoras</h1>
+      <button type="button" id="nueva" class="btn btn-tinta">Nueva corredora</button>
+    </div>
+    <p id="frase" class="frase mt-7"></p>
+  </section>
+
+  <section class="mt-14" aria-labelledby="t-lista">
+    <div class="titulo-seccion">
+      <h2 id="t-lista">Suscripciones</h2>
+      <div id="filtros" class="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Filtrar por estado"></div>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-3">
+      <label class="block w-full sm:w-80"><span class="sr-only">Buscar corredoras</span>
+        <input id="buscar" class="entrada" type="search" placeholder="Buscar por nombre, razón social o RUT"></label>
+      <label class="block w-full sm:w-48"><span class="sr-only">Tipo de corredora</span>
+        <select id="tipo" class="entrada"><option value="">Ambos tipos</option><option value="natural">Persona natural</option><option value="juridica">Persona jurídica</option></select></label>
+      <label class="block w-full sm:w-52"><span class="sr-only">Plan</span>
+        <select id="plan" class="entrada"><option value="">Todos los planes</option></select></label>
+    </div>
+    <div class="mt-3 overflow-x-auto">
+      <table class="tabla">
+        <caption class="sr-only">Corredoras suscritas. Selecciona una fila para ver la ficha.</caption>
+        <thead><tr>
+          <th scope="col">Corredora</th>
+          <th scope="col" class="hidden md:table-cell">Plan</th>
+          <th scope="col">Estado</th>
+          <th scope="col" class="hidden sm:table-cell">Propiedades</th>
+          <th scope="col" class="hidden lg:table-cell">Usuarios</th>
+          <th scope="col" class="hidden text-right lg:table-cell">Última actividad</th>
+        </tr></thead>
+        <tbody id="filas"></tbody>
+      </table>
+      <p id="vacio" class="hidden py-10 text-center text-sm text-tinta-3">No hay corredoras que coincidan con la búsqueda.</p>
+    </div>
+    <div class="mt-4 flex items-baseline justify-end gap-6 text-sm">
+      <span class="text-tinta-3">Ingreso mensual de la lista (al día)</span>
+      <span id="total" class="cifra border-b-[3px] border-double border-acento-vivo pb-px font-medium"></span>
+    </div>
+  </section>
+</main>
+
+<div id="pie-consola"></div>
+
+<script>
+  const { fecha, uf, plural, renglon, panel, aviso, filtros, parametro, rut } = Libro;
+  const { ESTADOS, TIPOS, barra, mb, rutVisible, titulo, campo, confirmar, enlaceUnaVez, tokenFicticio, cuando, puede } = Consola;
+  const HOY = Libro.HOY;
+  const ESCRIBE = puede('escribir');
+  if (!ESCRIBE) document.getElementById('nueva').remove();
+
+  function pintarFrase() {
+    const vigentes = CD.CORREDORAS.filter((c) => c.estado !== 'cancelled');
+    document.getElementById('frase').innerHTML =
+      `${plural(vigentes.length, 'corredora tiene', 'corredoras tienen')} acceso: ${vigentes.filter((c) => c.tipo === 'natural').length} personas naturales y ` +
+      `${vigentes.filter((c) => c.tipo === 'juridica').length} jurídicas. Administran <span class="text-tinta">${vigentes.reduce((s, c) => s + c.uso.propiedades, 0).toLocaleString('es-CL')} propiedades</span> ` +
+      `con ${vigentes.reduce((s, c) => s + CD.usuariosActivos(c), 0)} usuarios. La consola ve sus cuentas, no sus carteras.`;
+  }
+
+  // ── Lista ──
+  const FILTROS = {
+    todas: { texto: 'Todas', incluye: () => true },
+    prueba: { texto: 'En prueba', incluye: (c) => ['trial', 'vencida'].includes(CD.estado(c)) },
+    dia: { texto: 'Al día', incluye: (c) => CD.estado(c) === 'active' },
+    morosas: { texto: 'Morosas', incluye: (c) => CD.estado(c) === 'past_due' },
+    suspendidas: { texto: 'Suspendidas', incluye: (c) => CD.estado(c) === 'suspended' },
+    canceladas: { texto: 'Canceladas', incluye: (c) => CD.estado(c) === 'cancelled' },
+  };
+  let filtro = FILTROS[parametro('estado')] ? parametro('estado') : 'todas', busqueda = parametro('q') || '', tipo = '', planFiltro = '';
+  document.getElementById('buscar').value = busqueda;
+  document.getElementById('plan').insertAdjacentHTML('beforeend', CD.PLANES.map((p) => `<option value="${p.id}">${p.nombre}</option>`).join(''));
+
+  function estadoHTML(c, conDetalle = true) {
+    const e = CD.estado(c), s = ESTADOS[e];
+    let detalle = '';
+    if (e === 'trial') detalle = `hasta el ${fecha.diaMes(c.pruebaHasta)} · ${fecha.plazo(c.pruebaHasta)}`;
+    if (e === 'vencida') detalle = `venció el ${fecha.diaMes(c.pruebaHasta)} · solo lectura`;
+    if (e === 'active') detalle = `próximo cobro ${fecha.corta(c.proximoCobro)}`;
+    if (['past_due', 'suspended', 'cancelled'].includes(e)) detalle = `desde el ${fecha.diaMes(c.desde)}`;
+    return `<span class="${s.clase}">${s.texto}</span>${conDetalle ? `<div class="detalle">${detalle}</div>` : ''}`;
+  }
+
+  function filaHTML(c) {
+    const p = CD.plan(c.plan), lim = CD.limites(c), cancelada = c.estado === 'cancelled';
+    const usuarios = c.tipo === 'natural' ? '<span class="cifra">1</span> <span class="text-tinta-3">· titular</span>' : barra(CD.usuariosActivos(c), lim.usuarios);
+    return `<tr data-id="${c.id}">
+      <td><button type="button" class="text-left decoration-linea underline-offset-4 hover:underline">${c.nombre}</button>
+        <div class="detalle"><span class="cifra">${rutVisible(c)}</span> · ${c.tipo === 'natural' ? 'natural' : 'jurídica'}<span class="md:hidden"> · ${p.nombre}</span></div></td>
+      <td class="hidden whitespace-nowrap text-tinta-2 md:table-cell">${p.nombre}<div class="detalle">${uf(p.precioUF)} al mes</div></td>
+      <td class="whitespace-nowrap">${estadoHTML(c)}</td>
+      <td class="hidden sm:table-cell">${cancelada ? `<span class="text-tinta-3">${c.uso.archivadas} archivadas</span>` : barra(c.uso.propiedades, lim.propiedades)}</td>
+      <td class="hidden lg:table-cell">${cancelada ? '<span class="text-tinta-3">—</span>' : usuarios}</td>
+      <td class="hidden whitespace-nowrap text-right text-tinta-2 lg:table-cell">${cuando(c.uso.ultimaActividad)}</td>
+    </tr>`;
+  }
+
+  function lista() {
+    const q = busqueda.trim().toLowerCase();
+    return CD.CORREDORAS.filter(FILTROS[filtro].incluye).filter((c) => !tipo || c.tipo === tipo).filter((c) => !planFiltro || c.plan === planFiltro)
+      .filter((c) => !q || `${c.nombre} ${CD.nombreLegal(c)} ${c.rut} ${c.rut.replace(/\./g, '')}`.toLowerCase().includes(q))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  }
+  function pintar() {
+    const l = lista();
+    document.getElementById('filas').innerHTML = l.map(filaHTML).join('');
+    document.getElementById('vacio').classList.toggle('hidden', l.length > 0);
+    document.getElementById('total').textContent = uf(l.filter((c) => CD.estado(c) === 'active').reduce((s, c) => s + CD.plan(c.plan).precioUF, 0));
+    pintarFrase();
+  }
+  function pintarFiltros() {
+    filtros(document.getElementById('filtros'),
+      Object.entries(FILTROS).map(([clave, f]) => ({ clave, texto: f.texto, cuenta: CD.CORREDORAS.filter(f.incluye).length })),
+      filtro, (clave) => { filtro = clave; pintar(); });
+  }
+  pintarFiltros();
+  document.getElementById('buscar').addEventListener('input', (e) => { busqueda = e.target.value; pintar(); });
+  document.getElementById('tipo').addEventListener('change', (e) => { tipo = e.target.value; pintar(); });
+  document.getElementById('plan').addEventListener('change', (e) => { planFiltro = e.target.value; pintar(); });
+  document.getElementById('filas').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (tr) ficha(CD.corredora(tr.dataset.id));
+  });
+
+  // ── Ficha ──
+  const subtitulo = (texto, extra = '') => `<h3 class="subtitulo"><span>${texto}</span>${extra ? `<span class="text-xs font-normal text-tinta-3">${extra}</span>` : ''}</h3>`;
+  const accionEnlace = (id, texto, peligro = false) =>
+    `<li><button type="button" data-accion="${id}" class="enlace text-left ${peligro ? 'text-ladrillo' : ''}">${texto}</button></li>`;
+
+  function notaEstado(c) {
+    const e = CD.estado(c), p = CD.plan(c.plan);
+    if (e === 'trial') return `<p class="nota mt-6">En prueba hasta el ${fecha.larga(c.pruebaHasta)} (${fecha.plazo(c.pruebaHasta)}). Si vence sin activarse, queda en solo lectura.</p>`;
+    if (e === 'vencida') return `<p class="nota-senal mt-6">La prueba venció el ${fecha.larga(c.pruebaHasta)}. La corredora está en <strong class="font-medium text-tinta">solo lectura</strong> hasta que se active o se cancele.</p>`;
+    if (e === 'active') return `<p class="nota mt-6">Al día. Próximo cobro el ${fecha.larga(c.proximoCobro)} por <span class="cifra">${uf(p.precioUF)}</span>.</p>`;
+    if (e === 'past_due') return `<p class="nota-senal mt-6">Morosa desde el ${fecha.larga(c.desde)}. ${c.motivo} Mantiene el acceso completo, con un aviso al titular y a los administradores.</p>`;
+    if (e === 'suspended') return `<p class="nota-senal mt-6">Suspendida desde el ${fecha.larga(c.desde)}: <strong class="font-medium text-tinta">solo lectura</strong>. ${c.motivo}</p>`;
+    return `<p class="nota mt-6">Cancelada el ${fecha.larga(c.desde)}. ${c.motivo}</p>`;
+  }
+
+  function ficha(c) {
+    const p = CD.plan(c.plan), lim = CD.limites(c), e = CD.estado(c), natural = c.tipo === 'natural', cancelada = e === 'cancelled';
+    const bitacora = CD.auditoriaDe(c.id).slice(0, 5);
+    const activos = c.equipo.filter((m) => m.activo && m.rol !== 'MASTER');
+
+    const uso = `
+      ${subtitulo('Uso y límites', lim.ajustado ? 'con ajuste de la consola' : `según el plan ${p.nombre}`)}
+      <dl class="mt-4 space-y-4 text-sm">
+        <div class="grid grid-cols-[9rem_1fr] gap-3"><dt class="text-tinta-3">Propiedades</dt><dd>${barra(c.uso.propiedades, lim.propiedades)}
+          <span class="detalle block">más ${plural(c.uso.archivadas, 'archivada', 'archivadas')}, que no cuentan</span></dd></div>
+        <div class="grid grid-cols-[9rem_1fr] gap-3"><dt class="text-tinta-3">Usuarios</dt><dd>${natural ? '<span class="cifra">1</span> <span class="text-tinta-3">· persona natural: siempre su titular</span>' : barra(CD.usuariosActivos(c), lim.usuarios)}</dd></div>
+        <div class="grid grid-cols-[9rem_1fr] gap-3"><dt class="text-tinta-3">Almacenamiento</dt><dd>${barra(c.uso.mb, lim.mb, mb)}</dd></div>
+        <div class="grid grid-cols-[9rem_1fr] gap-3"><dt class="text-tinta-3">Contratos vigentes</dt><dd class="cifra">${c.uso.contratos}</dd></div>
+        <div class="grid grid-cols-[9rem_1fr] gap-3"><dt class="text-tinta-3">Última actividad</dt><dd>${cuando(c.uso.ultimaActividad)}</dd></div>
+      </dl>
+      ${c.ajustes.propiedades != null ? `<p class="nota mt-4">El plan permite ${p.propiedades} propiedades; la consola lo ajustó a <span class="cifra">${c.ajustes.propiedades}</span>. ${c.ajustes.motivo}</p>` : ''}
+      <p class="mt-3 text-xs text-tinta-3">Conteos calculados ${cuando(`${HOY} 06:00`)}. La consola no ve la cartera, solo estos totales.</p>`;
+
+    const identidad = `
+      ${subtitulo('Identidad legal', TIPOS[c.tipo])}
+      <dl class="mt-4 space-y-2.5 text-sm">
+        ${natural
+          ? renglon('Nombres', c.nombres) + renglon('Apellidos', c.apellidos)
+          : renglon('Razón social', c.razonSocial) + renglon('Nombre de fantasía', c.nombre)}
+        ${renglon('RUT', rutVisible(c), 'cifra')}
+        ${renglon('Giro', c.giro || '<span class="text-tinta-3">sin inicio de actividades</span>')}
+        ${natural ? renglon('Nombre de fantasía', c.nombre) : renglon('Representante legal', `${c.representante.nombre} <span class="cifra text-tinta-3">${c.representante.rut}</span>`)}
+        ${renglon('Domicilio', CD.domicilio(c))}
+        ${renglon('Región', c.domicilio.region)}
+        ${renglon('Teléfono', c.telefono, 'cifra')}
+        ${renglon('Correo', c.email)}
+        ${renglon('Facturación', c.facturacion)}
+      </dl>`;
+
+    const equipo = `
+      ${subtitulo('Equipo', natural ? 'un solo usuario' : plural(c.equipo.length, 'usuario', 'usuarios'))}
+      <ul class="mt-2 text-sm">${[...c.equipo].sort((a, b) => (a.rol === 'MASTER' ? -1 : b.rol === 'MASTER' ? 1 : 0)).map((m) => `
+        <li class="flex items-baseline justify-between gap-4 border-b border-linea-2 py-2.5">
+          <span>${m.nombreCompleto}${m.rol === 'MASTER' ? ' <span class="text-xs text-tinta-3">· titular</span>' : ''}${!m.activo ? ' <span class="text-xs text-tinta-3">· desactivada</span>' : m.pendiente ? ' <span class="text-xs text-tinta-3">· aún no activa su cuenta</span>' : ''}
+            <span class="detalle block">${m.email} · ${CD.ROLES_CORREDORA[m.rol].nombre}</span></span>
+          <span class="shrink-0 text-right text-xs text-tinta-3">${cuando(m.ultimo)}
+            ${ESCRIBE && !cancelada && m.rol !== 'MASTER' && m.activo ? `<button type="button" class="enlace mt-1 block w-full text-right" data-desactivar="${m.id}">Desactivar</button>` : ''}</span>
+        </li>`).join('')}</ul>
+      ${!natural ? `<p class="mt-3 text-xs text-tinta-3">Modo de acceso: <span class="text-tinta-2">${c.acceso === 'assigned' ? 'cada corredor ve solo sus propiedades' : 'todos ven todas las propiedades'}</span>. Lo eligen el titular y los administradores.</p>` : ''}`;
+
+    const historial = `
+      ${subtitulo('Bitácora', `<a href="auditoria.html?corredora=${c.id}" class="enlace">Ver en la auditoría</a>`)}
+      ${bitacora.length ? `<ol class="mt-2 text-sm">${bitacora.map((a) => `
+        <li class="border-b border-linea-2 py-2.5">
+          <span class="${CD.ACCIONES[a.accion].senal ? 'text-ladrillo' : ''}">${CD.ACCIONES[a.accion].texto}</span>
+          <span class="detalle block">${cuando(a.cuando)} · ${CD.staff(a.actor).nombreCompleto}${a.motivo ? ` · «${a.motivo}»` : ''}</span>
+        </li>`).join('')}</ol>` : '<p class="mt-3 text-sm text-tinta-3">Sin acciones de la consola todavía.</p>'}`;
+
+    const acciones = !ESCRIBE || cancelada ? '' : `
+      ${subtitulo('Más acciones')}
+      <ul class="mt-3 space-y-2 text-sm">
+        ${accionEnlace('plan', 'Cambiar el plan')}
+        ${['trial', 'vencida'].includes(e) ? accionEnlace('extender', 'Extender la prueba') : ''}
+        ${accionEnlace('limites', 'Ajustar límites')}
+        ${accionEnlace('editar', 'Editar datos de la corredora')}
+        ${natural ? accionEnlace('convertir', 'Pasar a persona jurídica') : ''}
+        ${!natural && activos.length ? accionEnlace('transferir', 'Transferir la titularidad') : ''}
+        ${accionEnlace('enlace', 'Enlace de restablecimiento para el titular')}
+        ${accionEnlace('cancelar', 'Cancelar la suscripción', true)}
+      </ul>`;
+
+    const principales = {
+      trial: [['pagada', 'Activar (primer pago)', 'btn-tinta'], ['suspender', 'Suspender', 'btn-linea']],
+      vencida: [['pagada', 'Activar (primer pago)', 'btn-tinta'], ['extender', 'Extender la prueba', 'btn-linea']],
+      active: [['morosa', 'Marcar morosa', 'btn-linea']],
+      past_due: [['pagada', 'Registrar pago', 'btn-tinta'], ['suspender', 'Suspender', 'btn-peligro']],
+      suspended: [['reactivar', 'Reactivar', 'btn-tinta']],
+      cancelled: [],
+    }[e];
+    const pie = ESCRIBE && principales.length
+      ? principales.map(([id, texto, clase]) => `<button type="button" class="btn ${clase}" data-accion="${id}">${texto}</button>`).join('') +
+        '<button type="button" class="enlace ml-auto text-sm text-tinta-2" data-cerrar>Cerrar</button>'
+      : `<button type="button" class="btn btn-linea" data-cerrar>Cerrar</button>${!ESCRIBE ? '<p class="text-xs text-tinta-3">Tu rol es de solo lectura.</p>' : ''}`;
+
+    panel.abrir({
+      etiqueta: 'Ficha de la corredora', ancho: 'ancho',
+      cuerpo: `${titulo(c.nombre, `${TIPOS[c.tipo]} · RUT <span class="cifra">${rutVisible(c)}</span> · ${estadoHTML(c, false)}`)}
+        ${notaEstado(c)}
+        ${subtitulo('Suscripción')}
+        <dl class="mt-4 space-y-2.5 text-sm">
+          ${renglon('Plan', `${p.nombre} <span class="text-tinta-3">· <span class="cifra">${uf(p.precioUF)}</span> al mes</span>`)}
+          ${renglon('Estado', estadoHTML(c, false))}
+          ${renglon('Alta', fecha.media(c.alta))}
+          ${c.pruebaHasta ? renglon('Prueba hasta', fecha.media(c.pruebaHasta)) : ''}
+          ${c.proximoCobro ? renglon('Próximo cobro', fecha.media(c.proximoCobro)) : ''}
+          ${c.desde ? renglon('Desde', fecha.media(c.desde)) : ''}
+        </dl>
+        ${uso}${identidad}${equipo}${acciones}${historial}`,
+      pie,
+      alAbrir(raiz) {
+        raiz.querySelectorAll('[data-cerrar]').forEach((b) => (b.onclick = panel.cerrar));
+        raiz.querySelectorAll('[data-accion]').forEach((b) => (b.onclick = () => ACCIONES[b.dataset.accion](c)));
+        raiz.querySelectorAll('[data-desactivar]').forEach((b) => (b.onclick = () => desactivar(c, c.equipo.find((m) => m.id === b.dataset.desactivar))));
+      },
+    });
+  }
+
+  // Al terminar una acción: registrar, repintar y volver a la ficha.
+  function hecho(c, accion, f, detalle, mensaje, verificacion = '') {
+    CD.registrar(accion, c.id, f && f.elements.motivo ? f.elements.motivo.value.trim() : '', detalle, verificacion);
+    pintarFiltros(); pintar(); ficha(c); aviso(mensaje);
+  }
+  const verificacionDe = (f) => `${f.elements.medio.value} · RUT y dato de la corredora confirmados`;
+  const sumarMes = (iso) => fecha.sumarMeses(iso, 1);
+
+  const ACCIONES = {
+    pagada(c) {
+      const desde = c.proximoCobro && c.proximoCobro > HOY ? c.proximoCobro : HOY;
+      confirmar({
+        etiqueta: 'Suscripción', titulo: CD.estado(c) === 'past_due' ? 'Registrar pago' : 'Activar la suscripción', sub: c.nombre, volver: () => ficha(c), motivo: false,
+        texto: `<p>Se registra el pago del plan ${CD.plan(c.plan).nombre} (<span class="cifra">${uf(CD.plan(c.plan).precioUF)}</span>) y la corredora queda al día.</p>`,
+        campos: `<div class="grid grid-cols-2 gap-4">${campo('Fecha del pago', `<input class="entrada cifra !text-sm" type="date" name="fecha" value="${HOY}" max="${HOY}">`)}
+          ${campo('Próximo cobro', `<input class="entrada cifra !text-sm" type="date" name="proximo" value="${sumarMes(desde)}">`)}</div>
+          ${campo('Nota <span class="text-tinta-3">· opcional</span>', '<input class="entrada" name="nota" placeholder="Por ejemplo: transferencia del 8 nov">')}`,
+        boton: 'Registrar pago',
+        alConfirmar(f) {
+          Object.assign(c, { estado: 'active', proximoCobro: f.elements.proximo.value, desde: null, pruebaHasta: null, motivo: '' });
+          hecho(c, 'subscription.mark_paid', null, `Al día. Próximo cobro: ${fecha.media(f.elements.proximo.value)}.`, `${c.nombre} quedó al día.`);
+        },
+      });
+    },
+    morosa(c) {
+      confirmar({
+        etiqueta: 'Suscripción', titulo: 'Marcar como morosa', sub: c.nombre, volver: () => ficha(c), boton: 'Marcar morosa',
+        texto: '<p>La corredora mantiene el acceso completo. El titular y los administradores verán un aviso de pago pendiente.</p>',
+        alConfirmar(f) {
+          Object.assign(c, { estado: 'past_due', desde: HOY, motivo: f.elements.motivo.value.trim(), proximoCobro: null });
+          hecho(c, 'subscription.mark_past_due', f, 'Al día → Morosa.', `${c.nombre} quedó morosa.`);
+        },
+      });
+    },
+    suspender(c) {
+      confirmar({
+        etiqueta: 'Suscripción', titulo: 'Suspender', sub: c.nombre, volver: () => ficha(c), boton: 'Suspender', peligro: true,
+        texto: `<p>La corredora quedará en <strong class="font-medium text-tinta">solo lectura</strong>: puede ver y exportar su información, pero no crear ni editar.
+          Sus ${plural(CD.usuariosActivos(c), 'usuario', 'usuarios')} verán un aviso.</p>`,
+        alConfirmar(f) {
+          const antes = ESTADOS[CD.estado(c)].texto;
+          Object.assign(c, { estado: 'suspended', desde: HOY, motivo: f.elements.motivo.value.trim(), proximoCobro: null, pruebaHasta: null });
+          hecho(c, 'subscription.suspend', f, `${antes} → Suspendida. Solo lectura.`, `${c.nombre} quedó suspendida.`);
+        },
+      });
+    },
+    reactivar(c) {
+      confirmar({
+        etiqueta: 'Suscripción', titulo: 'Reactivar', sub: c.nombre, volver: () => ficha(c), boton: 'Reactivar',
+        texto: '<p>La corredora vuelve a tener acceso completo y queda al día.</p>',
+        campos: campo('Próximo cobro', `<input class="entrada cifra !text-sm" type="date" name="proximo" value="${sumarMes(HOY)}">`),
+        alConfirmar(f) {
+          Object.assign(c, { estado: 'active', desde: null, motivo: '', proximoCobro: f.elements.proximo.value });
+          hecho(c, 'subscription.reactivate', f, 'Suspendida → Al día.', `${c.nombre} volvió a tener acceso.`);
+        },
+      });
+    },
+    extender(c) {
+      confirmar({
+        etiqueta: 'Suscripción', titulo: 'Extender la prueba', sub: c.nombre, volver: () => ficha(c), boton: 'Extender',
+        texto: `<p>Hoy la prueba ${c.pruebaHasta < HOY ? 'venció' : 'vence'} el ${fecha.larga(c.pruebaHasta)}.</p>`,
+        campos: campo('Nueva fecha de término', `<select class="entrada" name="dias">${[7, 14, 30].map((d) => `<option value="${d}">${fecha.larga(fecha.sumarDias(HOY > c.pruebaHasta ? HOY : c.pruebaHasta, d))} (${d} días más)</option>`).join('')}</select>`),
+        alConfirmar(f) {
+          const antes = c.pruebaHasta;
+          c.pruebaHasta = fecha.sumarDias(HOY > antes ? HOY : antes, Number(f.elements.dias.value));
+          c.estado = 'trial';
+          hecho(c, 'subscription.extend_trial', f, `Prueba hasta: ${fecha.media(antes)} → ${fecha.media(c.pruebaHasta)}.`, 'Prueba extendida.');
+        },
+      });
+    },
+    plan(c) {
+      const opciones = CD.PLANES.filter((p) => p.tipo === c.tipo && (p.ofrecido || p.id === c.plan));
+      confirmar({
+        etiqueta: 'Suscripción', titulo: 'Cambiar el plan', sub: `${c.nombre} · ${TIPOS[c.tipo]}`, volver: () => ficha(c), boton: 'Cambiar plan',
+        texto: `<p>Solo se ofrecen planes de ${TIPOS[c.tipo].toLowerCase()}. Si el plan nuevo permite menos de lo que usa, no se borra nada: solo no podrá crear más.</p>`,
+        campos: `<fieldset class="space-y-2"><legend class="campo-etiqueta">Plan</legend>${opciones.map((p) => `
+          <label class="flex cursor-pointer items-start gap-3 border border-linea p-3 text-sm has-[:checked]:border-tinta">
+            <input type="radio" class="casilla mt-1" name="plan" value="${p.id}"${p.id === c.plan ? ' checked' : ''}>
+            <span class="flex-1"><span class="flex justify-between gap-3"><span class="font-medium">${p.nombre}${p.id === c.plan ? ' <span class="font-normal text-tinta-3">· actual</span>' : ''}</span><span class="cifra">${uf(p.precioUF)}</span></span>
+              <span class="detalle block">${p.propiedades} propiedades · ${p.usuarios === 1 ? '1 usuario' : `${p.usuarios} usuarios`} · ${mb(p.mb)}${p.riesgo ? ' · incluye riesgo' : ' · sin riesgo'}</span>
+              ${c.uso.propiedades > p.propiedades ? `<span class="mt-1 block text-xs text-ladrillo">Usa ${c.uso.propiedades} propiedades: no podrá crear más.</span>` : ''}</span>
+          </label>`).join('')}</fieldset>`,
+        validar: (f) => (f.elements.plan.value === c.plan ? 'Elige un plan distinto al actual.' : ''),
+        alConfirmar(f) {
+          const antes = CD.plan(c.plan).nombre;
+          c.plan = f.elements.plan.value;
+          hecho(c, 'subscription.change_plan', f, `Plan: ${antes} → ${CD.plan(c.plan).nombre}.`, `Plan cambiado a ${CD.plan(c.plan).nombre}.`);
+        },
+      });
+    },
+    limites(c) {
+      const p = CD.plan(c.plan), natural = c.tipo === 'natural';
+      const numero = (nombre, etiqueta, valor, delPlan, ayuda) => campo(etiqueta,
+        `<input class="entrada cifra !text-sm" type="number" min="0" name="${nombre}" value="${valor ?? ''}" placeholder="${delPlan} (plan)">`) + `<p class="ayuda -mt-3">${ayuda}</p>`;
+      confirmar({
+        etiqueta: 'Límites', titulo: 'Ajustar límites', sub: `${c.nombre} · plan ${p.nombre}`, volver: () => ficha(c), boton: 'Guardar límites',
+        texto: '<p>Deja un campo vacío para usar el límite del plan. El ajuste vale solo para esta corredora y queda en la auditoría.</p>',
+        campos: `
+          ${numero('propiedades', 'Propiedades', c.ajustes.propiedades, p.propiedades, `Hoy usa ${c.uso.propiedades}; las archivadas no cuentan.`)}
+          ${natural ? '<p class="text-sm"><span class="text-tinta-3">Usuarios:</span> <span class="cifra">1</span> <span class="text-tinta-3">· en persona natural no se ajusta</span></p>'
+            : numero('usuarios', 'Usuarios', c.ajustes.usuarios, p.usuarios, `Hoy tiene ${CD.usuariosActivos(c)} activos.`)}
+          ${numero('gb', 'Almacenamiento (GB)', c.ajustes.mb != null ? c.ajustes.mb / 1024 : null, p.mb / 1024, `Hoy usa ${mb(c.uso.mb)}.`)}`,
+        alConfirmar(f) {
+          const v = (n) => (f.elements[n] && f.elements[n].value !== '' ? Number(f.elements[n].value) : null);
+          Object.assign(c.ajustes, { propiedades: v('propiedades'), usuarios: natural ? null : v('usuarios'), mb: v('gb') != null ? v('gb') * 1024 : null, motivo: f.elements.motivo.value.trim() });
+          const l = CD.limites(c);
+          hecho(c, 'organization.limits', f, `Propiedades ${l.propiedades} · usuarios ${l.usuarios} · ${mb(l.mb)}.`, 'Límites guardados.');
+        },
+      });
+    },
+    editar(c) {
+      const natural = c.tipo === 'natural';
+      const t = (nombre, etiqueta, valor, clase = '') => campo(etiqueta, `<input class="entrada ${clase}" name="${nombre}" value="${valor || ''}">`);
+      confirmar({
+        etiqueta: 'Corredora', titulo: 'Editar datos', sub: c.nombre, volver: () => ficha(c), boton: 'Guardar cambios',
+        texto: '<p>El tipo de corredora no se cambia aquí. El RUT solo se corrige si hubo un error de digitación.</p>',
+        campos: `
+          <div class="grid gap-4 sm:grid-cols-2">${natural ? t('nombres', 'Nombres', c.nombres) + t('apellidos', 'Apellidos', c.apellidos) : t('razon', 'Razón social', c.razonSocial) + t('nombre', 'Nombre de fantasía', c.nombre)}</div>
+          <div class="grid gap-4 sm:grid-cols-2">${t('rut', 'RUT', c.rut, 'cifra !text-sm')}${t('giro', `Giro${natural ? ' <span class="text-tinta-3">· opcional</span>' : ''}`, c.giro)}</div>
+          <div class="grid gap-4 sm:grid-cols-[1fr_9rem]">${t('calle', 'Calle y número', c.domicilio.calle)}${t('unidad', 'Depto u oficina', c.domicilio.unidad)}</div>
+          ${campo('Comuna', `<select class="entrada" name="comuna">${CD.COMUNAS.map((x) => `<option${x === c.domicilio.comuna ? ' selected' : ''}>${x}</option>`).join('')}</select>`)}
+          <div class="grid gap-4 sm:grid-cols-2">${t('email', 'Correo de contacto', c.email)}${t('facturacion', 'Correo de facturación', c.facturacion)}</div>`,
+        alConfirmar(f) {
+          const v = (n) => f.elements[n].value.trim();
+          if (natural) Object.assign(c, { nombres: v('nombres'), apellidos: v('apellidos') });
+          else Object.assign(c, { razonSocial: v('razon'), nombre: v('nombre') });
+          Object.assign(c, { giro: v('giro'), email: v('email'), facturacion: v('facturacion') });
+          Object.assign(c.domicilio, { calle: v('calle'), unidad: v('unidad'), comuna: v('comuna'), region: CD.REGIONES[v('comuna')] });
+          hecho(c, 'organization.update', f, 'Datos de la corredora actualizados.', 'Datos guardados.');
+        },
+      });
+    },
+    convertir(c) {
+      const opciones = CD.PLANES.filter((p) => p.tipo === 'juridica' && p.ofrecido);
+      confirmar({
+        etiqueta: 'Corredora', titulo: 'Pasar a persona jurídica', sub: `${c.nombre} · hoy es persona natural`, volver: () => ficha(c), boton: 'Pasar a persona jurídica',
+        texto: `<p>Se conservan las propiedades, los contratos, el historial y el titular (${c.titular.nombreCompleto}). Desde ahora la corredora podrá sumar usuarios.</p>
+          <p>No hay vuelta atrás: una persona jurídica no puede volver a ser natural.</p>`,
+        campos: `
+          <div class="grid gap-4 sm:grid-cols-2">
+            ${campo('Razón social', '<input class="entrada" name="razon" placeholder="Tapia Propiedades SpA">')}
+            ${campo('Nombre de fantasía', `<input class="entrada" name="nombre" value="${c.nombre}">`)}
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>${campo('RUT de la empresa', '<input class="entrada cifra !text-sm" name="rut" placeholder="77.123.456-7">')}<p id="rut-ayuda" class="ayuda">Distinto del RUT de la persona.</p></div>
+            ${campo('Giro', `<input class="entrada" name="giro" value="${c.giro || 'Corretaje de propiedades'}">`)}
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            ${campo('Representante legal', `<input class="entrada" name="rep" value="${c.titular.nombreCompleto}">`)}
+            ${campo('RUT del representante', `<input class="entrada cifra !text-sm" name="reprut" value="${c.rut}">`)}
+          </div>
+          ${campo('Plan de persona jurídica', `<select class="entrada" name="plan">${opciones.map((p) => `<option value="${p.id}">${p.nombre} · ${uf(p.precioUF)} · ${p.propiedades} propiedades · ${p.usuarios} usuarios</option>`).join('')}</select>`)}`,
+        validar(f) {
+          const r = rut.revisar(f.elements.rut.value);
+          if (!f.elements.razon.value.trim()) return 'Falta la razón social.';
+          if (!r.valido) return 'Revisa el RUT de la empresa.';
+          if (r.texto === c.rut) return 'El RUT de la empresa debe ser distinto del de la persona.';
+          if (CD.CORREDORAS.some((x) => x.rut === r.texto)) return 'Ya hay una corredora con ese RUT.';
+          return '';
+        },
+        alConfirmar(f) {
+          const antes = `${c.nombres} ${c.apellidos}`, planAntes = CD.plan(c.plan).nombre, r = rut.revisar(f.elements.rut.value).texto;
+          Object.assign(c, { tipo: 'juridica', razonSocial: f.elements.razon.value.trim(), nombre: f.elements.nombre.value.trim() || c.nombre, rut: r,
+            giro: f.elements.giro.value.trim(), representante: { nombre: f.elements.rep.value.trim(), rut: f.elements.reprut.value.trim() }, plan: f.elements.plan.value,
+            nombres: null, apellidos: null });
+          hecho(c, 'organization.convert', f, `Persona natural (${antes}) → persona jurídica (${c.razonSocial}). Plan: ${planAntes} → ${CD.plan(c.plan).nombre}.`, `${c.nombre} ahora es persona jurídica.`);
+        },
+      });
+      setTimeout(() => {
+        const entrada = document.querySelector('#form-confirmar [name="rut"]');
+        entrada?.addEventListener('blur', () => {
+          const r = rut.revisar(entrada.value), ayuda = document.getElementById('rut-ayuda');
+          if (r.texto) entrada.value = r.texto;
+          const cuerpo = Number(r.texto.replace(/\D/g, '').slice(0, -1));
+          ayuda.textContent = !r.texto ? 'Distinto del RUT de la persona.' : !r.valido ? 'El dígito verificador no corresponde.'
+            : cuerpo < 50000000 ? 'Ojo: los RUT de personas jurídicas suelen partir sobre 50 millones. Revisa que sea el de la empresa.' : 'RUT válido.';
+          ayuda.className = `ayuda ${r.texto && (!r.valido || cuerpo < 50000000) ? '!text-ladrillo' : ''}`;
+        });
+      });
+    },
+    transferir(c) {
+      const candidatos = c.equipo.filter((m) => m.activo && m.rol !== 'MASTER');
+      confirmar({
+        etiqueta: 'Titularidad', titulo: 'Transferir la titularidad', sub: c.nombre, volver: () => ficha(c), boton: 'Transferir', verificacion: true,
+        texto: `<p>Úsalo solo si el titular actual, ${c.titular.nombreCompleto}, no puede hacerlo desde su cuenta. Pasará a Administrador.</p>`,
+        campos: campo('Nuevo titular', `<select class="entrada" name="nuevo"><option value="">Elige un usuario activo</option>${candidatos.map((m) => `<option value="${m.id}">${m.nombreCompleto} · ${CD.ROLES_CORREDORA[m.rol].nombre}</option>`).join('')}</select>`),
+        validar: (f) => (!f.elements.nuevo.value ? 'Elige al nuevo titular.' : ''),
+        alConfirmar(f) {
+          const nuevo = c.equipo.find((m) => m.id === f.elements.nuevo.value), antes = c.titular;
+          antes.rol = 'ADMIN'; nuevo.rol = 'MASTER'; c.titular = nuevo;
+          hecho(c, 'organization.transfer_ownership', f, `Titular: ${antes.nombreCompleto} → ${nuevo.nombreCompleto}. ${antes.nombre} queda como Administrador.`, `Titularidad transferida a ${nuevo.nombreCompleto}.`, verificacionDe(f));
+        },
+      });
+    },
+    enlace(c) {
+      const t = c.titular;
+      confirmar({
+        etiqueta: 'Cuenta del titular', titulo: 'Enlace de restablecimiento', sub: `${t.nombreCompleto} · titular de ${c.nombre}`, volver: () => ficha(c), boton: 'Emitir enlace', verificacion: true,
+        texto: `<p>Nadie más en ${c.tipo === 'natural' ? 'su cuenta' : 'la corredora'} puede restablecer la clave del titular, por eso lo hace Nua. El enlace se envía <strong class="font-medium text-tinta">solo a ${t.email}</strong>, nunca a otro correo que pidan en la conversación.</p>`,
+        alConfirmar(f) {
+          CD.registrar('user.reset_link', c.id, f.elements.motivo.value.trim(), `Enlace para ${t.nombreCompleto} (titular).`, verificacionDe(f));
+          pintar();
+          return `<p class="nota mt-2">Enlace emitido y registrado en la auditoría.</p>` +
+            enlaceUnaVez(`https://app.nua.ejemplo.cl/activar#${t.id}.${tokenFicticio()}`, `${t.nombreCompleto} (${t.email})`);
+        },
+      });
+    },
+    cancelar(c) {
+      confirmar({
+        etiqueta: 'Suscripción', titulo: 'Cancelar la suscripción', sub: c.nombre, volver: () => ficha(c), boton: 'Cancelar la suscripción', peligro: true, escribir: c.nombre,
+        texto: `<p>La corredora pierde el acceso. Sus datos se retienen <span class="cifra">90</span> días para que los exporte; después se borran o anonimizan,
+          salvo los contratos y pagos, que se conservan por el plazo legal.</p>`,
+        alConfirmar(f) {
+          const antes = ESTADOS[CD.estado(c)].texto;
+          Object.assign(c, { estado: 'cancelled', desde: HOY, motivo: f.elements.motivo.value.trim(), proximoCobro: null, pruebaHasta: null });
+          hecho(c, 'subscription.cancel', f, `${antes} → Cancelada. Datos retenidos hasta el ${fecha.media(fecha.sumarDias(HOY, 90))}.`, `${c.nombre} quedó cancelada.`);
+        },
+      });
+    },
+  };
+
+  function desactivar(c, m) {
+    confirmar({
+      etiqueta: 'Cuenta de la corredora', titulo: `Desactivar a ${m.nombreCompleto}`, sub: `${CD.ROLES_CORREDORA[m.rol].nombre} · ${c.nombre}`, volver: () => ficha(c), boton: 'Desactivar',
+      texto: `<p>Lo normal es que lo haga el titular o un administrador desde Equipo. Úsalo cuando la corredora no puede, por ejemplo si la persona dejó la empresa y conserva su acceso.</p>
+        <p>Si tiene propiedades a su cargo, no se podrá desactivar hasta que la corredora las reasigne.</p>`,
+      alConfirmar(f) {
+        m.activo = false; m.ultimo = m.ultimo || null;
+        CD.registrar('user.deactivate', c.id, f.elements.motivo.value.trim(), `Cuenta de ${m.nombreCompleto} desactivada.`);
+        pintar(); ficha(c); aviso(`${m.nombre} ya no tiene acceso.`);
+      },
+    });
+  }
+
+  // ── Alta en cinco pasos ──
+  const PASOS = ['Tipo', 'Datos', 'Plan', 'Titular', 'Revisión'];
+  function alta() {
+    const c = { tipo: '', plan: '' };
+    const cuerpo = `
+      ${titulo('Nueva corredora')}
+      <ol id="pasos" class="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-sm">${PASOS.map((p, i) => `<li data-paso="${i}" class="text-tinta-3"><span class="cifra">${i + 1}</span> ${p}</li>`).join('')}</ol>
+      <form id="form-alta" class="mt-8" novalidate>
+        <fieldset data-seccion="0" class="space-y-3">
+          <legend class="mb-4 text-sm text-tinta-2">¿Quién contrata Nua? El tipo define los datos que se piden y los planes que se ofrecen. Después solo se puede pasar de natural a jurídica.</legend>
+          ${[['natural', 'Persona natural', 'Un corredor independiente. Tiene un solo usuario, que es su titular. No puede sumar más personas.'],
+             ['juridica', 'Persona jurídica', 'Una empresa o sociedad. Un titular, administradores opcionales, supervisores, corredores e invitados.']].map(([v, t, d]) => `
+            <label class="flex cursor-pointer items-start gap-3 border border-linea p-4 has-[:checked]:border-tinta">
+              <input type="radio" class="casilla mt-1" name="tipo" value="${v}"><span><span class="font-medium">${t}</span><span class="mt-1 block text-sm text-tinta-2">${d}</span></span></label>`).join('')}
+        </fieldset>
+        <div data-seccion="1" class="hidden space-y-5"></div>
+        <fieldset data-seccion="2" class="hidden space-y-5"></fieldset>
+        <div data-seccion="3" class="hidden space-y-5"></div>
+        <div data-seccion="4" class="hidden"><dl id="revision" class="space-y-2.5 text-sm"></dl>
+          <p class="mt-6 text-xs text-tinta-3">Al dar de alta se crea la corredora, su suscripción y la cuenta del titular, todo junto. El titular recibe un enlace para crear su clave.</p></div>
+      </form>
+      <div id="resultado"></div>`;
+    const pie = `<button type="button" class="btn btn-tinta" data-siguiente>Siguiente</button>
+      <button type="button" class="btn btn-linea hidden" data-atras>Atrás</button>
+      <button type="button" class="enlace ml-auto text-sm text-tinta-2" data-cancelar>Cancelar</button>`;
+
+    panel.abrir({
+      etiqueta: 'Alta de corredora', cuerpo, pie, ancho: 'ancho',
+      alAbrir(raiz) {
+        const f = raiz.querySelector('#form-alta');
+        let paso = 0;
+        const v = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
+        const natural = () => c.tipo === 'natural';
+
+        function pintarDatos() {
+          const s = raiz.querySelector('[data-seccion="1"]');
+          const n = natural();
+          s.innerHTML = `
+            ${n ? `<div class="grid gap-4 sm:grid-cols-2">${campo('Nombres', '<input class="entrada" name="nombres" placeholder="Marcela">')}${campo('Apellidos', '<input class="entrada" name="apellidos" placeholder="Tapia Godoy">')}</div>`
+                : `<div class="grid gap-4 sm:grid-cols-2">${campo('Razón social', '<input class="entrada" name="razon" placeholder="Fuentes Propiedades SpA">')}${campo('Nombre de fantasía', '<input class="entrada" name="nombre" placeholder="Fuentes Propiedades">')}</div>`}
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div>${campo(n ? 'RUT de la persona' : 'RUT de la empresa', `<input class="entrada cifra !text-sm" name="rut" placeholder="${n ? '13.456.789-K' : '77.345.678-9'}">`)}<p id="rut-ayuda" class="ayuda">Se guarda con puntos y guion.</p></div>
+              ${campo(`Giro${n ? ' <span class="text-tinta-3">· si tiene inicio de actividades</span>' : ''}`, '<input class="entrada" name="giro" placeholder="Corretaje de propiedades">')}
+            </div>
+            ${n ? campo('Nombre de fantasía <span class="text-tinta-3">· opcional, se usan sus nombres</span>', '<input class="entrada" name="nombre" placeholder="Marcela Tapia Propiedades">')
+                : `<div class="grid gap-4 sm:grid-cols-2">${campo('Representante legal', '<input class="entrada" name="rep" placeholder="Nombre y apellidos">')}${campo('RUT del representante', '<input class="entrada cifra !text-sm" name="reprut" placeholder="12.345.678-5">')}</div>`}
+            <fieldset class="space-y-4 border-t border-linea pt-5">
+              <legend class="pr-3 text-sm font-medium">Domicilio <span class="font-normal text-tinta-3">· obligatorio</span></legend>
+              <div class="grid gap-4 sm:grid-cols-[1fr_9rem]">${campo('Calle y número', '<input class="entrada" name="calle" placeholder="Av. Providencia 1208">')}${campo('Depto u oficina', '<input class="entrada" name="unidad" placeholder="oficina 503">')}</div>
+              ${campo('Comuna', `<select class="entrada" name="comuna"><option value="">Elige una comuna</option>${CD.COMUNAS.map((x) => `<option>${x}</option>`).join('')}</select>`)}
+            </fieldset>
+            <fieldset class="space-y-4 border-t border-linea pt-5">
+              <legend class="pr-3 text-sm font-medium">Contacto</legend>
+              <div class="grid gap-4 sm:grid-cols-2">${campo('Teléfono', '<input class="entrada cifra !text-sm" name="telefono" placeholder="+56 9 1234 5678">')}${campo('Correo de contacto', '<input class="entrada" type="email" name="email" placeholder="contacto@corredora.cl">')}</div>
+              ${campo('Correo de facturación <span class="text-tinta-3">· donde Nua envía los cobros</span>', '<input class="entrada" type="email" name="facturacion">')}
+            </fieldset>`;
+          const entrada = f.elements.rut;
+          entrada.addEventListener('blur', () => {
+            const r = rut.revisar(entrada.value), ayuda = raiz.querySelector('#rut-ayuda');
+            if (r.texto) entrada.value = r.texto;
+            const cuerpo = Number(r.texto.replace(/\D/g, '').slice(0, -1));
+            const raro = r.valido && (natural() ? cuerpo >= 50000000 : cuerpo < 50000000);
+            ayuda.textContent = !r.texto ? 'Se guarda con puntos y guion.' : !r.valido ? 'El dígito verificador no corresponde.'
+              : raro ? (natural() ? 'Ojo: parece el RUT de una empresa (sobre 50 millones). Revisa el tipo.' : 'Ojo: parece el RUT de una persona (bajo 50 millones). Revisa el tipo.') : 'RUT válido.';
+            ayuda.className = `ayuda ${r.texto && (!r.valido || raro) ? '!text-ladrillo' : ''}`;
+          });
+        }
+        function pintarPlanes() {
+          const s = raiz.querySelector('[data-seccion="2"]');
+          const planes = CD.PLANES.filter((p) => p.tipo === c.tipo && p.ofrecido);
+          s.innerHTML = `<legend class="mb-4 text-sm text-tinta-2">Planes para ${TIPOS[c.tipo].toLowerCase()}. Los límites se pueden ajustar después desde la ficha.</legend>
+            <div class="space-y-2">${planes.map((p, i) => `
+              <label class="flex cursor-pointer items-start gap-3 border border-linea p-3 text-sm has-[:checked]:border-tinta">
+                <input type="radio" class="casilla mt-1" name="plan" value="${p.id}"${i === 0 ? ' checked' : ''}>
+                <span class="flex-1"><span class="flex justify-between gap-3"><span class="font-medium">${p.nombre}</span><span class="cifra">${uf(p.precioUF)} <span class="text-tinta-3">al mes</span></span></span>
+                  <span class="detalle block">${p.propiedades} propiedades · ${p.usuarios === 1 ? '1 usuario' : `hasta ${p.usuarios} usuarios`} · ${mb(p.mb)}${p.riesgo ? ' · incluye riesgo' : ' · sin riesgo'}</span></span>
+              </label>`).join('')}</div>
+            ${campo('Período de prueba', `<select class="entrada" name="prueba"><option value="30">30 días, hasta el ${fecha.diaMes(fecha.sumarDias(HOY, 30))}</option><option value="14">14 días, hasta el ${fecha.diaMes(fecha.sumarDias(HOY, 14))}</option><option value="0">Sin prueba: queda al día desde hoy</option></select>`)}`;
+        }
+        function pintarTitular() {
+          const s = raiz.querySelector('[data-seccion="3"]');
+          s.innerHTML = natural()
+            ? `<p class="nota">En persona natural, el titular es la misma persona: <span class="text-tinta">${v('nombres')} ${v('apellidos')}</span>, RUT <span class="cifra">${v('rut')}</span>. Es su único usuario.</p>
+               ${campo('Correo con que ingresará', `<input class="entrada" type="email" name="tcorreo" value="${v('email')}">`)}`
+            : `<p class="text-sm text-tinta-2">Quien responde por la corredora ante Nua. Después podrá sumar administradores y corredores desde Equipo.</p>
+               <div class="grid gap-4 sm:grid-cols-2">${campo('Nombres', `<input class="entrada" name="tnombres" value="${v('rep').split(' ').slice(0, 1).join(' ')}">`)}${campo('Apellidos', `<input class="entrada" name="tapellidos" value="${v('rep').split(' ').slice(1).join(' ')}">`)}</div>
+               <div class="grid gap-4 sm:grid-cols-2">${campo('RUT', `<input class="entrada cifra !text-sm" name="trut" value="${v('reprut')}">`)}${campo('Correo con que ingresará', '<input class="entrada" type="email" name="tcorreo">')}</div>`;
+          s.insertAdjacentHTML('beforeend', '<p class="ayuda">El correo es su usuario para ingresar: debe ser único en toda la plataforma.</p>');
+        }
+
+        const validar = () => {
+          if (paso === 0) return !c.tipo ? 'Elige el tipo de corredora.' : '';
+          if (paso === 1) {
+            const r = rut.revisar(v('rut'));
+            if (natural() ? !v('nombres') || !v('apellidos') : !v('razon') || !v('nombre')) return natural() ? 'Faltan los nombres o apellidos.' : 'Falta la razón social o el nombre de fantasía.';
+            if (!r.valido) return 'Revisa el RUT.';
+            if (CD.CORREDORAS.some((x) => x.rut === r.texto)) return 'Ya hay una corredora con ese RUT.';
+            if (!natural() && (!v('rep') || !rut.revisar(v('reprut')).valido)) return 'Falta el representante legal o su RUT no es válido.';
+            if (!natural() && !v('giro')) return 'Falta el giro.';
+            if (!v('calle') || !v('comuna')) return 'Falta el domicilio: calle, número y comuna.';
+            if (!/^\S+@\S+\.\S+$/.test(v('email'))) return 'Revisa el correo de contacto.';
+          }
+          if (paso === 3) {
+            if (!natural() && (!v('tnombres') || !v('tapellidos') || !rut.revisar(v('trut')).valido)) return 'Faltan los datos del titular o su RUT no es válido.';
+            if (!/^\S+@\S+\.\S+$/.test(v('tcorreo'))) return 'Revisa el correo del titular.';
+            if (CD.CORREDORAS.some((x) => x.equipo.some((m) => m.email === v('tcorreo').toLowerCase()))) return 'Ese correo ya tiene una cuenta en Nua.';
+          }
+          return '';
+        };
+        const mostrar = () => {
+          raiz.querySelectorAll('[data-seccion]').forEach((s) => s.classList.toggle('hidden', Number(s.dataset.seccion) !== paso));
+          raiz.querySelectorAll('[data-paso]').forEach((li) => {
+            const i = Number(li.dataset.paso);
+            li.className = i === paso ? 'text-tinta underline decoration-acento-vivo decoration-1 underline-offset-[6px]' : i < paso ? 'text-tinta-2' : 'text-tinta-3';
+          });
+          raiz.querySelector('[data-atras]').classList.toggle('hidden', paso === 0);
+          raiz.querySelector('[data-siguiente]').textContent = paso === PASOS.length - 1 ? 'Dar de alta' : 'Siguiente';
+          if (paso === 4) {
+            const p = CD.plan(v('plan')), dias = Number(v('prueba'));
+            raiz.querySelector('#revision').innerHTML = [
+              renglon('Tipo', TIPOS[c.tipo]),
+              natural() ? renglon('Persona', `${v('nombres')} ${v('apellidos')}`) : renglon('Razón social', v('razon')),
+              renglon('Nombre de fantasía', v('nombre') || `${v('nombres')} ${v('apellidos')}`),
+              renglon('RUT', v('rut'), 'cifra'),
+              renglon('Giro', v('giro') || '—'),
+              !natural() ? renglon('Representante', `${v('rep')} <span class="cifra text-tinta-3">${v('reprut')}</span>`) : '',
+              renglon('Domicilio', `${v('calle')}${v('unidad') ? `, ${v('unidad')}` : ''}, ${v('comuna')}`),
+              renglon('Plan', `${p.nombre} · <span class="cifra">${uf(p.precioUF)}</span> al mes`),
+              renglon('Prueba', dias ? `${dias} días, hasta el ${fecha.diaMes(fecha.sumarDias(HOY, dias))}` : 'sin prueba'),
+              renglon('Titular', natural() ? `${v('nombres')} ${v('apellidos')}` : `${v('tnombres')} ${v('tapellidos')}`),
+              renglon('Ingresa con', v('tcorreo')),
+            ].join('');
+          }
+          raiz.querySelector('#panel-cuerpo').scrollTop = 0;
+          raiz.querySelector(`[data-seccion="${paso}"] input, [data-seccion="${paso}"] select`)?.focus();
+        };
+        f.addEventListener('change', (e) => {
+          if (e.target.name === 'tipo') { c.tipo = e.target.value; pintarDatos(); pintarPlanes(); }
+        });
+        raiz.querySelector('[data-siguiente]').onclick = () => {
+          const error = validar();
+          if (error) { aviso(error); return; }
+          if (paso === 2) pintarTitular();
+          if (paso < PASOS.length - 1) { paso += 1; mostrar(); return; }
+          // Dar de alta (en memoria)
+          const n = natural(), dias = Number(v('prueba')), id = `nueva${Date.now()}`;
+          const titular = n ? [v('nombres'), v('apellidos')] : [v('tnombres'), v('tapellidos')];
+          const nueva = {
+            id, tipo: c.tipo, nombre: v('nombre') || `${v('nombres')} ${v('apellidos')}`, rut: v('rut'), giro: v('giro'), alta: HOY, plan: v('plan'),
+            estado: dias ? 'trial' : 'active', motivo: '', acceso: 'all',
+            razonSocial: n ? null : v('razon'), nombres: n ? v('nombres') : null, apellidos: n ? v('apellidos') : null,
+            domicilio: { calle: v('calle'), unidad: v('unidad'), comuna: v('comuna'), region: CD.REGIONES[v('comuna')] },
+            telefono: v('telefono') || '—', email: v('email'), facturacion: v('facturacion') || v('email'),
+            uso: { propiedades: 0, archivadas: 0, contratos: 0, mb: 0, ultimaActividad: null },
+            ajustes: { propiedades: null, usuarios: null, mb: null, motivo: '' },
+            equipo: [{ id: 'm0', nombre: titular[0], apellidos: titular[1], nombreCompleto: titular.join(' '), rol: 'MASTER', ultimo: null, activo: true, email: v('tcorreo').toLowerCase(),
+              rut: n ? v('rut') : v('trut') }],
+            representante: n ? null : { nombre: v('rep'), rut: v('reprut') },
+          };
+          nueva.titular = nueva.equipo[0];
+          if (dias) nueva.pruebaHasta = fecha.sumarDias(HOY, dias); else nueva.proximoCobro = fecha.sumarMeses(HOY, 1);
+          CD.CORREDORAS.push(nueva);
+          CD.registrar('organization.create', id, '', `${TIPOS[c.tipo]} · ${CD.plan(nueva.plan).nombre} · ${dias ? `prueba de ${dias} días` : 'sin prueba'}.`);
+          pintarFiltros(); pintar();
+          f.classList.add('hidden'); raiz.querySelector('#pasos').classList.add('hidden');
+          raiz.querySelector('#resultado').innerHTML = `<p class="nota">Listo: <span class="text-tinta">${nueva.nombre}</span> quedó ${dias ? `en prueba hasta el ${fecha.larga(nueva.pruebaHasta)}` : 'al día'}. Falta que el titular active su cuenta.</p>` +
+            Consola.enlaceUnaVez(`https://app.nua.ejemplo.cl/activar#${id}.${tokenFicticio()}`, `${nueva.titular.nombreCompleto} (${nueva.titular.email})`);
+          Consola.activarCopiar(raiz);
+          raiz.querySelector('#panel-pie').innerHTML = `<button type="button" class="btn btn-tinta" data-ver>Ver la ficha</button><button type="button" class="btn btn-linea" data-cerrar>Cerrar</button>`;
+          raiz.querySelector('[data-ver]').onclick = () => ficha(nueva);
+          raiz.querySelector('[data-cerrar]').onclick = panel.cerrar;
+        };
+        raiz.querySelector('[data-atras]').onclick = () => { paso -= 1; mostrar(); };
+        raiz.querySelector('[data-cancelar]').onclick = panel.cerrar;
+        mostrar();
+      },
+    });
+  }
+  document.getElementById('nueva')?.addEventListener('click', alta);
+
+  pintar();
+  if (parametro('corredora') && CD.corredora(parametro('corredora'))) ficha(CD.corredora(parametro('corredora')));
+  else if (parametro('nueva') !== null && ESCRIBE) alta();
+</script>
+</body>
+</html>

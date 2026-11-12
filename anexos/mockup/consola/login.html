@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Consola · Ingresar</title>
+<!-- Mockup de la consola: ingreso del staff en dos pasos (correo y clave, luego código TOTP) y enrolamiento
+     del MFA la primera vez (QR, clave manual y 10 códigos de recuperación). Ver plan, sección 4.7.
+     Estados: ?paso=clave | codigo | recuperacion | enrolar · ?motivo=expirada
+     Con ignacio.vera@nua.ejemplo.cl (MFA pendiente) se pasa al enrolamiento; con el código 000000, error. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="../libro/base.js"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+</head>
+<body data-pagina="login">
+<div class="flex min-h-screen flex-col lg:flex-row">
+  <!-- Columna invertida: qué es la consola -->
+  <section class="cabecera-consola order-2 flex flex-col bg-tinta px-4 py-12 text-papel sm:px-10 lg:order-1 lg:w-[46%] lg:px-16 lg:py-12" aria-labelledby="t-consola">
+    <p class="hidden items-baseline gap-2 lg:flex"><span class="text-[1.6rem] font-semibold leading-none tracking-[-0.04em]">nua<span class="text-acento-vivo">.</span></span><span class="text-sm text-papel/70">consola</span></p>
+    <div class="lg:my-auto lg:py-16">
+      <h2 id="t-consola" class="max-w-[14ch] text-[2.4rem] font-light leading-[1.05] tracking-[-0.03em] sm:text-5xl">Consola de plataforma.</h2>
+      <p class="mt-6 max-w-[38ch] text-lg font-light leading-snug text-papel/80">Uso interno del equipo de Nua. Aquí se administran las corredoras suscritas; la cartera de cada una no se ve desde aquí.</p>
+      <dl class="mt-10 max-w-md space-y-2.5 text-sm">
+        <div class="renglon"><dt>Verificación en dos pasos</dt><span class="puntos !border-papel/40" aria-hidden="true"></span><dd class="text-papel/80">obligatoria</dd></div>
+        <div class="renglon"><dt>Sesión</dt><span class="puntos !border-papel/40" aria-hidden="true"></span><dd class="text-papel/80">se cierra a los <span class="cifra">15</span> min sin uso</dd></div>
+        <div class="renglon"><dt>Cada acción</dt><span class="puntos !border-papel/40" aria-hidden="true"></span><dd class="text-papel/80">queda en la auditoría</dd></div>
+      </dl>
+    </div>
+    <p class="mt-12 text-xs text-papel/70 lg:mt-0">Si no eres parte del equipo de Nua, entra por <a href="../libro/login.html" class="cab-enlace">la app de tu corredora</a>.</p>
+  </section>
+
+  <!-- Columna del formulario -->
+  <main id="contenido" class="order-1 flex flex-1 flex-col px-4 py-6 sm:px-10 lg:order-2 lg:px-16 lg:py-12">
+    <div class="flex items-center justify-between gap-4 text-sm">
+      <p class="flex items-baseline gap-2 lg:invisible"><span class="text-[1.6rem] font-semibold leading-none tracking-[-0.04em]">nua<span class="text-acento-vivo">.</span></span><span class="text-tinta-3">consola</span></p>
+      <button id="tema-login" type="button" class="enlace text-tinta-2">Oscuro</button>
+    </div>
+
+    <div class="mx-auto my-auto w-full max-w-sm py-12">
+      <p id="expirada" class="nota mb-8 hidden">Tu sesión se cerró tras <span class="cifra">15</span> minutos sin actividad. Vuelve a ingresar.</p>
+
+      <!-- Paso 1: correo y clave -->
+      <section data-paso="clave" aria-labelledby="t-clave">
+        <h1 id="t-clave" class="text-[2.25rem] font-light leading-tight tracking-[-0.025em]">Ingresar</h1>
+        <p class="mt-2 text-sm text-tinta-3">Con tu cuenta del equipo de Nua.</p>
+        <form id="form-clave" class="mt-8 space-y-5" novalidate>
+          <label class="campo"><span class="campo-etiqueta">Correo</span>
+            <input class="entrada" type="email" name="email" autocomplete="username" placeholder="nombre@nua.ejemplo.cl"></label>
+          <div class="campo">
+            <span class="flex items-baseline justify-between"><label for="clave" class="campo-etiqueta">Contraseña</label>
+              <button type="button" id="ver-clave" class="mb-1.5 text-xs text-tinta-3 underline decoration-linea underline-offset-4 hover:text-tinta" aria-controls="clave">Mostrar</button></span>
+            <input id="clave" class="entrada" type="password" name="clave" autocomplete="current-password">
+          </div>
+          <p id="error-clave" class="nota-senal hidden" role="alert"></p>
+          <button type="submit" class="btn btn-tinta w-full">Continuar</button>
+        </form>
+        <p class="mt-6 text-xs text-tinta-3">¿Olvidaste tu clave o perdiste tu teléfono? La restablece una persona con rol Owner, que verifica tu identidad.</p>
+        <p class="mt-3 text-xs text-tinta-3">En el mockup cualquier clave sirve. Con <button type="button" class="cifra underline decoration-linea underline-offset-4 hover:text-tinta" data-rellenar="ignacio.vera@nua.ejemplo.cl">ignacio.vera@nua.ejemplo.cl</button> verás el enrolamiento.</p>
+      </section>
+
+      <!-- Paso 2: código TOTP -->
+      <section data-paso="codigo" class="hidden" aria-labelledby="t-codigo">
+        <h1 id="t-codigo" class="text-[2.25rem] font-light leading-tight tracking-[-0.025em]">Código de verificación</h1>
+        <p class="mt-2 text-sm text-tinta-2">Escribe el código de <span class="cifra">6</span> dígitos que muestra tu app de autenticación para <span data-correo class="text-tinta"></span>.</p>
+        <form id="form-codigo" class="mt-8 space-y-5" novalidate>
+          <label class="campo"><span class="campo-etiqueta">Código</span>
+            <input class="entrada cifra !text-lg tracking-[0.3em]" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></label>
+          <p id="error-codigo" class="nota-senal hidden" role="alert">El código no es válido o ya se usó. Espera el siguiente e inténtalo de nuevo.</p>
+          <button type="submit" class="btn btn-tinta w-full">Verificar</button>
+        </form>
+        <div class="mt-6 flex flex-wrap justify-between gap-3 text-sm">
+          <a href="?paso=recuperacion" class="enlace text-tinta-2">Usar un código de recuperación</a>
+          <a href="?paso=clave" class="enlace text-tinta-3">Volver</a>
+        </div>
+        <p class="mt-6 text-xs text-tinta-3">Este paso vence a los <span class="cifra">5</span> minutos; después hay que volver a escribir la clave.</p>
+      </section>
+
+      <!-- Paso 2 alternativo: código de recuperación -->
+      <section data-paso="recuperacion" class="hidden" aria-labelledby="t-recuperacion">
+        <h1 id="t-recuperacion" class="text-[2.25rem] font-light leading-tight tracking-[-0.025em]">Código de recuperación</h1>
+        <p class="mt-2 text-sm text-tinta-2">Usa uno de los <span class="cifra">10</span> códigos que guardaste al activar la verificación. Cada uno sirve una sola vez.</p>
+        <form id="form-recuperacion" class="mt-8 space-y-5" novalidate>
+          <label class="campo"><span class="campo-etiqueta">Código de recuperación</span>
+            <input class="entrada cifra !text-base uppercase tracking-[0.15em]" name="codigo" autocomplete="off" placeholder="XXXX-XXXX" maxlength="9"></label>
+          <button type="submit" class="btn btn-tinta w-full">Entrar</button>
+        </form>
+        <p class="mt-6 text-xs text-tinta-3">Después de usarlo, genera códigos nuevos en Mi cuenta. Si no tienes ninguno, pide a un Owner que restablezca tu verificación.</p>
+        <a href="?paso=codigo" class="enlace mt-4 inline-block text-sm text-tinta-3">Volver</a>
+      </section>
+
+      <!-- Primera vez: enrolamiento -->
+      <section data-paso="enrolar" class="hidden" aria-labelledby="t-enrolar">
+        <h1 id="t-enrolar" class="text-[2.25rem] font-light leading-tight tracking-[-0.025em]">Activa la verificación en dos pasos</h1>
+        <p class="mt-2 text-sm text-tinta-2">Es obligatoria para entrar a la consola. Lo haces una sola vez.</p>
+        <div id="enrolar-1">
+          <ol class="mt-8 space-y-8 text-sm">
+            <li>
+              <p><span class="cifra text-tinta-3">1</span> Escanea este código con tu app de autenticación (Google Authenticator, 1Password, Authy u otra).</p>
+              <div class="mt-4 flex justify-center bg-white p-4 sm:justify-start"><svg id="qr" width="148" height="148" viewBox="0 0 29 29" role="img" aria-label="Código QR para configurar la app de autenticación" shape-rendering="crispEdges"></svg></div>
+              <p class="mt-3 text-xs text-tinta-3">¿No puedes escanearlo? Escribe esta clave en la app:</p>
+              <p class="cifra mt-1 text-sm tracking-[0.12em]">JBSW Y3DP EHPK 3PXP K4ZQ</p>
+            </li>
+            <li>
+              <form id="form-enrolar" class="space-y-4" novalidate>
+                <label class="campo"><span class="campo-etiqueta"><span class="cifra">2</span> Escribe el código que aparece en la app</span>
+                  <input class="entrada cifra !text-lg tracking-[0.3em]" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></label>
+                <button type="submit" class="btn btn-tinta w-full">Activar</button>
+              </form>
+            </li>
+          </ol>
+        </div>
+        <div id="enrolar-2" class="hidden">
+          <p class="nota mt-8">Listo: la verificación quedó activa. Guarda estos códigos de recuperación; sirven si pierdes tu teléfono. <strong class="font-medium text-tinta">No se volverán a mostrar.</strong></p>
+          <ul id="codigos" class="cifra mt-6 grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm"></ul>
+          <button type="button" id="copiar-codigos" class="btn btn-linea btn-sm mt-5">Copiar códigos</button>
+          <label class="mt-8 flex items-start gap-2.5 text-sm"><input type="checkbox" class="casilla mt-1" id="guardados"> Guardé los códigos en un lugar seguro, fuera de este computador.</label>
+          <a href="resumen.html" id="entrar" class="btn btn-tinta mt-6 w-full aria-disabled:pointer-events-none aria-disabled:opacity-45" aria-disabled="true">Entrar a la consola</a>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+  const { parametro, aviso } = Libro;
+  const PASOS = ['clave', 'codigo', 'recuperacion', 'enrolar'];
+  let correoActual = '';
+  try { correoActual = sessionStorage.getItem('nua-consola-correo') || ''; } catch (e) {}
+
+  function ir(paso, empujar = true) {
+    if (!PASOS.includes(paso)) paso = 'clave';
+    document.querySelectorAll('[data-paso]').forEach((s) => s.classList.toggle('hidden', s.dataset.paso !== paso));
+    document.querySelectorAll('[data-correo]').forEach((s) => { s.textContent = correoActual || 'tu cuenta'; });
+    if (empujar) history.pushState(null, '', `?paso=${paso}`);
+    document.querySelector(`[data-paso="${paso}"] input`)?.focus();
+  }
+  window.addEventListener('popstate', () => ir(parametro('paso'), false));
+  document.querySelectorAll('a[href^="?paso="]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); ir(new URLSearchParams(a.getAttribute('href')).get('paso')); }));
+
+  // Tema
+  const botonTema = document.getElementById('tema-login');
+  const pintarTema = () => { botonTema.textContent = document.documentElement.classList.contains('dark') ? 'Claro' : 'Oscuro'; };
+  botonTema.addEventListener('click', () => { Libro.tema.fijar(document.documentElement.classList.contains('dark') ? 'claro' : 'oscuro'); pintarTema(); });
+  pintarTema();
+
+  if (parametro('motivo') === 'expirada') document.getElementById('expirada').classList.remove('hidden');
+
+  // Paso 1
+  const fc = document.getElementById('form-clave');
+  document.getElementById('ver-clave').addEventListener('click', (e) => {
+    const visible = fc.elements.clave.type === 'text';
+    fc.elements.clave.type = visible ? 'password' : 'text';
+    e.target.textContent = visible ? 'Mostrar' : 'Ocultar';
+  });
+  document.querySelector('[data-rellenar]').addEventListener('click', (e) => { fc.elements.email.value = e.target.dataset.rellenar; fc.elements.clave.focus(); });
+  fc.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const error = document.getElementById('error-clave');
+    const email = fc.elements.email.value.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email) || !fc.elements.clave.value) {
+      error.textContent = 'Escribe tu correo y tu clave.';
+      error.classList.remove('hidden');
+      return;
+    }
+    error.classList.add('hidden');
+    correoActual = email;
+    try { sessionStorage.setItem('nua-consola-correo', email); } catch (err) {}
+    const persona = CD.STAFF.find((s) => s.email === email);
+    ir(persona && !persona.mfa ? 'enrolar' : 'codigo');
+  });
+
+  // Paso 2
+  document.getElementById('form-codigo').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = e.target.elements.codigo.value.trim();
+    const error = document.getElementById('error-codigo');
+    if (!/^\d{6}$/.test(v) || v === '000000') { error.classList.remove('hidden'); e.target.elements.codigo.select(); return; }
+    location.href = 'resumen.html';
+  });
+  document.getElementById('form-recuperacion').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!/^[A-Z0-9]{4}-?[A-Z0-9]{4}$/i.test(e.target.elements.codigo.value.trim())) { aviso('El código tiene 8 caracteres, por ejemplo K7Q2-M9XD.'); return; }
+    location.href = 'resumen.html';
+  });
+
+  // Enrolamiento: QR de muestra (no es un QR real) y códigos de recuperación
+  (function dibujarQR() {
+    const n = 29, celdas = [];
+    const ojo = (x, y) => { for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) if (i === 0 || i === 6 || j === 0 || j === 6 || (i > 1 && i < 5 && j > 1 && j < 5)) celdas.push([x + i, y + j]); };
+    ojo(0, 0); ojo(n - 7, 0); ojo(0, n - 7);
+    let s = 7;
+    const azar = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+    for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
+      const enOjo = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
+      if (!enOjo && azar() > 0.52) celdas.push([x, y]);
+    }
+    document.getElementById('qr').innerHTML = celdas.map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="1" fill="#1d1c19"/>`).join('');
+  })();
+  const CODIGOS = ['K7Q2-M9XD', 'P4TR-8WZN', 'B3HJ-Q6LC', 'Z9MV-2KFT', 'R5NX-7DGW', 'H8CP-4JQS', 'W2LF-9TBM', 'D6YK-3RVZ', 'M4GS-8NPH', 'T7XB-5CJQ'];
+  document.getElementById('codigos').innerHTML = CODIGOS.map((c) => `<li>${c}</li>`).join('');
+  document.getElementById('form-enrolar').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(e.target.elements.codigo.value.trim())) { aviso('Escribe los 6 dígitos que muestra la app.'); return; }
+    document.getElementById('enrolar-1').classList.add('hidden');
+    document.getElementById('enrolar-2').classList.remove('hidden');
+    document.getElementById('copiar-codigos').focus();
+  });
+  document.getElementById('copiar-codigos').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(CODIGOS.join('\n')); aviso('Códigos copiados.'); } catch (e) { aviso('No se pudo copiar: anótalos a mano.'); }
+  });
+  const entrar = document.getElementById('entrar');
+  document.getElementById('guardados').addEventListener('change', (e) => {
+    if (e.target.checked) { entrar.removeAttribute('aria-disabled'); entrar.removeAttribute('tabindex'); }
+    else { entrar.setAttribute('aria-disabled', 'true'); entrar.setAttribute('tabindex', '-1'); }
+  });
+  entrar.setAttribute('tabindex', '-1');
+
+  ir(parametro('paso') || 'clave', false);
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Avisos y límites</title>
+<!-- Mockup de la app de la corredora: catálogo de lo que la corredora ve por su suscripción y su plan
+     (plan de la consola, secciones 4.6 y 4.12). Avisos de cada estado, solo lectura con la razón a la vista,
+     mensajes de límite (propiedades, usuarios, almacenamiento y Riesgo) e ingreso con correo.
+     El aviso real, debajo de la cabecera, cambia con "Suscripción" en el pie. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="../libro/base.js"></script>
+<script src="../libro/datos.js"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+<script src="app.js"></script>
+</head>
+<body data-pagina="avisos">
+<div id="cabecera-app"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Lo que ve la corredora</p>
+    <h1 id="t-pagina" class="titulo-pagina mt-2 !text-[2.75rem] sm:!text-7xl">Avisos y límites</h1>
+    <p class="frase mt-7">Cómo se entera la corredora del estado de su suscripción y de los límites de su plan. Cada mensaje dice <span class="text-tinta">qué pasa y qué puede hacer</span>, sin códigos ni jerga.</p>
+  </section>
+
+  <section class="mt-14" aria-labelledby="t-estados">
+    <div class="titulo-seccion"><h2 id="t-estados">Avisos de la suscripción</h2><span class="text-sm text-tinta-3">debajo de la cabecera, en todas las páginas</span></div>
+    <div id="estados" class="mt-6 space-y-10"></div>
+  </section>
+
+  <section class="mt-16" aria-labelledby="t-lectura">
+    <div class="titulo-seccion"><h2 id="t-lectura">Solo lectura</h2></div>
+    <p class="mt-3 max-w-[64ch] text-sm text-tinta-2">Con la cuenta suspendida, la prueba terminada o el rol Invitado, los botones de crear y editar se ven deshabilitados y dicen por qué, a la vista y no solo al pasar el mouse. La API responde lo mismo (403), aunque alguien llame directo.</p>
+    <div class="mt-6 grid gap-6 md:grid-cols-2">
+      <div class="border border-linea p-5">
+        <p class="text-xs text-tinta-3">Encabezado de Propiedades, cuenta suspendida</p>
+        <div class="mt-3 flex flex-wrap items-end justify-between gap-3">
+          <p class="text-4xl font-light tracking-[-0.03em]">Propiedades</p>
+          <div class="flex flex-col items-end gap-1"><button type="button" class="btn btn-tinta" disabled>Nueva propiedad</button>
+            <span class="text-xs text-tinta-3">La cuenta de la corredora está suspendida: solo lectura.</span></div>
+        </div>
+      </div>
+      <div class="border border-linea p-5">
+        <p class="text-xs text-tinta-3">Pie de la ficha de una cuota, rol Invitado</p>
+        <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-linea pt-4">
+          <button type="button" class="btn btn-tinta" disabled>Registrar pago</button>
+          <button type="button" class="btn btn-linea">Cerrar</button>
+          <p class="w-full text-xs text-tinta-3">Tu rol es Invitado: solo puedes consultar.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mt-16" aria-labelledby="t-limites">
+    <div class="titulo-seccion"><h2 id="t-limites">Límites del plan</h2><span class="text-sm text-tinta-3">se revisan al crear, no al leer</span></div>
+    <div class="mt-6 grid gap-6 md:grid-cols-2">
+      <div class="border border-linea p-5">
+        <p class="text-xs text-tinta-3">Nueva propiedad · persona natural, plan Independiente (25)</p>
+        <p class="mt-3 text-xl font-normal tracking-[-0.015em]">Llegaste al límite de tu plan</p>
+        <p class="mt-2 text-sm text-tinta-2">Tu plan Independiente permite <span class="cifra">25</span> propiedades y ya administras 25. Archiva las que ya no administras (no cuentan para el límite) o escribe a Nua para ampliar el cupo.</p>
+        <p class="mt-3 text-sm"><a href="app-propiedades.html?tipo=natural&filtro=disponibles" class="enlace">Ver las disponibles</a> · <a href="app-configuracion.html#plan" class="enlace">Plan y uso</a></p>
+      </div>
+      <div class="border border-linea p-5">
+        <p class="text-xs text-tinta-3">Agregar usuario · persona jurídica, plan Corredora (6)</p>
+        <p class="mt-3 text-xl font-normal tracking-[-0.015em]">Usas todos los usuarios de tu plan</p>
+        <p class="mt-2 text-sm text-tinta-2">Tu plan Corredora permite <span class="cifra">6</span> usuarios y ya tienes 6 activos. Desactiva a alguien que ya no trabaje en la corredora o escribe a Nua para ampliar el cupo.</p>
+      </div>
+      <div class="border border-linea p-5">
+        <p class="text-xs text-tinta-3">Subir una foto · almacenamiento lleno</p>
+        <p class="mt-3 inline-block rounded-sm bg-tinta px-4 py-2.5 text-sm text-papel">La foto no se subió: tu plan permite 2 GB y usas 1,98 GB.</p>
+        <p class="mt-3 text-sm text-tinta-2">Debajo del campo: «Borra fotos o boletas que ya no necesites, o escribe a Nua para ampliar el espacio».</p>
+      </div>
+      <div class="border border-linea p-5">
+        <p class="text-xs text-tinta-3">Página Riesgo · plan sin Riesgo</p>
+        <p class="mt-3 text-xl font-normal tracking-[-0.015em]">Riesgo no está incluido en tu plan</p>
+        <p class="mt-2 text-sm text-tinta-2">Tu plan Independiente no incluye la estimación de riesgo de atraso. Está en Independiente Plus y en los planes para personas jurídicas. «Riesgo» tampoco aparece en el menú.</p>
+      </div>
+    </div>
+    <p class="mt-6 max-w-[64ch] text-sm text-tinta-2">Si Nua baja un límite por debajo de lo que la corredora ya usa, no se borra nada: solo deja de poder crear más hasta archivar o ampliar el cupo.</p>
+  </section>
+
+  <section class="mt-16" aria-labelledby="t-ingreso">
+    <div class="titulo-seccion"><h2 id="t-ingreso">Ingreso con correo</h2></div>
+    <p class="mt-3 max-w-[64ch] text-sm text-tinta-2">El login del Libro cambia «Usuario» por «Correo»: el correo es único en toda la plataforma. Un corredor que trabaja para dos corredoras usa un correo distinto en cada una.</p>
+    <div class="mt-6 grid gap-6 md:grid-cols-2">
+      <form class="border border-linea p-5" onsubmit="event.preventDefault()">
+        <p class="text-xs text-tinta-3">Formulario</p>
+        <label class="campo mt-3"><span class="campo-etiqueta">Correo</span><input class="entrada" type="email" placeholder="nombre@corredora.cl" autocomplete="off"></label>
+        <label class="campo mt-4"><span class="campo-etiqueta">Contraseña</span><input class="entrada" type="password" autocomplete="off"></label>
+        <p class="mt-4 text-xs text-tinta-3">¿La olvidaste? Pide al titular o a un administrador de tu corredora un enlace para crear una nueva. Si eres el titular, escribe a Nua.</p>
+      </form>
+      <div class="space-y-5 border border-linea p-5 text-sm">
+        <p class="text-xs text-tinta-3">Mensajes</p>
+        <p class="nota-senal">El correo o la contraseña no son correctos. Revisa las mayúsculas.</p>
+        <p class="nota-senal">La suscripción de tu corredora está cancelada. Tus datos se conservan hasta el 29 de diciembre para que los exportes: escribe a Nua.</p>
+        <p class="nota">Tu sesión expiró. Vuelve a ingresar.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="pie-app"></div>
+
+<script>
+  const A = App;
+  const ESTADOS = [
+    ['trial', 'En prueba', 'Lo ven todos. El enlace a «Plan y uso» solo aparece para el titular y los administradores.'],
+    ['vencida', 'Prueba terminada', 'Lo ven todos. La cuenta queda en solo lectura hasta que Nua la active.'],
+    ['past_due', 'Morosa', 'Solo lo ven el titular y los administradores; el resto del equipo trabaja sin aviso. El acceso sigue completo.'],
+    ['suspended', 'Suspendida', 'Lo ven todos. Solo lectura: se puede consultar y exportar, no crear ni editar.'],
+  ];
+  document.getElementById('estados').innerHTML = ESTADOS.map(([e, t, quien]) => `
+    <div>
+      <h3 class="font-medium">${t}</h3>
+      <p class="mt-1 text-sm text-tinta-3">${quien}</p>
+      <div class="mt-3 border border-linea">${A.bannerHTML(e, 'MASTER').replace('role="status"', '')}</div>
+    </div>`).join('');
+</script>
+</body>
+</html>

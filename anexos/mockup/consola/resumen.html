@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Consola · Resumen</title>
+<!-- Mockup de la consola: resumen (GET api/backoffice/summary/). Corredoras por estado y tipo, ingreso
+     mensual recurrente en UF, lo que requiere atención (pruebas por vencer o vencidas, morosas,
+     suspendidas, al límite del plan y sin actividad) y la actividad reciente de la auditoría. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="../libro/base.js"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+</head>
+<body data-pagina="resumen">
+<div id="cabecera-consola"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-mes">
+    <p class="text-sm text-tinta-3">Lunes 9 de noviembre de 2026</p>
+    <div class="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+      <h1 id="t-mes" class="titulo-pagina">Noviembre</h1>
+      <a href="corredoras.html?nueva=1" id="nueva" class="btn btn-tinta">Nueva corredora</a>
+    </div>
+    <p id="frase" class="frase mt-7"></p>
+
+    <figure class="mt-9">
+      <figcaption class="sr-only">Ingreso mensual recurrente en UF según el estado de la suscripción.</figcaption>
+      <div id="regla" class="flex h-[3px] w-full gap-[3px]" aria-hidden="true"></div>
+      <dl class="mt-3 grid grid-cols-3 gap-4 text-sm">
+        <div><dt class="flex items-center gap-2 text-tinta-3"><span class="inline-block h-[3px] w-4 bg-acento-vivo"></span>Al día</dt><dd id="r-dia" class="cifra mt-0.5"></dd></div>
+        <div><dt class="flex items-center gap-2 text-ladrillo"><span class="inline-block h-[3px] w-4 bg-ladrillo"></span>Morosas</dt><dd id="r-morosas" class="cifra mt-0.5"></dd></div>
+        <div class="text-right"><dt class="flex items-center justify-end gap-2 text-tinta-3"><span class="inline-block h-px w-4 bg-tinta-3"></span>En prueba</dt><dd id="r-prueba" class="cifra mt-0.5"></dd></div>
+      </dl>
+    </figure>
+  </section>
+
+  <div class="mt-16 grid gap-x-12 gap-y-14 lg:grid-cols-12">
+    <section class="lg:col-span-8" aria-labelledby="t-atencion">
+      <div class="titulo-seccion">
+        <h2 id="t-atencion">Requieren atención</h2>
+        <span id="n-atencion" class="cifra text-sm text-tinta-3"></span>
+      </div>
+      <div class="mt-4 overflow-x-auto">
+        <table class="tabla">
+          <caption class="sr-only">Corredoras que requieren atención. Selecciona una fila para abrir su ficha.</caption>
+          <thead><tr>
+            <th scope="col">Corredora</th>
+            <th scope="col">Qué pasa</th>
+            <th scope="col" class="hidden text-right sm:table-cell">Plan</th>
+          </tr></thead>
+          <tbody id="atencion"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="space-y-14 lg:col-span-4">
+      <section aria-labelledby="t-cartera">
+        <div class="titulo-seccion"><h2 id="t-cartera">Corredoras</h2><a href="corredoras.html" class="enlace text-sm text-tinta-2">Ver todas</a></div>
+        <dl id="cartera" class="mt-4 space-y-2.5 text-sm"></dl>
+      </section>
+      <section aria-labelledby="t-planes">
+        <div class="titulo-seccion"><h2 id="t-planes">Por plan</h2><a href="planes.html" class="enlace text-sm text-tinta-2">Planes</a></div>
+        <dl id="por-plan" class="mt-4 space-y-2.5 text-sm"></dl>
+      </section>
+    </aside>
+  </div>
+
+  <section class="mt-16" aria-labelledby="t-actividad">
+    <div class="titulo-seccion"><h2 id="t-actividad">Actividad reciente</h2><a href="auditoria.html" class="enlace text-sm text-tinta-2">Ver la auditoría</a></div>
+    <ol id="actividad" class="mt-2 text-sm"></ol>
+  </section>
+</main>
+
+<div id="pie-consola"></div>
+
+<script>
+  const { fecha, uf, plural, renglon } = Libro;
+  const { ESTADOS, barra, cuando, puede } = Consola;
+  const HOY = Libro.HOY;
+  if (!puede('escribir')) document.getElementById('nueva').remove();
+
+  const vigentes = CD.CORREDORAS.filter((c) => c.estado !== 'cancelled');
+  const por = (e) => CD.CORREDORAS.filter((c) => CD.estado(c) === e);
+  const sumaUF = (lista) => lista.reduce((s, c) => s + CD.plan(c.plan).precioUF, 0);
+  const alDia = por('active'), morosas = por('past_due'), prueba = por('trial'), vencidas = por('vencida'), suspendidas = por('suspended');
+  const ufDia = sumaUF(alDia), ufMorosas = sumaUF(morosas), ufPrueba = sumaUF(prueba);
+
+  document.getElementById('frase').innerHTML =
+    `Nua tiene <span class="text-tinta">${plural(vigentes.length, 'corredora', 'corredoras')}</span>: ${alDia.length} al día, ${prueba.length} en prueba` +
+    `${vencidas.length ? `, ${plural(vencidas.length, 'con la prueba vencida', 'con la prueba vencida')}` : ''}, ` +
+    `<span class="text-ladrillo">${plural(morosas.length, 'morosa', 'morosas')}</span> y ${plural(suspendidas.length, 'suspendida', 'suspendidas')}. ` +
+    `El ingreso mensual recurrente es <span class="text-tinta">${uf(ufDia)}</span> y hay ${uf(ufMorosas)} por cobrar.`;
+
+  const total = ufDia + ufMorosas + ufPrueba;
+  document.getElementById('regla').innerHTML =
+    `<span class="h-full bg-acento-vivo" style="width:${(ufDia / total) * 100}%"></span>` +
+    `<span class="h-full bg-ladrillo" style="width:${(ufMorosas / total) * 100}%"></span>` +
+    `<span class="h-px self-end bg-tinta-3" style="width:${(ufPrueba / total) * 100}%"></span>`;
+  document.getElementById('r-dia').textContent = uf(ufDia);
+  document.getElementById('r-morosas').textContent = uf(ufMorosas);
+  document.getElementById('r-prueba').textContent = uf(ufPrueba);
+
+  // ── Requieren atención ──
+  const items = [];
+  CD.CORREDORAS.forEach((c) => {
+    const e = CD.estado(c), lim = CD.limites(c);
+    if (e === 'trial' && fecha.dias(HOY, c.pruebaHasta) <= 7)
+      items.push([c, 1, `La prueba vence ${fecha.plazo(c.pruebaHasta) === 'mañana' ? 'mañana' : fecha.plazo(c.pruebaHasta)}`, `${fecha.diaMes(c.pruebaHasta)}`]);
+    if (e === 'vencida') items.push([c, 0, '<span class="text-ladrillo">Prueba vencida</span>: está en solo lectura', `${fecha.hace(c.pruebaHasta).replace('hace', 'venció hace')}`]);
+    if (e === 'past_due') items.push([c, 0, '<span class="text-ladrillo">Morosa</span>', `desde el ${fecha.diaMes(c.desde)} · ${fecha.hace(c.desde)}`]);
+    if (e === 'suspended') items.push([c, 0, '<span class="text-ladrillo">Suspendida</span>: solo lectura', `desde el ${fecha.diaMes(c.desde)}`]);
+    if (c.estado !== 'cancelled' && c.uso.propiedades / lim.propiedades >= 0.9)
+      items.push([c, 2, c.uso.propiedades >= lim.propiedades ? 'Llegó al límite de propiedades' : 'Cerca del límite de propiedades', `${c.uso.propiedades} de ${lim.propiedades}`]);
+    if (c.tipo === 'juridica' && c.estado !== 'cancelled' && CD.usuariosActivos(c) >= lim.usuarios)
+      items.push([c, 2, 'Usa todos sus usuarios', `${CD.usuariosActivos(c)} de ${lim.usuarios}`]);
+    const ultima = c.uso.ultimaActividad.split(' ')[0];
+    if (c.estado !== 'cancelled' && fecha.dias(ultima, HOY) >= 30) items.push([c, 2, 'Sin actividad', `último ingreso ${fecha.hace(ultima)}`]);
+  });
+  items.sort((a, b) => a[1] - b[1]);
+  document.getElementById('n-atencion').textContent = items.length;
+  document.getElementById('atencion').innerHTML = items.map(([c, , que, detalle]) => `
+    <tr data-id="${c.id}">
+      <td><a href="corredoras.html?corredora=${c.id}" class="decoration-linea underline-offset-4 hover:underline">${c.nombre}</a>
+        <div class="detalle">${Consola.TIPOS[c.tipo]}</div></td>
+      <td>${que}<div class="detalle">${detalle}</div></td>
+      <td class="hidden whitespace-nowrap text-right text-tinta-2 sm:table-cell">${CD.plan(c.plan).nombre}</td>
+    </tr>`).join('');
+  document.getElementById('atencion').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (tr && !e.target.closest('a')) location.href = `corredoras.html?corredora=${tr.dataset.id}`;
+  });
+
+  // ── Corredoras y planes ──
+  const propiedades = vigentes.reduce((s, c) => s + c.uso.propiedades, 0);
+  const usuarios = vigentes.reduce((s, c) => s + CD.usuariosActivos(c), 0);
+  const altas = CD.CORREDORAS.filter((c) => fecha.clave(c.alta) === fecha.clave(HOY));
+  document.getElementById('cartera').innerHTML = [
+    renglon('Persona natural', vigentes.filter((c) => c.tipo === 'natural').length, 'cifra'),
+    renglon('Persona jurídica', vigentes.filter((c) => c.tipo === 'juridica').length, 'cifra'),
+    renglon('Altas de noviembre', altas.length ? `${altas.map((c) => `<a href="corredoras.html?corredora=${c.id}" class="enlace">${c.nombre}</a>`).join(', ')}` : '—'),
+    renglon('Canceladas', CD.CORREDORAS.length - vigentes.length, 'cifra text-tinta-3'),
+    renglon('Propiedades administradas', propiedades.toLocaleString('es-CL'), 'cifra'),
+    renglon('Usuarios activos', usuarios, 'cifra'),
+  ].join('');
+  document.getElementById('por-plan').innerHTML = CD.PLANES.map((p) =>
+    renglon(`${p.nombre}${p.ofrecido ? '' : ' <span class="text-xs text-tinta-3">· retirado</span>'}`, CD.suscripcionesDe(p.id), 'cifra')).join('');
+
+  // ── Actividad reciente ──
+  document.getElementById('actividad').innerHTML = CD.AUDITORIA.slice(0, 7).map((a) => {
+    const quien = CD.staff(a.actor), acc = CD.ACCIONES[a.accion], c = a.corredora ? CD.corredora(a.corredora) : null;
+    return `<li class="grid gap-x-6 gap-y-0.5 border-b border-linea-2 py-3 sm:grid-cols-[9rem_1fr]">
+      <span class="text-tinta-3">${cuando(a.cuando)}</span>
+      <span><span class="${acc.senal ? 'text-ladrillo' : ''}">${acc.texto}</span>${c ? ` · <a href="corredoras.html?corredora=${c.id}" class="enlace">${c.nombre}</a>` : ''}
+        <span class="detalle block">${quien.nombreCompleto} · ${Consola.ROLES[a.rolActor].nombre}</span></span>
+    </li>`;
+  }).join('');
+</script>
+</body>
+</html>

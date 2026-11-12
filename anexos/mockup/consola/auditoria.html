@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nua · Consola · Auditoría</title>
+<!-- Mockup de la consola: auditoría (GET api/backoffice/audit/). Todo lo que hace el staff, incluidos los
+     ingresos y los intentos fallidos, con motivo, verificación de identidad, IP y navegador. Solo lectura:
+     la app no tiene cómo editar ni borrar entradas y la base de datos lo impide (REVOKE). Ver plan, sección 4.9.
+     Filtros por URL: ?corredora=capital · ?staff=s2 · ?grupo=Suscripciones -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@300;400;500;600&family=Reddit+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="../libro/base.js"></script>
+<script src="base.js"></script>
+<script src="datos.js"></script>
+</head>
+<body data-pagina="auditoria">
+<div id="cabecera-consola"></div>
+
+<main id="contenido" class="mx-auto max-w-libro px-4 pb-20 sm:px-8">
+  <section class="pt-10 sm:pt-14" aria-labelledby="t-pagina">
+    <p class="text-sm text-tinta-3">Registro de la consola</p>
+    <h1 id="t-pagina" class="titulo-pagina mt-2">Auditoría</h1>
+    <p class="frase mt-7">Todo lo que hace el staff en la consola, incluidos los ingresos. Las entradas <span class="text-tinta">no se editan ni se borran</span>: la base de datos no lo permite.</p>
+  </section>
+
+  <section class="mt-14" aria-labelledby="t-lista">
+    <div class="titulo-seccion">
+      <h2 id="t-lista">Entradas</h2>
+      <div id="periodos" class="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Período"></div>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-3">
+      <label class="block w-full sm:w-60"><span class="sr-only">Corredora</span><select id="f-corredora" class="entrada"><option value="">Todas las corredoras</option></select></label>
+      <label class="block w-full sm:w-56"><span class="sr-only">Persona del staff</span><select id="f-staff" class="entrada"><option value="">Todo el staff</option></select></label>
+      <label class="block w-full sm:w-52"><span class="sr-only">Tipo de acción</span><select id="f-grupo" class="entrada"><option value="">Todas las acciones</option></select></label>
+    </div>
+    <div class="mt-3 overflow-x-auto">
+      <table class="tabla">
+        <caption class="sr-only">Entradas de la auditoría, de la más reciente a la más antigua. Selecciona una fila para ver el detalle.</caption>
+        <thead><tr>
+          <th scope="col" class="w-36">Cuándo</th>
+          <th scope="col">Acción</th>
+          <th scope="col" class="hidden sm:table-cell">Staff</th>
+          <th scope="col" class="hidden lg:table-cell">Motivo</th>
+        </tr></thead>
+        <tbody id="filas"></tbody>
+      </table>
+      <p id="vacio" class="hidden py-10 text-center text-sm text-tinta-3">No hay entradas con estos filtros.</p>
+    </div>
+    <p id="conteo" class="mt-4 text-right text-sm text-tinta-3"></p>
+  </section>
+</main>
+
+<div id="pie-consola"></div>
+
+<script>
+  const { fecha, plural, renglon, panel, filtros, parametro } = Libro;
+  const { ROLES, titulo, cuando } = Consola;
+  const HOY = Libro.HOY;
+
+  const PERIODOS = { 7: '7 días', 30: '30 días', todo: 'Todo' };
+  let periodo = 'todo';
+  const sel = (id, opciones, actual) => {
+    const s = document.getElementById(id);
+    s.insertAdjacentHTML('beforeend', opciones.map(([v, t]) => `<option value="${v}"${v === actual ? ' selected' : ''}>${t}</option>`).join(''));
+    return s;
+  };
+  const fc = sel('f-corredora', [...CD.CORREDORAS].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((c) => [c.id, c.nombre]), parametro('corredora'));
+  const fs = sel('f-staff', CD.STAFF.map((s) => [s.id, `${s.nombreCompleto} · ${ROLES[s.rol].nombre}`]), parametro('staff'));
+  const fg = sel('f-grupo', [...new Set(Object.values(CD.ACCIONES).map((a) => a.grupo))].map((g) => [g, g]), parametro('grupo'));
+
+  function lista() {
+    return CD.AUDITORIA.filter((a) => periodo === 'todo' || fecha.dias(a.cuando.split(' ')[0], HOY) < Number(periodo))
+      .filter((a) => !fc.value || a.corredora === fc.value)
+      .filter((a) => !fs.value || a.actor === fs.value)
+      .filter((a) => !fg.value || CD.ACCIONES[a.accion].grupo === fg.value);
+  }
+  function pintar() {
+    const l = lista();
+    document.getElementById('filas').innerHTML = l.map((a) => {
+      const acc = CD.ACCIONES[a.accion], c = a.corredora ? CD.corredora(a.corredora) : null, s = CD.staff(a.actor);
+      return `<tr data-id="${a.id}">
+        <td class="whitespace-nowrap text-tinta-2">${cuando(a.cuando)}</td>
+        <td><button type="button" class="text-left decoration-linea underline-offset-4 hover:underline ${acc.senal ? 'text-ladrillo' : ''}">${acc.texto}</button>
+          <div class="detalle">${c ? c.nombre : acc.grupo}<span class="sm:hidden"> · ${s.nombreCompleto}</span></div></td>
+        <td class="hidden whitespace-nowrap sm:table-cell">${s.nombreCompleto}<div class="detalle">${ROLES[a.rolActor].nombre}</div></td>
+        <td class="hidden max-w-[22rem] text-tinta-2 lg:table-cell">${a.motivo || '<span class="text-tinta-3">—</span>'}</td>
+      </tr>`;
+    }).join('');
+    document.getElementById('vacio').classList.toggle('hidden', l.length > 0);
+    document.getElementById('conteo').textContent = `${plural(l.length, 'entrada', 'entradas')} de ${CD.AUDITORIA.length}`;
+  }
+
+  function detalle(a) {
+    const acc = CD.ACCIONES[a.accion], c = a.corredora ? CD.corredora(a.corredora) : null, s = CD.staff(a.actor);
+    panel.abrir({
+      etiqueta: 'Entrada de la auditoría',
+      cuerpo: `${titulo(acc.texto, `${cuando(a.cuando)} · ${acc.grupo}`)}
+        <dl class="mt-8 space-y-2.5 text-sm">
+          ${renglon('Quién', `${s.nombreCompleto} <span class="text-tinta-3">· ${ROLES[a.rolActor].nombre}</span>`)}
+          ${c ? renglon('Corredora', `<a href="corredoras.html?corredora=${c.id}" class="enlace">${c.nombre}</a>`) : ''}
+          ${renglon('IP', a.ip, 'cifra')}
+          ${renglon('Navegador', a.agente)}
+        </dl>
+        <h3 class="subtitulo">Qué cambió</h3>
+        <p class="mt-3 text-sm text-tinta-2">${a.detalle}</p>
+        ${a.motivo ? `<h3 class="subtitulo">Motivo</h3><p class="mt-3 text-sm">«${a.motivo}»</p>` : ''}
+        ${a.verificacion ? `<h3 class="subtitulo">Verificación de identidad</h3><p class="mt-3 text-sm text-tinta-2">${a.verificacion}</p>` : ''}
+        <p class="nota mt-10">Esta entrada no se puede editar ni borrar. Si hubo un error, se corrige con una acción nueva, que queda registrada aparte.</p>`,
+      pie: '<button type="button" class="btn btn-linea" data-cerrar>Cerrar</button>',
+      alAbrir(raiz) { raiz.querySelector('[data-cerrar]').onclick = panel.cerrar; },
+    });
+  }
+
+  filtros(document.getElementById('periodos'), Object.entries(PERIODOS).map(([clave, texto]) => ({ clave, texto })), periodo, (clave) => { periodo = clave; pintar(); });
+  [fc, fs, fg].forEach((s) => s.addEventListener('change', pintar));
+  document.getElementById('filas').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (tr) detalle(CD.AUDITORIA.find((a) => a.id === tr.dataset.id));
+  });
+  pintar();
+</script>
+</body>
+</html>
