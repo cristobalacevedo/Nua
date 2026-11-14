@@ -22,18 +22,23 @@ token_generator = PasswordResetTokenGenerator()
 
 
 def activation_link(user):
+    """El de la app de la corredora; el del staff, en la consola (CONSOLE_URL)."""
     uid = urlsafe_base64_encode(force_bytes(user.pk))
-    return f"{settings.FRONTEND_URL.rstrip('/')}/activar#{uid}.{token_generator.make_token(user)}"
+    base = settings.CONSOLE_URL if user.platform_role else settings.FRONTEND_URL
+    return f"{base.rstrip('/')}/activar#{uid}.{token_generator.make_token(user)}"
 
 
-def user_for(uid, token):
-    """El usuario del enlace si el token sigue sirviendo; None si no (vencido, usado, de otro o alterado)."""
+def user_for(uid, token, staff=False):
+    """
+    El usuario del enlace si el token sigue sirviendo; None si no (vencido, usado, de otro o alterado).
+    Con staff=True, solo cuentas del staff (se activan en la consola); sin él, solo cuentas de corredora.
+    """
     try:
         user = get_user_model()._default_manager.get(pk=force_str(urlsafe_base64_decode(uid or '')))
     except (ValueError, TypeError, OverflowError, get_user_model().DoesNotExist):
         return None
-    # El staff de Nua no se activa desde la app de la corredora; las cuentas desactivadas, tampoco.
-    if not user.is_active or user.platform_role or not token_generator.check_token(user, token or ''):
+    # El staff no se activa desde la app de la corredora (ni al revés); las cuentas desactivadas, tampoco.
+    if not user.is_active or bool(user.platform_role) != staff or not token_generator.check_token(user, token or ''):
         return None
     return user
 

@@ -13,6 +13,7 @@ Las vistas fijan su autenticación y permisos: los por defecto de DRF son los de
 """
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.models import update_last_login
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
@@ -69,7 +70,7 @@ def _signed_in(request, user, **extra):
 
 
 class LoginView(PublicAuthView):
-    @extend_schema(tags=['backoffice'], request=LoginSerializer)
+    @extend_schema(tags=['backoffice'], responses=OpenApiTypes.OBJECT, request=LoginSerializer)
     def post(self, request):
         data = LoginSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -85,7 +86,7 @@ class LoginView(PublicAuthView):
 
 
 class MfaView(PublicAuthView):
-    @extend_schema(tags=['backoffice'], request=MfaSerializer)
+    @extend_schema(tags=['backoffice'], responses=OpenApiTypes.OBJECT, request=MfaSerializer)
     def post(self, request):
         data = MfaSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -106,7 +107,7 @@ class MfaView(PublicAuthView):
 
 
 class EnrollView(PublicAuthView):
-    @extend_schema(tags=['backoffice'], request=MfaSerializer)
+    @extend_schema(tags=['backoffice'], responses=OpenApiTypes.OBJECT, request=MfaSerializer)
     def post(self, request):
         data = MfaSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -127,7 +128,7 @@ class EnrollView(PublicAuthView):
 class RefreshView(PublicAuthView):
     throttle_classes = []
 
-    @extend_schema(tags=['backoffice'], request=RefreshSerializer)
+    @extend_schema(tags=['backoffice'], responses=OpenApiTypes.OBJECT, request=RefreshSerializer)
     def post(self, request):
         data = RefreshSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -144,7 +145,7 @@ class RefreshView(PublicAuthView):
 class LogoutView(PublicAuthView):
     throttle_classes = []
 
-    @extend_schema(tags=['backoffice'], request=RefreshSerializer)
+    @extend_schema(tags=['backoffice'], responses=OpenApiTypes.OBJECT, request=RefreshSerializer)
     def post(self, request):
         try:
             refresh = BackofficeRefreshToken(request.data.get('refresh') or '')
@@ -162,7 +163,7 @@ class MeView(APIView):
     authentication_classes = [BackofficeJWTAuthentication]
     permission_classes = [IsStaff]
 
-    @extend_schema(tags=['backoffice'])
+    @extend_schema(tags=['backoffice'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         user = request.user
         return Response({
@@ -171,3 +172,57 @@ class MeView(APIView):
             'mfa_enabled': mfa.has_confirmed_mfa(user),
             'permissions': staff_permissions(user),
         })
+
+
+class StaffActivationSerializer(serializers.Serializer):
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    new_password = serializers.CharField(required=False, trim_whitespace=False)
+
+
+INVALID_LINK = {'detail': "Este enlace ya no sirve: venció o ya se usó.", 'code': 'link_invalid'}
+
+
+class StaffActivationCheckView(PublicAuthView):
+    """POST auth/activate/check/ {uid, token}: a quién corresponde el enlace de una cuenta nueva del staff."""
+
+    throttle_scope = 'activation'
+
+    @extend_schema(tags=['backoffice'], responses=OpenApiTypes.OBJECT, request=StaffActivationSerializer)
+    def post(self, request):
+        from accounts.activation import expires_at, user_for
+
+        user = user_for(request.data.get('uid'), request.data.get('token'), staff=True)
+        if user is None:
+            return Response(INVALID_LINK, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'email': user.email, 'first_name': user.first_name, 'platform_role': user.platform_role,
+                         'expires_at': expires_at(request.data.get('token'))})
+
+
+class StaffActivateView(PublicAuthView):
+    """
+    POST auth/activate/ {uid, token, new_password}: la cuenta nueva del staff fija su clave. Después
+    ingresa por auth/login/ y se enrola en el MFA.
+    """
+
+    throttle_scope = 'activation'
+
+    @extend_schema(tags=['backoffice'], responses=OpenApiTypes.OBJECT, request=StaffActivationSerializer)
+    def post(self, request):
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        from accounts.activation import user_for
+
+        user = user_for(request.data.get('uid'), request.data.get('token'), staff=True)
+        if user is None:
+            return Response(INVALID_LINK, status=status.HTTP_400_BAD_REQUEST)
+        password = request.data.get('new_password') or ''
+        try:
+            validate_password(password, user=user)
+        except DjangoValidationError as exc:
+            return Response({'new_password': list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        user.set_password(password)
+        user.save(update_fields=['password'])
+        return Response({'detail': "Tu contraseña quedó guardada. Ingresa a la consola y configura tu segundo factor.",
+                         'email': user.email})

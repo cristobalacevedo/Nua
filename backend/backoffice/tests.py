@@ -141,13 +141,13 @@ class LoginTests(ConsoleTestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
         me = self.client.get(reverse('backoffice:me')).data
         self.assertEqual((me['platform_role'], me['mfa_enabled']), ('OWNER', True))
-        self.assertEqual(me['permissions'], {'write': True, 'manage_plans': True, 'manage_staff': True})
+        self.assertEqual(me['permissions'], {'write': True, 'manage_plans': True, 'manage_staff': True, 'view_full_rut': True})
         viewer = make_staff('lectura@nua.cl', PlatformRole.VIEWER)
         self.client.credentials()
         tokens = self.sign_in(viewer)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
         self.assertEqual(self.client.get(reverse('backoffice:me')).data['permissions'],
-                         {'write': False, 'manage_plans': False, 'manage_staff': False})
+                         {'write': False, 'manage_plans': False, 'manage_staff': False, 'view_full_rut': False})
 
 
 class ThrottlingTests(TestCase):

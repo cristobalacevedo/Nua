@@ -14,7 +14,7 @@ docker compose exec backend python seed_core_data.py        # catálogos, admin 
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional; después de seed_core_data)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 271 tests, deben pasar
+docker compose exec backend python manage.py test --noinput # 297 tests, deben pasar
 docker compose exec backend python manage.py subscription <id o RUT> show|suspend|reactivate|…  # suscripción de una corredora
 docker compose exec backend python manage.py refresh_organization_usage  # uso de cada corredora (OrganizationUsage)
 docker compose exec backend python manage.py create_staff --email … --role OWNER|OPERATOR|VIEWER  # staff de la consola
@@ -50,7 +50,7 @@ cd frontend && npx playwright test     # 22 e2e, requiere el stack levantado (lo
 | `people` | `Person` único, diferenciado por `type` (`PersonType`: `landlord`, `tenant`, `broker` = corredor externo, `doorman`, `admin`); el RUT se guarda en formato canónico y es único por tipo dentro de la corredora (constraint en BD). `/api/landlords/` y `/api/tenants/` fijan su tipo y no aceptan otro |
 | `properties` | Property, Rental, Payment, Expense, PropertyImage; `DashboardViewSet` (`/api/dashboard-stats/`) con los KPIs, 12 meses de flujo, UF y el resumen del mes de `properties/dashboard.py` (cuotas por cobrar, pendientes y movimientos) |
 | `ml` | `ScoringService` (singleton, carga `ml/models/*.pkl`), endpoints `/api/scoring/predict/` y `/options/` (requieren sesión) y `RiskAssessmentViewSet` |
-| `backoffice` | Consola de plataforma (fase 4 del plan): MFA del staff (`StaffMFA`, `RecoveryCode`, `mfa.py`), tokens propios (`tokens.py`), `BackofficeJWTAuthentication`, roles del staff (`permissions.py`) y auditoría (`AuditEntry`, `audit.py`). API en `api/backoffice/` con su propia autenticación (ver abajo); comandos `create_staff`, `reset_staff_mfa` y `activation_link` |
+| `backoffice` | Consola de plataforma: MFA del staff (`StaffMFA`, `RecoveryCode`, `mfa.py`), tokens propios (`tokens.py`), `BackofficeJWTAuthentication`, roles del staff (`permissions.py`), auditoría (`AuditEntry`, `audit.py`) y la API de la consola (`api.py` con las vistas, `services.py` con las operaciones y su auditoría, `serializers.py`). Todo en `api/backoffice/`, con su propio router y autenticación (ver abajo); comandos `create_staff`, `reset_staff_mfa` y `activation_link` |
 
 - Todos los modelos heredan `core.models_base.TimeStampedModel`: `created_at`, `updated_at` y auditoría con `django-simple-history`.
 - **Multi-tenant (fase 1 de `anexos/plan-consola-plataforma.md`)**: toda la cartera (`Person`, `Property`, `Rental`, `Payment`, `Expense`, `PropertyImage`, `RiskAssessment`) tiene `organization` NOT NULL, desnormalizada en cada tabla.
@@ -93,7 +93,14 @@ cd frontend && npx playwright test     # 22 e2e, requiere el stack levantado (lo
   - Throttling: login, MFA y enrolamiento comparten el scope `backoffice_auth` (5 por minuto por IP: el sexto da 429); la activación usa `activation`. En los tests, `cache.clear()` y, si hace falta, `mock.patch.dict(SimpleRateThrottle.THROTTLE_RATES, …)` (la clase guarda las tasas al importarse).
   - Auditoría: `audit.record(acción, actor=, request=, organization=, target=, changes=, reason=, verification=)`; las acciones de `REASON_REQUIRED` y `VERIFICATION_REQUIRED` sin motivo o verificación lanzan `MissingJustification` antes de actuar. `AuditEntry` solo agrega (save, delete y el queryset rechazan cambios); actor nulo = comando de `manage.py`.
   - Activación por enlace: `/activar#<uid>.<token>` (`accounts/activation.py`, `PasswordResetTokenGenerator`, vence a las 72 h y sirve una vez). `POST api/auth/activate/check/` (a quién corresponde) y `api/auth/activate/` (fija la clave con los validadores de Django). Mientras no haya consola ni correo saliente, el enlace lo emite `manage.py activation_link`, con motivo y verificación de identidad, y se envía solo al correo registrado.
-  - CORS cerrado: `CORS_ALLOWED_ORIGINS` (en desarrollo, Vite en 5173 y 5175; en producción, vacío porque nginx sirve todo desde un origen). `FRONTEND_URL` es la base de los enlaces.
+  - API de la consola (fase 5, sección 4.11 del plan), con etiqueta `backoffice` en Swagger:
+    - `summary/` (corredoras por tipo y estado, ingreso mensual en UF de las suscripciones al día, pruebas por vencer o vencidas, morosas, suspendidas, al límite y sin actividad en 30 días, y la actividad reciente).
+    - `organizations/` (`?search=` también por RUT sin puntos, `?kind=`, `?status=` con `trial_expired`, `?plan=`, `?ordering=`), la ficha y `PATCH` (incluidos RUT y domicilio). `POST` es el alta atómica: corredora, suscripción (prueba de 30 días por defecto, `trial_days` 0 a 90) y titular sin clave, y responde `titular_link` (el enlace de activación) esa única vez.
+    - Acciones de una corredora: `limits/` (`PATCH`, con motivo; avisa si queda bajo el uso), `convert-to-legal/`, `transfer-ownership/` (con verificación de identidad), `subscription/{change-plan|extend-trial|mark-past-due|mark-paid|suspend|reactivate|cancel}/` (todas con `reason`; cancelar exige `confirmation` con el nombre; una transición inválida da 409 `invalid_transition`), `refresh-usage/`, `users/` y `users/{id}/{reset-link|deactivate|activate}/`.
+    - `plans/` (sin borrar: se retira con `is_offered`), `audit/` (solo lectura, con `?organization=&actor=&action=&action__startswith=&date__gte=&date__lte=`), `staff/` (Owner; la cuenta nueva recibe un enlace a `CONSOLE_URL/activar`, que se activa en `auth/activate/`) y `staff/{id}/reset-mfa/`.
+    - Permisos (sección 5.2): todo el staff lee; Operador y Owner escriben; planes y staff, solo Owner. Lectura ve el RUT de las personas naturales enmascarado (`13.•••.•••-9`). `me/` agrega `view_full_rut`.
+    - Ningún endpoint lee la cartera: el uso sale de `OrganizationUsage` (`tests_api.py` lo revisa con las consultas SQL). Cada mutación deja una entrada de auditoría en su misma transacción; si falla, ninguna.
+  - CORS cerrado: `CORS_ALLOWED_ORIGINS` (en desarrollo, Vite en 5173 y 5175; en producción, vacío porque nginx sirve todo desde un origen). `FRONTEND_URL` es la base de los enlaces de la app y `CONSOLE_URL`, la de los del staff.
 - Al borrar landlords o tenants se valida que no tengan propiedades o contratos activos; las FK usan `PROTECT`.
 - Montos en CLP como `IntegerField`; UF como `DecimalField(10,2)`.
 - DRF por defecto: JWT + `IsAuthenticated` + `IsOrganizationMember`, `OrganizationFilterBackend`, paginación de 10. Los catálogos (regiones, bancos…) desactivan la paginación.
@@ -160,7 +167,7 @@ cd frontend && npx playwright test     # 22 e2e, requiere el stack levantado (lo
 
 Están comprometidas en el informe académico, pero aún no existen en el código:
 
-- **Multi-tenancy aislado (objetivo general), en parte:** desde el 2026-11-11 la corredora existe y la API aísla por ORM (fase 1 del plan de la consola). Desde la fase 2 hay roles en la cartera y visibilidad por corredor, y desde la fase 3, planes, límites y suscripciones (se gestionan con `manage.py subscription` y el admin de Django). Desde la fase 4 existen el staff con MFA, la auditoría y la activación por enlace. Faltan la RLS de PostgreSQL (fase 7) y la consola de plataforma (API en la fase 5 y frontend en la 6).
+- **Multi-tenancy aislado (objetivo general), en parte:** desde el 2026-11-11 la corredora existe y la API aísla por ORM (fase 1 del plan de la consola). Desde la fase 2 hay roles en la cartera y visibilidad por corredor, y desde la fase 3, planes, límites y suscripciones (se gestionan con `manage.py subscription` y el admin de Django). Desde la fase 4 existen el staff con MFA, la auditoría y la activación por enlace. Desde la fase 5 existe la API de la consola. Faltan su frontend (fase 6) y la RLS de PostgreSQL (fase 7).
 - **Celery:** no está instalado (ni Redis en compose). Quedaron desactivados la generación de comprobantes PDF (`PaymentViewSet.perform_update`) y `scan_for_notifications` (`DashboardViewSet`).
 - **Funcionalidades pendientes:**
   - Conciliación bancaria / carga de cartolas.

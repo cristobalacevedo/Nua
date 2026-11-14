@@ -128,6 +128,8 @@ CORS_ALLOWED_ORIGINS = [origin.strip() for origin in
 
 # Enlaces de activación y restablecimiento (/activar#uid.token en la app): vencen a las 72 horas.
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')
+# Los del staff van a la consola (otro origen, plan 4.12).
+CONSOLE_URL = os.getenv('CONSOLE_URL', 'http://localhost:5175')
 PASSWORD_RESET_TIMEOUT = 72 * 60 * 60
 
 # Clave Fernet para cifrar el secreto de MFA del staff (backoffice/mfa.py). Sin ella se deriva de

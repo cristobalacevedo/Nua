@@ -3,7 +3,9 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Count
-from rest_framework import status, viewsets
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
@@ -109,6 +111,12 @@ class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
 
 
+class ActivationSerializer(serializers.Serializer):
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    new_password = serializers.CharField(required=False, trim_whitespace=False)
+
+
 INVALID_LINK = {'detail': "Este enlace ya no sirve: venció o ya se usó.", 'code': 'link_invalid'}
 
 
@@ -124,6 +132,7 @@ class ActivationCheckView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'activation'
 
+    @extend_schema(request=ActivationSerializer, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         user = activation.user_for(request.data.get('uid'), request.data.get('token'))
         if user is None:
@@ -154,6 +163,7 @@ class ActivateView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'activation'
 
+    @extend_schema(request=ActivationSerializer, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         user = activation.user_for(request.data.get('uid'), request.data.get('token'))
         if user is None:

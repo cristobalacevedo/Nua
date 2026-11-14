@@ -19,6 +19,8 @@ def staff_permissions(user):
         'write': role in WRITE_ROLES,
         'manage_plans': role == PlatformRole.OWNER,
         'manage_staff': role == PlatformRole.OWNER,
+        # Lectura ve el RUT de las corredoras persona natural enmascarado (Ley 21.719).
+        'view_full_rut': role != PlatformRole.VIEWER,
     }
 
 

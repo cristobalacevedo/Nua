@@ -9,6 +9,7 @@ class BackofficeConfig(AppConfig):
 
     def ready(self):
         register(check_mfa_key)
+        from . import schema  # noqa: F401 (registra la autenticación de la consola en el esquema OpenAPI)
 
 
 def check_mfa_key(app_configs, **kwargs):
