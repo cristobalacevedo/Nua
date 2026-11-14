@@ -79,8 +79,8 @@ En oscuro, el oro y el ladrillo casi no se distinguen por luminosidad (~1,1:1). 
 - Pendientes del resumen: hechos (B2, se calculan con los datos; `scan_for_notifications` sigue desactivado).
 - Equipo y catálogos: hechos (B8 y B9) en Configuración, con las reglas de rango del backend.
 - Comprobantes PDF: pendiente; su generación depende de Celery, que no está instalado.
-- Datos de la empresa: pendiente del modelo de organización (B10, multi-tenancy); en la app es una vista previa detrás de `VITE_FEATURE_COMPANY`.
-- Roles: siguen limitando solo la gestión de usuarios y catálogos; Equipo lo dice explícitamente, porque cualquier usuario puede operar la cartera.
+- Datos de la empresa: hecho como "Datos de la corredora" (B10), con la corredora del plan de la consola (fase 1): campos según el tipo, domicilio, cuenta bancaria y logo.
+- Roles: desde la fase 2 del plan de la consola también limitan la cartera: el Invitado solo lee y, en modo "solo las propias", cada Corredor ve solo sus propiedades y lo que cuelga de ellas.
 
 ---
 
@@ -114,6 +114,13 @@ Fase 0 del [plan de la consola](../plan-consola-plataforma.md), hecha el 11 de n
 - **Consola:** "Ver la consola como" en el pie (Owner, Operador o Lectura), o `?rol=owner|operador|lectura`. Con Lectura desaparecen las acciones y el RUT de las personas naturales se enmascara; Staff solo aparece para Owner.
 - **App:** en el pie se elige la corredora (jurídica: Fuentes Propiedades, la del Libro; natural: Marcela Tapia), el usuario (titular, administrador, supervisor, corredor o invitado) y el estado de la suscripción. También por URL: `?tipo=`, `?ver=`, `?estado=`. Se recuerdan en el navegador.
 - Lo que se cambia (altas, suspensiones, reasignaciones) vive en memoria; al recargar vuelven los datos de ejemplo. El modo de acceso elegido en Configuración se recuerda para que Propiedades lo use.
+
+**Ya está en el código** (fases 1 a 7 del plan, terminadas el 14 de noviembre de 2026; detalle en [`frontend/README.md`](../../frontend/README.md)):
+- La consola es otra entrada del frontend (`frontend/consola/`, `src/backoffice/`), en su propio origen: el puerto 5175 en desarrollo y `consola.` en producción. Sus siete páginas usan la API real (`api/backoffice/`).
+- Las páginas de la app (`app-*.html`) quedaron en Configuración (Datos de la corredora, Equipo, Plan y uso), Propiedades (corredor a cargo, archivadas), el aviso de la suscripción y `/activar`.
+- Lo que el mockup no podía mostrar también existe: aislamiento por corredora en la API y en PostgreSQL (RLS), MFA del staff, auditoría que solo agrega y la retención tras cancelar.
+- Cambio respecto del mockup: la ficha de una corredora agrega "Actualizar el uso ahora", porque los conteos se calculan aparte (`refresh_organization_usage`).
+- Pendiente de la propuesta 5: el staff usa el mismo mínimo de clave que la app (8 caracteres, el de Django), no 12.
 
 ### Decisiones de diseño tomadas en el mockup
 
