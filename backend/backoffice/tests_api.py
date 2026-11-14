@@ -381,9 +381,21 @@ class SummaryAndIsolationTests(ConsoleAPITestCase):
         data = self.as_(self.viewer).get(url('summary')).data
         self.assertEqual(data['organizations']['total'], 2)
         self.assertEqual(data['organizations']['by_status'], {'active': 1, 'trial': 1})
-        self.assertEqual(data['mrr_uf'], '2.50')
-        self.assertEqual(data['attention']['trial_ending'][0]['rut'], '13.•••.•••-9')
-        self.assertEqual(len(data['attention']['inactive']), 1)  # nadie ingresó en 30 días
+        self.assertEqual(data['mrr_uf'], {'active': '2.50', 'past_due': '0', 'trial': '0.80'})
+        kinds = [item['kind'] for item in data['attention']]
+        self.assertEqual(kinds, ['trial_ending', 'inactive'])  # la prueba por vencer va antes que la inactividad
+        self.assertEqual(data['attention'][0]['organization']['rut'], '13.•••.•••-9')
+        self.assertEqual(data['totals'], {'properties': 0, 'users': 2})
+        self.assertEqual({p['name']: p['subscriptions'] for p in data['by_plan']}['Corredora'], 1)
+
+    def test_regions_with_towns(self):
+        """El domicilio del alta usa este catálogo: la app no acepta el token de la consola."""
+        town = default_town()
+        regions = self.as_(self.viewer).get(url('regions')).data
+        region = next(r for r in regions if r['id'] == town.region_id)
+        self.assertIn({'id': town.id, 'name': town.name}, region['towns'])
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(url('regions')).status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_no_endpoint_reads_the_portfolio(self):
         """La consola lee OrganizationUsage, nunca las tablas de la cartera (personas, propiedades, contratos…)."""

@@ -13,6 +13,7 @@ Las vistas fijan su autenticación y permisos: los por defecto de DRF son los de
 """
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.models import update_last_login
+from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
@@ -170,6 +171,7 @@ class MeView(APIView):
             'id': user.id, 'email': user.email, 'first_name': user.first_name, 'last_name': user.last_name,
             'platform_role': user.platform_role, 'timezone': user.timezone, 'last_login': user.last_login,
             'mfa_enabled': mfa.has_confirmed_mfa(user),
+            'recovery_codes_left': mfa.recovery_codes_left(user),
             'permissions': staff_permissions(user),
         })
 
@@ -226,3 +228,62 @@ class StaffActivateView(PublicAuthView):
         user.save(update_fields=['password'])
         return Response({'detail': "Tu contraseña quedó guardada. Ingresa a la consola y configura tu segundo factor.",
                          'email': user.email})
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(trim_whitespace=False)
+    new_password = serializers.CharField(trim_whitespace=False)
+
+
+class MeChangePasswordView(APIView):
+    """POST me/change-password/ {current_password, new_password}: la clave del staff, con los validadores de Django."""
+
+    authentication_classes = [BackofficeJWTAuthentication]
+    permission_classes = [IsStaff]
+
+    @extend_schema(tags=['backoffice'], request=ChangePasswordSerializer, responses=OpenApiTypes.OBJECT)
+    def post(self, request):
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        data = ChangePasswordSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        user = request.user
+        if not user.check_password(data.validated_data['current_password']):
+            return Response({'current_password': ["La contraseña actual no es correcta."]},
+                            status=status.HTTP_400_BAD_REQUEST)
+        new = data.validated_data['new_password']
+        if new == data.validated_data['current_password']:
+            return Response({'new_password': ["La nueva contraseña debe ser distinta de la actual."]},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            validate_password(new, user=user)
+        except DjangoValidationError as exc:
+            return Response({'new_password': list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        with transaction.atomic():
+            user.set_password(new)
+            user.save(update_fields=['password'])
+            audit.record('staff.change_password', actor=user, request=request, target=user)
+        return Response({'detail': "Contraseña actualizada."})
+
+
+class RecoveryCodesSerializer(serializers.Serializer):
+    code = serializers.CharField()
+
+
+class MeRecoveryCodesView(APIView):
+    """POST me/recovery-codes/ {code}: 10 códigos de recuperación nuevos (se muestran una vez), con un código TOTP."""
+
+    authentication_classes = [BackofficeJWTAuthentication]
+    permission_classes = [IsStaff]
+
+    @extend_schema(tags=['backoffice'], request=RecoveryCodesSerializer, responses=OpenApiTypes.OBJECT)
+    def post(self, request):
+        data = RecoveryCodesSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        with transaction.atomic():
+            codes = mfa.regenerate_recovery_codes(request.user, data.validated_data['code'])
+            if codes is None:
+                return Response(BAD_CODE, status=status.HTTP_400_BAD_REQUEST)
+            audit.record('auth.recovery_codes', actor=request.user, request=request, target=request.user)
+        return Response({'recovery_codes': codes})

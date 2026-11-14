@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "dev:consola": "vite --config vite.consola.config.js",
+    "build:consola": "vite build --config vite.consola.config.js",
     "test": "vitest run"
   },
   "dependencies": {

@@ -121,3 +121,17 @@ def has_confirmed_mfa(user):
 def reset(user):
     """Quita el MFA: el próximo ingreso pasa por el enrolamiento (manage.py reset_staff_mfa)."""
     return StaffMFA.objects.filter(user=user).delete()[0] > 0
+
+
+def regenerate_recovery_codes(user, code):
+    """Códigos de recuperación nuevos (los anteriores dejan de servir), confirmando con un código TOTP."""
+    if not verify_code(user, code):
+        return None
+    with transaction.atomic():
+        mfa = StaffMFA.objects.select_for_update().get(user=user)
+        return _new_recovery_codes(mfa)
+
+
+def recovery_codes_left(user):
+    mfa = StaffMFA.objects.filter(user=user, confirmed_at__isnull=False).first()
+    return mfa.recovery_codes.filter(used_at__isnull=True).count() if mfa else 0

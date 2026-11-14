@@ -288,3 +288,31 @@ class CorsTests(TestCase):
         other = client.options(reverse('token_obtain_pair'), HTTP_ORIGIN='https://otro.ejemplo.cl',
                                HTTP_ACCESS_CONTROL_REQUEST_METHOD='POST')
         self.assertIsNone(other.headers.get('Access-Control-Allow-Origin'))
+
+
+class AccountTests(ConsoleTestCase):
+    def test_change_password_and_regenerate_recovery_codes(self):
+        import time
+
+        secret = enroll(self.owner)
+        step = self.login().data
+        tokens = self.client.post(reverse('backoffice:mfa'), {'mfa_token': step['mfa_token'],
+                                                              'code': pyotp.TOTP(secret).now()}, format='json').data
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        bad = self.client.post(reverse('backoffice:me-change-password'),
+                               {'current_password': 'mala', 'new_password': 'Pradera!Norte58'}, format='json')
+        self.assertIn('current_password', bad.data)
+        ok = self.client.post(reverse('backoffice:me-change-password'),
+                              {'current_password': PASSWORD, 'new_password': 'Pradera!Norte58'}, format='json')
+        self.assertEqual(ok.status_code, status.HTTP_200_OK)
+        self.owner.refresh_from_db()
+        self.assertTrue(self.owner.check_password('Pradera!Norte58'))
+        # Códigos nuevos con el código del paso siguiente (el actual ya se usó para entrar).
+        reused = self.client.post(reverse('backoffice:me-recovery-codes'), {'code': pyotp.TOTP(secret).now()},
+                                  format='json')
+        self.assertEqual(reused.status_code, status.HTTP_400_BAD_REQUEST)
+        fresh = self.client.post(reverse('backoffice:me-recovery-codes'),
+                                 {'code': pyotp.TOTP(secret).at(time.time() + 30)}, format='json')
+        self.assertEqual(len(fresh.data['recovery_codes']), 10)
+        self.assertEqual(self.client.get(reverse('backoffice:me')).data['recovery_codes_left'], 10)
+        self.assertTrue(AuditEntry.objects.filter(action='staff.change_password').exists())

@@ -29,6 +29,7 @@ from rest_framework.views import APIView
 
 from accounts.activation import activation_link, expires_at
 from accounts.models import PlatformRole
+from core.models import Region
 from core.utils import format_rut
 from organizations.models import Organization, OrganizationKind, Plan, SubscriptionStatus
 from . import audit, mfa, services
@@ -324,17 +325,23 @@ class StaffViewSet(ConsoleView, mixins.ListModelMixin, mixins.RetrieveModelMixin
 
 # ── Resumen ──
 
-def _org_item(organization, context, **extra):
+def _org_ref(organization, context):
     subscription = organization.subscription_or_none
     return {'id': organization.id, 'display_name': organization.display_name, 'kind': organization.kind,
-            'rut': rut_for(organization, context), 'plan': subscription.plan.name if subscription else None, **extra}
+            'rut': rut_for(organization, context), 'plan': subscription.plan.name if subscription else None}
+
+
+# Orden de "Requieren atención": primero lo que bloquea a la corredora, después lo que se acerca a un límite.
+ATTENTION_PRIORITY = {'trial_expired': 0, 'past_due': 0, 'suspended': 0, 'trial_ending': 1, 'property_limit': 2,
+                      'user_limit': 2, 'inactive': 3}
 
 
 class SummaryView(ConsoleView, APIView):
     """
-    Indicadores del Resumen (plan, 3.1): corredoras por tipo y estado, ingreso mensual recurrente en UF
-    (precio de los planes de las corredoras al día) y lo que requiere atención. Solo lee suscripciones,
-    planes y OrganizationUsage.
+    Indicadores del Resumen (plan, 3.1; anexos/mockup/consola/resumen.html): corredoras por tipo y estado,
+    ingreso mensual recurrente en UF (al día, morosas y en prueba), lo que requiere atención, uso total,
+    suscripciones por plan y la actividad reciente. Solo lee suscripciones, planes, OrganizationUsage y
+    la auditoría: nunca la cartera.
     """
 
     @extend_schema(tags=['backoffice'], responses=OpenApiTypes.OBJECT)
@@ -342,41 +349,74 @@ class SummaryView(ConsoleView, APIView):
         today = timezone.localdate()
         now = timezone.now()
         context = {'request': request}
-        organizations = Organization.objects.select_related('subscription__plan', 'usage')
-        by_status, by_kind = {}, {}
-        attention = {'trial_ending': [], 'trial_expired': [], 'past_due': [], 'suspended': [], 'at_limit': [],
-                     'inactive': []}
-        for org in organizations:
+        by_status, by_kind, mrr = {}, {}, {'active': 0, 'past_due': 0, 'trial': 0}
+        attention, totals, cancelled = [], {'properties': 0, 'users': 0}, 0
+        for org in Organization.objects.select_related('subscription__plan', 'usage').order_by('display_name'):
             subscription = org.subscription_or_none
             status_ = subscription.effective_status(today) if subscription else 'none'
             by_status[status_] = by_status.get(status_, 0) + 1
-            by_kind[org.kind] = by_kind.get(org.kind, 0) + 1
-            if status_ == SubscriptionStatus.TRIAL and subscription.trial_ends_at <= today + timedelta(days=7):
-                attention['trial_ending'].append(_org_item(org, context, trial_ends_at=subscription.trial_ends_at))
-            elif status_ in ('trial_expired', SubscriptionStatus.PAST_DUE, SubscriptionStatus.SUSPENDED):
-                key = 'trial_expired' if status_ == 'trial_expired' else status_
-                attention[key].append(_org_item(org, context, since=subscription.status_changed_at,
-                                                 trial_ends_at=subscription.trial_ends_at))
             if status_ == SubscriptionStatus.CANCELLED:
+                cancelled += 1
                 continue
+            by_kind[org.kind] = by_kind.get(org.kind, 0) + 1
+            if status_ in mrr:
+                mrr[status_] += subscription.plan.price_uf
+
+            def flag(kind, **detail):
+                attention.append({'organization': _org_ref(org, context), 'kind': kind, **detail})
+
+            if status_ == SubscriptionStatus.TRIAL and subscription.trial_ends_at <= today + timedelta(days=7):
+                flag('trial_ending', date=subscription.trial_ends_at)
+            elif status_ == 'trial_expired':
+                flag('trial_expired', date=subscription.trial_ends_at)
+            elif status_ in (SubscriptionStatus.PAST_DUE, SubscriptionStatus.SUSPENDED):
+                flag(status_, date=timezone.localdate(subscription.status_changed_at) if subscription.status_changed_at else None)
             try:
                 usage = org.usage
             except Organization.usage.RelatedObjectDoesNotExist:
-                usage = None
-            if usage is not None:
-                limit = org.property_limit
-                if limit is not None and usage.active_properties >= limit:
-                    attention['at_limit'].append(_org_item(org, context, used=usage.active_properties, limit=limit))
-                if usage.last_activity is None or usage.last_activity < now - timedelta(days=30):
-                    attention['inactive'].append(_org_item(org, context, last_activity=usage.last_activity))
-        mrr = (Plan.objects.filter(subscriptions__status=SubscriptionStatus.ACTIVE)
-               .aggregate(total=Sum('price_uf'))['total'] or 0)
+                continue
+            totals['properties'] += usage.active_properties
+            totals['users'] += usage.users
+            limit = org.property_limit
+            if limit and usage.active_properties >= limit * 0.9:
+                flag('property_limit', used=usage.active_properties, limit=limit, full=usage.active_properties >= limit)
+            user_limit = org.user_limit
+            if not org.is_natural and user_limit and usage.users >= user_limit:
+                flag('user_limit', used=usage.users, limit=user_limit)
+            if usage.last_activity is None or usage.last_activity < now - timedelta(days=30):
+                flag('inactive', date=usage.last_activity)
+        attention.sort(key=lambda item: ATTENTION_PRIORITY[item['kind']])
         month_start = today.replace(day=1)
+        new = Organization.objects.filter(created_at__date__gte=month_start).order_by('created_at')
+        plans = Plan.objects.annotate(
+            active=Count('subscriptions', filter=~Q(subscriptions__status=SubscriptionStatus.CANCELLED)),
+        ).order_by('organization_kind', 'price_uf', 'name')
         recent = AuditEntry.objects.select_related('actor', 'organization')[:8]
         return Response({
-            'organizations': {'total': sum(by_kind.values()), 'by_kind': by_kind, 'by_status': by_status},
-            'mrr_uf': str(mrr),
-            'new_this_month': Organization.objects.filter(created_at__date__gte=month_start).count(),
+            'today': today,
+            'organizations': {'total': sum(by_kind.values()), 'by_kind': by_kind, 'by_status': by_status,
+                              'cancelled': cancelled},
+            # Ingreso mensual recurrente: el de las corredoras al día; las morosas y en prueba, aparte.
+            'mrr_uf': {key: str(value) for key, value in mrr.items()},
+            'new_this_month': [{'id': o.id, 'display_name': o.display_name} for o in new],
+            'totals': totals,
+            'by_plan': [{'id': p.id, 'name': p.name, 'is_offered': p.is_offered, 'subscriptions': p.active} for p in plans],
             'attention': attention,
             'recent_activity': AuditEntrySerializer(recent, many=True).data,
         })
+
+
+@extend_schema(tags=['backoffice'], responses=OpenApiTypes.OBJECT)
+class RegionsView(ConsoleView, APIView):
+    """Regiones con sus comunas, para el domicilio en el alta y la edición (los catálogos de la app no
+    aceptan el token de la consola)."""
+
+    filter_backends = []
+
+    def get(self, request):
+        regions = Region.objects.prefetch_related('towns').order_by('id')
+        return Response([
+            {'id': region.id, 'name': region.name,
+             'towns': [{'id': town.id, 'name': town.name} for town in sorted(region.towns.all(), key=lambda t: t.name)]}
+            for region in regions
+        ])

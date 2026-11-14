@@ -69,6 +69,27 @@ services:
     networks:
       - nua_network
 
+  # Consola de plataforma (fase 6): la misma imagen del frontend con su propia configuración de Vite, en otro
+  # origen (5175) para que su almacenamiento quede separado del de la app.
+  consola:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: nua_consola
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:8000/}
+    command: ["npx", "vite", "--config", "vite.consola.config.js", "--host", "0.0.0.0"]
+    ports:
+      - "${CONSOLE_PORT:-5175}:5175"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - nua_network
+
 volumes:
   postgres_data:
   media_data:

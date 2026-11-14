@@ -21,6 +21,9 @@ urlpatterns = [
     path('auth/activate/check/', views.StaffActivationCheckView.as_view(), name='activate-check'),
     path('auth/activate/', views.StaffActivateView.as_view(), name='activate'),
     path('me/', views.MeView.as_view(), name='me'),
+    path('me/change-password/', views.MeChangePasswordView.as_view(), name='me-change-password'),
+    path('me/recovery-codes/', views.MeRecoveryCodesView.as_view(), name='me-recovery-codes'),
     path('summary/', api.SummaryView.as_view(), name='summary'),
+    path('regions/', api.RegionsView.as_view(), name='regions'),
     path('', include(router.urls)),
 ]

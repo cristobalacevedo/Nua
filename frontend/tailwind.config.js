@@ -3,6 +3,8 @@ export default {
   // Los tests no se escanean: sus textos ("dark:dark") generaban clases inválidas.
   content: [
     "./index.html",
+    // Consola de plataforma (vite.consola.config.js): su entrada y su código en src/backoffice.
+    "./consola/index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
     "!./src/**/*.test.{ts,tsx}",
     "!./src/test/**",

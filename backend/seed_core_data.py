@@ -216,6 +216,35 @@ def seed_organizations(admin_user):
         staff.set_password('admin123')
         staff.save()
         print("Staff de desarrollo: owner@nua.cl (Owner de la consola).")
+    seed_console_e2e_staff()
+
+
+# Secretos TOTP fijos de las cuentas de los e2e de la consola (frontend/e2e/consola.spec.ts los repite
+# para calcular el código). Solo en desarrollo: con DEBUG=False no se crean.
+E2E_STAFF = (
+    ('consola-e2e@nua.cl', 'OWNER', 'Owner e2e', 'NUAE2EOWNERDEVKEY234567ABCDEFGHI'),
+    ('lectura-e2e@nua.cl', 'VIEWER', 'Lectura e2e', 'NUAE2ELECTURADEVKEY234567ABCDEFG'),
+)
+
+
+def seed_console_e2e_staff():
+    from django.conf import settings
+    from django.utils import timezone
+    from backoffice import mfa
+    from backoffice.models import StaffMFA
+
+    if not settings.DEBUG:
+        return
+    for email, role, name, secret in E2E_STAFF:
+        user, created = User.objects.get_or_create(
+            username=email, defaults={'email': email, 'first_name': name, 'platform_role': role})
+        if created:
+            user.set_password('admin123')
+            user.save()
+        StaffMFA.objects.get_or_create(user=user, defaults={'secret_encrypted': mfa.encrypt(secret),
+                                                            'confirmed_at': timezone.now()})
+    print("Staff de los e2e de la consola: consola-e2e@nua.cl (Owner) y lectura-e2e@nua.cl (Lectura), "
+          "con el MFA ya enrolado (solo en desarrollo).")
 
 if __name__ == '__main__':
     seed_all()

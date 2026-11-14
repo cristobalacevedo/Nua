@@ -69,3 +69,4 @@ Thumbs.db
 
 # Graphify (grafo de conocimiento generado localmente)
 graphify-out/
+frontend/dist-consola/
