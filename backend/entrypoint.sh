@@ -16,4 +16,11 @@ if [ "$DEBUG" != "True" ]; then
   python manage.py collectstatic --noinput
 fi
 
+# RLS (organizations/rls.py): la app corre con el rol nua_app, sujeto a la seguridad por fila. Las
+# migraciones de arriba y los "docker compose exec backend python manage.py ..." siguen con el dueño.
+if [ -n "$DB_APP_PASSWORD" ]; then
+  python manage.py db_app_role
+  export DB_USER=nua_app DB_PASSWORD="$DB_APP_PASSWORD"
+fi
+
 exec "$@"

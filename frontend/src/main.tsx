@@ -1,3 +1,5 @@
+// Primero: configura zod antes de que otros módulos creen sus esquemas (ver zodConfig.ts).
+import "./zodConfig";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.tsx";

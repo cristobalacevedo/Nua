@@ -35,10 +35,15 @@ services:
       DB_NAME: ${POSTGRES_DB:-nua_prod}
       DB_USER: ${POSTGRES_USER:-nua_user}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-nua_password123}
+      # La app corre con nua_app, sujeta a la RLS (organizations/rls.py); sin esta clave no arranca.
+      DB_APP_PASSWORD: "${DB_APP_PASSWORD:?Define DB_APP_PASSWORD, la clave del rol nua_app (12 caracteres o más)}"
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
-      CONSOLE_URL: ${CONSOLE_URL:-http://localhost}
+      CONSOLE_URL: ${CONSOLE_URL:-http://consola.localhost}
+      # Apagados en producción salvo que se pidan (plan de la consola, decisión 5).
+      DJANGO_ADMIN_ENABLED: ${DJANGO_ADMIN_ENABLED:-False}
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-False}
       BACKOFFICE_MFA_KEY: ${BACKOFFICE_MFA_KEY:-}
     command: ["gunicorn", "nua_backend.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]
     volumes:
@@ -57,6 +62,12 @@ services:
       - backend
     ports:
       - "${PROD_HTTP_PORT:-80}:80"
+    # Dos orígenes por nombre de host (frontend/nginx/): la app y la consola, que es la única que reenvía
+    # /api/backoffice/. *.localhost llega a este equipo sin tocar /etc/hosts.
+    environment:
+      APP_HOST: ${APP_HOST:-localhost}
+      CONSOLE_HOST: ${CONSOLE_HOST:-consola.localhost}
+      CONSOLE_ALLOWED_IPS: ${CONSOLE_ALLOWED_IPS:-}
     # nginx sirve las fotos, boletas y estáticos del admin (con DEBUG=False Django no lo hace).
     volumes:
       - media_prod_data:/usr/share/nginx/media:ro

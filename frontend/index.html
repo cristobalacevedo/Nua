@@ -4,16 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Nua</title>
-    <script>
-      // Aplica el tema antes del primer render para evitar el destello (misma regla que AppThemeProvider):
-      // "dark" o "light" guardados mandan; sin valor guardado, se sigue al sistema operativo.
-      try {
-        var tema = localStorage.getItem("themeMode");
-        if (tema === "dark" || (tema !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
-          document.documentElement.classList.add("dark");
-        }
-      } catch (e) {}
-    </script>
+    <!-- Tema antes del primer render (public/tema.js; fuera de línea por la CSP). -->
+    <script src="/tema.js"></script>
   </head>
   <body>
     <div id="root"></div>

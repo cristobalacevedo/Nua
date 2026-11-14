@@ -386,7 +386,8 @@ class SummaryAndIsolationTests(ConsoleAPITestCase):
         self.assertEqual(kinds, ['trial_ending', 'inactive'])  # la prueba por vencer va antes que la inactividad
         self.assertEqual(data['attention'][0]['organization']['rut'], '13.•••.•••-9')
         self.assertEqual(data['totals'], {'properties': 0, 'users': 2})
-        self.assertEqual({p['name']: p['subscriptions'] for p in data['by_plan']}['Corredora'], 1)
+        # Por id: el plan inicial «Corredora» tiene el mismo nombre y precio que el del test.
+        self.assertEqual({p['id']: p['subscriptions'] for p in data['by_plan']}[self.legal_plan.id], 1)
 
     def test_regions_with_towns(self):
         """El domicilio del alta usa este catálogo: la app no acepta el token de la consola."""

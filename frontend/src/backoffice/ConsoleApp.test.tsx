@@ -46,10 +46,10 @@ function serve(role: PlatformRole, extra: Record<string, Handler> = {}) {
     "staff/": [makeStaffMember()],
     ...extra,
   };
-  get.mockImplementation((url: string, config?: { params?: Record<string, unknown> }) => {
+  get.mockImplementation((url: string, config?: { params?: unknown }) => {
     const handler = routes[url];
     if (handler === undefined) return Promise.reject({ response: { status: 404, data: { detail: "No encontrado." } } });
-    const data = typeof handler === "function" ? (handler as (p: Record<string, unknown>) => unknown)(config?.params ?? {}) : handler;
+    const data = typeof handler === "function" ? (handler as (p: Record<string, unknown>) => unknown)((config?.params ?? {}) as Record<string, unknown>) : handler;
     return Promise.resolve({ data });
   });
 }

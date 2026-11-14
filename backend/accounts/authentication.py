@@ -1,16 +1,23 @@
 from django.utils import timezone
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from organizations.rls import set_current_organization
+
 from .timezones import activate_user_timezone
 
 
 class UserTimezoneJWTAuthentication(JWTAuthentication):
-    """Autenticación JWT que además activa la zona horaria del usuario para el resto de la petición."""
+    """
+    Autenticación JWT que además activa la zona horaria del usuario y fija su corredora en la transacción
+    de la petición (`app.organization_id`, la variable de la RLS; organizations/rls.py). El staff de la
+    consola no tiene corredora: la variable queda vacía y la cartera no se ve.
+    """
 
     def authenticate(self, request):
         result = super().authenticate(request)
         if result is not None:
             activate_user_timezone(result[0])
+            set_current_organization(result[0].organization_id)
         return result
 
 

@@ -117,7 +117,7 @@ class OrganizationDetailSerializer(OrganizationListSerializer):
         fields = ('id', 'kind', 'rut', 'display_name', 'legal_display', 'first_names', 'last_names', 'legal_name',
                   'business_activity', 'legal_representative_name', 'legal_representative_rut', 'street',
                   'street_number', 'unit', 'town', 'town_detail', 'phone', 'email', 'billing_email', 'timezone',
-                  'property_access', 'subscription', 'limits', 'usage', 'titular', 'created_at')
+                  'property_access', 'subscription', 'limits', 'usage', 'titular', 'purged_at', 'created_at')
 
     def get_subscription(self, obj):
         return subscription_ref(obj, full=True)

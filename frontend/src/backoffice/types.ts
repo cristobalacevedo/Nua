@@ -102,6 +102,8 @@ export interface OrganizationDetail extends OrganizationRow {
   timezone: string;
   property_access: "all" | "assigned";
   titular: { id: number; full_name: string; email: string; last_login: string | null; activated: boolean } | null;
+  /** Cuándo se suprimieron sus datos tras cancelar (manage.py purge_organization). */
+  purged_at?: string | null;
   /** Solo en la respuesta del alta: el enlace de activación del titular, que se muestra una vez. */
   titular_link?: OneTimeLink;
   /** Solo al ajustar límites: avisos si quedan bajo el uso. */

@@ -100,6 +100,7 @@ function StatusNote({ org, today }: { org: OrganizationDetail; today: string }) 
       return (
         <p className={cn(note, "border-linea")}>
           Cancelada{since ? ` el ${since}` : ""}.{reason} Sus usuarios no pueden ingresar.
+          {org.purged_at ? ` Sus datos se suprimieron el ${formatLongDate(org.purged_at.slice(0, 10))}: quedan los contratos y las cuotas.` : ""}
         </p>
       );
   }

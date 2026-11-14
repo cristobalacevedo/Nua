@@ -12,13 +12,24 @@ COPY . .
 # entorno gana sobre los archivos .env de Vite (que además no entran a la imagen, ver .dockerignore).
 ARG VITE_API_URL=/
 ENV VITE_API_URL=$VITE_API_URL
-RUN npm run build
+# Las dos entradas: la app (dist/) y la consola (dist-consola/), cada una en su origen.
+RUN npm run build && npm run build:consola
 
 # Etapa 2: Servidor Web Nginx
 FROM nginx:alpine
 
 COPY --from=builder /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder /app/dist-consola /usr/share/nginx/consola
+
+# Dos server: la app (APP_HOST) y la consola (CONSOLE_HOST), con sus cabeceras de seguridad. La imagen
+# oficial reemplaza las variables del template al arrancar y corre los scripts de docker-entrypoint.d/.
+ENV APP_HOST=localhost CONSOLE_HOST=consola.localhost CONSOLE_ALLOWED_IPS=""
+RUN rm -f /etc/nginx/conf.d/default.conf
+COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY nginx/snippets/ /etc/nginx/snippets/
+COPY nginx/40-consola-ips.sh /docker-entrypoint.d/40-consola-ips.sh
+# Sin CR aunque Git lo haya sacado con CRLF en Windows: sh no los acepta.
+RUN sed -i 's/\r$//' /docker-entrypoint.d/40-consola-ips.sh && chmod +x /docker-entrypoint.d/40-consola-ips.sh
 
 EXPOSE 80
 

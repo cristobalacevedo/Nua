@@ -71,6 +71,9 @@ class Organization(TimeStampedModel):
     bank_account_type = models.ForeignKey(BankAccountType, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
     bank_account_number = models.CharField(max_length=100, blank=True)
 
+    # Cuándo se suprimieron sus datos tras cancelar (manage.py purge_organization; plan, sección 5.3).
+    purged_at = models.DateTimeField(null=True, blank=True, editable=False)
+
     class Meta:
         ordering = ('display_name', 'id')
         constraints = [

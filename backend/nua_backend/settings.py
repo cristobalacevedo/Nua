@@ -87,6 +87,9 @@ DATABASES = {
         'PASSWORD': os.environ.get('DB_PASSWORD', 'nua_password123'),
         'HOST': os.environ.get('DB_HOST', 'localhost'),
         'PORT': os.environ.get('DB_PORT', '5432'),
+        # Una transacción por petición: la variable de la RLS (app.organization_id) vive en ella
+        # (organizations/rls.py) y, si algo falla, no queda nada a medias.
+        'ATOMIC_REQUESTS': True,
     }
 }
 
@@ -131,6 +134,17 @@ FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')
 # Los del staff van a la consola (otro origen, plan 4.12).
 CONSOLE_URL = os.getenv('CONSOLE_URL', 'http://localhost:5175')
 PASSWORD_RESET_TIMEOUT = 72 * 60 * 60
+
+# Días que tiene una corredora cancelada para exportar sus datos antes de que `purge_organization`
+# los suprima (plan de la consola, sección 5.3; el plazo definitivo es la decisión 6).
+ORGANIZATION_RETENTION_DAYS = int(os.getenv('ORGANIZATION_RETENTION_DAYS', '90'))
+
+# Producción (plan de la consola, decisión 5 y sección 6.4): el admin de Django y la documentación de la
+# API (/api/schema/, /api/docs/, /api/redoc/) quedan apagados salvo que se pidan; en desarrollo, prendidos.
+DJANGO_ADMIN_ENABLED = os.getenv('DJANGO_ADMIN_ENABLED', str(DEBUG)) == 'True'
+API_DOCS_ENABLED = os.getenv('API_DOCS_ENABLED', str(DEBUG)) == 'True'
+# Detrás de nginx (y del balanceador con TLS), el esquema original llega en X-Forwarded-Proto.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # Clave Fernet para cifrar el secreto de MFA del staff (backoffice/mfa.py). Sin ella se deriva de
 # SECRET_KEY, lo que sirve en desarrollo; en producción, backoffice.W001 avisa que falta.

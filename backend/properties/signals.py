@@ -27,6 +27,8 @@ def delete_uploaded_file(sender, instance, **kwargs):
     Al eliminar un gasto o una foto se borra también su archivo (boleta o imagen), para no dejar
     archivos huérfanos en media/. Va en post_delete: solo si el borrado de la fila se concretó.
     """
+    if getattr(instance, "defer_file_deletion", False):
+        return  # quien borra se encarga del archivo al confirmar la transacción (organizations/retention.py)
     field = instance.invoice_image if sender is Expense else instance.image
     if field:
         field.delete(save=False)

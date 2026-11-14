@@ -18,7 +18,8 @@ export default defineConfig({
   root: `${here}consola`,
   // Variables VITE_* y PostCSS/Tailwind desde frontend/, como la app.
   envDir: here,
-  publicDir: false,
+  // public/ de la app: tema.js (el tema antes del primer render, fuera de línea por la CSP).
+  publicDir: `${here}public`,
   server: {
     host: "0.0.0.0",
     port: 5175,

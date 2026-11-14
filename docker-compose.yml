@@ -37,6 +37,8 @@ services:
       DB_NAME: ${POSTGRES_DB:-nua_dev}
       DB_USER: ${POSTGRES_USER:-nua_user}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-nua_password123}
+      # Clave del rol nua_app, con el que corre la app (sujeto a la RLS). Vacía: la app corre como dueño.
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-nua_app_dev_password}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:5175,http://127.0.0.1:5175}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}

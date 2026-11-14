@@ -48,6 +48,7 @@ export const AUDIT_ACTIONS: Record<string, { label: string; group: string; signa
   "organization.convert": { label: "Pasó a persona jurídica", group: "Corredoras" },
   "organization.transfer_ownership": { label: "Transfirió la titularidad", group: "Corredoras" },
   "organization.refresh_usage": { label: "Actualizó el uso", group: "Corredoras" },
+  "organization.purge": { label: "Suprimió los datos tras cancelar", group: "Corredoras", signal: true },
   "subscription.change_plan": { label: "Cambió el plan", group: "Suscripciones" },
   "subscription.change_plan_down": { label: "Bajó de plan", group: "Suscripciones", signal: true },
   "subscription.extend_trial": { label: "Extendió la prueba", group: "Suscripciones" },
