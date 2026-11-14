@@ -365,7 +365,7 @@ describe("Configuración: equipo", () => {
       "Corredor",
     ]);
     // Propiedades a cargo, con enlace a la lista filtrada.
-    expect(within(rows[1]).getByRole("link", { name: "tres propiedades a cargo de Carla Fuentes" })).toHaveAttribute(
+    expect(within(rows[1]).getByRole("link", { name: "3 propiedades a cargo de Carla Fuentes" })).toHaveAttribute(
       "href",
       "/dashboard/propiedades?corredor=1",
     );

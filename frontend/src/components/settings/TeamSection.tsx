@@ -8,7 +8,7 @@ import { useUsers } from "../../hooks/useUsers";
 import { useUrlPanel } from "../../hooks/useUrlState";
 import { accessLabel, timeZoneOffsetLabel } from "../../utils/dates";
 import { accountRank, accountRoleLabel, ROLES } from "../../utils/roles";
-import { capitalize, countWords } from "../../utils/text";
+import { capitalize, countWords, plural } from "../../utils/text";
 import type { Profile, User } from "../../types/api";
 
 const RULES = [
@@ -121,7 +121,8 @@ export function TeamSection({ me }: { me: Profile }) {
                         to={`/dashboard/propiedades?corredor=${user.id}`}
                         className={linkClasses}
                         onClick={(e) => e.stopPropagation()}
-                        aria-label={`${countWords(user.assigned_properties, "propiedad", "propiedades", { feminine: true })} a cargo de ${displayName(user)}`}
+                        // El nombre accesible empieza con la cifra visible (WCAG 2.5.3, la etiqueta incluye el texto).
+                        aria-label={`${user.assigned_properties} ${plural(user.assigned_properties, "propiedad", "propiedades")} a cargo de ${displayName(user)}`}
                       >
                         <span className="cifra">{user.assigned_properties}</span>
                       </Link>

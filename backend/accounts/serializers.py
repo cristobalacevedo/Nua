@@ -309,6 +309,10 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         # Corredora cancelada: no se entrega token (y, como esto corre antes, no se fija last_login).
         from organizations.subscriptions import CANCELLED_MESSAGE, Access, organization_access
 
+        # El staff de Nua ingresa por la consola (con MFA), nunca por la app de la corredora.
+        if user.platform_role:
+            raise PermissionDenied({'detail': "Esta cuenta es del equipo de Nua: ingresa desde la consola.",
+                                    'code': 'staff_account'})
         if user.organization is not None and organization_access(user.organization) == Access.NONE:
             raise PermissionDenied({'detail': CANCELLED_MESSAGE, 'code': 'organization_cancelled'})
         token = super().get_token(user)

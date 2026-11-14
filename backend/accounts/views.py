@@ -1,15 +1,22 @@
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Count
-from rest_framework import viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from organizations.models import Organization
 from organizations.plans import check_user_quota
 from organizations.policies import ORGANIZATION_PERMISSIONS
+from . import activation
+from .models import RoleChoices
 from .permissions import UserAccessPolicy, can_manage_users
 from .serializers import (
     ChangePasswordSerializer,
@@ -100,3 +107,62 @@ class UserViewSet(viewsets.ModelViewSet):
 
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
+
+
+INVALID_LINK = {'detail': "Este enlace ya no sirve: venció o ya se usó.", 'code': 'link_invalid'}
+
+
+class ActivationCheckView(APIView):
+    """
+    POST api/auth/activate/check/ {uid, token}: a quién corresponde el enlace, para que la página
+    /activar salude a la persona antes de pedirle la contraseña. Público, con throttling. Por POST,
+    para que el token no quede en la URL.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'activation'
+
+    def post(self, request):
+        user = activation.user_for(request.data.get('uid'), request.data.get('token'))
+        if user is None:
+            return Response(INVALID_LINK, status=status.HTTP_400_BAD_REQUEST)
+        organization = user.organization
+        titular = organization.users.filter(role=RoleChoices.MASTER).first() if organization else None
+        return Response({
+            'mode': 'activate' if activation.is_activation(user) else 'reset',
+            'email': user.email,
+            'first_name': user.first_name,
+            'role': user.role,
+            'organization': organization.display_name if organization else None,
+            # Quién le dio acceso ("Carla Fuentes te dio acceso a…"), si no es la misma persona.
+            'titular': (titular.get_full_name() or titular.email) if titular and titular.pk != user.pk else None,
+            'expires_at': activation.expires_at(request.data.get('token')),
+        })
+
+
+class ActivateView(APIView):
+    """
+    POST api/auth/activate/ {uid, token, new_password}: activa la cuenta o restablece la contraseña
+    (plan de la consola, 4.8). Aplica los validadores de contraseña de Django; al guardar, el enlace
+    deja de servir. Público, con throttling.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'activation'
+
+    def post(self, request):
+        user = activation.user_for(request.data.get('uid'), request.data.get('token'))
+        if user is None:
+            return Response(INVALID_LINK, status=status.HTTP_400_BAD_REQUEST)
+        password = request.data.get('new_password') or ''
+        try:
+            validate_password(password, user=user)
+        except DjangoValidationError as exc:
+            return Response({'new_password': list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        user.set_password(password)
+        user.save(update_fields=['password'])
+        return Response({'detail': "Tu contraseña quedó guardada. Ya puedes ingresar con tu correo.", 'email': user.email})

@@ -208,5 +208,14 @@ def seed_organizations(admin_user):
     print("Corredoras de ejemplo listas: Corredora demo (admin), Corredora B y Marcela Tapia Propiedades "
           "(plan Independiente: sin Riesgo y hasta 25 propiedades).")
 
+    # Owner del staff de Nua para la consola (plan, sección 6.3), con la misma clave de desarrollo. Se
+    # enrola en el MFA en su primer ingreso a la consola. Nunca usar estas credenciales fuera de desarrollo.
+    staff, created = User.objects.get_or_create(
+        username='owner@nua.cl', defaults={'email': 'owner@nua.cl', 'first_name': 'Owner', 'platform_role': 'OWNER'})
+    if created:
+        staff.set_password('admin123')
+        staff.save()
+        print("Staff de desarrollo: owner@nua.cl (Owner de la consola).")
+
 if __name__ == '__main__':
     seed_all()

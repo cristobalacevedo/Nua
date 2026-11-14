@@ -17,6 +17,9 @@ export default defineConfig({
     globals: true,
     include: ['src/**/*.test.{ts,tsx}'],
     pool: 'threads',
+    // Los flujos de los paneles (crear propiedad, contrato, gasto) con user-event tardan 2-4 s; con todos
+    // los archivos en paralelo y Docker encendido pasaban los 5 s por defecto y fallaban al azar.
+    testTimeout: 15000,
   },
   build: {
     rollupOptions: {

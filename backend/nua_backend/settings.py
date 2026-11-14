@@ -30,6 +30,8 @@ INSTALLED_APPS = [
     # Third-party
     'rest_framework',
     'rest_framework_simplejwt',
+    # Lista negra de refresh: la usa la consola (rotación y cierre de sesión, plan 4.7).
+    'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     'django_filters',
     'drf_spectacular',
@@ -42,6 +44,7 @@ INSTALLED_APPS = [
     'people',
     'properties',
     'ml.apps.MlConfig',
+    'backoffice',
 ]
 
 MIDDLEWARE = [
@@ -116,7 +119,20 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
 ]
 
-CORS_ALLOW_ALL_ORIGINS = True
+# Solo los orígenes de la app y de la consola (plan de la consola, fase 4). En producción nginx sirve todo
+# desde el mismo origen y no hace falta ninguno; en desarrollo, Vite (5173 la app y 5175 la consola).
+_DEV_ORIGINS = 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5175,http://127.0.0.1:5175'
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [origin.strip() for origin in
+                        os.getenv('CORS_ALLOWED_ORIGINS', _DEV_ORIGINS if DEBUG else '').split(',') if origin.strip()]
+
+# Enlaces de activación y restablecimiento (/activar#uid.token en la app): vencen a las 72 horas.
+FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')
+PASSWORD_RESET_TIMEOUT = 72 * 60 * 60
+
+# Clave Fernet para cifrar el secreto de MFA del staff (backoffice/mfa.py). Sin ella se deriva de
+# SECRET_KEY, lo que sirve en desarrollo; en producción, backoffice.W001 avisa que falta.
+BACKOFFICE_MFA_KEY = os.getenv('BACKOFFICE_MFA_KEY', '')
 
 LOGGING = {
     'version': 1,
@@ -166,6 +182,9 @@ REST_FRAMEWORK = {
     ),
     # Los filtros por FK (?property=, ?tenant=…) solo aceptan registros de la corredora.
     'DEFAULT_FILTER_BACKENDS': ['organizations.scoping.OrganizationFilterBackend'],
+    # Ingreso a la consola (login, MFA y enrolamiento): el sexto intento en un minuto responde 429.
+    # Activación por enlace: público, también limitado. Las vistas eligen su scope.
+    'DEFAULT_THROTTLE_RATES': {'backoffice_auth': '5/min', 'activation': '10/min'},
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_PAGINATION_CLASS': 'core.pagination.StandardResultsSetPagination',
     'PAGE_SIZE': 10,

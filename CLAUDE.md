@@ -14,22 +14,26 @@ docker compose exec backend python seed_core_data.py        # catálogos, admin 
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional; después de seed_core_data)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 247 tests, deben pasar
+docker compose exec backend python manage.py test --noinput # 271 tests, deben pasar
 docker compose exec backend python manage.py subscription <id o RUT> show|suspend|reactivate|…  # suscripción de una corredora
 docker compose exec backend python manage.py refresh_organization_usage  # uso de cada corredora (OrganizationUsage)
+docker compose exec backend python manage.py create_staff --email … --role OWNER|OPERATOR|VIEWER  # staff de la consola
+docker compose exec backend python manage.py reset_staff_mfa --email … --reason "…"  # vuelve a enrolar el MFA
+docker compose exec backend python manage.py activation_link --email … --reason "…" --verification "…"  # enlace /activar
 ```
 
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
 
 ```bash
-cd frontend && npx vitest run          # 207 tests
+cd frontend && npx vitest run          # 211 tests
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
 cd frontend && npx playwright test     # 22 e2e, requiere el stack levantado (los de arriendos, propiedades, gastos y configuración crean y borran sus datos)
 ```
 
-- Los e2e incluyen accesibilidad (`e2e/accesibilidad.spec.ts`: axe WCAG 2.1 A/AA en claro y oscuro, teclado y movimiento reducido) y móvil a 375 px (`e2e/movil.spec.ts`: sin desborde, panel a pantalla completa, la barra muestra la página activa, formulario de propiedad a 320 px y controles de 44 px con el dedo; `hasTouch` basta para `pointer: coarse`). Para otro entorno: `E2E_BASE_URL`, `E2E_API_URL`, `E2E_EMAIL` (por defecto el del titular de `seed_core_data.py`), `E2E_PASSWORD`. Se ingresa con el correo. En Playwright el movimiento reducido va en `contextOptions: { reducedMotion }` (como opción directa de `test.use` se ignora).
+- Los e2e incluyen accesibilidad (`e2e/accesibilidad.spec.ts`: axe WCAG 2.1 A/AA en claro y oscuro, teclado y movimiento reducido) y móvil a 375 px (`e2e/movil.spec.ts`: sin desborde, panel a pantalla completa, la barra muestra la página activa, formulario de propiedad a 320 px y controles de 44 px con el dedo; `hasTouch` basta para `pointer: coarse`). Para otro entorno: `E2E_BASE_URL`, `E2E_API_URL`, `E2E_EMAIL` (por defecto el del titular de `seed_core_data.py`; si cambiaste el correo de esa cuenta en Mi cuenta, pásalo aquí), `E2E_PASSWORD`. Se ingresa con el correo. En Playwright el movimiento reducido va en `contextOptions: { reducedMotion }` (como opción directa de `test.use` se ignora).
 - Producción: `SECRET_KEY=... docker compose -f docker-compose.prod.yml up -d --build` (nginx en el puerto `PROD_HTTP_PORT`, 80 por defecto). El build del frontend usa Node 24 y `VITE_API_URL=/`; nginx reenvía `/api/` y `/admin/` y sirve `/media/` y `/static/` desde los volúmenes (con `DEBUG=False` Django no los sirve; el entrypoint corre `collectstatic`).
 
+- Vitest usa `testTimeout: 15000` (`vite.config.js`): los flujos largos de los paneles pasaban los 5 s por defecto con todos los archivos en paralelo.
 - `configuracion.spec.ts` corre en un solo worker (`test.describe.configure({ mode: "default" })`): con `fullyParallel`, cada worker creaba sus usuarios y la corredora de prueba llegaba al cupo de su plan.
 - Swagger en `http://localhost:8000/api/docs/`. Django admin en `/admin/`.
 - Logs del backend: `backend/nua_debug.log`. Lee solo las últimas líneas, no el archivo entero.
@@ -46,6 +50,7 @@ cd frontend && npx playwright test     # 22 e2e, requiere el stack levantado (lo
 | `people` | `Person` único, diferenciado por `type` (`PersonType`: `landlord`, `tenant`, `broker` = corredor externo, `doorman`, `admin`); el RUT se guarda en formato canónico y es único por tipo dentro de la corredora (constraint en BD). `/api/landlords/` y `/api/tenants/` fijan su tipo y no aceptan otro |
 | `properties` | Property, Rental, Payment, Expense, PropertyImage; `DashboardViewSet` (`/api/dashboard-stats/`) con los KPIs, 12 meses de flujo, UF y el resumen del mes de `properties/dashboard.py` (cuotas por cobrar, pendientes y movimientos) |
 | `ml` | `ScoringService` (singleton, carga `ml/models/*.pkl`), endpoints `/api/scoring/predict/` y `/options/` (requieren sesión) y `RiskAssessmentViewSet` |
+| `backoffice` | Consola de plataforma (fase 4 del plan): MFA del staff (`StaffMFA`, `RecoveryCode`, `mfa.py`), tokens propios (`tokens.py`), `BackofficeJWTAuthentication`, roles del staff (`permissions.py`) y auditoría (`AuditEntry`, `audit.py`). API en `api/backoffice/` con su propia autenticación (ver abajo); comandos `create_staff`, `reset_staff_mfa` y `activation_link` |
 
 - Todos los modelos heredan `core.models_base.TimeStampedModel`: `created_at`, `updated_at` y auditoría con `django-simple-history`.
 - **Multi-tenant (fase 1 de `anexos/plan-consola-plataforma.md`)**: toda la cartera (`Person`, `Property`, `Rental`, `Payment`, `Expense`, `PropertyImage`, `RiskAssessment`) tiene `organization` NOT NULL, desnormalizada en cada tabla.
@@ -81,6 +86,14 @@ cd frontend && npx playwright test     # 22 e2e, requiere el stack levantado (lo
   - `SubscriptionAccessPolicy` (permiso por defecto y en `ORGANIZATION_PERMISSIONS` para las vistas con permisos propios): suspendida o con la prueba vencida, solo lectura (403 `organization_suspended`), salvo lo que la vista declara en `allowed_when_read_only` (Mi cuenta, cambio de contraseña y calcular el riesgo). Cancelada: no entrega token al ingresar y responde 403 `organization_cancelled`.
   - Sin `includes_risk`, `/api/scoring/*` y crear evaluaciones responden 403 `plan_feature` (`RiskFeaturePolicy`); leer las guardadas sigue igual.
   - `api/users/me/` trae en `organization`: `access`, `read_only_reason`, `subscription` (estado, prueba, próximo cobro, plan; el precio solo para titular y administradores), `features`, `limits` y `usage`; y en `permissions`, `view_plan`. En solo lectura, los permisos de escritura vuelven en `false`.
+- Staff, MFA, activación y auditoría (fase 4 de `anexos/plan-consola-plataforma.md`, secciones 4.7 a 4.9):
+  - El staff de Nua (`User.platform_role`: OWNER, OPERATOR, VIEWER; sin corredora) ingresa a la consola en dos pasos: `POST api/backoffice/auth/login/` (correo y clave) da un `mfa_token` firmado de 5 minutos y el paso siguiente (`mfa` o `enroll`); `auth/mfa/` (código TOTP o de recuperación) o `auth/mfa/enroll/` (sin código: secreto, URI y QR en SVG; con el primer código: 10 códigos de recuperación, una sola vez) entregan los tokens. `auth/refresh/` rota y `auth/logout/` deja el refresh en la lista negra (`token_blacklist`). `me/` trae el perfil y `permissions` (`write`, `manage_plans`, `manage_staff`).
+  - Tokens con `token_type` propio (`backoffice_access` de 15 min, `backoffice_refresh` de 8 h como máximo; al rotar se conserva el vencimiento): no se cruzan con los de la app. El login de la app rechaza al staff (403 `staff_account`).
+  - MFA: TOTP con `pyotp`, secreto cifrado con Fernet (`BACKOFFICE_MFA_KEY`; sin ella se deriva de `SECRET_KEY` y `backoffice.W001` avisa en producción), un código no se usa dos veces (`last_used_step`) y los de recuperación se guardan con hash.
+  - Throttling: login, MFA y enrolamiento comparten el scope `backoffice_auth` (5 por minuto por IP: el sexto da 429); la activación usa `activation`. En los tests, `cache.clear()` y, si hace falta, `mock.patch.dict(SimpleRateThrottle.THROTTLE_RATES, …)` (la clase guarda las tasas al importarse).
+  - Auditoría: `audit.record(acción, actor=, request=, organization=, target=, changes=, reason=, verification=)`; las acciones de `REASON_REQUIRED` y `VERIFICATION_REQUIRED` sin motivo o verificación lanzan `MissingJustification` antes de actuar. `AuditEntry` solo agrega (save, delete y el queryset rechazan cambios); actor nulo = comando de `manage.py`.
+  - Activación por enlace: `/activar#<uid>.<token>` (`accounts/activation.py`, `PasswordResetTokenGenerator`, vence a las 72 h y sirve una vez). `POST api/auth/activate/check/` (a quién corresponde) y `api/auth/activate/` (fija la clave con los validadores de Django). Mientras no haya consola ni correo saliente, el enlace lo emite `manage.py activation_link`, con motivo y verificación de identidad, y se envía solo al correo registrado.
+  - CORS cerrado: `CORS_ALLOWED_ORIGINS` (en desarrollo, Vite en 5173 y 5175; en producción, vacío porque nginx sirve todo desde un origen). `FRONTEND_URL` es la base de los enlaces.
 - Al borrar landlords o tenants se valida que no tengan propiedades o contratos activos; las FK usan `PROTECT`.
 - Montos en CLP como `IntegerField`; UF como `DecimalField(10,2)`.
 - DRF por defecto: JWT + `IsAuthenticated` + `IsOrganizationMember`, `OrganizationFilterBackend`, paginación de 10. Los catálogos (regiones, bancos…) desactivan la paginación.
@@ -94,6 +107,7 @@ cd frontend && npx playwright test     # 22 e2e, requiere el stack levantado (lo
   - Fetching: TanStack Query con un hook por recurso en `hooks/` (`useDashboard`/`useUf`, `useRentals`/`useRentalSummary`/`useRental`/`useRentalActions`, `useMonthPayments`/`useRentalPayments`/`useRegisterPayment`, `useProperties`/`usePropertySummary`/`useProperty`/`usePropertyActions`, `usePeople`/`usePeopleSummary`/`usePerson`/`usePersonActions`, `useExpenses`/`useExpense`/`useExpenseActions`, `useScoringOptions`/`usePredict`/`useRiskAssessments`/`useSaveAssessment`, `useMe`/`useToday`, `useUsers`/`useUserActions`/`useProfileActions`, `useOrganization`/`useOrganizationActions`, `useCoreData` para catálogos, con `usePropertyTypeActions`); las mutaciones invalidan las consultas afectadas (`rentals`, `payments`, `properties`, `people`, `expenses`, `risk`, `dashboard`) y, al eliminar, sacan la ficha del caché. Las consultas no reintentan errores 4xx (`utils/queryRetry.ts`).
   - Errores de la API para mostrar: `apiErrorMessage(error, fallback)` de `utils/apiErrors.ts`; `apiFieldErrors(error)` da el primer mensaje de cada campo para `setError`.
 - Formularios: react-hook-form + zod (`utils/schemas.ts`). Formato CLP/RUT en `utils/formatters.ts` y `utils/RUTValidator.ts`.
+- Ruta pública `/activar` (`pages/ActivatePage.tsx`): lee el fragmento con `parseActivationFragment` (`utils/activation.ts`), lo quita de la URL, saluda a la persona y fija su contraseña con las reglas en vivo de `utils/passwordRules.ts`.
 - Rutas en español bajo `/dashboard/*` (`AppRoutes` en `App.tsx`, exportado para tests): `arriendos` (`?filtro=`, `?q=`, `?arriendo=ID` abre la ficha, `?nuevo=1` el formulario; `arriendos/nuevo` redirige), `pagos` (`?mes=AAAA-MM`) y `arriendos/:id/pagos` (la misma página con las cuotas de un contrato), `propiedades` (`?filtro=` con `sin-corredor` y `archivadas`, `?q=`, `?tipo=`, `?corredor=ID`, `?propiedad=ID`, `?nueva=1`, `?editar=ID`), `personas` (`?tipo=propietarios|arrendatarios`, `?q=`, `?persona=ID`, `?nuevo=propietario|arrendatario`, `?editar=ID`), `gastos` (`?periodo=3m|12m|anio|todo`, `?categoria=`, `?propiedad=`, `?gasto=ID`, `?nuevo=1`), `riesgo` (`?arrendatario=ID` lo deja elegido para guardar) y `configuracion/:seccion` (`cuenta`, `seguridad`, `preferencias`, `corredora` (la antigua `empresa` redirige), `equipo` con `?usuario=ID|nuevo`, solo con permiso para administrar usuarios, `plan` (Plan y uso, titular y administradores) y `catalogos`; una sección que el rol no ve lleva a `cuenta`). Las antiguas (`propiedades/lista`, `propiedades/nuevo`, `personas/propietarios`, `personas/arrendatarios` y sus `/nuevo`, `arriendos/nuevo`, `scoring-ia`) redirigen. Las páginas usan lazy-load.
 - Layout: `MainLayout` = `components/layout/AppHeader` (navegación de texto, avisos, tema, `AccountMenu`) + `SubscriptionBanner` (prueba, pago pendiente, suspendida o prueba terminada, según el rol) + `AppFooter`. Ante un 401, `utils/api.ts` cierra la sesión y manda a `/login?motivo=expirada`; ante un 403 `organization_cancelled`, a `/login?motivo=cancelada`. El login muestra el aviso.
 - Gráficos: CSS (`components/dashboard/CashflowBars.tsx`), sin librería de gráficos (Recharts y el resumen anterior se quitaron en la fase 8; `/dashboard/v1` redirige al Resumen).
@@ -146,15 +160,14 @@ cd frontend && npx playwright test     # 22 e2e, requiere el stack levantado (lo
 
 Están comprometidas en el informe académico, pero aún no existen en el código:
 
-- **Multi-tenancy aislado (objetivo general), en parte:** desde el 2026-11-11 la corredora existe y la API aísla por ORM (fase 1 del plan de la consola). Desde la fase 2 hay roles en la cartera y visibilidad por corredor, y desde la fase 3, planes, límites y suscripciones (se gestionan con `manage.py subscription` y el admin de Django). Faltan la RLS de PostgreSQL (fase 7) y la consola de plataforma (fases 4 a 6).
+- **Multi-tenancy aislado (objetivo general), en parte:** desde el 2026-11-11 la corredora existe y la API aísla por ORM (fase 1 del plan de la consola). Desde la fase 2 hay roles en la cartera y visibilidad por corredor, y desde la fase 3, planes, límites y suscripciones (se gestionan con `manage.py subscription` y el admin de Django). Desde la fase 4 existen el staff con MFA, la auditoría y la activación por enlace. Faltan la RLS de PostgreSQL (fase 7) y la consola de plataforma (API en la fase 5 y frontend en la 6).
 - **Celery:** no está instalado (ni Redis en compose). Quedaron desactivados la generación de comprobantes PDF (`PaymentViewSet.perform_update`) y `scan_for_notifications` (`DashboardViewSet`).
 - **Funcionalidades pendientes:**
   - Conciliación bancaria / carga de cartolas.
   - Generación de contratos PDF.
   - Modelo de sugerencia de precio de arriendo (objetivo 3).
 - **Seguridad y normativa (Ley 21.719):**
-  - `CORS_ALLOW_ALL_ORIGINS = True`.
-  - El access token JWT dura 7 días (Seguridad lo muestra tal cual, leído del token).
+  - El access token JWT de la app dura 7 días (Seguridad lo muestra tal cual, leído del token). Los de la consola duran 15 minutos.
 - **Métrica ML:** medido el 2026-11-05 sobre el test set (split 80/20 con `random_state=42`; tasa base de morosidad 9,54%).
   - ROC-AUC 0.919.
   - Con el umbral 0.5 que usa la API: precision 0.488, recall 0.809, F1 0.609 y accuracy 0.901, por debajo del baseline trivial de 0.905.

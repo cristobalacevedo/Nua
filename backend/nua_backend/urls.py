@@ -4,7 +4,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from rest_framework.routers import DefaultRouter
 
-from accounts.views import UserViewSet, CustomTokenObtainPairView
+from accounts.views import ActivateView, ActivationCheckView, UserViewSet, CustomTokenObtainPairView
 from ml.views import RiskAssessmentViewSet
 from organizations.views import OrganizationView, TransferOwnershipView
 from core.views import (
@@ -54,6 +54,10 @@ urlpatterns = [
     path('api/uf/', uf_value, name='uf_value'),
     path('api/auth/login/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/auth/activate/', ActivateView.as_view(), name='activate'),
+    path('api/auth/activate/check/', ActivationCheckView.as_view(), name='activate-check'),
+    # Consola de plataforma: su propia autenticación (tokens backoffice_*, MFA) y sus permisos.
+    path('api/backoffice/', include('backoffice.urls')),
     path('api/scoring/', include('ml.urls')),
     path('api/organization/', OrganizationView.as_view(), name='organization'),
     path('api/organization/transfer-ownership/', TransferOwnershipView.as_view(), name='organization-transfer-ownership'),

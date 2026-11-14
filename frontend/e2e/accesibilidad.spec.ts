@@ -52,6 +52,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       test.setTimeout(120_000);
       await page.goto("/login");
       const found = await violations(page, "/login");
+      // Página pública de activación, con un enlace que ya no sirve.
+      await page.goto("/activar#MQ.c0-invalido");
+      await expect(page.getByRole("heading", { name: "Este enlace ya no sirve" })).toBeVisible();
+      found.push(...(await violations(page, "/activar")));
       await signIn(page);
       for (const url of PAGES) {
         await page.goto(url);

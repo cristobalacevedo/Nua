@@ -20,3 +20,6 @@ lightgbm==4.7.0
 scikit-learn==1.9.1
 pandas==3.0.6
 joblib==1.6.0
+pyotp==2.9.0
+cryptography==46.0.3
+segno==1.6.1

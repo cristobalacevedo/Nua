@@ -17,6 +17,7 @@ const PaymentsPage = lazy(() => import("./pages/rental/PaymentsPage.tsx"));
 const SettingsPage = lazy(() => import("./pages/settings/SettingsPage.tsx"));
 const RiskPage = lazy(() => import("./pages/scoring/RiskPage.tsx"));
 const KitPage = lazy(() => import("./pages/dev/KitPage.tsx"));
+const ActivatePage = lazy(() => import("./pages/ActivatePage.tsx"));
 
 export function isTokenExpired(token: string | null): boolean {
   if (!token) return true;
@@ -68,6 +69,8 @@ export function AppRoutes(): React.ReactElement {
     <Routes>
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/login" element={<LoginForm />} />
+      {/* Activación y restablecimiento por enlace (/activar#uid.token): pública. */}
+      <Route path="/activar" element={page(<ActivatePage />)} />
 
       {/* Guía de estilo del kit "Libro": solo en desarrollo, no llega al build de producción. */}
       {import.meta.env.DEV ? <Route path="/dev/kit" element={page(<KitPage />)} /> : null}
