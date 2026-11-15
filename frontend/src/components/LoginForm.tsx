@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -33,6 +33,9 @@ const MESSAGES = {
   expired: "Tu sesión expiró. Vuelve a ingresar para seguir donde estabas.",
   cancelled: "La suscripción de tu corredora está cancelada: ya no puedes ingresar. Escribe a Nua si necesitas tus datos.",
 };
+
+// Cada cuánto se vuelve a revisar el servidor mientras no responde.
+const RECHECK_MS = 5000;
 
 
 const LoginForm: React.FC = () => {
@@ -72,18 +75,34 @@ const LoginForm: React.FC = () => {
     mode: "onTouched",
   });
 
-  const checkAPI = async (): Promise<void> => {
-    setApiAvailable(null);
+  // Solo vale la última revisión: un reintento manual puede cruzarse con una automática.
+  const lastCheck = useRef(0);
+  const checkAPI = useCallback(async (manual = true): Promise<void> => {
+    const check = ++lastCheck.current;
+    if (manual) setApiAvailable(null);
+    let available: boolean;
     try {
-      setApiAvailable(await apiStatus());
+      available = await apiStatus();
     } catch {
-      setApiAvailable(false);
+      available = false;
     }
-  };
+    if (check !== lastCheck.current) return;
+    setApiAvailable(available);
+    // Con el servidor de vuelta, el "no se pudo conectar" de un intento anterior ya no corresponde.
+    if (available) setLoginError((current) => (current === MESSAGES.offline ? null : current));
+  }, []);
 
   useEffect(() => {
     checkAPI();
-  }, []);
+  }, [checkAPI]);
+
+  // Sin conexión, se vuelve a revisar sola: un backend que recién arranca (Docker lo muestra "Up" unos
+  // 20 s antes de atender) aparece en línea sin tener que acertar el momento del "Reintentar".
+  useEffect(() => {
+    if (apiAvailable !== false) return;
+    const timer = window.setInterval(() => checkAPI(false), RECHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [apiAvailable, checkAPI]);
 
   const onSubmit = async (data: LoginFormData): Promise<void> => {
     setLoginError(null);
@@ -111,8 +130,12 @@ const LoginForm: React.FC = () => {
       const error = err as { response?: { status?: number; data?: { detail?: string } } };
       // El 401 de simplejwt ("No se encontró una cuenta de usuario activa…") se cambia por uno más claro.
       if (error.response?.status === 401) setLoginError(MESSAGES.credentials);
-      else if (!error.response) setLoginError(MESSAGES.offline);
-      else setLoginError(error.response.data?.detail || MESSAGES.unexpected);
+      else if (!error.response) {
+        // El indicador también pasa a "Sin conexión" y empieza a revisar solo.
+        setLoginError(MESSAGES.offline);
+        lastCheck.current++;
+        setApiAvailable(false);
+      } else setLoginError(error.response.data?.detail || MESSAGES.unexpected);
     }
   };
 
@@ -171,7 +194,7 @@ const LoginForm: React.FC = () => {
                 <>
                   <span className="h-1.5 w-1.5 rounded-full bg-ladrillo" aria-hidden="true" />
                   Sin conexión ·
-                  <button type="button" onClick={checkAPI} className="underline decoration-current/40 underline-offset-4 hover:decoration-current">
+                  <button type="button" onClick={() => checkAPI()}className="underline decoration-current/40 underline-offset-4 hover:decoration-current">
                     Reintentar
                   </button>
                 </>

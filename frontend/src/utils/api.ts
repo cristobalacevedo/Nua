@@ -52,17 +52,17 @@ api.interceptors.response.use(
   }
 );
 
-// Función para verificar si la API responde usando el endpoint público de salud
+// Función para verificar si la API responde usando el endpoint público de salud. Con plazo: si el
+// servidor acepta la conexión y no contesta, el login no se queda en "Revisando el servidor…".
+// Sin console.error: el login la repite mientras no hay conexión y el navegador ya registra el fallo.
+const HEALTH_TIMEOUT_MS = 4000;
+
 const apiStatus = async (): Promise<boolean> => {
   try {
-    const res = await api.get("api/health/");
+    const res = await api.get("api/health/", { timeout: HEALTH_TIMEOUT_MS });
     return res.status === 200;
   } catch (error: any) {
-    if (error.response && [401, 403].includes(error.response.status)) {
-      return true;
-    }
-    console.error("Error checking API status:", error);
-    return false;
+    return Boolean(error.response && [401, 403].includes(error.response.status));
   }
 };
 

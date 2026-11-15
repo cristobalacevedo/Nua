@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -124,6 +124,50 @@ describe("LoginForm (Libro)", () => {
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Servidor en línea")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(/No se pudo conectar con el servidor/)).not.toBeInTheDocument());
+  });
+
+  it("sin conexión vuelve a revisar sola cada 5 s, sin tener que apretar Reintentar", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // Un backend que recién arranca: Docker lo da por "Up", pero aún no atiende.
+      vi.mocked(apiStatus).mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      renderLogin();
+      expect(await screen.findByText(/No se pudo conectar con el servidor/)).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(screen.getByText(/Sin conexión/)).toBeInTheDocument();
+      // La revisión automática no parpadea "Revisando el servidor…".
+      expect(screen.queryByText("Revisando el servidor…")).not.toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(await screen.findByText("Servidor en línea")).toBeInTheDocument();
+      expect(screen.queryByText(/No se pudo conectar con el servidor/)).not.toBeInTheDocument();
+      // En línea deja de revisar.
+      const calls = vi.mocked(apiStatus).mock.calls.length;
+      await act(() => vi.advanceTimersByTimeAsync(15000));
+      expect(vi.mocked(apiStatus).mock.calls.length).toBe(calls);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("si el ingreso falla por la red, el aviso se va cuando el servidor vuelve", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      vi.mocked(api.post).mockRejectedValue(new Error("Network Error"));
+      renderLogin();
+      expect(await screen.findByText("Servidor en línea")).toBeInTheDocument();
+      await user.type(screen.getByLabelText("Correo"), "carla@fuentes.cl");
+      await user.type(screen.getByLabelText("Contraseña"), "una-clave");
+      await user.click(screen.getByRole("button", { name: "Ingresar" }));
+      expect(await screen.findByText(/No se pudo conectar con el servidor/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(await screen.findByText("Servidor en línea")).toBeInTheDocument();
+      expect(screen.queryByText(/No se pudo conectar con el servidor/)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("avisa cuando la sesión expiró (?motivo=expirada)", async () => {
