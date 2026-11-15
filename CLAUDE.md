@@ -45,6 +45,7 @@ cd frontend && npx playwright test     # 26 e2e (4 de la consola), requiere el s
 - `configuracion.spec.ts` corre en un solo worker (`test.describe.configure({ mode: "default" })`): con `fullyParallel`, cada worker creaba sus usuarios y la corredora de prueba llegaba al cupo de su plan.
 - Swagger en `http://localhost:8000/api/docs/`. Django admin en `/admin/` (en desarrollo el servidor corre como `nua_app`, así que el admin no ve la cartera: la RLS la oculta sin la corredora en la transacción).
 - Logs del backend: `backend/nua_debug.log`. Lee solo las últimas líneas, no el archivo entero.
+- Los tests del backend corren con `nua_backend/test_runner.py` (`TEST_RUNNER`): `django.request` solo muestra errores, porque los 4xx que los tests provocan a propósito llenaban la salida. Un test que provoca un error o aviso a propósito lo captura con `assertLogs`.
 - Los scripts sueltos en `backend/` (`e2e_test.py`, `test_predict.py`, `verify_schema.py`) **no** entran en `manage.py test`. `e2e_test.py` se corre aparte con `manage.py test e2e_test`.
 - ML: `generate_rental_dataset.py` genera el CSV sintético y `train_delinquency_model.py` reentrena. Ambos escriben en `backend/ml/{data,models}/`.
 

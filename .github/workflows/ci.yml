@@ -35,6 +35,8 @@ jobs:
     env:
       DEBUG: "True"
       SECRET_KEY: ci-only-secret-key-not-for-production
+      # Clave Fernet solo para el CI: el runner de tests corre con DEBUG=False y, sin ella, backoffice.W001 avisa.
+      BACKOFFICE_MFA_KEY: gaASf5O0Q1c-fl2omHXd46w4LW9OpwkHUXsbQbC8zVI=
       DB_HOST: localhost
       DB_PORT: "5432"
       DB_NAME: nua_ci

@@ -186,8 +186,10 @@ class OrganizationTests(ConsoleAPITestCase):
         payload = {**ORG_PAYLOAD, 'kind': 'natural', 'rut': '15.234.567-4', 'first_names': 'Rosa', 'last_names': 'Díaz',
                    'town': default_town().pk, 'plan': self.natural_plan.pk, 'titular': {'email': 'rosa@diaz.cl'}}
         with mock.patch.object(User, 'save', side_effect=RuntimeError('falla al crear el titular')):
-            with self.assertRaises(RuntimeError):
+            # El 500 es esperado: assertLogs lo captura para que su traceback no ensucie la salida.
+            with self.assertLogs('django.request', level='ERROR') as logs, self.assertRaises(RuntimeError):
                 self.as_(self.owner).post(url('organization-list'), payload, format='json')
+        self.assertIn('Internal Server Error', logs.output[0])
         self.assertFalse(Organization.objects.filter(rut='15.234.567-4').exists())
         self.assertFalse(AuditEntry.objects.filter(action='organization.create').exists())
         # Validaciones: correo en uso, plan del otro tipo, RUT repetido.

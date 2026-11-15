@@ -114,8 +114,10 @@ class CoreAPITests(TestCase):
         from django.core.cache import cache
 
         cache.clear()
-        with mock.patch('core.uf_utils.requests.get', side_effect=requests.ConnectionError('sin red')):
+        with mock.patch('core.uf_utils.requests.get', side_effect=requests.ConnectionError('sin red')), \
+                self.assertLogs('core.uf_utils', level='WARNING') as logs:
             response = self.client.get(reverse('uf_value'))
+        self.assertIn('sin red', logs.output[0])
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIsNone(response.data['value'])
 

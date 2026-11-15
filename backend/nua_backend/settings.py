@@ -176,13 +176,18 @@ LOGGING = {
         'level': 'INFO',
     },
     'loggers': {
+        # Sin propagar: con sus propios handlers y propagate=True, cada mensaje de Django salía dos veces
+        # (por estos handlers y por los del root).
         'django': {
             'handlers': ['console', 'file'],
             'level': 'INFO',
-            'propagate': True,
+            'propagate': False,
         },
     },
 }
+
+# En los tests, django.request solo muestra errores: los 4xx que los tests provocan a propósito llenaban la salida.
+TEST_RUNNER = 'nua_backend.test_runner.QuietRequestsTestRunner'
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
