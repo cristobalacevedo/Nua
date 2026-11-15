@@ -5,6 +5,7 @@ se rechaza, aunque siga dentro de la ventana.
 """
 import base64
 import hashlib
+import io
 import secrets
 import time
 
@@ -53,7 +54,11 @@ def start_enrollment(user):
                                                            'last_used_step': None})
     uri = pyotp.TOTP(secret).provisioning_uri(name=user.email, issuer_name=ISSUER)
     # Negro sobre blanco también en tema oscuro: las cámaras leen mejor el contraste clásico.
-    qr = segno.make(uri, error='m').svg_inline(scale=4, dark='#000', light='#fff')
+    # Con xmlns: la consola lo muestra como <img> (data:image/svg+xml), y un SVG sin el espacio de nombres no
+    # se dibuja así (svg_inline() lo omite, porque está pensado para insertarlo en el HTML).
+    buffer = io.BytesIO()
+    segno.make(uri, error='m').save(buffer, kind='svg', xmldecl=False, svgns=True, scale=4, dark='#000', light='#fff')
+    qr = buffer.getvalue().decode()
     return {'secret': secret, 'otpauth_uri': uri, 'qr_svg': qr}
 
 

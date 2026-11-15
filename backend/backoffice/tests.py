@@ -85,6 +85,8 @@ class LoginTests(ConsoleTestCase):
         start = self.client.post(reverse('backoffice:mfa-enroll'), {'mfa_token': token}, format='json').data
         self.assertTrue(start['otpauth_uri'].startswith('otpauth://totp/'))
         self.assertIn('<svg', start['qr_svg'])
+        # Va en un <img> (data:image/svg+xml): sin el espacio de nombres no se dibuja.
+        self.assertIn('xmlns="http://www.w3.org/2000/svg"', start['qr_svg'])
         bad = self.client.post(reverse('backoffice:mfa-enroll'), {'mfa_token': token, 'code': '000000'}, format='json')
         self.assertEqual(bad.status_code, status.HTTP_400_BAD_REQUEST)
         done = self.client.post(reverse('backoffice:mfa-enroll'),
