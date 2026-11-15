@@ -4,8 +4,8 @@ import { scoringService } from "../services/scoringService";
 import type { Paginated, RiskAssessment, ScoringInput } from "../types/api";
 
 /** Regiones, comunas y perfiles de ejemplo del modelo (GET api/scoring/options/). */
-export function useScoringOptions() {
-  return useQuery({ queryKey: ["risk", "options"], queryFn: scoringService.getOptions, staleTime: 60 * 60_000 });
+export function useScoringOptions(enabled = true) {
+  return useQuery({ queryKey: ["risk", "options"], queryFn: scoringService.getOptions, staleTime: 60 * 60_000, enabled });
 }
 
 /** Evaluar sin guardar (POST api/scoring/predict/). */

@@ -4,5 +4,6 @@ export const prefersReducedMotion = (): boolean =>
 
 /** Lleva a una sección de la página: con desplazamiento suave, salvo que se prefiera menos movimiento. */
 export function scrollToSection(id: string): void {
-  document.getElementById(id)?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  // `?.()`: jsdom (los tests) no implementa scrollIntoView.
+  document.getElementById(id)?.scrollIntoView?.({ behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }

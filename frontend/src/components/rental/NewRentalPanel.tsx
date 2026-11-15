@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Alert,
@@ -24,6 +23,9 @@ import { addMonths, formatMediumDate } from "../../utils/dates";
 import { formatAddress, formatMoney } from "../../utils/formatters";
 import { rentalSchema } from "../../utils/schemas";
 import { useRentalActions } from "../../hooks/useRental";
+import { useHasRisk } from "../../hooks/useMe";
+import { PersonFormPanel } from "../person/PersonFormPanel";
+import { RiskPanel } from "../risk/RiskPanel";
 import type { Paginated, PaymentMethod, Person, Property } from "../../types/api";
 import type { z } from "zod";
 
@@ -77,6 +79,11 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
   const { create } = useRentalActions();
   const toast = useToast();
   const [serverError, setServerError] = useState<string | null>(null);
+  // "Crear arrendatario" y "Evaluar su riesgo" se abren encima de este, sin perder lo escrito en el contrato.
+  const [creatingTenant, setCreatingTenant] = useState(false);
+  const [createdTenant, setCreatedTenant] = useState<Person | null>(null);
+  const [evaluatingRisk, setEvaluatingRisk] = useState(false);
+  const hasRisk = useHasRisk();
 
   const properties = useQuery({
     queryKey: ["properties-all", "available"],
@@ -112,6 +119,9 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
     if (open) {
       reset({ ...defaults, startDate: today, propertyId: initialPropertyId ?? null });
       setServerError(null);
+      setCreatingTenant(false);
+      setCreatedTenant(null);
+      setEvaluatingRisk(false);
     }
     // Solo al abrir: `defaults` se arma en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -142,6 +152,17 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
       setServerError(apiErrorMessage(error, "No se pudo crear el contrato. Revisa los datos e intenta de nuevo."));
     }
   });
+
+  // El recién creado se muestra aunque la lista de arrendatarios libres todavía no se haya refrescado.
+  const tenantOptions =
+    createdTenant && !tenants.data?.some((t) => t.id === createdTenant.id)
+      ? [createdTenant, ...(tenants.data ?? [])]
+      : (tenants.data ?? []);
+  const tenantCreated = (id: number, person: Person) => {
+    setCreatedTenant(person);
+    setValue("tenantId", id, { shouldValidate: true, shouldDirty: true });
+    setCreatingTenant(false);
+  };
 
   const availableCount = properties.data?.length ?? 0;
   const visible =
@@ -204,9 +225,9 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
           render={({ field }) => (
             <Autocomplete<Person>
               label="Arrendatario"
-              options={tenants.data ?? []}
+              options={tenantOptions}
               loading={tenants.isLoading}
-              value={tenants.data?.find((t) => t.id === field.value) ?? null}
+              value={tenantOptions.find((t) => t.id === field.value) ?? null}
               getOptionLabel={tenantLabel}
               getOptionKey={(t) => t.id}
               isOptionEqualToValue={(a, b) => a.id === b.id}
@@ -218,14 +239,29 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
                 errors.tenantId?.message ?? (
                   <>
                     ¿No está?{" "}
-                    <Link to="/dashboard/personas?tipo=arrendatarios&nuevo=arrendatario" className={linkClasses}>
+                    <button
+                      type="button"
+                      className={cn(linkClasses, "tactil-sobre")}
+                      onClick={() => setCreatingTenant(true)}
+                      disabled={create.isPending}
+                    >
                       Crear arrendatario
-                    </Link>{" "}
-                    ·{" "}
-                    <Link to="/dashboard/riesgo" className={linkClasses}>
-                      Evaluar su riesgo
-                    </Link>{" "}
-                    antes de firmar.
+                    </button>
+                    {hasRisk ? (
+                      <>
+                        {" "}
+                        ·{" "}
+                        <button
+                          type="button"
+                          className={cn(linkClasses, "tactil-sobre")}
+                          onClick={() => setEvaluatingRisk(true)}
+                          disabled={create.isPending}
+                        >
+                          Evaluar su riesgo
+                        </button>{" "}
+                        antes de firmar.
+                      </>
+                    ) : null}
                   </>
                 )
               }
@@ -364,6 +400,25 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
         Al crear el contrato la propiedad queda arrendada. Las condiciones no se pueden editar después: para cambiarlas se
         finaliza el contrato y se crea uno nuevo.
       </p>
+
+      {/* Fuera del <form>: el submit del arrendatario no debe llegar (por el árbol de React) al del contrato. */}
+      <PersonFormPanel
+        open={creatingTenant}
+        kind="arrendatarios"
+        subtitle="Al crearlo queda elegido en el nuevo contrato."
+        onClose={() => setCreatingTenant(false)}
+        onSaved={tenantCreated}
+      />
+      {hasRisk ? (
+        <RiskPanel
+          open={evaluatingRisk}
+          onClose={() => setEvaluatingRisk(false)}
+          tenant={tenantOptions.find((t) => t.id === values.tenantId) ?? null}
+          property={properties.data?.find((p) => p.id === values.propertyId) ?? null}
+          rent={values.priceClp}
+          durationMonths={values.durationMonths}
+        />
+      ) : null}
     </SidePanel>
   );
 }

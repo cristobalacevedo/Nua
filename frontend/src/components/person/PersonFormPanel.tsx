@@ -44,12 +44,14 @@ interface PersonFormPanelProps {
   /** Con un id, edita a esa persona; sin id, crea una nueva. */
   personId?: number | null;
   onClose: () => void;
-  /** Con el id de la persona creada o editada, para abrir su ficha. */
-  onSaved: (id: number) => void;
+  /** Con el id de la persona creada o editada (para abrir su ficha) y la persona que devolvió la API. */
+  onSaved: (id: number, person: Person) => void;
+  /** Línea bajo el título, p. ej. para qué se crea la persona. */
+  subtitle?: React.ReactNode;
 }
 
 /** Propietario o arrendatario en el panel lateral (anexos/mockup/libro/fichas.js, formPersona). */
-export function PersonFormPanel({ open, kind, personId = null, onClose, onSaved }: PersonFormPanelProps) {
+export function PersonFormPanel({ open, kind, personId = null, onClose, onSaved, subtitle }: PersonFormPanelProps) {
   const editing = personId != null;
   const existing = usePerson(kind, open && editing ? personId : null);
   const initial = useMemo(() => (existing.data ? personToForm(existing.data) : undefined), [existing.data]);
@@ -74,6 +76,7 @@ export function PersonFormPanel({ open, kind, personId = null, onClose, onSaved 
       kind={kind}
       personId={personId}
       title={editing && existing.data ? `Editar a ${existing.data.name} ${existing.data.surname}` : `Nuevo ${SINGULAR[kind]}`}
+      subtitle={subtitle}
       initial={initial}
       onClose={onClose}
       onSaved={onSaved}
@@ -85,6 +88,7 @@ function PersonForm({
   kind,
   personId,
   title,
+  subtitle,
   initial,
   onClose,
   onSaved,
@@ -92,9 +96,10 @@ function PersonForm({
   kind: PersonKind;
   personId: number | null;
   title: string;
+  subtitle?: React.ReactNode;
   initial?: PersonFormData;
   onClose: () => void;
-  onSaved: (id: number) => void;
+  onSaved: (id: number, person: Person) => void;
 }) {
   const editing = personId != null;
   const { create, update } = usePersonActions(kind);
@@ -125,7 +130,7 @@ function PersonForm({
     try {
       const saved = editing ? await update.mutateAsync({ id: personId!, data: payload }) : await create.mutateAsync(payload);
       toast.show(editing ? "Cambios guardados." : `${SINGULAR[kind] === "propietario" ? "Propietario" : "Arrendatario"} creado.`);
-      onSaved(saved.id);
+      onSaved(saved.id, saved);
     } catch (error) {
       // El RUT repetido se muestra en su campo; lo demás, arriba del formulario.
       const rut = (error as { response?: { data?: { rut?: string[] } } })?.response?.data?.rut?.[0];
@@ -140,6 +145,7 @@ function PersonForm({
       disableDismiss={saving}
       label={TITLE[kind]}
       title={title}
+      subtitle={subtitle}
       footer={
         <>
           <Button type="submit" form="form-persona" loading={saving}>

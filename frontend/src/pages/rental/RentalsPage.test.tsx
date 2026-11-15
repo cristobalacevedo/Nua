@@ -5,10 +5,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import RentalsPage from "./RentalsPage";
 import { useRental, useRentalActions, useRentalSummary, useRentals } from "../../hooks/useRental";
+import { usePersonActions } from "../../hooks/usePeople";
+import { usePredict, useSaveAssessment, useScoringOptions } from "../../hooks/useRisk";
 import { makeRental } from "../../test/fixtures";
 import type { RentalSummary } from "../../types/api";
 
-vi.mock("../../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
+vi.mock("../../hooks/useRisk", () => ({
+  useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }),
+  useScoringOptions: vi.fn(),
+  usePredict: vi.fn(),
+  useSaveAssessment: vi.fn(),
+}));
 vi.mock("../../hooks/useMe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks/useMe")>()),
   useToday: () => "2026-11-08",
@@ -23,6 +30,14 @@ vi.mock("../../hooks/useRental", async (importOriginal) => ({
   useRental: vi.fn(),
   useRentalActions: vi.fn(),
 }));
+vi.mock("../../hooks/usePeople", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../hooks/usePeople")>()),
+  usePersonActions: vi.fn(),
+}));
+vi.mock("../../hooks/useCoreData", () => ({
+  useBanks: () => ({ data: [{ id: 2, name: "BancoEstado" }] }),
+  useBankAccountTypes: () => ({ data: [{ id: 2, name: "Cuenta vista" }] }),
+}));
 
 // El formulario de nuevo contrato pide las propiedades disponibles y los arrendatarios libres.
 vi.mock("../../utils/api", () => ({
@@ -31,7 +46,7 @@ vi.mock("../../utils/api", () => ({
       Promise.resolve({
         data: {
           results: url.includes("properties")
-            ? [{ id: 7, street_name: "Bilbao", num1: "2875", num2: null, town_name: "Providencia", price_clp: 980000000 }]
+            ? [{ id: 7, street_name: "Bilbao", num1: "2875", num2: null, town_name: "Providencia", property_type_name: "Departamento", price_clp: 980000000 }]
             : [{ id: 9, name: "Rocío", surname: "Díaz", full_name: "Rocío Díaz", rut: "15.555.555-5" }],
         },
       }),
@@ -72,6 +87,40 @@ const actions = {
   remove: { mutateAsync: vi.fn(() => Promise.resolve()), isPending: false },
   create: { mutateAsync: vi.fn(() => Promise.resolve({ id: 99 })), isPending: false },
 };
+const personActions = {
+  create: {
+    mutateAsync: vi.fn(() =>
+      Promise.resolve({ id: 77, name: "Ana Luisa", surname: "Cortés Peña", full_name: "Ana Luisa Cortés Peña", rut: "10.345.678-9" }),
+    ),
+    isPending: false,
+  },
+  update: { mutateAsync: vi.fn(), isPending: false },
+  remove: { mutateAsync: vi.fn(), isPending: false },
+};
+
+// Riesgo desde el contrato.
+const RM = "Región Metropolitana de Santiago";
+const scoringOptions = {
+  regiones: [{ id: 13, name: RM, comunas: ["Providencia", "Santiago", "Ñuñoa"] }],
+  comunas: ["Providencia", "Santiago", "Ñuñoa"],
+  tipos_propiedad: ["Departamento", "Casa"],
+  comuna_region_map: {},
+  presets: {},
+};
+const predict = {
+  mutateAsync: vi.fn(() =>
+    Promise.resolve({
+      risk_score: 72,
+      delinquency_probability: 0.12,
+      risk_level: "Bajo",
+      ratio_arriendo_sueldo: 0.26,
+      risk_factors: [{ severity: "low", message: "Carga del arriendo razonable." }],
+      recommendation: "Riesgo bajo.",
+    }),
+  ),
+  isPending: false,
+};
+const saveAssessment = { mutateAsync: vi.fn(() => Promise.resolve({})), isPending: false };
 
 function Ubicacion() {
   const { search } = useLocation();
@@ -108,6 +157,10 @@ describe("Arriendos", () => {
       isError: false,
     })) as never);
     vi.mocked(useRentalActions).mockReturnValue(actions as never);
+    vi.mocked(usePersonActions).mockReturnValue(personActions as never);
+    vi.mocked(useScoringOptions).mockReturnValue({ data: scoringOptions, isLoading: false, isError: false } as never);
+    vi.mocked(usePredict).mockReturnValue(predict as never);
+    vi.mocked(useSaveAssessment).mockReturnValue(saveAssessment as never);
   });
 
   it("resume la cartera y lista los contratos con su estado", () => {
@@ -205,5 +258,94 @@ describe("Arriendos", () => {
       }),
     );
     await waitFor(() => expect(ubicacion()).toBe("?arriendo=99"));
+  });
+
+  it("crea el arrendatario sin salir del contrato y lo deja elegido", async () => {
+    const user = userEvent.setup();
+    renderPage("/dashboard/arriendos?nuevo=1");
+    const contrato = screen.getByRole("dialog", { name: "Nuevo contrato" });
+    await user.click(within(contrato).getByRole("combobox", { name: "Propiedad disponible" }));
+    await user.click(await screen.findByRole("option", { name: /Bilbao 2875/ }));
+    await user.type(within(contrato).getByLabelText("Arriendo mensual"), "520000");
+    await user.selectOptions(within(contrato).getByLabelText("Duración"), "6");
+
+    await user.click(within(contrato).getByRole("button", { name: "Crear arrendatario" }));
+    const persona = screen.getByRole("dialog", { name: "Nuevo arrendatario" });
+    expect(persona).toHaveTextContent("Al crearlo queda elegido en el nuevo contrato.");
+    expect(ubicacion()).toBe("?nuevo=1");
+
+    await user.type(within(persona).getByLabelText("Nombre"), "Ana Luisa");
+    await user.type(within(persona).getByLabelText("Apellidos"), "Cortés Peña");
+    await user.type(within(persona).getByLabelText("RUT"), "103456789");
+    await user.type(within(persona).getByLabelText("Email"), "ana@ejemplo.cl");
+    await user.type(within(persona).getByLabelText("Teléfono"), "+56 9 5678 9123");
+    await user.selectOptions(within(persona).getByLabelText("Banco"), "2");
+    await user.selectOptions(within(persona).getByLabelText("Tipo de cuenta"), "2");
+    await user.type(within(persona).getByLabelText("Número de cuenta"), "123456");
+    await user.click(within(persona).getByRole("button", { name: "Crear" }));
+
+    // Vuelve al contrato con lo escrito y el arrendatario nuevo elegido (aunque la lista aún no lo traiga).
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nuevo arrendatario" })).not.toBeInTheDocument());
+    expect(usePersonActions).toHaveBeenCalledWith("arrendatarios");
+    expect(within(contrato).getByRole("combobox", { name: "Arrendatario" })).toHaveValue("Ana Luisa Cortés Peña · 10.345.678-9");
+    expect(within(contrato).getByRole("combobox", { name: "Propiedad disponible" })).toHaveValue("Bilbao 2875 · Providencia");
+    expect(within(contrato).getByLabelText("Arriendo mensual")).toHaveValue("$520.000");
+    expect(within(contrato).getByLabelText("Duración")).toHaveValue("6");
+    expect(actions.create.mutateAsync).not.toHaveBeenCalled();
+
+    await user.click(within(contrato).getByRole("button", { name: "Crear contrato" }));
+    await waitFor(() =>
+      expect(actions.create.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ property: 7, tenant: 77, price_clp: 520000 })),
+    );
+  });
+
+  it("evalúa el riesgo con los datos del contrato, lo guarda en la ficha y vuelve sin perder nada", async () => {
+    const user = userEvent.setup();
+    renderPage("/dashboard/arriendos?nuevo=1");
+    const contrato = screen.getByRole("dialog", { name: "Nuevo contrato" });
+    await user.click(within(contrato).getByRole("combobox", { name: "Propiedad disponible" }));
+    await user.click(await screen.findByRole("option", { name: /Bilbao 2875/ }));
+    await user.click(within(contrato).getByRole("combobox", { name: "Arrendatario" }));
+    await user.click(await screen.findByRole("option", { name: /Rocío Díaz/ }));
+    await user.type(within(contrato).getByLabelText("Arriendo mensual"), "520000");
+    await user.selectOptions(within(contrato).getByLabelText("Duración"), "3");
+
+    await user.click(within(contrato).getByRole("button", { name: "Evaluar su riesgo" }));
+    const riesgo = screen.getByRole("dialog", { name: "Evaluar el riesgo" });
+    expect(ubicacion()).toBe("?nuevo=1");
+    expect(riesgo).toHaveTextContent("De Rocío Díaz, con los datos del contrato.");
+    // Parte con la comuna de la propiedad, el arriendo y la duración del contrato (3 meses se agrega a la lista).
+    expect(within(riesgo).getByLabelText("Comuna")).toHaveValue("Providencia");
+    expect(within(riesgo).getByLabelText("Tipo de propiedad")).toHaveValue("Departamento");
+    expect(within(riesgo).getByLabelText("Arriendo mensual")).toHaveValue("$520.000");
+    expect(within(riesgo).getByLabelText("Duración del contrato")).toHaveValue("3");
+
+    await user.type(within(riesgo).getByLabelText("Sueldo líquido"), "2000000");
+    await user.click(within(riesgo).getByRole("button", { name: "Evaluar" }));
+    expect(predict.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ comuna: "Providencia", monto_arriendo_clp: 520000, duracion_meses: 3, sueldo_liquido_clp: 2000000 }),
+    );
+    const resultado = await within(riesgo).findByRole("region", { name: "Resultado" });
+    await waitFor(() => expect(resultado).toHaveTextContent("Bajopuntaje 72 de 100"));
+
+    await user.click(within(resultado).getByRole("button", { name: "Guardar en la ficha de Rocío Díaz" }));
+    expect(saveAssessment.mutateAsync).toHaveBeenCalledWith({
+      inputs: expect.objectContaining({ sueldo_liquido_clp: 2000000 }),
+      person: 9,
+      rental: null,
+    });
+    expect(await within(resultado).findByRole("button", { name: "Guardada en su ficha" })).toBeDisabled();
+
+    await user.click(within(riesgo).getByRole("button", { name: "Volver al contrato" }));
+    expect(screen.queryByRole("dialog", { name: "Evaluar el riesgo" })).not.toBeInTheDocument();
+    expect(within(contrato).getByLabelText("Arriendo mensual")).toHaveValue("$520.000");
+    expect(within(contrato).getByRole("combobox", { name: "Arrendatario" })).toHaveValue("Rocío Díaz · 15.555.555-5");
+    expect(within(contrato).getByLabelText("Duración")).toHaveValue("3");
+
+    // Al volver a abrirla, lo del postulante y el resultado siguen ahí.
+    await user.click(within(contrato).getByRole("button", { name: "Evaluar su riesgo" }));
+    const otraVez = screen.getByRole("dialog", { name: "Evaluar el riesgo" });
+    expect(within(otraVez).getByLabelText("Sueldo líquido")).toHaveValue("$2.000.000");
+    expect(within(otraVez).getByRole("region", { name: "Resultado" })).toHaveTextContent("Bajopuntaje 72 de 100");
   });
 });

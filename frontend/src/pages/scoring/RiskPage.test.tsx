@@ -7,6 +7,7 @@ import RiskPage from "./RiskPage";
 import { RiskSection } from "../../components/risk/RiskSection";
 import { usePredict, useRiskAssessments, useSaveAssessment, useScoringOptions } from "../../hooks/useRisk";
 import { useHasRisk, useMe } from "../../hooks/useMe";
+import { usePersonActions } from "../../hooks/usePeople";
 import { makeOrganizationSummary, makeProfile } from "../../test/fixtures";
 import type { RiskAssessment, ScoringOptions, ScoringResult } from "../../types/api";
 
@@ -20,6 +21,14 @@ vi.mock("../../hooks/useMe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks/useMe")>()),
   useMe: vi.fn(() => ({ data: undefined })),
   useHasRisk: vi.fn(() => true),
+}));
+vi.mock("../../hooks/usePeople", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../hooks/usePeople")>()),
+  usePersonActions: vi.fn(),
+}));
+vi.mock("../../hooks/useCoreData", () => ({
+  useBanks: () => ({ data: [{ id: 2, name: "BancoEstado" }] }),
+  useBankAccountTypes: () => ({ data: [{ id: 2, name: "Cuenta vista" }] }),
 }));
 vi.mock("../../utils/api", () => ({
   api: {
@@ -86,6 +95,14 @@ const output = {
 
 const predict = { mutateAsync: vi.fn(() => Promise.resolve(output)), isPending: false };
 const save = { mutateAsync: vi.fn(() => Promise.resolve({})), isPending: false };
+const personActions = {
+  create: {
+    mutateAsync: vi.fn(() => Promise.resolve({ id: 77, name: "Ana Luisa", surname: "Cortés Peña", rut: "10.345.678-9", summary: null })),
+    isPending: false,
+  },
+  update: { mutateAsync: vi.fn(), isPending: false },
+  remove: { mutateAsync: vi.fn(), isPending: false },
+};
 
 const renderPage = (url = "/dashboard/riesgo") =>
   render(
@@ -104,6 +121,7 @@ describe("Riesgo", () => {
     vi.mocked(useScoringOptions).mockReturnValue({ data: options, isLoading: false, isError: false } as never);
     vi.mocked(usePredict).mockReturnValue(predict as never);
     vi.mocked(useSaveAssessment).mockReturnValue(save as never);
+    vi.mocked(usePersonActions).mockReturnValue(personActions as never);
   });
 
   it("parte con el ejemplo sólido y evalúa con los datos del formulario", async () => {
@@ -148,6 +166,32 @@ describe("Riesgo", () => {
       person: 1,
       rental: 31,
     });
+  });
+
+  it("crea el arrendatario sin salir de la página y lo deja elegido para guardar", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Evaluar" }));
+    const resultado = screen.getByRole("region", { name: "Resultado" });
+    await user.click(within(resultado).getByRole("button", { name: "Crear arrendatario" }));
+
+    const persona = screen.getByRole("dialog", { name: "Nuevo arrendatario" });
+    await user.type(within(persona).getByLabelText("Nombre"), "Ana Luisa");
+    await user.type(within(persona).getByLabelText("Apellidos"), "Cortés Peña");
+    await user.type(within(persona).getByLabelText("RUT"), "103456789");
+    await user.type(within(persona).getByLabelText("Email"), "ana@ejemplo.cl");
+    await user.type(within(persona).getByLabelText("Teléfono"), "+56 9 5678 9123");
+    await user.selectOptions(within(persona).getByLabelText("Banco"), "2");
+    await user.selectOptions(within(persona).getByLabelText("Tipo de cuenta"), "2");
+    await user.type(within(persona).getByLabelText("Número de cuenta"), "123456");
+    await user.click(within(persona).getByRole("button", { name: "Crear" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    // La evaluación sigue a la vista y el nuevo queda elegido.
+    expect(resultado).toHaveTextContent("Altopuntaje 5 de 100");
+    expect(within(resultado).getByRole("combobox", { name: "Arrendatario" })).toHaveValue("Ana Luisa Cortés Peña · 10.345.678-9");
+    await user.click(within(resultado).getByRole("button", { name: "Guardar evaluación" }));
+    expect(save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ person: 77, rental: null }));
   });
 });
 
