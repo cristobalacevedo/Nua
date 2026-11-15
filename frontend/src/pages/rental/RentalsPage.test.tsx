@@ -7,7 +7,7 @@ import RentalsPage from "./RentalsPage";
 import { useRental, useRentalActions, useRentalSummary, useRentals } from "../../hooks/useRental";
 import { usePersonActions } from "../../hooks/usePeople";
 import { usePredict, useSaveAssessment, useScoringOptions } from "../../hooks/useRisk";
-import { makeRental } from "../../test/fixtures";
+import { makeRental, uid } from "../../test/fixtures";
 import type { RentalSummary } from "../../types/api";
 
 vi.mock("../../hooks/useRisk", () => ({
@@ -46,8 +46,8 @@ vi.mock("../../utils/api", () => ({
       Promise.resolve({
         data: {
           results: url.includes("properties")
-            ? [{ id: 7, street_name: "Bilbao", num1: "2875", num2: null, town_name: "Providencia", property_type_name: "Departamento", price_clp: 980000000 }]
-            : [{ id: 9, name: "Rocío", surname: "Díaz", full_name: "Rocío Díaz", rut: "15.555.555-5" }],
+            ? [{ id: uid(7), street_name: "Bilbao", num1: "2875", num2: null, town_name: "Providencia", property_type_name: "Departamento", price_clp: 980000000 }]
+            : [{ id: uid(9), name: "Rocío", surname: "Díaz", full_name: "Rocío Díaz", rut: "15.555.555-5" }],
         },
       }),
     ),
@@ -64,33 +64,33 @@ const summary: RentalSummary = {
 
 const ending = makeRental();
 const current = makeRental({
-  id: 32,
+  id: uid(32),
   status: "current",
   end_date: "2027-09-27",
-  property_detail: { id: 2, street_name: "Los Leones", num1: "2270", num2: "", town_name: "Providencia", landlord: null },
-  tenant_detail: { id: 2, full_name: "Matías Soto", rut: "9.876.543-3" },
+  property_detail: { id: uid(2), street_name: "Los Leones", num1: "2270", num2: "", town_name: "Providencia", landlord: null },
+  tenant_detail: { id: uid(2), full_name: "Matías Soto", rut: "9.876.543-3" },
   installments: { total: 12, paid: 0, paid_late: 0, overdue: 0, pending: 12, voided: 0 },
-  schedule: [{ id: 40, due_date: "2026-09-27", payment_date: null, amount: 450000, voided: false }],
+  schedule: [{ id: uid(40), due_date: "2026-09-27", payment_date: null, amount: 450000, voided: false }],
 });
 const ended = makeRental({
-  id: 33,
+  id: uid(33),
   status: "ended",
   active: false,
   ended_on: "2026-10-15",
-  property_detail: { id: 3, street_name: "Condell", num1: "1190", num2: "", town_name: "Providencia", landlord: null },
+  property_detail: { id: uid(3), street_name: "Condell", num1: "1190", num2: "", town_name: "Providencia", landlord: null },
   installments: { total: 3, paid: 0, paid_late: 0, overdue: 0, pending: 0, voided: 3 },
-  schedule: [{ id: 50, due_date: "2026-11-01", payment_date: null, amount: 450000, voided: true }],
+  schedule: [{ id: uid(50), due_date: "2026-11-01", payment_date: null, amount: 450000, voided: true }],
 });
 
 const actions = {
   setActive: { mutateAsync: vi.fn(() => Promise.resolve({})), isPending: false },
   remove: { mutateAsync: vi.fn(() => Promise.resolve()), isPending: false },
-  create: { mutateAsync: vi.fn(() => Promise.resolve({ id: 99 })), isPending: false },
+  create: { mutateAsync: vi.fn(() => Promise.resolve({ id: uid(99) })), isPending: false },
 };
 const personActions = {
   create: {
     mutateAsync: vi.fn(() =>
-      Promise.resolve({ id: 77, name: "Ana Luisa", surname: "Cortés Peña", full_name: "Ana Luisa Cortés Peña", rut: "10.345.678-9" }),
+      Promise.resolve({ id: uid(77), name: "Ana Luisa", surname: "Cortés Peña", full_name: "Ana Luisa Cortés Peña", rut: "10.345.678-9" }),
     ),
     isPending: false,
   },
@@ -151,8 +151,8 @@ describe("Arriendos", () => {
       isError: false,
     } as never);
     vi.mocked(useRentalSummary).mockReturnValue({ data: summary } as never);
-    vi.mocked(useRental).mockImplementation(((id: number | null) => ({
-      data: id === 32 ? current : id === 31 ? ending : undefined,
+    vi.mocked(useRental).mockImplementation(((id: string | null) => ({
+      data: id === uid(32) ? current : id === uid(31) ? ending : undefined,
       isLoading: false,
       isError: false,
     })) as never);
@@ -195,7 +195,7 @@ describe("Arriendos", () => {
   it("la ficha finaliza el contrato y no deja eliminarlo si tiene pagos", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "Av. Italia 1420, depto 52" }));
-    expect(ubicacion()).toBe("?arriendo=31");
+    expect(ubicacion()).toBe(`?arriendo=${uid(31)}`);
     const ficha = screen.getByRole("dialog");
     expect(within(ficha).getByRole("button", { name: "Eliminar" })).toBeDisabled();
     expect(ficha).toHaveTextContent("No se puede eliminar: tiene 2 pagos registrados.");
@@ -203,16 +203,16 @@ describe("Arriendos", () => {
     await userEvent.click(within(ficha).getByRole("button", { name: "Finalizar contrato" }));
     expect(ficha).toHaveTextContent("¿Finalizar el contrato hoy?");
     await userEvent.click(within(ficha).getByRole("button", { name: "Finalizar" }));
-    expect(actions.setActive.mutateAsync).toHaveBeenCalledWith({ id: 31, active: false });
+    expect(actions.setActive.mutateAsync).toHaveBeenCalledWith({ id: uid(31), active: false });
   });
 
   it("elimina un contrato sin pagos después de confirmar", async () => {
-    renderPage("/dashboard/arriendos?arriendo=32");
+    renderPage(`/dashboard/arriendos?arriendo=${uid(32)}`);
     const ficha = screen.getByRole("dialog");
     await userEvent.click(within(ficha).getByRole("button", { name: "Eliminar" }));
     expect(ficha).toHaveTextContent("Esta acción no se puede deshacer.");
     await userEvent.click(within(ficha).getByRole("button", { name: "Eliminar" }));
-    expect(actions.remove.mutateAsync).toHaveBeenCalledWith(32);
+    expect(actions.remove.mutateAsync).toHaveBeenCalledWith(uid(32));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -247,8 +247,8 @@ describe("Arriendos", () => {
     await user.click(within(panel).getByRole("button", { name: "Crear contrato" }));
     await waitFor(() =>
       expect(actions.create.mutateAsync).toHaveBeenCalledWith({
-        property: 7,
-        tenant: 9,
+        property: uid(7),
+        tenant: uid(9),
         price_clp: 520000,
         duration_months: 6,
         start_date: "2027-01-31",
@@ -257,7 +257,7 @@ describe("Arriendos", () => {
         prorated_amount: null,
       }),
     );
-    await waitFor(() => expect(ubicacion()).toBe("?arriendo=99"));
+    await waitFor(() => expect(ubicacion()).toBe(`?arriendo=${uid(99)}`));
   });
 
   it("crea el arrendatario sin salir del contrato y lo deja elegido", async () => {
@@ -295,7 +295,7 @@ describe("Arriendos", () => {
 
     await user.click(within(contrato).getByRole("button", { name: "Crear contrato" }));
     await waitFor(() =>
-      expect(actions.create.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ property: 7, tenant: 77, price_clp: 520000 })),
+      expect(actions.create.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ property: uid(7), tenant: uid(77), price_clp: 520000 })),
     );
   });
 
@@ -331,7 +331,7 @@ describe("Arriendos", () => {
     await user.click(within(resultado).getByRole("button", { name: "Guardar en la ficha de Rocío Díaz" }));
     expect(saveAssessment.mutateAsync).toHaveBeenCalledWith({
       inputs: expect.objectContaining({ sueldo_liquido_clp: 2000000 }),
-      person: 9,
+      person: uid(9),
       rental: null,
     });
     expect(await within(resultado).findByRole("button", { name: "Guardada en su ficha" })).toBeDisabled();

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../utils/api';
-import type { PropertyType } from '../types/api';
+import type { PropertyType, PublicId } from '../types/api';
 
 export const useBanks = () => {
   return useQuery({
@@ -74,7 +74,7 @@ export const usePropertyTypeActions = () => {
     onSuccess: refresh,
   });
   const remove = useMutation({
-    mutationFn: async (id: number) => {
+    mutationFn: async (id: PublicId) => {
       await api.delete(`api/property-types/${id}/`);
     },
     onSuccess: refresh,

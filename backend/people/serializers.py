@@ -1,5 +1,6 @@
 from django.db.models import Prefetch, Sum
 from rest_framework import serializers
+from core.public_ids import public_id
 from core.utils import format_rut
 from organizations.scoping import OrganizationScopedSerializer, organization_id_of, scope_for_user
 from properties.refs import property_ref
@@ -79,13 +80,13 @@ class PersonSerializer(OrganizationScopedSerializer):
             if rental:
                 payment = self._next_installment(rental)
                 active = {
-                    'id': rental.id,
+                    'id': public_id(rental),
                     'property': property_ref(rental.property),
                     'price_clp': rental.price_clp,
                     'start_date': rental.start_date.isoformat(),
                     'end_date': rental.end_date.isoformat() if rental.end_date else None,
                     'next_installment': {
-                        'id': payment.id,
+                        'id': public_id(payment),
                         'due_date': payment.due_date.isoformat(),
                         'amount': payment.amount,
                     } if payment else None,

@@ -9,17 +9,17 @@ import { EXPENSE_CATEGORIES } from "../../utils/expenses";
 import { formatMoney } from "../../utils/formatters";
 import { propertyAddress } from "../../utils/property";
 import { expenseSchema, type ExpenseFormData } from "../../utils/schemas";
-import type { Property } from "../../types/api";
+import type { Property, PublicId } from "../../types/api";
 
 interface ExpenseFormPanelProps {
   open: boolean;
   onClose: () => void;
   /** Con el id del gasto creado, para abrir su ficha. */
-  onSaved: (id: number) => void;
+  onSaved: (id: PublicId) => void;
   /** "Hoy" en la zona del usuario: fecha por defecto y máxima. */
   today: string;
   /** Propiedad ya elegida (el filtro de la página). */
-  initialPropertyId?: number | null;
+  initialPropertyId?: PublicId | null;
 }
 
 /** Registrar un gasto en el panel, con la boleta o factura adjunta (anexos/mockup/libro/gastos.html). */

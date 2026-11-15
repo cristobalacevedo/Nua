@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppRoutes } from "../../App";
 import { AppThemeProvider } from "../../theme/AppThemeProvider";
 import { useAuthStore } from "../../store/useAuthStore";
+import { uid } from "../../test/fixtures";
 
 // API simulada: perfil propio, UF del día y sin avisos.
 vi.mock("../../utils/api", () => ({
@@ -13,7 +14,7 @@ vi.mock("../../utils/api", () => ({
     get: vi.fn((url: string) =>
       Promise.resolve({
         data: url.includes("users/me")
-          ? { id: 1, username: "cfuentes", email: "carla@ejemplo.cl", first_name: "Carla", last_name: "Fuentes", role: "MASTER", timezone: "America/Santiago" }
+          ? { id: uid(1), username: "cfuentes", email: "carla@ejemplo.cl", first_name: "Carla", last_name: "Fuentes", role: "MASTER", timezone: "America/Santiago" }
           : url.includes("api/uf/")
             ? { date: "2026-11-08", value: 41290.15 }
             : [],
@@ -56,7 +57,7 @@ const renderEn = (url: string) =>
 const ubicacion = () => screen.getByTestId("ubicacion").textContent;
 
 beforeEach(() => {
-  useAuthStore.setState({ token: tokenVigente, user: { id: 1, username: "cfuentes", email: "" }, rememberMe: false });
+  useAuthStore.setState({ token: tokenVigente, user: { id: uid(1), username: "cfuentes", email: "" }, rememberMe: false });
 });
 
 describe("cabecera del Libro", () => {

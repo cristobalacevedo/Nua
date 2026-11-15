@@ -226,5 +226,8 @@ SIMPLE_JWT = {
     'ROTATE_REFRESH_TOKENS': False,
     'BLACKLIST_AFTER_ROTATION': False,
     'AUTH_HEADER_TYPES': ('Bearer',),
+    # El token nombra al usuario por su identificador público (core/public_ids.py): el payload de un
+    # JWT se lee sin la clave, y el id entero diría cuántas cuentas hay en Nua.
+    'USER_ID_FIELD': 'public_id',
     'AUTH_TOKEN_CLASSES': ('rest_framework_simplejwt.tokens.AccessToken',),
 }

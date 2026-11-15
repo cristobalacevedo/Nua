@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { useAuthStore } from "./useAuthStore";
+import { uid } from "../test/fixtures";
 
 describe("useAuthStore with hybridStorage (Remember Me)", () => {
   beforeEach(() => {
@@ -9,7 +10,7 @@ describe("useAuthStore with hybridStorage (Remember Me)", () => {
   });
 
   it("stores session in localStorage when rememberMe is true", () => {
-    const user = { id: 1, username: "admin", email: "admin@nua.cl" };
+    const user = { id: uid(1), username: "admin", email: "admin@nua.cl" };
     useAuthStore.getState().setSession("jwt-token-persistent", user, true);
 
     expect(useAuthStore.getState().token).toBe("jwt-token-persistent");
@@ -28,7 +29,7 @@ describe("useAuthStore with hybridStorage (Remember Me)", () => {
   });
 
   it("stores session in sessionStorage when rememberMe is false", () => {
-    const user = { id: 2, username: "tempUser", email: "temp@nua.cl" };
+    const user = { id: uid(2), username: "tempUser", email: "temp@nua.cl" };
     useAuthStore.getState().setSession("jwt-token-temp", user, false);
 
     expect(useAuthStore.getState().token).toBe("jwt-token-temp");
@@ -44,7 +45,7 @@ describe("useAuthStore with hybridStorage (Remember Me)", () => {
   });
 
   it("clears both storages on logout", () => {
-    const user = { id: 1, username: "admin", email: "admin@nua.cl" };
+    const user = { id: uid(1), username: "admin", email: "admin@nua.cl" };
     useAuthStore.getState().setSession("jwt-token-persistent", user, true);
 
     useAuthStore.getState().logout();

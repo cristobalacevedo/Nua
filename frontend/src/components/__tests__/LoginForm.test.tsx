@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import LoginForm from "../LoginForm";
 import { AppThemeProvider } from "../../theme/AppThemeProvider";
 import { api, apiStatus } from "../../utils/api";
+import { uid } from "../../test/fixtures";
 
 vi.mock("../../utils/api", () => ({
   api: { post: vi.fn(), defaults: { headers: { common: {} } } },
@@ -21,7 +22,7 @@ vi.mock("../../store/useAuthStore", () => ({
 
 // JWT de prueba con los claims que agrega CustomTokenObtainPairSerializer.
 const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
-const fakeJwt = `${b64({ alg: "HS256" })}.${b64({ user_id: 7, username: "cfuentes", role: "MASTER", timezone: "America/Santiago", exp: 4102444800 })}.firma`;
+const fakeJwt = `${b64({ alg: "HS256" })}.${b64({ user_id: uid(7), username: "cfuentes", role: "MASTER", timezone: "America/Santiago", exp: 4102444800 })}.firma`;
 
 const renderLogin = (url = "/login") =>
   render(
@@ -99,7 +100,7 @@ describe("LoginForm (Libro)", () => {
     expect(api.post).toHaveBeenCalledWith("api/auth/login/", { email: "carla@fuentes.cl", password: "una-clave" });
     expect(setSession).toHaveBeenCalledWith(
       fakeJwt,
-      expect.objectContaining({ id: 7, username: "cfuentes", email: "carla@fuentes.cl", role: "MASTER", timezone: "America/Santiago" }),
+      expect.objectContaining({ id: uid(7), username: "cfuentes", email: "carla@fuentes.cl", role: "MASTER", timezone: "America/Santiago" }),
       true,
     );
     expect(localStorage.getItem("nua_remembered_email")).toBe("carla@fuentes.cl");

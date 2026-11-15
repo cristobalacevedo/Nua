@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../utils/api";
 import { scoringService } from "../services/scoringService";
-import type { Paginated, RiskAssessment, ScoringInput } from "../types/api";
+import type { Paginated, PublicId, RiskAssessment, ScoringInput } from "../types/api";
 
 /** Regiones, comunas y perfiles de ejemplo del modelo (GET api/scoring/options/). */
 export function useScoringOptions(enabled = true) {
@@ -17,7 +17,7 @@ export function usePredict() {
  * Evaluaciones guardadas (B7) de un contrato o de una persona, de la más reciente a la más
  * antigua. Con ambos filtros vacíos no consulta.
  */
-export function useRiskAssessments({ person, rental }: { person?: number | null; rental?: number | null }) {
+export function useRiskAssessments({ person, rental }: { person?: PublicId | null; rental?: PublicId | null }) {
   return useQuery({
     queryKey: ["risk", "assessments", { person: person ?? null, rental: rental ?? null }],
     queryFn: async () =>
@@ -34,7 +34,7 @@ export function useRiskAssessments({ person, rental }: { person?: number | null;
 export function useSaveAssessment() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (data: { inputs: ScoringInput; person: number | null; rental?: number | null }) =>
+    mutationFn: async (data: { inputs: ScoringInput; person: PublicId | null; rental?: PublicId | null }) =>
       (await api.post<RiskAssessment>("api/risk-assessments/", data)).data,
     onSuccess: () => Promise.all([["risk"], ["dashboard"]].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
   });

@@ -4,7 +4,7 @@ import { EMPTY_SCORING_INPUT, RiskResult, ScoringFields } from "./ScoringForm";
 import { usePredict, useSaveAssessment, useScoringOptions } from "../../hooks/useRisk";
 import { apiErrorMessage } from "../../utils/apiErrors";
 import { scrollToSection } from "../../utils/motion";
-import type { Person, Property, ScoringInput, ScoringResult } from "../../types/api";
+import type { Person, Property, PublicId, ScoringInput, ScoringResult } from "../../types/api";
 import type { RegionItem } from "../../services/scoringService";
 
 const normalize = (s: string) =>
@@ -60,7 +60,7 @@ export function RiskPanel({ open, onClose, tenant, property, rent, durationMonth
   const [input, setInput] = useState<ScoringInput>(EMPTY_SCORING_INPUT);
   const [result, setResult] = useState<{ input: ScoringInput; output: ScoringResult } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [savedFor, setSavedFor] = useState<number | null>(null);
+  const [savedFor, setSavedFor] = useState<PublicId | null>(null);
   const regions = options.data?.regiones ?? [];
   const contract = contractScoringInput({ property, rent, durationMonths }, regions);
 

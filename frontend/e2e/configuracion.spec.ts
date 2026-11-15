@@ -62,9 +62,9 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (!api) return;
-  const users = (await (await api.get("/api/users/?page_size=500")).json()).results as { id: number; email: string }[];
+  const users = (await (await api.get("/api/users/?page_size=500")).json()).results as { id: string; email: string }[];
   for (const u of users.filter((u) => u.email.includes(stamp))) await api.delete(`/api/users/${u.id}/`);
-  const types = (await (await api.get("/api/property-types/")).json()) as { id: number; name: string }[];
+  const types = (await (await api.get("/api/property-types/")).json()) as { id: string; name: string }[];
   for (const t of types.filter((t) => t.name === typeName)) await api.delete(`/api/property-types/${t.id}/`);
 });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { parsePropertyValue, personSchema, propertySchema, rentalSchema } from "./schemas";
+import { uid } from "../test/fixtures";
 
 describe("personSchema Validation", () => {
   const validBase = {
@@ -45,7 +46,7 @@ describe("propertySchema", () => {
     streetName: "Av. Matta",
     num1: "820",
     num2: "",
-    propertyTypeId: 2,
+    propertyTypeId: uid(2),
     rolSii: "",
     currency: "UF" as const,
     valueText: "2.150,5",
@@ -56,7 +57,7 @@ describe("propertySchema", () => {
     parkingQty: 0,
     storageQty: 0,
     extras: { has_balcony: true },
-    landlordId: 7,
+    landlordId: uid(7),
   };
 
   it("lee el valor en UF con decimales y en pesos con puntos", () => {
@@ -94,8 +95,8 @@ describe("propertySchema", () => {
 
 describe("rentalSchema Validation", () => {
   const validRental = {
-    propertyId: 1,
-    tenantId: 2,
+    propertyId: uid(1),
+    tenantId: uid(2),
     priceClp: 450000,
     durationMonths: 12,
     startDate: "2026-11-01",

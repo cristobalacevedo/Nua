@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { formatPropertyValue, formatUfValue, propertyAddress, propertyBrief, propertyValue } from "./property";
 import { formToPayload, propertyToForm } from "../components/property/PropertyFormPanel";
 import type { Property } from "../types/api";
+import { uid } from "../test/fixtures";
 
 describe("valor de una propiedad", () => {
   it("formatea UF con miles y dos decimales solo si los hay", () => {
@@ -44,13 +45,13 @@ describe("valor de una propiedad", () => {
 
 describe("formulario de propiedad y API", () => {
   const property = {
-    id: 3,
+    id: uid(3),
     street_name: "Av. Matta",
     num1: "820",
     num2: "1103",
     town: 101,
     town_detail: { id: 101, name: "Santiago", region: 13 },
-    property_type: 2,
+    property_type: uid(2),
     rol_sii: "0498-207",
     is_uf: true,
     price_uf: "2150.50",
@@ -63,7 +64,7 @@ describe("formulario de propiedad y API", () => {
     storage_qty: 1,
     has_balcony: true,
     building_has_lift: true,
-    landlord: 7,
+    landlord: uid(7),
   } as unknown as Property;
 
   it("precarga los valores de una propiedad", () => {
@@ -73,7 +74,7 @@ describe("formulario de propiedad y API", () => {
       townId: 101,
       currency: "UF",
       valueText: "2.150,50",
-      landlordId: 7,
+      landlordId: uid(7),
     });
     expect(form.extras.has_balcony).toBe(true);
     expect(form.extras.building_has_lift).toBe(true);

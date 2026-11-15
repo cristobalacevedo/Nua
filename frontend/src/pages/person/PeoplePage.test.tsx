@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import PeoplePage from "./PeoplePage";
 import { usePeople, usePeopleSummary, usePerson, usePersonActions, useTenantRentals } from "../../hooks/usePeople";
 import { useLandlordProperties } from "../../hooks/useProperties";
-import { makeRental } from "../../test/fixtures";
+import { makeRental, uid } from "../../test/fixtures";
 import type { Person } from "../../types/api";
 
 vi.mock("../../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
@@ -56,39 +56,39 @@ const person = (overrides: Partial<Person>): Person =>
   }) as Person;
 
 const patricia = person({
-  id: 7,
+  id: uid(7),
   name: "Patricia",
   surname: "Valenzuela Rojas",
   type: "landlord",
   summary: { properties: 2, rented: 1, monthly_rent: 480000 },
 });
 const jorge = person({
-  id: 8,
+  id: uid(8),
   name: "Jorge",
   surname: "Contreras",
   type: "landlord",
   summary: { properties: 0, rented: 0, monthly_rent: 0 },
 });
 const camila = person({
-  id: 1,
+  id: uid(1),
   name: "Camila",
   surname: "Rojas",
   type: "tenant",
   rut: "12.345.678-5",
   summary: {
     active_rental: {
-      id: 31,
-      property: { id: 1, address: "Av. Italia 1420", unit: "depto 52", town: "Ñuñoa" },
+      id: uid(31),
+      property: { id: uid(1), address: "Av. Italia 1420", unit: "depto 52", town: "Ñuñoa" },
       price_clp: 450000,
       start_date: "2026-09-03",
       end_date: "2026-12-03",
-      next_installment: { id: 3, due_date: "2026-11-03", amount: 450000 },
+      next_installment: { id: uid(3), due_date: "2026-11-03", amount: 450000 },
     },
     rentals: 1,
   },
 });
 const tomas = person({
-  id: 2,
+  id: uid(2),
   name: "Tomás",
   surname: "Herrera",
   type: "tenant",
@@ -97,8 +97,8 @@ const tomas = person({
 });
 
 const actions = {
-  create: { mutateAsync: vi.fn(() => Promise.resolve({ id: 60 })), isPending: false },
-  update: { mutateAsync: vi.fn(() => Promise.resolve({ id: 7 })), isPending: false },
+  create: { mutateAsync: vi.fn(() => Promise.resolve({ id: uid(60) })), isPending: false },
+  update: { mutateAsync: vi.fn(() => Promise.resolve({ id: uid(7) })), isPending: false },
   remove: { mutateAsync: vi.fn(() => Promise.resolve()), isPending: false },
 };
 
@@ -130,7 +130,7 @@ describe("Personas", () => {
       data: { count: 2, next: null, previous: null, results: kind === "propietarios" ? [patricia, jorge] : [camila, tomas] },
       isLoading: false,
     })) as never);
-    vi.mocked(usePerson).mockImplementation(((_kind: string, id: number | null) => ({
+    vi.mocked(usePerson).mockImplementation(((_kind: string, id: string | null) => ({
       data: [patricia, jorge, camila, tomas].find((p) => p.id === id),
       isLoading: false,
       isError: false,
@@ -163,38 +163,38 @@ describe("Personas", () => {
   });
 
   it("las fichas bloquean eliminar con la razón real", async () => {
-    renderPage("/dashboard/personas?tipo=propietarios&persona=7");
+    renderPage(`/dashboard/personas?tipo=propietarios&persona=${uid(7)}`);
     let ficha = screen.getByRole("dialog");
     expect(ficha).toHaveTextContent("Datos bancariospara liquidaciones");
     expect(within(ficha).getByRole("button", { name: "Eliminar" })).toBeDisabled();
     expect(ficha).toHaveTextContent("No se puede eliminar: tiene 2 propiedades a su nombre.");
     await userEvent.click(within(ficha).getByRole("button", { name: "Cerrar" }));
 
-    renderPage("/dashboard/personas?tipo=arrendatarios&persona=2");
+    renderPage(`/dashboard/personas?tipo=arrendatarios&persona=${uid(2)}`);
     const dialogs = screen.getAllByRole("dialog");
     ficha = dialogs[dialogs.length - 1];
     expect(ficha).toHaveTextContent("No se puede eliminar: tiene contratos en su historial.");
   });
 
   it("muestra el arriendo vigente del arrendatario con sus cuotas", () => {
-    renderPage("/dashboard/personas?tipo=arrendatarios&persona=1");
+    renderPage(`/dashboard/personas?tipo=arrendatarios&persona=${uid(1)}`);
     const ficha = screen.getByRole("dialog");
     expect(ficha).toHaveTextContent("No se puede eliminar: tiene un contrato vigente.");
     expect(within(ficha).getByRole("link", { name: "Av. Italia 1420, depto 52" })).toHaveAttribute(
       "href",
-      "/dashboard/arriendos?arriendo=31",
+      `/dashboard/arriendos?arriendo=${uid(31)}`,
     );
     expect(ficha).toHaveTextContent("Próxima cuota03 nov · 6 días de atraso");
     expect(ficha).toHaveTextContent("2 de 3 pagadas · 1 impaga");
   });
 
   it("elimina a un propietario sin propiedades después de confirmar", async () => {
-    renderPage("/dashboard/personas?tipo=propietarios&persona=8");
+    renderPage(`/dashboard/personas?tipo=propietarios&persona=${uid(8)}`);
     const ficha = screen.getByRole("dialog");
     await userEvent.click(within(ficha).getByRole("button", { name: "Eliminar" }));
     expect(ficha).toHaveTextContent("¿Eliminar a Jorge Contreras?");
     await userEvent.click(within(ficha).getByRole("button", { name: "Eliminar" }));
-    expect(actions.remove.mutateAsync).toHaveBeenCalledWith(8);
+    expect(actions.remove.mutateAsync).toHaveBeenCalledWith(uid(8));
   });
 
   it("crea un propietario con RUT validado y abre su ficha", async () => {
@@ -233,7 +233,7 @@ describe("Personas", () => {
       }),
     );
     expect(usePersonActions).toHaveBeenCalledWith("propietarios");
-    await waitFor(() => expect(ubicacion()).toBe("?tipo=propietarios&persona=60"));
+    await waitFor(() => expect(ubicacion()).toBe(`?tipo=propietarios&persona=${uid(60)}`));
   });
 
   it("muestra el RUT repetido en su campo", async () => {

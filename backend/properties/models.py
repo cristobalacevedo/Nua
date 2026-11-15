@@ -8,7 +8,7 @@ from django.utils import timezone
 from core.models import Town
 from organizations.models import _file_size, inherit_organization
 from people.models import Person
-from core.models_base import TimeStampedModel
+from core.models_base import PublicIdModel, TimeStampedModel
 
 
 def organization_fk(related_name, null=False):
@@ -18,7 +18,7 @@ def organization_fk(related_name, null=False):
                              null=null, blank=null)
 
 
-class PropertyType(TimeStampedModel):
+class PropertyType(PublicIdModel, TimeStampedModel):
     # Sin corredora: tipo global de Nua (lo edita el staff). Con corredora: propio de esa corredora.
     organization = organization_fk('property_types', null=True)
     name = models.CharField(max_length=255)
@@ -26,7 +26,7 @@ class PropertyType(TimeStampedModel):
     def __str__(self):
         return self.name
 
-class Property(TimeStampedModel):
+class Property(PublicIdModel, TimeStampedModel):
     organization = organization_fk('properties')
     # Address Embeddable Equivalent
     street_name = models.CharField(max_length=255)
@@ -152,7 +152,7 @@ class RentalQuerySet(models.QuerySet):
         return self.none()
 
 
-class Rental(TimeStampedModel):
+class Rental(PublicIdModel, TimeStampedModel):
     organization = organization_fk('rentals')
     property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name='rentals')
     tenant = models.ForeignKey(Person, on_delete=models.PROTECT, related_name='rentals')
@@ -221,7 +221,7 @@ def voided_q(prefix=''):
             & Q(**{f'{prefix}rental__ended_on__isnull': False})
             & Q(**{f'{prefix}due_date__gte': F(f'{prefix}rental__ended_on')}))
 
-class Payment(TimeStampedModel):
+class Payment(PublicIdModel, TimeStampedModel):
     PAYMENT_METHODS = [
         ('Transferencia', 'Transferencia Bancaria'),
         ('Efectivo', 'Efectivo'),
@@ -255,7 +255,7 @@ class Payment(TimeStampedModel):
     def __str__(self):
         return f"Payment for {self.rental} - Due: {self.due_date}"
 
-class Expense(TimeStampedModel):
+class Expense(PublicIdModel, TimeStampedModel):
     organization = organization_fk('expenses')
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='expenses')
     description = models.CharField(max_length=255)
@@ -280,7 +280,7 @@ class Expense(TimeStampedModel):
     def __str__(self):
         return f"{self.category}: {self.description} (${self.amount})"
 
-class PropertyImage(TimeStampedModel):
+class PropertyImage(PublicIdModel, TimeStampedModel):
     organization = organization_fk('property_images')
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='images')
     image = models.ImageField(upload_to='properties/')
@@ -297,7 +297,7 @@ class PropertyImage(TimeStampedModel):
         return f"Image for {self.property}"
 
 
-class RiskAssessment(TimeStampedModel):
+class RiskAssessment(PublicIdModel, TimeStampedModel):
     """
     Evaluación de riesgo de morosidad guardada (B7): las entradas que se usaron, el resultado del
     modelo y su versión, para que quede la trazabilidad de qué se sabía al firmar. Se crea desde la

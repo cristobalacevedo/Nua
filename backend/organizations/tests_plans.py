@@ -51,8 +51,8 @@ class PlanTestCase(TestCase):
         return self.client
 
     def property_payload(self, n):
-        return {'street_name': f'Lira {n}', 'num1': str(n), 'town': default_town().pk, 'landlord': self.landlord.pk,
-                'property_type': PropertyType.objects.filter(organization=self.org).first().pk, 'size': 40,
+        return {'street_name': f'Lira {n}', 'num1': str(n), 'town': default_town().pk, 'landlord': str(self.landlord.public_id),
+                'property_type': str(PropertyType.objects.filter(organization=self.org).first().public_id), 'size': 40,
                 'is_uf': False, 'price_clp': 90_000_000}
 
     def create_property(self, n):
@@ -69,11 +69,11 @@ class PropertyLimitTests(PlanTestCase):
 
         # Archivar una libera el cupo; desarchivarla con el cupo lleno, no.
         free = Property.objects.get(street_name='Lira 1')
-        response = self.client.post(reverse('property-archive', args=[free.pk]), {'reason': 'La vendió'}, format='json')
+        response = self.client.post(reverse('property-archive', args=[free.public_id]), {'reason': 'La vendió'}, format='json')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIsNotNone(response.data['archived_at'])
         self.assertEqual(self.create_property(3).status_code, status.HTTP_201_CREATED)
-        response = self.client.post(reverse('property-unarchive', args=[free.pk]))
+        response = self.client.post(reverse('property-unarchive', args=[free.public_id]))
         self.assertEqual(response.data['code'], 'plan_limit')
 
     def test_the_adjustment_by_nua_beats_the_plan(self):
@@ -93,7 +93,7 @@ class PropertyLimitTests(PlanTestCase):
         self.assertEqual(self.create_property(2).status_code, status.HTTP_403_FORBIDDEN)
         # Leer y editar lo que ya existe sigue igual.
         prop = Property.objects.get(street_name='Lira 1')
-        response = self.client.patch(reverse('property-detail', args=[prop.pk]), {'size': 45}, format='json')
+        response = self.client.patch(reverse('property-detail', args=[prop.public_id]), {'size': 45}, format='json')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
 
@@ -105,44 +105,44 @@ class ArchiveTests(PlanTestCase):
         self.rented = Property.objects.exclude(pk=self.free.pk).get(organization=self.org)
 
     def test_a_property_with_an_active_rental_is_not_archived(self):
-        response = self.client.post(reverse('property-archive', args=[self.rented.pk]))
+        response = self.client.post(reverse('property-archive', args=[self.rented.public_id]))
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('contrato activo', response.data['detail'])
 
     def test_an_archived_property_leaves_the_lists_and_admits_no_rentals_or_edits(self):
-        self.client.post(reverse('property-archive', args=[self.free.pk]), {'reason': 'La vendió'}, format='json')
+        self.client.post(reverse('property-archive', args=[self.free.public_id]), {'reason': 'La vendió'}, format='json')
         ids = {row['id'] for row in page(self.client.get(reverse('property-list')))}
-        self.assertNotIn(self.free.pk, ids)
+        self.assertNotIn(str(self.free.public_id), ids)
         ids = {row['id'] for row in page(self.client.get(reverse('property-list'), {'archived': 'true'}))}
-        self.assertEqual(ids, {self.free.pk})
-        detail = self.client.get(reverse('property-detail', args=[self.free.pk])).data
+        self.assertEqual(ids, {str(self.free.public_id)})
+        detail = self.client.get(reverse('property-detail', args=[self.free.public_id])).data
         self.assertEqual(detail['archive_reason'], 'La vendió')
 
         summary = self.client.get(reverse('property-summary')).data
         self.assertEqual((summary['all']['count'], summary['archived']['count']), (1, 1))
         self.assertEqual(self.client.get(reverse('dashboard-stats-list')).data['kpis']['total_properties'], 1)
 
-        response = self.client.patch(reverse('property-detail', args=[self.free.pk]), {'size': 99}, format='json')
+        response = self.client.patch(reverse('property-detail', args=[self.free.public_id]), {'size': 99}, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         tenant = Rental.objects.get(property=self.rented).tenant
         response = self.client.post(reverse('rental-list'), {
-            'property': self.free.pk, 'tenant': tenant.pk, 'price_clp': 400_000, 'duration_months': 12,
+            'property': str(self.free.public_id), 'tenant': str(tenant.public_id), 'price_clp': 400_000, 'duration_months': 12,
             'start_date': date(2026, 12, 1).isoformat(),
         }, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('archivada', str(response.data['property']))
-        response = self.client.post(reverse('propertyimage-list'), {'property': self.free.pk, 'image': png()},
+        response = self.client.post(reverse('propertyimage-list'), {'property': str(self.free.public_id), 'image': png()},
                                     format='multipart')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
         # Desarchivar la devuelve a la cartera.
-        response = self.client.post(reverse('property-unarchive', args=[self.free.pk]))
+        response = self.client.post(reverse('property-unarchive', args=[self.free.public_id]))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIsNone(response.data['archived_at'])
 
     def test_a_guest_does_not_archive(self):
         guest = make_member(self.org, 'invitada', role='GUEST')
-        response = self.as_user(guest).post(reverse('property-archive', args=[self.free.pk]))
+        response = self.as_user(guest).post(reverse('property-archive', args=[self.free.public_id]))
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
@@ -160,17 +160,17 @@ class UserAndStorageLimitTests(PlanTestCase):
 
     def test_files_beyond_the_storage_limit_are_rejected(self):
         prop = Property.objects.filter(organization=self.org).first()
-        self.assertEqual(self.client.post(reverse('propertyimage-list'), {'property': prop.pk, 'image': png()},
+        self.assertEqual(self.client.post(reverse('propertyimage-list'), {'property': str(prop.public_id), 'image': png()},
                                           format='multipart').status_code, status.HTTP_201_CREATED)
         type(self.org).objects.filter(pk=self.org.pk).update(logo_size=1024 * 1024)  # el logo llena el MB del plan
-        response = self.as_user(self.titular).post(reverse('propertyimage-list'), {'property': prop.pk, 'image': png()}, format='multipart')
+        response = self.as_user(self.titular).post(reverse('propertyimage-list'), {'property': str(prop.public_id), 'image': png()}, format='multipart')
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(response.data['code'], 'plan_limit')
         self.assertTrue(response.data['detail'].startswith('El archivo no se subió: tu plan Corredora permite 1 MB'))
 
     def test_the_file_size_is_kept_with_each_photo(self):
         prop = Property.objects.filter(organization=self.org).first()
-        response = self.client.post(reverse('propertyimage-list'), {'property': prop.pk, 'image': png()}, format='multipart')
+        response = self.client.post(reverse('propertyimage-list'), {'property': str(prop.public_id), 'image': png()}, format='multipart')
         self.assertGreater(response.data['file_size'], 0)
 
 

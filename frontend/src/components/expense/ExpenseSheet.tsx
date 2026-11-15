@@ -7,12 +7,13 @@ import { apiErrorMessage } from "../../utils/apiErrors";
 import { formatLongDate, formatMediumDate } from "../../utils/dates";
 import { categoryLabel } from "../../utils/expenses";
 import { formatAddress } from "../../utils/formatters";
+import type { PublicId } from "../../types/api";
 
 /**
  * Ficha de un gasto (anexos/mockup/libro/gastos.html): propiedad, propietario, categoría, fecha,
  * monto y la boleta adjunta. Un gasto no se edita: si está mal, se elimina y se registra de nuevo.
  */
-export function ExpenseSheet({ expenseId, onClose }: { expenseId: number | null; onClose: () => void }) {
+export function ExpenseSheet({ expenseId, onClose }: { expenseId: PublicId | null; onClose: () => void }) {
   const expense = useExpense(expenseId);
   const { remove } = useExpenseActions();
   const toast = useToast();

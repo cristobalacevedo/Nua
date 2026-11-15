@@ -28,17 +28,17 @@ import { RENTAL_STATUS_LABEL } from "../../utils/installments";
 import { BUILDING_EXTRAS, PROPERTY_EXTRAS, formatUfValue, propertyAddress, propertyValue } from "../../utils/property";
 import { plural } from "../../utils/text";
 import { categoryLabel } from "../../utils/expenses";
-import type { Profile, Property } from "../../types/api";
+import type { Profile, Property, PublicId } from "../../types/api";
 
-export const personLink = (kind: "propietarios" | "arrendatarios", id: number) =>
+export const personLink = (kind: "propietarios" | "arrendatarios", id: PublicId) =>
   `/dashboard/personas?tipo=${kind}&persona=${id}`;
 
 interface PropertySheetProps {
   /** Propiedad a mostrar; con null el panel está cerrado. */
-  propertyId: number | null;
+  propertyId: PublicId | null;
   onClose: () => void;
   /** Sin onEdit (el Invitado solo consulta), la ficha no ofrece editar, eliminar ni subir fotos. */
-  onEdit?: (id: number) => void;
+  onEdit?: (id: PublicId) => void;
   /** "Hoy" en la zona del usuario. */
   today: string;
 }
@@ -431,7 +431,7 @@ function AgentSection({ property, me, canWrite }: { property: Property; me: Prof
     try {
       const saved = await update.mutateAsync({
         id: property.id,
-        data: { agent: Number(value) },
+        data: { agent: value },
       });
       toast.show(`Ahora está a cargo de ${saved.agent_detail?.full_name ?? "esa persona"}.`);
     } catch (error) {
@@ -510,7 +510,7 @@ function Photos({ property, canWrite }: { property: Property; canWrite: boolean 
     }
   };
 
-  const remove = async (id: number) => {
+  const remove = async (id: PublicId) => {
     try {
       await removeImage.mutateAsync(id);
       toast.show("Foto quitada.");

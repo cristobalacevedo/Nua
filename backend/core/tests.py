@@ -128,7 +128,7 @@ class CoreAPITests(TestCase):
         self.assertEqual(len(response.data), 1)
 
         # Mark read
-        mark_read_url = reverse('notification-mark-read', kwargs={'pk': self.notification.pk})
+        mark_read_url = reverse('notification-mark-read', args=[self.notification.public_id])
         response = self.client.post(mark_read_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.notification.refresh_from_db()
@@ -184,7 +184,7 @@ class CatalogAuthorizationTests(TestCase):
                                       format='json').status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(client.delete(reverse('region-detail', args=[self.region.pk])).status_code,
                          status.HTTP_403_FORBIDDEN)
-        self.assertEqual(client.delete(reverse('propertytype-detail', args=[self.property_type.pk])).status_code,
+        self.assertEqual(client.delete(reverse('propertytype-detail', args=[self.property_type.public_id])).status_code,
                          status.HTTP_403_FORBIDDEN)
         self.assertTrue(Town.objects.filter(pk=self.town.pk).exists())
 
@@ -205,11 +205,11 @@ class CatalogAuthorizationTests(TestCase):
         response = client.post(reverse('propertytype-list'), {'name': 'Loft'}, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertFalse(response.data['is_global'])
-        self.assertEqual(response.data['organization'], self.admin.organization_id)
+        self.assertEqual(response.data['organization'], str(self.admin.organization.public_id))
         self.assertEqual(client.delete(reverse('propertytype-detail', args=[response.data['id']])).status_code,
                          status.HTTP_204_NO_CONTENT)
         # El tipo global existe para todas las corredoras: para una corredora no se puede borrar (404).
-        self.assertEqual(client.delete(reverse('propertytype-detail', args=[self.property_type.pk])).status_code,
+        self.assertEqual(client.delete(reverse('propertytype-detail', args=[self.property_type.public_id])).status_code,
                          status.HTTP_404_NOT_FOUND)
 
     def test_deleting_region_or_country_in_use_is_protected(self):
@@ -235,7 +235,7 @@ class CatalogAuthorizationTests(TestCase):
                                 property_type=own_type, size=50)
         client = APIClient(raise_request_exception=False)
         client.force_authenticate(user=self.admin)
-        response = client.delete(reverse('propertytype-detail', args=[own_type.pk]))
+        response = client.delete(reverse('propertytype-detail', args=[own_type.public_id]))
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertTrue(PropertyType.objects.filter(pk=own_type.pk).exists())
 
@@ -255,23 +255,23 @@ class NotificationAuthorizationTests(TestCase):
         return data
 
     def test_cannot_create_notification_for_another_user(self):
-        response = self.client.post(reverse('notification-list'), self.payload(user=self.other.pk), format='json')
+        response = self.client.post(reverse('notification-list'), self.payload(user=str(self.other.public_id)), format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(response.data['user'], self.user.pk)
+        self.assertEqual(response.data['user'], str(self.user.public_id))
         self.assertFalse(Notification.objects.filter(user=self.other).exists())
 
     def test_cannot_reassign_own_notification_to_another_user(self):
         notification = Notification.objects.create(user=self.user, title='t', message='m', type='system')
-        self.client.patch(reverse('notification-detail', args=[notification.pk]), {'user': self.other.pk}, format='json')
+        self.client.patch(reverse('notification-detail', args=[notification.public_id]), {'user': self.other.pk}, format='json')
         notification.refresh_from_db()
         self.assertEqual(notification.user, self.user)
 
     def test_cannot_touch_notifications_of_another_user(self):
         notification = Notification.objects.create(user=self.other, title='t', message='m', type='system')
-        url = reverse('notification-detail', args=[notification.pk])
+        url = reverse('notification-detail', args=[notification.public_id])
         self.assertEqual(self.client.get(url).status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(self.client.delete(url).status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(self.client.post(reverse('notification-mark-read', args=[notification.pk])).status_code,
+        self.assertEqual(self.client.post(reverse('notification-mark-read', args=[notification.public_id])).status_code,
                          status.HTTP_404_NOT_FOUND)
 
     def test_link_must_be_internal_path(self):

@@ -4,6 +4,7 @@ import { Menu, MenuItem, cn } from "../ui";
 import { api } from "../../utils/api";
 import { useUIStore } from "../../store/useUIStore";
 import { formatMediumDate } from "../../utils/dates";
+import type { PublicId } from "../../types/api";
 
 /**
  * Avisos del sistema (api/notifications/), con la misma lógica que tenía la barra lateral:
@@ -30,7 +31,7 @@ export function NotificationsMenu() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const markAsRead = async (id: number, link?: string) => {
+  const markAsRead = async (id: PublicId, link?: string) => {
     try {
       await api.post(`api/notifications/${id}/mark_read/`);
       fetchNotifications();

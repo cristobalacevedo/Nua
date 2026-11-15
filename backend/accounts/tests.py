@@ -132,7 +132,7 @@ class UserAuthorizationTests(TestCase):
         return self.client
 
     def detail(self, user):
-        return reverse('user-detail', args=[user.pk])
+        return reverse('user-detail', args=[user.public_id])
 
     # --- Usuarios sin rol de administración ---
 
@@ -174,7 +174,7 @@ class UserAuthorizationTests(TestCase):
     def test_regular_user_lists_only_itself(self):
         response = self.as_user(self.user).get(reverse('user-list'))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual([u['id'] for u in response.data['results']], [self.user.pk])
+        self.assertEqual([u['id'] for u in response.data['results']], [str(self.user.public_id)])
 
     def test_regular_user_cannot_create_users(self):
         response = self.as_user(self.user).post(
@@ -389,7 +389,7 @@ class UserTimezoneTests(TestCase):
         self.assertEqual(third['timezone'], 'America/Santiago')
 
     def test_future_payment_date_uses_user_timezone(self):
-        url = reverse('payment-detail', args=[self.payment.pk])
+        url = reverse('payment-detail', args=[self.payment.public_id])
         # 02:00 UTC del 6 de noviembre: en Santiago aún es el 5, así que el 6 es "futuro".
         with self.frozen_utc(2026, 11, 6, 2, 0):
             response = self.jwt_client('cl', 'Cl1ente!pass').patch(url, {'payment_date': '2026-11-06'}, format='json')

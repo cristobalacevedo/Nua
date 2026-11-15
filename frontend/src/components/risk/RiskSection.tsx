@@ -4,12 +4,13 @@ import { LoadingBlock, RiskScale, cn, linkClasses } from "../ui";
 import { useRiskAssessments } from "../../hooks/useRisk";
 import { useHasRisk } from "../../hooks/useMe";
 import { formatMediumDate } from "../../utils/dates";
+import type { PublicId } from "../../types/api";
 
 /**
  * "Riesgo de atraso" en las fichas (B7): la evaluación guardada del contrato o, si no tiene, la
  * última del arrendatario. Sin evaluaciones, invita a evaluar en la página Riesgo.
  */
-type RiskSectionProps = { rentalId?: number | null; personId: number | null };
+type RiskSectionProps = { rentalId?: PublicId | null; personId: PublicId | null };
 
 /** Sin Riesgo en el plan de la corredora, la sección no aparece (plan de la consola, 4.6). */
 export function RiskSection(props: RiskSectionProps) {

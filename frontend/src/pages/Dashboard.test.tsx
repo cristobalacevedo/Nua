@@ -7,7 +7,7 @@ import { useDashboard } from "../hooks/useDashboard";
 import { useRental } from "../hooks/useRental";
 import { useMe } from "../hooks/useMe";
 import { useAgents } from "../hooks/useUsers";
-import { makeOrganizationSummary, makeProfile, makeRental } from "../test/fixtures";
+import { makeOrganizationSummary, makeProfile, makeRental, uid } from "../test/fixtures";
 import type { DashboardStats } from "../types/api";
 
 vi.mock("../hooks/useDashboard", () => ({ useDashboard: vi.fn() }));
@@ -29,8 +29,8 @@ vi.mock("../store/useUIStore", () => ({
   useUIStore: vi.fn((selector?: (s: typeof uiState) => unknown) => (selector ? selector(uiState) : uiState)),
 }));
 
-const place = (id: number, address: string, unit = "", town = "Ñuñoa") => ({ id, address, unit, town });
-const person = (id: number, full_name: string) => ({ id, full_name });
+const place = (id: number, address: string, unit = "", town = "Ñuñoa") => ({ id: uid(id), address, unit, town });
+const person = (id: number, full_name: string) => ({ id: uid(id), full_name });
 
 // Respuesta de api/dashboard-stats/ (B2) con "hoy" = domingo 8 de noviembre de 2026.
 const stats: DashboardStats = {
@@ -58,8 +58,8 @@ const stats: DashboardStats = {
   collection_alert: { type: "info", title: "", count: 0, amount: 0, message: "", next_due_date: null, has_issues: false },
   receivables: [
     {
-      id: 1,
-      rental_id: 31,
+      id: uid(1),
+      rental_id: uid(31),
       due_date: "2026-11-03",
       amount: 450000,
       overdue: true,
@@ -68,8 +68,8 @@ const stats: DashboardStats = {
       risk_level: "Alto",
     },
     {
-      id: 2,
-      rental_id: 32,
+      id: uid(2),
+      rental_id: uid(32),
       due_date: "2026-11-05",
       amount: 620000,
       overdue: true,
@@ -78,8 +78,8 @@ const stats: DashboardStats = {
       risk_level: "Medio",
     },
     {
-      id: 3,
-      rental_id: 33,
+      id: uid(3),
+      rental_id: uid(33),
       due_date: "2026-11-10",
       amount: 380000,
       overdue: false,
@@ -88,8 +88,8 @@ const stats: DashboardStats = {
       risk_level: null,
     },
     {
-      id: 4,
-      rental_id: 34,
+      id: uid(4),
+      rental_id: uid(34),
       due_date: "2026-11-27",
       amount: 1080000,
       overdue: false,
@@ -102,8 +102,8 @@ const stats: DashboardStats = {
     ending_rentals: {
       count: 2,
       items: [
-        { rental_id: 35, end_date: "2026-11-21", property: place(5, "Condell 1190"), tenant: person(5, "Ana Pérez") },
-        { rental_id: 36, end_date: "2026-12-03", property: place(6, "Seminario 410"), tenant: person(6, "Luis Vera") },
+        { rental_id: uid(35), end_date: "2026-11-21", property: place(5, "Condell 1190"), tenant: person(5, "Ana Pérez") },
+        { rental_id: uid(36), end_date: "2026-12-03", property: place(6, "Seminario 410"), tenant: person(6, "Luis Vera") },
       ],
     },
     available_properties: {
@@ -115,7 +115,7 @@ const stats: DashboardStats = {
       count: 1,
       items: [
         {
-          rental_id: 37,
+          rental_id: uid(37),
           start_date: "2026-12-01",
           first_amount: 280000,
           property: place(8, "Bilbao 2875"),
@@ -129,7 +129,7 @@ const stats: DashboardStats = {
       type: "payment",
       date: "2026-11-07",
       amount: 410000,
-      rental_id: 38,
+      rental_id: uid(38),
       payment_method: "Transferencia",
       property: place(9, "Marín 560"),
       tenant: person(9, "Pedro Lagos"),
@@ -146,7 +146,7 @@ const stats: DashboardStats = {
       type: "rental",
       date: "2026-11-05",
       amount: null,
-      rental_id: 37,
+      rental_id: uid(37),
       start_date: "2026-12-01",
       duration_months: 12,
       property: place(8, "Bilbao 2875"),
@@ -271,8 +271,8 @@ describe("Resumen", () => {
     renderDashboard();
     await userEvent.click(screen.getByRole("button", { name: "Av. Italia 1420, depto 52" }));
 
-    expect(screen.getByTestId("ubicacion")).toHaveTextContent("?arriendo=31");
-    expect(useRental).toHaveBeenLastCalledWith(31);
+    expect(screen.getByTestId("ubicacion")).toHaveTextContent(`?arriendo=${uid(31)}`);
+    expect(useRental).toHaveBeenLastCalledWith(uid(31));
     const ficha = screen.getByRole("dialog");
     expect(within(ficha).getByRole("heading", { name: "Av. Italia 1420, depto 52" })).toBeInTheDocument();
     expect(ficha).toHaveTextContent("La cuota de noviembre venció el 3 de noviembre y lleva 5 días de atraso.");
@@ -280,7 +280,7 @@ describe("Resumen", () => {
     expect(ficha).toHaveTextContent("Contrato3 sep 2026 – 3 dic 2026");
     expect(ficha).toHaveTextContent("2 de 3 pagadas · 1 con atraso · 1 impaga");
     expect(within(ficha).getByLabelText("Cuota 2, 3 oct 2026: pagada con atraso")).toBeInTheDocument();
-    expect(within(ficha).getByRole("link", { name: "Ver pagos" })).toHaveAttribute("href", "/dashboard/arriendos/31/pagos");
+    expect(within(ficha).getByRole("link", { name: "Ver pagos" })).toHaveAttribute("href", `/dashboard/arriendos/${uid(31)}/pagos`);
 
     await userEvent.click(within(ficha).getByRole("button", { name: "Cerrar" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -288,7 +288,7 @@ describe("Resumen", () => {
   });
 
   it("un enlace con ?arriendo= abre la ficha directamente y al cerrarla queda el resumen", async () => {
-    renderDashboard("/dashboard?arriendo=31&filtro=atrasados");
+    renderDashboard(`/dashboard?arriendo=${uid(31)}&filtro=atrasados`);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cerrar" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -323,8 +323,8 @@ describe("Resumen: corredor a cargo y roles", () => {
     vi.mocked(useRental).mockReturnValue({ data: rental, isLoading: false, isError: false } as never);
     vi.mocked(useAgents).mockReturnValue({
       data: [
-        { id: 2, full_name: "Ana Pérez", role: "ADMIN" },
-        { id: 5, full_name: "Luis Soto", role: "USER" },
+        { id: uid(2), full_name: "Ana Pérez", role: "ADMIN" },
+        { id: uid(5), full_name: "Luis Soto", role: "USER" },
       ],
       isLoading: false,
     } as never);
@@ -334,20 +334,20 @@ describe("Resumen: corredor a cargo y roles", () => {
     vi.mocked(useMe).mockReturnValue({ data: makeProfile() } as never);
     renderDashboard();
     expect(useDashboard).toHaveBeenLastCalledWith("");
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Ver el resumen de" }), "5");
-    expect(screen.getByTestId("ubicacion")).toHaveTextContent("?corredor=5");
-    expect(useDashboard).toHaveBeenLastCalledWith("5");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Ver el resumen de" }), uid(5));
+    expect(screen.getByTestId("ubicacion")).toHaveTextContent(`?corredor=${uid(5)}`);
+    expect(useDashboard).toHaveBeenLastCalledWith(uid(5));
   });
 
   it("una persona natural no elige corredor y el invitado no ve las acciones", () => {
     vi.mocked(useMe).mockReturnValue({
       data: makeProfile({
         role: "GUEST",
-        organization: makeOrganizationSummary({ id: 3, kind: "natural", display_name: "Marcela Tapia Propiedades" }),
+        organization: makeOrganizationSummary({ id: uid(3), kind: "natural", display_name: "Marcela Tapia Propiedades" }),
         permissions: { write_portfolio: false },
       }),
     } as never);
-    renderDashboard("/dashboard?corredor=5");
+    renderDashboard(`/dashboard?corredor=${uid(5)}`);
     expect(screen.queryByRole("combobox", { name: "Ver el resumen de" })).not.toBeInTheDocument();
     expect(useDashboard).toHaveBeenLastCalledWith("");
     expect(screen.queryByRole("link", { name: "Registrar pago" })).not.toBeInTheDocument();

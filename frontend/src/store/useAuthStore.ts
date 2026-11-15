@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
 
 export interface User {
-  id: number;
+  /** Identificador público de la cuenta (UUID). */
+  id: string;
   username: string;
   email: string;
   firstname?: string;

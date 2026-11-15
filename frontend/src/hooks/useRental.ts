@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../utils/api";
-import type { Paginated, PaymentMethod, Rental, RentalSummary } from "../types/api";
+import type { Paginated, PaymentMethod, PublicId, Rental, RentalSummary } from "../types/api";
 
 /** Filtros de la página Arriendos y su traducción a la API. */
 export type RentalFilter = "vigentes" | "terminar" | "finalizados" | "todos";
@@ -38,7 +38,7 @@ export function useRentalSummary(search = "") {
 }
 
 /** Un contrato (GET api/rentals/:id/), con sus cuotas en `schedule`. */
-export function useRental(id: number | null) {
+export function useRental(id: PublicId | null) {
   return useQuery({
     queryKey: ["rentals", "detail", id],
     queryFn: async () => (await api.get<Rental>(`api/rentals/${id}/`)).data,
@@ -47,8 +47,8 @@ export function useRental(id: number | null) {
 }
 
 export interface NewRental {
-  property: number;
-  tenant: number;
+  property: PublicId;
+  tenant: PublicId;
   price_clp: number;
   duration_months: number;
   start_date: string;
@@ -70,12 +70,12 @@ export function useRentalActions() {
       ),
     );
   const setActive = useMutation({
-    mutationFn: async ({ id, active }: { id: number; active: boolean }) =>
+    mutationFn: async ({ id, active }: { id: PublicId; active: boolean }) =>
       (await api.patch<Rental>(`api/rentals/${id}/`, { active })).data,
     onSuccess: refresh,
   });
   const remove = useMutation({
-    mutationFn: async (id: number) => {
+    mutationFn: async (id: PublicId) => {
       await api.delete(`api/rentals/${id}/`);
     },
     // La ficha del contrato eliminado sale del caché: si se volviera a pedir, sería un 404.

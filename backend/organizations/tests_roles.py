@@ -3,6 +3,8 @@ Fase 2 del plan de la consola: roles en la cartera, visibilidad por corredor (se
 corredor a cargo, titular único y persona natural. Las matrices recorren los ViewSets registrados en
 el router, igual que las de aislamiento entre corredoras.
 """
+import uuid
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -64,9 +66,9 @@ class VisibilityMatrixTests(TeamTestCase):
         client = self.as_user(self.c1)
         for basename, viewset in self.scoped_viewsets():
             ids = {row['id'] for row in page(client.get(reverse(f'{basename}-list')))}
-            self.assertIn(self.p1[basename].pk, ids, basename)
-            self.assertNotIn(self.p2[basename].pk, ids, basename)
-            url = reverse(f'{basename}-detail', args=[self.p2[basename].pk])
+            self.assertIn(str(self.p1[basename].public_id), ids, basename)
+            self.assertNotIn(str(self.p2[basename].public_id), ids, basename)
+            url = reverse(f'{basename}-detail', args=[self.p2[basename].public_id])
             self.assertEqual(client.get(url).status_code, status.HTTP_404_NOT_FOUND, basename)
             if hasattr(viewset, 'partial_update'):
                 self.assertEqual(client.patch(url, {}, format='json').status_code, status.HTTP_404_NOT_FOUND, basename)
@@ -74,24 +76,24 @@ class VisibilityMatrixTests(TeamTestCase):
     def test_a_broker_cannot_reference_another_brokers_records(self):
         client = self.as_user(self.c1)
         response = client.post(reverse('rental-list'), {
-            'property': self.p1['property'].pk, 'tenant': self.p2['tenant'].pk, 'price_clp': 1,
+            'property': str(self.p1['property'].public_id), 'tenant': str(self.p2['tenant'].public_id), 'price_clp': 1,
             'duration_months': 1, 'start_date': '2026-02-01'}, format='json')
         self.assertEqual(response.data['tenant'][0].code, 'does_not_exist')
-        response = client.post(reverse('expense-list'), {'property': self.p2['property'].pk, 'description': 'x',
+        response = client.post(reverse('expense-list'), {'property': str(self.p2['property'].public_id), 'description': 'x',
                                                         'category': 'Otros', 'amount': 1, 'date': '2026-01-01'}, format='json')
         self.assertEqual(response.data['property'][0].code, 'does_not_exist')
 
     def test_everyone_else_sees_the_whole_portfolio(self):
         for user in (self.titular, self.admin, self.supervisor, self.guest):
             ids = {row['id'] for row in page(self.as_user(user).get(reverse('property-list')))}
-            self.assertEqual(ids, {self.p1['property'].pk, self.p2['property'].pk}, user.username)
+            self.assertEqual(ids, {str(self.p1['property'].public_id), str(self.p2['property'].public_id)}, user.username)
 
     def test_in_all_mode_brokers_see_everything(self):
         self.org.property_access = PropertyAccess.ALL
         self.org.save()
         self.c1.refresh_from_db()
         ids = {row['id'] for row in page(self.as_user(self.c1).get(reverse('property-list')))}
-        self.assertEqual(ids, {self.p1['property'].pk, self.p2['property'].pk})
+        self.assertEqual(ids, {str(self.p1['property'].public_id), str(self.p2['property'].public_id)})
 
     def test_dashboard_and_summaries_count_only_what_the_broker_sees(self):
         client = self.as_user(self.c1)
@@ -103,7 +105,7 @@ class VisibilityMatrixTests(TeamTestCase):
     def test_people_registered_by_the_broker_are_visible_before_having_a_property(self):
         response = self.as_user(self.c1).post(reverse('landlord-list'), person_payload('5.126.663-3'), format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
-        self.assertEqual(Person.objects.get(pk=response.data['id']).created_by, self.c1)
+        self.assertEqual(Person.objects.get(public_id=response.data['id']).created_by, self.c1)
         self.assertEqual(self.client.get(reverse('landlord-detail', args=[response.data['id']])).status_code, status.HTTP_200_OK)
         self.assertEqual(self.as_user(self.c2).get(reverse('landlord-detail', args=[response.data['id']])).status_code,
                          status.HTTP_404_NOT_FOUND)
@@ -118,10 +120,10 @@ class VisibilityMatrixTests(TeamTestCase):
         client = self.as_user(self.titular)
         everything = client.get(reverse('dashboard-stats-list')).data
         self.assertEqual(everything['kpis']['total_properties'], 2)
-        only_c2 = client.get(reverse('dashboard-stats-list'), {'agent': self.c2.pk}).data
-        self.assertEqual((only_c2['kpis']['total_properties'], only_c2['agent']), (1, self.c2.pk))
+        only_c2 = client.get(reverse('dashboard-stats-list'), {'agent': str(self.c2.public_id)}).data
+        self.assertEqual((only_c2['kpis']['total_properties'], only_c2['agent']), (1, str(self.c2.public_id)))
         other_org = make_member(make_organization('Otra'), 'ajeno')
-        self.assertEqual(client.get(reverse('dashboard-stats-list'), {'agent': other_org.pk}).status_code,
+        self.assertEqual(client.get(reverse('dashboard-stats-list'), {'agent': str(other_org.public_id)}).status_code,
                          status.HTTP_400_BAD_REQUEST)
 
 
@@ -134,7 +136,7 @@ class RolePolicyTests(TeamTestCase):
             self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, basename)
             self.assertEqual(response.data['detail'], 'Tu rol es Invitado: solo puedes consultar.')
             if hasattr(viewset, 'destroy'):
-                url = reverse(f'{basename}-detail', args=[self.p1[basename].pk])
+                url = reverse(f'{basename}-detail', args=[self.p1[basename].public_id])
                 self.assertEqual(client.delete(url).status_code, status.HTTP_403_FORBIDDEN, basename)
         # Su propia cuenta sí la edita.
         self.assertEqual(client.patch(reverse('user-me'), {'first_name': 'Camila'}, format='json').status_code,
@@ -154,68 +156,71 @@ class RolePolicyTests(TeamTestCase):
 
 class AgentTests(TeamTestCase):
     def property_payload(self, **extra):
-        return {'street_name': 'Nueva', 'num1': '1', 'town': default_town().pk, 'landlord': self.p1['landlord'].pk,
-                'property_type': self.p1['propertytype'].pk, 'size': 40, 'price_clp': 1, **extra}
+        return {'street_name': 'Nueva', 'num1': '1', 'town': default_town().pk, 'landlord': str(self.p1['landlord'].public_id),
+                'property_type': str(self.p1['propertytype'].public_id), 'size': 40, 'price_clp': 1, **extra}
 
     def test_new_property_stays_with_its_creator(self):
         response = self.as_user(self.c1).post(reverse('property-list'), self.property_payload(), format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
-        self.assertEqual(response.data['agent'], self.c1.pk)
-        self.assertEqual(response.data['agent_detail']['id'], self.c1.pk)
+        self.assertEqual(response.data['agent'], str(self.c1.public_id))
+        self.assertEqual(response.data['agent_detail']['id'], str(self.c1.public_id))
 
     def test_a_broker_cannot_give_a_property_to_someone_else(self):
-        response = self.as_user(self.c1).post(reverse('property-list'), self.property_payload(agent=self.c2.pk),
+        response = self.as_user(self.c1).post(reverse('property-list'), self.property_payload(agent=str(self.c2.public_id)),
                                               format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        response = self.client.patch(reverse('property-detail', args=[self.p1['property'].pk]), {'agent': self.c2.pk},
+        response = self.client.patch(reverse('property-detail', args=[self.p1['property'].public_id]), {'agent': str(self.c2.public_id)},
                                      format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_admins_choose_the_agent_but_never_a_guest(self):
         client = self.as_user(self.admin)
-        response = client.post(reverse('property-list'), self.property_payload(agent=self.c2.pk), format='json')
-        self.assertEqual((response.status_code, response.data['agent']), (status.HTTP_201_CREATED, self.c2.pk))
-        response = client.post(reverse('property-list'), self.property_payload(agent=self.guest.pk), format='json')
+        response = client.post(reverse('property-list'), self.property_payload(agent=str(self.c2.public_id)), format='json')
+        self.assertEqual((response.status_code, response.data['agent']), (status.HTTP_201_CREATED, str(self.c2.public_id)))
+        response = client.post(reverse('property-list'), self.property_payload(agent=str(self.guest.public_id)), format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_bulk_reassignment(self):
         url = reverse('property-assign-agent')
-        payload = {'properties': [self.p1['property'].pk], 'agent': self.c2.pk}
+        payload = {'properties': [str(self.p1['property'].public_id)], 'agent': str(self.c2.public_id)}
         self.assertEqual(self.as_user(self.c1).post(url, payload, format='json').status_code, status.HTTP_403_FORBIDDEN)
         response = self.as_user(self.supervisor).post(url, payload, format='json')
-        self.assertEqual(response.data, {'updated': 1, 'agent': self.c2.pk})
+        self.assertEqual(response.data, {'updated': 1, 'agent': str(self.c2.public_id)})
         self.assertEqual(Property.objects.get(pk=self.p1['property'].pk).agent, self.c2)
         # Ahora el corredor 1 ya no la ve.
-        self.assertEqual(self.as_user(self.c1).get(reverse('property-detail', args=[self.p1['property'].pk])).status_code,
+        self.assertEqual(self.as_user(self.c1).get(reverse('property-detail', args=[self.p1['property'].public_id])).status_code,
                          status.HTTP_404_NOT_FOUND)
-        bad_agent = self.as_user(self.admin).post(url, {'properties': [self.p1['property'].pk], 'agent': self.guest.pk},
-                                                  format='json')
+        bad_agent = self.as_user(self.admin).post(url, {'properties': [str(self.p1['property'].public_id)],
+                                                        'agent': str(self.guest.public_id)}, format='json')
         self.assertEqual(bad_agent.status_code, status.HTTP_400_BAD_REQUEST)
         other = build_portfolio(make_organization('Otra'), 'otra')
-        foreign = self.client.post(url, {'properties': [other['property'].pk], 'agent': self.c1.pk}, format='json')
-        self.assertEqual(foreign.status_code, status.HTTP_400_BAD_REQUEST)
+        # Una propiedad ajena, una que no existe y el id entero de una propia responden lo mismo.
+        for value in (str(other['property'].public_id), str(uuid.uuid4()), self.p1['property'].pk):
+            response = self.client.post(url, {'properties': [value], 'agent': str(self.c1.public_id)}, format='json')
+            self.assertEqual((response.status_code, response.data), (status.HTTP_400_BAD_REQUEST,
+                                                                     {'properties': 'Alguna propiedad no existe.'}))
 
     def test_filters_by_agent_and_unassigned(self):
         unassigned = Property.objects.create(street_name='Sin', num1='1', town=default_town(), landlord=self.p1['landlord'],
                                              property_type=self.p1['propertytype'], size=30, price_clp=1)
         client = self.as_user(self.admin)
-        ids = {row['id'] for row in page(client.get(reverse('property-list'), {'agent': self.c2.pk}))}
-        self.assertEqual(ids, {self.p2['property'].pk})
+        ids = {row['id'] for row in page(client.get(reverse('property-list'), {'agent': str(self.c2.public_id)}))}
+        self.assertEqual(ids, {str(self.p2['property'].public_id)})
         ids = {row['id'] for row in page(client.get(reverse('property-list'), {'agent__isnull': 'true'}))}
-        self.assertEqual(ids, {unassigned.pk})
+        self.assertEqual(ids, {str(unassigned.public_id)})
         self.assertEqual(client.get(reverse('organization')).data['unassigned_properties'], 1)
         # El resumen cuenta las sin corredor y se filtra por corredor a cargo.
         summary = client.get(reverse('property-summary')).data
         self.assertEqual(summary['unassigned']['count'], 1)
-        summary = client.get(reverse('property-summary'), {'agent': self.c2.pk}).data
+        summary = client.get(reverse('property-summary'), {'agent': str(self.c2.public_id)}).data
         self.assertEqual((summary['all']['count'], summary['unassigned']['count']), (1, 0))
         self.assertEqual(client.get(reverse('property-summary'), {'agent': 'x'}).status_code, status.HTTP_400_BAD_REQUEST)
         # Sin corredor a cargo, en "solo las propias" el corredor no la ve.
         ids = {row['id'] for row in page(self.as_user(self.c1).get(reverse('property-list')))}
-        self.assertNotIn(unassigned.pk, ids)
+        self.assertNotIn(str(unassigned.public_id), ids)
 
     def test_an_account_with_properties_is_not_deleted_until_they_are_reassigned(self):
-        response = self.as_user(self.titular).delete(reverse('user-detail', args=[self.c1.pk]))
+        response = self.as_user(self.titular).delete(reverse('user-detail', args=[self.c1.public_id]))
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response.data['detail'], 'Reasigna sus 1 propiedad antes de eliminar la cuenta.')
         team = {u['username']: u['assigned_properties'] for u in self.client.get(reverse('user-list')).data['results']}
@@ -236,11 +241,11 @@ class TitularTests(TeamTestCase):
     def test_titular_transfers_to_an_active_member_and_becomes_admin(self):
         url = reverse('organization-transfer-ownership')
         client = self.as_user(self.titular)
-        wrong = client.post(url, {'new_titular': self.c1.pk, 'password': 'mala'}, format='json')
+        wrong = client.post(url, {'new_titular': str(self.c1.public_id), 'password': 'mala'}, format='json')
         self.assertEqual(wrong.data['password'], ['La contraseña no es correcta.'])
-        pending = client.post(url, {'new_titular': self.c2.pk, 'password': 'Cl4ve!segura'}, format='json')
+        pending = client.post(url, {'new_titular': str(self.c2.public_id), 'password': 'Cl4ve!segura'}, format='json')
         self.assertEqual(pending.status_code, status.HTTP_400_BAD_REQUEST)  # nunca ha ingresado
-        ok = client.post(url, {'new_titular': self.c1.pk, 'password': 'Cl4ve!segura'}, format='json')
+        ok = client.post(url, {'new_titular': str(self.c1.public_id), 'password': 'Cl4ve!segura'}, format='json')
         self.assertEqual(ok.status_code, status.HTTP_200_OK, ok.data)
         self.titular.refresh_from_db()
         self.c1.refresh_from_db()
@@ -248,13 +253,13 @@ class TitularTests(TeamTestCase):
 
     def test_only_the_titular_transfers(self):
         response = self.as_user(self.admin).post(reverse('organization-transfer-ownership'),
-                                                 {'new_titular': self.c1.pk, 'password': 'Cl4ve!segura'}, format='json')
+                                                 {'new_titular': str(self.c1.public_id), 'password': 'Cl4ve!segura'}, format='json')
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_titular_cannot_be_edited_or_deleted_from_the_team(self):
         root = User.objects.create_superuser('root', email='root@ejemplo.cl', password='R00t!pass', organization=self.org)
         client = self.as_user(root)
-        url = reverse('user-detail', args=[self.titular.pk])
+        url = reverse('user-detail', args=[self.titular.public_id])
         self.assertEqual(client.patch(url, {'role': 'ADMIN'}, format='json').status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(client.delete(url).status_code, status.HTTP_403_FORBIDDEN)
 
@@ -285,13 +290,13 @@ class NaturalPersonTests(TestCase):
         response = self.client.patch(reverse('organization'), {'property_access': 'assigned'}, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         response = self.client.post(reverse('organization-transfer-ownership'),
-                                    {'new_titular': self.marcela.pk, 'password': 'Cl4ve!segura'}, format='json')
+                                    {'new_titular': str(self.marcela.public_id), 'password': 'Cl4ve!segura'}, format='json')
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_her_properties_are_hers(self):
         portfolio = build_portfolio(self.org, 'm', agent=self.marcela)
         ids = {row['id'] for row in page(self.client.get(reverse('property-list')))}
-        self.assertEqual(ids, {portfolio['property'].pk})
+        self.assertEqual(ids, {str(portfolio['property'].public_id)})
 
 
 class AgentsListTests(TeamTestCase):
@@ -299,5 +304,5 @@ class AgentsListTests(TeamTestCase):
         for user in (self.c1, self.guest, self.titular):
             agents = self.as_user(user).get(reverse('user-agents')).data
             self.assertEqual({a['id'] for a in agents},
-                             {self.titular.pk, self.admin.pk, self.supervisor.pk, self.c1.pk, self.c2.pk})
+                             {str(u.public_id) for u in (self.titular, self.admin, self.supervisor, self.c1, self.c2)})
             self.assertEqual(set(agents[0]), {'id', 'full_name', 'role'})

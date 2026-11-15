@@ -9,6 +9,7 @@ from .serializers import (
     CountrySerializer, RegionSerializer, TownSerializer,
     BankSerializer, BankAccountTypeSerializer, NotificationSerializer
 )
+from .public_ids import PublicIdLookupMixin
 from .viewsets import GlobalCatalogViewSet
 from .uf_utils import get_cached_uf_value
 
@@ -39,7 +40,7 @@ class BankAccountTypeViewSet(GlobalCatalogViewSet):
     serializer_class = BankAccountTypeSerializer
     protected_error_message = "No se puede eliminar el tipo de cuenta porque hay personas que lo usan."
 
-class NotificationViewSet(viewsets.ModelViewSet):
+class NotificationViewSet(PublicIdLookupMixin, viewsets.ModelViewSet):
     serializer_class = NotificationSerializer
     pagination_class = None
 
@@ -54,7 +55,7 @@ class NotificationViewSet(viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
     @action(detail=True, methods=['post'])
-    def mark_read(self, request, pk=None):
+    def mark_read(self, request, **kwargs):
         notification = self.get_object()
         notification.is_read = True
         notification.save()

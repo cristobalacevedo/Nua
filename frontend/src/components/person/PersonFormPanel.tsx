@@ -6,7 +6,7 @@ import { useBankAccountTypes, useBanks } from "../../hooks/useCoreData";
 import { usePerson, usePersonActions, type PersonKind } from "../../hooks/usePeople";
 import { apiErrorMessage } from "../../utils/apiErrors";
 import { personSchema, type PersonFormData, type PersonFormValid } from "../../utils/schemas";
-import type { Person } from "../../types/api";
+import type { Person, PublicId } from "../../types/api";
 
 const SINGULAR: Record<PersonKind, string> = { propietarios: "propietario", arrendatarios: "arrendatario" };
 const TITLE: Record<PersonKind, string> = { propietarios: "Propietario", arrendatarios: "Arrendatario" };
@@ -33,6 +33,7 @@ const personToForm = (p: Person): PersonFormData => ({
   accountNum: p.account_num,
 });
 
+/** Catálogo de Nua (banco, tipo de cuenta): id numérico. */
 interface Named {
   id: number;
   name: string;
@@ -42,10 +43,10 @@ interface PersonFormPanelProps {
   open: boolean;
   kind: PersonKind;
   /** Con un id, edita a esa persona; sin id, crea una nueva. */
-  personId?: number | null;
+  personId?: PublicId | null;
   onClose: () => void;
   /** Con el id de la persona creada o editada (para abrir su ficha) y la persona que devolvió la API. */
-  onSaved: (id: number, person: Person) => void;
+  onSaved: (id: PublicId, person: Person) => void;
   /** Línea bajo el título, p. ej. para qué se crea la persona. */
   subtitle?: React.ReactNode;
 }
@@ -94,12 +95,12 @@ function PersonForm({
   onSaved,
 }: {
   kind: PersonKind;
-  personId: number | null;
+  personId: PublicId | null;
   title: string;
   subtitle?: React.ReactNode;
   initial?: PersonFormData;
   onClose: () => void;
-  onSaved: (id: number, person: Person) => void;
+  onSaved: (id: PublicId, person: Person) => void;
 }) {
   const editing = personId != null;
   const { create, update } = usePersonActions(kind);

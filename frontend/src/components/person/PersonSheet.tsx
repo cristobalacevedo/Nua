@@ -25,14 +25,14 @@ import { propertyAddress } from "../../utils/property";
 import { plural } from "../../utils/text";
 import { rentalAddress } from "../rental/RentalSheet";
 import { RiskSection } from "../risk/RiskSection";
-import type { LandlordSummary, Person, Rental, TenantSummary } from "../../types/api";
+import type { LandlordSummary, Person, PublicId, Rental, TenantSummary } from "../../types/api";
 
 interface PersonSheetProps {
   kind: PersonKind;
   /** Persona a mostrar; con null el panel está cerrado. */
-  personId: number | null;
+  personId: PublicId | null;
   onClose: () => void;
-  onEdit: (id: number) => void;
+  onEdit: (id: PublicId) => void;
   /** "Hoy" en la zona del usuario. */
   today: string;
 }

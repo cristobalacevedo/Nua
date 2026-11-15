@@ -4,7 +4,7 @@ import { Money, SectionHeader, cn, linkClasses } from "../ui";
 import { formatDayMonth, formatShortDate } from "../../utils/dates";
 import { formatAddress } from "../../utils/formatters";
 import { capitalize, countWords, numberWord, plural } from "../../utils/text";
-import type { DashboardPending, PropertyRef } from "../../types/api";
+import type { DashboardPending, PropertyRef, PublicId } from "../../types/api";
 
 interface PendingItem {
   key: string;
@@ -23,9 +23,9 @@ function joinNodes(nodes: React.ReactNode[]): React.ReactNode {
 }
 
 /** Arma los pendientes del mes con los datos de `pending` (properties/dashboard.py). */
-export function buildPendingItems(pending: DashboardPending, today: string, onOpenRental: (id: number) => void): PendingItem[] {
+export function buildPendingItems(pending: DashboardPending, today: string, onOpenRental: (id: PublicId) => void): PendingItem[] {
   // Va dentro de la frase: la capa táctil (`tactil-sobre`) no cambia el alto de la línea.
-  const rentalLink = (id: number, place: PropertyRef) => (
+  const rentalLink = (id: PublicId, place: PropertyRef) => (
     <button type="button" className={cn(linkClasses, "tactil-sobre text-left")} onClick={() => onOpenRental(id)}>
       {place.address}
     </button>
@@ -179,7 +179,7 @@ export function PendingSection({
 }: {
   pending: DashboardPending;
   today: string;
-  onOpenRental: (id: number) => void;
+  onOpenRental: (id: PublicId) => void;
 }) {
   const items = buildPendingItems(pending, today, onOpenRental);
   return (

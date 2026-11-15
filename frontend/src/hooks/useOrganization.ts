@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../utils/api";
-import type { Organization } from "../types/api";
+import type { Organization, PublicId } from "../types/api";
 
 /** La corredora de la persona conectada (GET api/organization/). */
 export function useOrganization() {
@@ -40,8 +40,8 @@ export function useOrganizationActions() {
 export function useTransferOwnership() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { new_titular: number; password: string }) =>
-      (await api.post<{ titular: number; detail: string }>("api/organization/transfer-ownership/", input)).data,
+    mutationFn: async (input: { new_titular: PublicId; password: string }) =>
+      (await api.post<{ titular: PublicId; detail: string }>("api/organization/transfer-ownership/", input)).data,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["me"] });
       queryClient.invalidateQueries({ queryKey: ["users"] });

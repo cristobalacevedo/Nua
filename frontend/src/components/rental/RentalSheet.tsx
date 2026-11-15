@@ -23,11 +23,11 @@ import { apiErrorMessage } from "../../utils/apiErrors";
 import { formatAddress } from "../../utils/formatters";
 import { paymentStatus } from "../../utils/installments";
 import { plural } from "../../utils/text";
-import type { Rental } from "../../types/api";
+import type { PublicId, Rental } from "../../types/api";
 
 interface RentalSheetProps {
   /** Contrato a mostrar; con null el panel está cerrado. */
-  rentalId: number | null;
+  rentalId: PublicId | null;
   onClose: () => void;
   /** "Hoy" en la zona del usuario (ISO), para el estado de las cuotas. */
   today: string;

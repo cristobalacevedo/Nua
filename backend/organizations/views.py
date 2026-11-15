@@ -54,6 +54,6 @@ class TransferOwnershipView(APIView):
             user.save(update_fields=['role'])
             new_titular.role = RoleChoices.MASTER
             new_titular.save(update_fields=['role'])
-        return Response({'titular': new_titular.pk,
+        return Response({'titular': str(new_titular.public_id),
                          'detail': f"{new_titular.get_full_name() or new_titular.email} es ahora el titular."},
                         status=status.HTTP_200_OK)

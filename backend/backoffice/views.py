@@ -23,6 +23,8 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 
+from core.public_ids import get_by_public_id
+
 from . import audit, mfa
 from .authentication import BackofficeJWTAuthentication
 from .permissions import IsStaff, staff_permissions
@@ -61,7 +63,8 @@ class PublicAuthView(APIView):
 
 
 def _staff(uid):
-    return User.objects.filter(pk=uid, is_active=True, platform_role__isnull=False).first() if uid else None
+    """La cuenta activa del staff con ese identificador público (el del token de MFA o el refresh)."""
+    return get_by_public_id(User.objects.filter(is_active=True, platform_role__isnull=False), uid)
 
 
 def _signed_in(request, user, **extra):

@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 interface Notification {
-  id: number;
+  /** Identificador público (UUID). */
+  id: string;
   title: string;
   message: string;
   is_read: boolean;

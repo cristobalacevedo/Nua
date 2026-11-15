@@ -1,11 +1,12 @@
 from rest_framework import serializers
 
+from core.public_ids import PublicIdModelSerializer, get_by_public_id
 from core.utils import format_rut
 from .models import Organization, OrganizationKind, PropertyAccess
 from .plans import check_storage_quota
 
 
-class OrganizationSerializer(serializers.ModelSerializer):
+class OrganizationSerializer(PublicIdModelSerializer):
     """
     Datos de la corredora (Configuración > Corredora). El tipo, el RUT y el nombre legal (razón social o
     nombres y apellidos) son su identidad legal: aquí son de solo lectura y los corrige el staff de Nua.
@@ -87,7 +88,7 @@ class TransferOwnershipSerializer(serializers.Serializer):
     (plan, sección 4.2). Confirma con su contraseña.
     """
 
-    new_titular = serializers.IntegerField()
+    new_titular = serializers.CharField()  # identificador público de la cuenta
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
     def validate_password(self, value):
@@ -99,7 +100,7 @@ class TransferOwnershipSerializer(serializers.Serializer):
         from django.contrib.auth import get_user_model
 
         actor = self.context['request'].user
-        candidate = get_user_model().objects.filter(pk=value, organization_id=actor.organization_id).first()
+        candidate = get_by_public_id(get_user_model().objects.filter(organization_id=actor.organization_id), value)
         if candidate is None:
             raise serializers.ValidationError("No encontramos a esa persona en tu corredora.")
         if candidate.pk == actor.pk:

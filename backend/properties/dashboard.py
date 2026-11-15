@@ -2,7 +2,8 @@
 Datos del Resumen (DashboardViewSet): cuotas por cobrar del mes, pendientes y movimientos.
 
 Todas las fechas usan el "hoy" de la zona del usuario (timezone.localdate()), que se activa al
-autenticar. Las direcciones y nombres van ya armados para que el frontend no repita consultas.
+autenticar. Las direcciones y nombres van ya armados para que el frontend no repita consultas, y
+cada `id` / `rental_id` es el identificador público (core/public_ids.py).
 Cada función recibe `scope` (DashboardViewSet.scope): solo consulta lo que el usuario ve, y con
 ?agent=, lo que está a cargo de ese corredor.
 """
@@ -10,6 +11,7 @@ from django.db.models import Count, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from core.public_ids import public_id
 from .models import Expense, Payment, Property, Rental, RentalStatus, RiskAssessment
 from .refs import person_ref, property_ref
 
@@ -30,8 +32,8 @@ def month_receivables(scope, today, month_start, next_month_start):
                 .annotate(risk_level=risk_level)
                 .order_by('due_date', 'id'))
     return [{
-        'id': payment.id,
-        'rental_id': payment.rental_id,
+        'id': public_id(payment),
+        'rental_id': public_id(payment.rental),
         'due_date': payment.due_date.isoformat(),
         'amount': payment.amount,
         'overdue': payment.due_date < today,
@@ -53,22 +55,22 @@ def pending_items(scope, today, month_start):
     rentals = scope(Rental.objects.all()).select_related('property__town', 'tenant')
 
     ending = [{
-        'rental_id': rental.id,
+        'rental_id': public_id(rental),
         'end_date': rental.end_date.isoformat(),
         'property': property_ref(rental.property),
         'tenant': person_ref(rental.tenant),
     } for rental in rentals.with_status(RentalStatus.ENDING, today).order_by('end_date', 'id')]
 
     # Desde cuándo está disponible (B4: Property.available_since; si faltara, desde que se creó).
-    available = []
+    properties = []
     for prop in scope(Property.objects.filter(active=True, available=True, archived_at__isnull=True)).select_related('town'):
-        since = prop.available_since or timezone.localdate(prop.created_at)
-        available.append({
-            'property': property_ref(prop),
-            'available_since': since.isoformat(),
-            'days': max((today - since).days, 0),
-        })
-    available.sort(key=lambda item: (item['available_since'], item['property']['id']))
+        properties.append((prop.available_since or timezone.localdate(prop.created_at), prop.pk, prop))
+    properties.sort(key=lambda item: item[:2])
+    available = [{
+        'property': property_ref(prop),
+        'available_since': since.isoformat(),
+        'days': max((today - since).days, 0),
+    } for since, _, prop in properties]
 
     previous_months = Q(due_date__lt=month_start)
     totals = scope(Payment.objects.all()).in_force().filter(payment_date__isnull=True,
@@ -87,7 +89,7 @@ def pending_items(scope, today, month_start):
 
     first_amount = Payment.objects.filter(rental=OuterRef('pk')).order_by('due_date', 'id').values('amount')[:1]
     upcoming = [{
-        'rental_id': rental.id,
+        'rental_id': public_id(rental),
         'start_date': rental.start_date.isoformat(),
         'first_amount': rental.first_amount,
         'property': property_ref(rental.property),
@@ -118,7 +120,7 @@ def month_movements(scope, month_start, next_month_start):
         'type': 'payment',
         'date': p.payment_date.isoformat(),
         'amount': p.amount,
-        'rental_id': p.rental_id,
+        'rental_id': public_id(p.rental),
         'payment_method': p.payment_method or '',
         'property': property_ref(p.rental.property),
         'tenant': person_ref(p.rental.tenant),
@@ -135,7 +137,7 @@ def month_movements(scope, month_start, next_month_start):
         'type': 'rental',
         'date': timezone.localdate(r.created_at).isoformat(),
         'amount': None,
-        'rental_id': r.id,
+        'rental_id': public_id(r),
         'start_date': r.start_date.isoformat(),
         'duration_months': r.duration_months,
         'property': property_ref(r.property),

@@ -2,7 +2,7 @@ import React from "react";
 import { Money, cn, linkClasses } from "../ui";
 import { formatDayMonth, formatShortDate } from "../../utils/dates";
 import { formatAddress } from "../../utils/formatters";
-import type { Movement } from "../../types/api";
+import type { Movement, PublicId } from "../../types/api";
 
 const TITLE: Record<Movement["type"], string> = {
   payment: "Pago de arriendo",
@@ -23,7 +23,7 @@ function detail(movement: Movement): string {
 }
 
 /** Pagos, gastos y contratos del mes, del más reciente al más antiguo. */
-export function MovementList({ movements, onOpenRental }: { movements: Movement[]; onOpenRental: (id: number) => void }) {
+export function MovementList({ movements, onOpenRental }: { movements: Movement[]; onOpenRental: (id: PublicId) => void }) {
   if (!movements.length) return <p className="mt-4 text-sm text-tinta-3">Todavía no hay movimientos este mes.</p>;
   return (
     <ol className="mt-1 text-sm">

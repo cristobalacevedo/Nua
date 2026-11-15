@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../utils/api";
 import { useAuthStore } from "../store/useAuthStore";
-import type { AgentRef, Paginated, Profile, User, UserInput } from "../types/api";
+import type { AgentRef, Paginated, Profile, PublicId, User, UserInput } from "../types/api";
 
 /**
  * Quiénes pueden tener propiedades a cargo (GET api/users/agents/): las cuentas activas de la
@@ -38,7 +38,7 @@ export function useUserActions() {
     onSuccess: refresh,
   });
   const update = useMutation({
-    mutationFn: async ({ id, ...input }: Partial<UserInput> & { id: number }) =>
+    mutationFn: async ({ id, ...input }: Partial<UserInput> & { id: PublicId }) =>
       (await api.patch<User>(`api/users/${id}/`, input)).data,
     onSuccess: (_user, { id }) => {
       refresh();
@@ -47,7 +47,7 @@ export function useUserActions() {
     },
   });
   const remove = useMutation({
-    mutationFn: async (id: number) => {
+    mutationFn: async (id: PublicId) => {
       await api.delete(`api/users/${id}/`);
     },
     onSuccess: refresh,

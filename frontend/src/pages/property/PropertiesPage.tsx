@@ -46,7 +46,8 @@ import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
 import { daysAgoLabel, formatMediumDate } from "../../utils/dates";
 import { formatPropertyValue, formatUfValue, propertyAddress, propertyBrief } from "../../utils/property";
 import { capitalize, countWords } from "../../utils/text";
-import type { AgentRef, Property, PropertySummary } from "../../types/api";
+import type { AgentRef, Property, PropertySummary, PublicId } from "../../types/api";
+import { parsePublicId } from "../../utils/publicId";
 
 const FILTERS: PropertyFilter[] = ["todas", "arrendadas", "disponibles", "sin-corredor", "archivadas"];
 const FILTER_LABEL: Record<PropertyFilter, string> = {
@@ -91,9 +92,10 @@ export default function PropertiesPage(): React.ReactElement {
   const [filterParam] = useUrlState("filtro", "todas");
   const filter: PropertyFilter = filters.includes(filterParam as PropertyFilter) ? (filterParam as PropertyFilter) : "todas";
   const [search] = useUrlState("q", "");
-  const [type] = useUrlState("tipo", "");
+  const [typeParam] = useUrlState("tipo", "");
+  const type = parsePublicId(typeParam) ?? "";
   const [agentParam] = useUrlState("corredor", "");
-  const agent = agentColumn && /^\d+$/.test(agentParam) ? agentParam : "";
+  const agent = agentColumn ? (parsePublicId(agentParam) ?? "") : "";
   const [pageParam, setPage] = useUrlState("pagina", "1");
   const page = Math.max(1, Number(pageParam) || 1);
   const [propertyParam, openProperty, closeProperty] = useUrlPanel("propiedad");
@@ -103,8 +105,8 @@ export default function PropertiesPage(): React.ReactElement {
   const propertyLimit = organization?.limits?.properties ?? null;
   const atLimit = propertyLimit != null && (organization?.usage?.properties ?? 0) >= propertyLimit;
   const [editParam, openEdit, closeEdit] = useUrlPanel("editar");
-  const propertyId = /^\d+$/.test(propertyParam) ? Number(propertyParam) : null;
-  const editId = /^\d+$/.test(editParam) ? Number(editParam) : null;
+  const propertyId = parsePublicId(propertyParam);
+  const editId = parsePublicId(editParam);
 
   // Cambia parámetros de la lista y vuelve a la primera página, sin agregar pasos al historial.
   const setListParam = (key: string, value: string, fallback = "") =>
@@ -127,7 +129,7 @@ export default function PropertiesPage(): React.ReactElement {
   }, [debounced, search]);
 
   // Al guardar, el formulario se cambia por la ficha de la propiedad en la misma entrada del historial.
-  const showSaved = (id: number) =>
+  const showSaved = (id: PublicId) =>
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -149,10 +151,10 @@ export default function PropertiesPage(): React.ReactElement {
 
   // Selección para reasignar en lote (no entre las archivadas); se vacía al cambiar la lista.
   const selecting = canAssign && canWrite && filter !== "archivadas";
-  const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  const [selected, setSelected] = useState<Set<PublicId>>(() => new Set());
   const listKey = JSON.stringify([filter, search, type, agent, page]);
   useEffect(() => setSelected(new Set()), [listKey]);
-  const toggle = (id: number, on: boolean) =>
+  const toggle = (id: PublicId, on: boolean) =>
     setSelected((current) => {
       const next = new Set(current);
       if (on) next.add(id);
@@ -218,7 +220,7 @@ export default function PropertiesPage(): React.ReactElement {
           <div className="w-full sm:w-52">
             <Select aria-label="Tipo de propiedad" value={type} onChange={(e) => setListParam("tipo", e.target.value)}>
               <option value="">Todos los tipos</option>
-              {((types.data ?? []) as { id: number; name: string }[]).map((t) => (
+              {((types.data ?? []) as { id: PublicId; name: string }[]).map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
                 </option>
@@ -351,7 +353,7 @@ export default function PropertiesPage(): React.ReactElement {
  * Reasignar en lote (POST api/properties/assign-agent/): la barra aparece al elegir propiedades en la
  * lista. Solo titular, administradores y supervisores.
  */
-function BulkReassign({ ids, agents, meId, onDone }: { ids: number[]; agents: AgentRef[]; meId?: number; onDone: () => void }) {
+function BulkReassign({ ids, agents, meId, onDone }: { ids: PublicId[]; agents: AgentRef[]; meId?: PublicId; onDone: () => void }) {
   const { assignAgent } = usePropertyActions();
   const toast = useToast();
   const [target, setTarget] = useState("");
@@ -360,9 +362,9 @@ function BulkReassign({ ids, agents, meId, onDone }: { ids: number[]; agents: Ag
     try {
       const result = await assignAgent.mutateAsync({
         properties: ids,
-        agent: Number(target),
+        agent: target,
       });
-      const name = agents.find((a) => String(a.id) === target)?.full_name ?? "esa persona";
+      const name = agents.find((a) => a.id === target)?.full_name ?? "esa persona";
       toast.show(
         `${capitalize(countWords(result.updated, "propiedad quedó", "propiedades quedaron", { feminine: true }))} a cargo de ${name}.`,
       );
@@ -537,7 +539,7 @@ function PropertyRow({
   today: string;
   uf?: number | null;
   onOpen: () => void;
-  meId?: number;
+  meId?: PublicId;
   agentColumn?: boolean;
   selection?: { checked: boolean; onChange: (on: boolean) => void };
 }) {

@@ -32,7 +32,7 @@ function rut(body: number): string {
 }
 
 let api: APIRequestContext;
-const created: { landlord?: number; tenant?: number; property?: number } = {};
+const created: { landlord?: string; tenant?: string; property?: string } = {};
 
 test.beforeAll(async () => {
   const login = await (
@@ -44,7 +44,7 @@ test.beforeAll(async () => {
   api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { Authorization: `Bearer ${access}` } });
   const first = async (path: string) => {
     const data = await (await api.get(path)).json();
-    return (Array.isArray(data) ? data : data.results)[0].id as number;
+    return (Array.isArray(data) ? data : data.results)[0].id as number | string; // catálogos: número; tipos de propiedad: identificador público
   };
   const [bank, accountType, town, propertyType] = await Promise.all([
     first("/api/banks/"),
@@ -65,7 +65,7 @@ test.beforeAll(async () => {
   const post = async (path: string, data: object) => {
     const response = await api.post(path, { data });
     expect(response.ok(), `${path}: ${await response.text()}`).toBeTruthy();
-    return (await response.json()).id as number;
+    return (await response.json()).id as string;
   };
   created.landlord = await post("/api/landlords/", person(`Duena${stamp}`, 21000000 + Number(stamp)));
   created.tenant = await post("/api/tenants/", person(tenantName, 31000000 + Number(stamp)));
@@ -115,7 +115,7 @@ test("registra un gasto con boleta, lo ve en el registro y lo elimina", async ({
   await form.getByRole("button", { name: "Guardar gasto" }).click();
 
   // Se abre la ficha del gasto con la boleta.
-  await expect(page).toHaveURL(/gasto=\d+/);
+  await expect(page).toHaveURL(/gasto=[0-9a-f-]{36}/);
   const sheet = page.getByRole("dialog", { name: description });
   await expect(sheet).toContainText("$185.000");
   await expect(sheet.getByRole("img", { name: `Boleta de ${description}` })).toBeVisible();

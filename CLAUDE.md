@@ -14,7 +14,7 @@ docker compose exec backend python seed_core_data.py        # catálogos, admin,
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional; después de seed_core_data)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 315 tests, deben pasar (incluye la RLS)
+docker compose exec backend python manage.py test --noinput # 321 tests, deben pasar (incluye la RLS)
 docker compose exec backend python manage.py subscription <id o RUT> show|suspend|reactivate|…  # suscripción de una corredora
 docker compose exec backend python manage.py refresh_organization_usage  # uso de cada corredora (OrganizationUsage)
 docker compose exec backend python manage.py create_staff --email … --role OWNER|OPERATOR|VIEWER  # staff de la consola
@@ -26,7 +26,7 @@ docker compose exec backend python manage.py purge_organization <id o RUT> [--re
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
 
 ```bash
-cd frontend && npx vitest run          # 233 tests (18 de la consola)
+cd frontend && npx vitest run          # 239 tests (18 de la consola)
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
 cd frontend && npx playwright test     # 26 e2e (4 de la consola), requiere el stack levantado (los de arriendos, propiedades, gastos y configuración crean y borran sus datos)
 ```
@@ -42,6 +42,7 @@ cd frontend && npx playwright test     # 26 e2e (4 de la consola), requiere el s
 - CI en `.github/workflows/ci.yml`: backend (PostgreSQL 16, `makemigrations --check`, tests con la RLS y `pip-audit`), frontend (`tsc`, Vitest, los dos builds y `npm audit --omit=dev --audit-level=high`) y los e2e a mano (Run workflow con `e2e`). Quedan dos avisos moderados de react-router 6 que solo cierra la versión 7.
 
 - Vitest usa `testTimeout: 15000` (`vite.config.js`): los flujos largos de los paneles pasaban los 5 s por defecto con todos los archivos en paralelo.
+- Si Vitest falla en todos los archivos con "Failed to resolve import" (el resolvedor nativo de vite 8 no lee el `node_modules` dentro de OneDrive, 2026-11-15), córrelo desde una copia del frontend fuera de OneDrive; `tsc` sí funciona en el lugar.
 - `configuracion.spec.ts` corre en un solo worker (`test.describe.configure({ mode: "default" })`): con `fullyParallel`, cada worker creaba sus usuarios y la corredora de prueba llegaba al cupo de su plan.
 - Swagger en `http://localhost:8000/api/docs/`. Django admin en `/admin/` (en desarrollo el servidor corre como `nua_app`, así que el admin no ve la cartera: la RLS la oculta sin la corredora en la transacción).
 - Logs del backend: `backend/nua_debug.log`. Lee solo las últimas líneas, no el archivo entero.
@@ -62,6 +63,13 @@ cd frontend && npx playwright test     # 26 e2e (4 de la consola), requiere el s
 | `backoffice` | Consola de plataforma: MFA del staff (`StaffMFA`, `RecoveryCode`, `mfa.py`), tokens propios (`tokens.py`), `BackofficeJWTAuthentication`, roles del staff (`permissions.py`), auditoría (`AuditEntry`, `audit.py`) y la API de la consola (`api.py` con las vistas, `services.py` con las operaciones y su auditoría, `serializers.py`). Todo en `api/backoffice/`, con su propio router y autenticación (ver abajo); comandos `create_staff`, `reset_staff_mfa` y `activation_link` |
 
 - Todos los modelos heredan `core.models_base.TimeStampedModel`: `created_at`, `updated_at` y auditoría con `django-simple-history`.
+- **Identificadores públicos (`core/public_ids.py`, 2026-11-15)**: la cartera, `User`, `Organization`, `PropertyType` y `Notification` heredan `PublicIdModel` (`public_id`, UUID v4 único; `default=uuid4` y `db_default=gen_random_uuid()`). El `id` entero queda como clave interna y no sale de la API de la app ni de las URL: un correlativo se adivina y deja ver cuántos registros hay en Nua.
+  - `PublicIdModelSerializer` (base de `OrganizationScopedSerializer`, de usuarios, la corredora y notificaciones): `id` es el `public_id` y las FK a esos modelos usan `PublicIdRelatedField` (el objeto si viene en `select_related`; si no, una consulta por registro distinto en la petición). Al escribir, solo acepta un UUID del queryset; un entero o un UUID ajeno dan `does_not_exist`.
+  - `PublicIdLookupMixin` (en `OrganizationScopedMixin`, `UserViewSet` y `NotificationViewSet`): detalle en `/api/<recurso>/<uuid>/`; un id entero, uno inexistente y uno ajeno dan el mismo 404. Las acciones de detalle reciben `**kwargs` (el kwarg es `public_id`).
+  - `OrganizationFilterSet` recibe las FK (`?rental=`, `?agent=`…) por `public_id`; una vista que lee un parámetro a mano usa `parse_public_id` / `get_by_public_id`. Un dict armado a mano (refs, Resumen, `current_rental`…) usa `public_id(obj)`.
+  - Siguen con id numérico los catálogos globales (país, región, comuna, banco, tipo de cuenta) y la consola (`api/backoffice/`, solo staff).
+  - El JWT lleva el `public_id` en `user_id` (`SIMPLE_JWT['USER_ID_FIELD']`), igual que el refresh y el `mfa_token` de la consola; un token anterior da 401. El enlace de activación lleva `public_id.hex` como `uid`.
+  - Un modelo nuevo que la API muestre hereda `PublicIdModel`; `core/tests_public_ids.py` revisa que ninguna respuesta nombre un registro con un entero.
 - **Multi-tenant (fase 1 de `anexos/plan-consola-plataforma.md`)**: toda la cartera (`Person`, `Property`, `Rental`, `Payment`, `Expense`, `PropertyImage`, `RiskAssessment`) tiene `organization` NOT NULL, desnormalizada en cada tabla.
   - Los hijos la heredan del padre en `save()` (`inherit_organization`: cuota ← contrato ← propiedad ← propietario) y mezclar corredoras lanza `ValueError`. **`bulk_create` no pasa por `save()`: fija `organization_id` a mano** (lo hace `RentalViewSet`).
   - En la API, `IsOrganizationMember` va en los permisos por defecto (sin corredora, 403) y los ViewSets de la cartera usan `OrganizationScopedMixin` (queryset y altas de la corredora del usuario; acciones propias con `self.scope(qs)`). Los serializers heredan `OrganizationScopedSerializer` (`organization` de solo lectura y FK limitadas a la corredora: un id ajeno da `does_not_exist`, igual que uno inexistente) y los filtros, `OrganizationFilterSet`/`OrganizationFilterBackend`.
@@ -125,6 +133,7 @@ cd frontend && npx playwright test     # 26 e2e (4 de la consola), requiere el s
 ## Arquitectura frontend (`frontend/src/`)
 
 - `utils/api.ts`: instancia axios con `baseURL = VITE_API_URL` (termina en `/`), así que las rutas se escriben **sin** slash inicial (`api.get("api/properties/")`). Los interceptores agregan el Bearer y, ante un 401, hacen logout y redirigen a `/login`.
+- Identificadores: los registros de la corredora se nombran por `PublicId` (`types/api.ts`, un UUID en texto; los catálogos siguen con `number`). Un id que llega en la URL (`?arriendo=`, `/arriendos/:id/pagos`, `?corredor=`, `?tipo=`…) se lee con `parsePublicId` (`utils/publicId.ts`): lo que no es UUID, como un enlace antiguo con número, da `null` y no consulta la API. En los tests, `uid(n)` de `src/test/fixtures.ts` da un UUID de prueba.
 - Estado:
   - Zustand: `store/useAuthStore.ts` guarda token y usuario (en localStorage o sessionStorage según "recordarme"); `store/useUIStore.ts` guarda las notificaciones y preferencias.
   - Fetching: TanStack Query con un hook por recurso en `hooks/` (`useDashboard`/`useUf`, `useRentals`/`useRentalSummary`/`useRental`/`useRentalActions`, `useMonthPayments`/`useRentalPayments`/`useRegisterPayment`, `useProperties`/`usePropertySummary`/`useProperty`/`usePropertyActions`, `usePeople`/`usePeopleSummary`/`usePerson`/`usePersonActions`, `useExpenses`/`useExpense`/`useExpenseActions`, `useScoringOptions`/`usePredict`/`useRiskAssessments`/`useSaveAssessment`, `useMe`/`useToday`, `useUsers`/`useUserActions`/`useProfileActions`, `useOrganization`/`useOrganizationActions`, `useCoreData` para catálogos, con `usePropertyTypeActions`); las mutaciones invalidan las consultas afectadas (`rentals`, `payments`, `properties`, `people`, `expenses`, `risk`, `dashboard`) y, al eliminar, sacan la ficha del caché. Las consultas no reintentan errores 4xx (`utils/queryRetry.ts`).

@@ -26,7 +26,8 @@ import { formatShortDate, monthNameFromISO } from "../../utils/dates";
 import { EXPENSE_CATEGORIES, PERIOD_LABEL, categoryLabel, periodStart, type ExpensePeriod } from "../../utils/expenses";
 import { formatAddress, formatMoney } from "../../utils/formatters";
 import { capitalize, plural } from "../../utils/text";
-import type { Expense, ExpenseCategory } from "../../types/api";
+import type { Expense, ExpenseCategory, PublicId } from "../../types/api";
+import { parsePublicId } from "../../utils/publicId";
 
 const PERIODS: ExpensePeriod[] = ["3m", "12m", "anio", "todo"];
 type CategoryFilter = "todas" | ExpenseCategory;
@@ -50,10 +51,10 @@ export default function ExpensesPage(): React.ReactElement {
     ? (categoryParam as ExpenseCategory)
     : "todas";
   const [propertyParam, setProperty] = useUrlState("propiedad", "");
-  const propertyFilter = /^\d+$/.test(propertyParam) ? Number(propertyParam) : null;
+  const propertyFilter = parsePublicId(propertyParam);
   const [expenseParam, openExpense, closeExpense] = useUrlPanel("gasto");
   const [newParam, openNew, closeNew] = useUrlPanel("nuevo");
-  const expenseId = /^\d+$/.test(expenseParam) ? Number(expenseParam) : null;
+  const expenseId = parsePublicId(expenseParam);
 
   const from = periodStart(period, today);
   const expenses = useExpenses({ from, to: today });
@@ -63,7 +64,7 @@ export default function ExpensesPage(): React.ReactElement {
   const rows = byProperty.filter((e) => category === "todas" || e.category === category);
   const months = [...new Set(rows.map((e) => e.date.slice(0, 7)))];
   const propertyOptions = useMemo(() => {
-    const seen = new Map<number, string>();
+    const seen = new Map<PublicId, string>();
     all.forEach((e) => seen.set(e.property, formatAddress(e.property_detail)));
     return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1], "es"));
   }, [all]);
@@ -80,7 +81,7 @@ export default function ExpensesPage(): React.ReactElement {
     );
 
   // Al registrar, el formulario se cambia por la ficha del gasto en la misma entrada del historial.
-  const showSaved = (id: number) =>
+  const showSaved = (id: PublicId) =>
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -279,7 +280,7 @@ function CategoryBreakdown({ expenses, from, today }: { expenses: Expense[]; fro
 }
 
 function PropertyBreakdown({ expenses }: { expenses: Expense[] }) {
-  const totals = new Map<number, { address: string; amount: number }>();
+  const totals = new Map<PublicId, { address: string; amount: number }>();
   expenses.forEach((e) => {
     const current = totals.get(e.property) ?? { address: e.property_detail.address, amount: 0 };
     totals.set(e.property, { ...current, amount: current.amount + e.amount });

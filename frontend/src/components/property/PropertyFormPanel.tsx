@@ -27,7 +27,7 @@ import { roleLabel } from "../../utils/roles";
 import { formatMoney, formatUF } from "../../utils/formatters";
 import { BUILDING_EXTRAS, PROPERTY_EXTRAS, formatUfValue, propertyAddress } from "../../utils/property";
 import { parsePropertyValue, propertySchema, type PropertyFormData } from "../../utils/schemas";
-import type { Person, Property } from "../../types/api";
+import type { Person, Property, PublicId } from "../../types/api";
 
 const STEPS = ["Dirección y tipo", "Características", "Propietario", "Revisión"];
 const STEP_FIELDS: FieldPath<PropertyFormData>[][] = [
@@ -37,6 +37,7 @@ const STEP_FIELDS: FieldPath<PropertyFormData>[][] = [
   [],
 ];
 
+/** Catálogo de Nua (región, comuna): id numérico. */
 interface Named {
   id: number;
   name: string;
@@ -132,10 +133,10 @@ export function formToPayload(
 interface PropertyFormPanelProps {
   open: boolean;
   /** Con un id, edita esa propiedad; sin id, crea una nueva. */
-  propertyId?: number | null;
+  propertyId?: PublicId | null;
   onClose: () => void;
   /** Con el id de la propiedad creada o editada, para abrir su ficha. */
-  onSaved: (id: number) => void;
+  onSaved: (id: PublicId) => void;
 }
 
 /** Nueva propiedad o edición en el panel lateral, en cuatro pasos (anexos/mockup/libro/propiedades.html). */
@@ -177,11 +178,11 @@ function PropertyForm({
   onClose,
   onSaved,
 }: {
-  propertyId: number | null;
+  propertyId: PublicId | null;
   title: string;
   initial?: PropertyFormData;
   onClose: () => void;
-  onSaved: (id: number) => void;
+  onSaved: (id: PublicId) => void;
 }) {
   const editing = propertyId != null;
   const { create, update } = usePropertyActions();
@@ -201,8 +202,8 @@ function PropertyForm({
   const canAssign = withAgent && Boolean(me?.permissions.assign_agents);
   const agents = useAgents({ enabled: canAssign });
   const [agentId, setAgentId] = useState("");
-  const agentValue = agentId || (me && (agents.data ?? []).some((a) => a.id === me.id) ? String(me.id) : "");
-  const agentName = canAssign ? ((agents.data ?? []).find((a) => String(a.id) === agentValue)?.full_name ?? "—") : "Tú";
+  const agentValue = agentId || (me && (agents.data ?? []).some((a) => a.id === me.id) ? me.id : "");
+  const agentName = canAssign ? ((agents.data ?? []).find((a) => a.id === agentValue)?.full_name ?? "—") : "Tú";
 
   const { control, handleSubmit, watch, setValue, trigger, formState } = useForm<PropertyFormData>({
     resolver: zodResolver(propertySchema),
@@ -215,7 +216,7 @@ function PropertyForm({
   const errors = formState.errors;
   const regionList = (regions.data ?? []) as Named[];
   const townList = (towns.data ?? []) as Named[];
-  const typeList = (types.data ?? []) as Named[];
+  const typeList = (types.data ?? []) as { id: PublicId; name: string }[];
   const landlordList = (landlords.data ?? []) as Person[];
 
   // Al crear, la región parte en la Metropolitana.
@@ -242,7 +243,7 @@ function PropertyForm({
       setServerError(null);
       try {
         const payload = formToPayload(form, uf.data?.value, initial);
-        if (canAssign && agentValue) payload.agent = Number(agentValue);
+        if (canAssign && agentValue) payload.agent = agentValue;
         const saved = editing ? await update.mutateAsync({ id: propertyId!, data: payload }) : await create.mutateAsync(payload);
         toast.show(editing ? "Cambios guardados." : `Propiedad creada: ${form.streetName.trim()} ${form.num1.trim()}.`);
         onSaved(saved.id);
@@ -414,7 +415,7 @@ function PropertyForm({
                   <Select
                     label="Tipo de propiedad"
                     value={field.value ?? ""}
-                    onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)}
+                    onChange={(e) => field.onChange(e.target.value || null)}
                     error={Boolean(errors.propertyTypeId)}
                     helperText={errors.propertyTypeId?.message}
                   >

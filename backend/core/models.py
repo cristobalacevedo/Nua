@@ -1,6 +1,6 @@
 from django.db import models
 from django.conf import settings
-from .models_base import TimeStampedModel
+from .models_base import PublicIdModel, TimeStampedModel
 
 class Country(TimeStampedModel):
     name = models.CharField(max_length=255)
@@ -36,7 +36,7 @@ class BankAccountType(TimeStampedModel):
     def __str__(self):
         return self.name
 
-class Notification(TimeStampedModel):
+class Notification(PublicIdModel, TimeStampedModel):
     TYPES = [
         ('payment_due', 'Próximo Vencimiento de Pago'),
         ('rental_expiring', 'Arriendo por Vencer'),

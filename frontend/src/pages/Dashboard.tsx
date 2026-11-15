@@ -42,6 +42,7 @@ import { formatAddress, formatMoney } from "../utils/formatters";
 import { scrollToSection } from "../utils/motion";
 import { capitalize, countWords, numberWord } from "../utils/text";
 import type { DashboardStats, Receivable } from "../types/api";
+import { parsePublicId } from "../utils/publicId";
 
 type Filter = "todo" | "atrasados" | "semana";
 const FILTERS: Filter[] = ["todo", "atrasados", "semana"];
@@ -58,7 +59,7 @@ export default function Dashboard(): React.ReactElement {
   const me = useMe().data;
   const agentFilter = me?.organization?.kind === "legal" && Boolean(me?.permissions.see_all_properties);
   const [agentParam] = useUrlState("corredor", "");
-  const agent = agentFilter && /^\d+$/.test(agentParam) ? agentParam : "";
+  const agent = agentFilter ? (parsePublicId(agentParam) ?? "") : "";
   const { data, isLoading, isError, refetch, isFetching } = useDashboard(agent);
 
   if (isLoading) return <LoadingBlock />;
@@ -119,7 +120,7 @@ function Summary({
 
   // La ficha queda en la URL (?arriendo=12): un enlace la abre y "atrás" la cierra.
   const [rentalParam, openRental, closeRental] = useUrlPanel("arriendo");
-  const rentalId = /^\d+$/.test(rentalParam) ? Number(rentalParam) : null;
+  const rentalId = parsePublicId(rentalParam);
 
   const { kpis, receivables, today } = stats;
   const month = monthNameFromISO(today);

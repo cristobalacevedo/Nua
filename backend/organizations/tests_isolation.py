@@ -4,6 +4,7 @@ en el router: un usuario de la corredora A no lista, no lee, no edita ni borra n
 y no puede referenciar sus registros en un alta. El test guardia hace fallar la suite si alguien
 registra un ViewSet nuevo sin clasificarlo como "de la corredora" o como global.
 """
+import uuid
 from datetime import date
 
 from django.contrib.auth import get_user_model
@@ -73,6 +74,11 @@ class IsolationTestCase(TestCase):
         self.client = APIClient()
         self.client.force_authenticate(self.master_a)
 
+    @staticmethod
+    def public_ids(portfolio):
+        """Los identificadores públicos de la cartera (como texto, lo que va en el JSON)."""
+        return {basename: str(obj.public_id) for basename, obj in portfolio.items()}
+
 
 class GuardTests(TestCase):
     def test_every_registered_viewset_is_classified(self):
@@ -105,13 +111,18 @@ class ViewSetMatrixTests(IsolationTestCase):
             response = self.client.get(reverse(f'{basename}-list'))
             self.assertEqual(response.status_code, status.HTTP_200_OK, basename)
             ids = {row['id'] for row in page(response)}
-            self.assertIn(self.a[basename].pk, ids, basename)
-            self.assertNotIn(self.b[basename].pk, ids, basename)
+            self.assertIn(str(self.a[basename].public_id), ids, basename)
+            self.assertNotIn(str(self.b[basename].public_id), ids, basename)
 
     def test_another_organizations_record_is_not_found(self):
         for basename, viewset in self.scoped_viewsets():
-            url = reverse(f'{basename}-detail', args=[self.b[basename].pk])
-            self.assertEqual(self.client.get(url).status_code, status.HTTP_404_NOT_FOUND, basename)
+            url = reverse(f'{basename}-detail', args=[self.b[basename].public_id])
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND, basename)
+            # El mismo 404 que un registro que no existe o un id entero (core/public_ids.py).
+            for missing in (uuid.uuid4(), self.a[basename].pk):
+                other = self.client.get(reverse(f'{basename}-detail', args=[missing]))
+                self.assertEqual((other.status_code, other.data), (response.status_code, response.data), basename)
             if hasattr(viewset, 'partial_update'):
                 self.assertEqual(self.client.patch(url, {}, format='json').status_code,
                                  status.HTTP_404_NOT_FOUND, basename)
@@ -123,36 +134,40 @@ class ViewSetMatrixTests(IsolationTestCase):
 
     def test_references_to_another_organization_are_rejected_like_missing_ones(self):
         """Un id ajeno da el mismo error que uno inexistente (does_not_exist), así no sirve de oráculo."""
+        a, b = self.public_ids(self.a), self.public_ids(self.b)
         cases = [
-            ('property-list', 'landlord', self.b['landlord'].pk, {
+            ('property-list', 'landlord', b['landlord'], self.a['landlord'].pk, {
                 'street_name': 'Nueva', 'num1': '1', 'town': default_town().pk,
-                'property_type': self.a['propertytype'].pk, 'size': 40, 'price_clp': 1}),
-            ('property-list', 'property_type', self.b['propertytype'].pk, {
+                'property_type': a['propertytype'], 'size': 40, 'price_clp': 1}),
+            ('property-list', 'property_type', b['propertytype'], self.a['propertytype'].pk, {
                 'street_name': 'Nueva', 'num1': '1', 'town': default_town().pk,
-                'landlord': self.a['landlord'].pk, 'size': 40, 'price_clp': 1}),
-            ('rental-list', 'tenant', self.b['tenant'].pk, {
-                'property': self.a['property'].pk, 'price_clp': 1, 'duration_months': 1, 'start_date': '2026-02-01'}),
-            ('rental-list', 'property', self.b['property'].pk, {
-                'tenant': self.a['tenant'].pk, 'price_clp': 1, 'duration_months': 1, 'start_date': '2026-02-01'}),
-            ('expense-list', 'property', self.b['property'].pk, {
+                'landlord': a['landlord'], 'size': 40, 'price_clp': 1}),
+            ('rental-list', 'tenant', b['tenant'], self.a['tenant'].pk, {
+                'property': a['property'], 'price_clp': 1, 'duration_months': 1, 'start_date': '2026-02-01'}),
+            ('rental-list', 'property', b['property'], self.a['property'].pk, {
+                'tenant': a['tenant'], 'price_clp': 1, 'duration_months': 1, 'start_date': '2026-02-01'}),
+            ('expense-list', 'property', b['property'], self.a['property'].pk, {
                 'description': 'x', 'category': 'Otros', 'amount': 1, 'date': '2026-01-01'}),
-            ('payment-list', 'rental', self.b['rental'].pk, {'due_date': '2026-03-01', 'amount': 1}),
-            ('propertyimage-list', 'property', self.b['property'].pk, {}),
-            ('risk-assessment-list', 'person', self.b['tenant'].pk, {'inputs': {}}),
+            ('payment-list', 'rental', b['rental'], self.a['rental'].pk, {'due_date': '2026-03-01', 'amount': 1}),
+            ('propertyimage-list', 'property', b['property'], self.a['property'].pk, {}),
+            ('risk-assessment-list', 'person', b['tenant'], self.a['tenant'].pk, {'inputs': {}}),
         ]
-        for url_name, field, foreign_id, payload in cases:
-            for value in (foreign_id, 999_999):
+        # Ajeno, inexistente o el id entero de uno propio: el mismo "no existe".
+        for url_name, field, foreign_id, own_pk, payload in cases:
+            for value in (foreign_id, str(uuid.uuid4()), own_pk):
                 response = self.client.post(reverse(url_name), {**payload, field: value}, format='json')
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, (url_name, field))
                 self.assertEqual(response.data[field][0].code, 'does_not_exist', (url_name, field, value))
 
     def test_filters_by_another_organizations_record_behave_like_missing_ones(self):
-        for url, param, foreign_id in (('payment-list', 'rental', self.b['rental'].pk),
-                                       ('expense-list', 'property', self.b['property'].pk),
-                                       ('rental-list', 'tenant', self.b['tenant'].pk)):
-            foreign = self.client.get(reverse(url), {param: foreign_id})
-            missing = self.client.get(reverse(url), {param: 999_999})
-            self.assertEqual(foreign.status_code, missing.status_code, url)
+        for url, param, key in (('payment-list', 'rental', 'rental'), ('expense-list', 'property', 'property'),
+                                ('rental-list', 'tenant', 'tenant')):
+            own = self.client.get(reverse(url), {param: str(self.a[key].public_id)})
+            self.assertEqual(own.status_code, status.HTTP_200_OK, url)
+            foreign = self.client.get(reverse(url), {param: str(self.b[key].public_id)})
+            for missing in (str(uuid.uuid4()), self.a[key].pk):
+                response = self.client.get(reverse(url), {param: missing})
+                self.assertEqual(foreign.status_code, response.status_code, url)
             self.assertEqual(foreign.status_code, status.HTTP_400_BAD_REQUEST, url)
 
     def test_created_records_belong_to_the_users_organization(self):
@@ -162,7 +177,7 @@ class ViewSetMatrixTests(IsolationTestCase):
             'account_num': '1', 'organization': self.org_b.pk,  # se ignora: la corredora sale del usuario
         }, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
-        self.assertEqual(Person.objects.get(pk=response.data['id']).organization, self.org_a)
+        self.assertEqual(Person.objects.get(public_id=response.data['id']).organization, self.org_a)
 
     def test_new_rental_and_its_installments_belong_to_the_organization(self):
         prop = self.a['property']
@@ -170,10 +185,10 @@ class ViewSetMatrixTests(IsolationTestCase):
         prop.save()
         Rental.objects.filter(property=prop).update(active=False)
         response = self.client.post(reverse('rental-list'), {
-            'property': prop.pk, 'tenant': self.a['tenant'].pk, 'price_clp': 400_000, 'duration_months': 3,
+            'property': str(prop.public_id), 'tenant': str(self.a['tenant'].public_id), 'price_clp': 400_000, 'duration_months': 3,
             'start_date': '2026-05-01'}, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
-        rental = Rental.objects.get(pk=response.data['id'])
+        rental = Rental.objects.get(public_id=response.data['id'])
         self.assertEqual(rental.organization, self.org_a)
         self.assertEqual(set(rental.payments.values_list('organization_id', flat=True)), {self.org_a.pk})
 
@@ -191,7 +206,7 @@ class AggregatesIsolationTests(IsolationTestCase):
         people = self.client.get(reverse('person-summary')).data
         self.assertEqual((people['landlords'], people['tenants']), (1, 1))
         landlords = self.client.get(reverse('property-filters')).data['landlords']
-        self.assertEqual([l['id'] for l in landlords], [self.a['landlord'].pk])
+        self.assertEqual([l['id'] for l in landlords], [str(self.a['landlord'].public_id)])
 
     def test_property_type_usage_counts_only_the_users_properties(self):
         shared = PropertyType.objects.create(name='Global')
@@ -221,8 +236,8 @@ class UniquenessPerOrganizationTests(IsolationTestCase):
         self.assertEqual(duplicate.data['rut'], ['Ya existe un propietario registrado con este RUT.'])
 
     def test_rol_sii_is_unique_only_within_the_organization(self):
-        payload = {'street_name': 'Nueva', 'num1': '1', 'town': default_town().pk, 'landlord': self.a['landlord'].pk,
-                   'property_type': self.a['propertytype'].pk, 'size': 40, 'price_clp': 1}
+        payload = {'street_name': 'Nueva', 'num1': '1', 'town': default_town().pk, 'landlord': str(self.a['landlord'].public_id),
+                   'property_type': str(self.a['propertytype'].public_id), 'size': 40, 'price_clp': 1}
         # 0001-001 lo usan A y B (setUp): en A se rechaza con un mensaje que no menciona a B.
         duplicate = self.client.post(reverse('property-list'), {**payload, 'rol_sii': '0001-001'}, format='json')
         self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
@@ -252,7 +267,7 @@ class UserIsolationTests(IsolationTestCase):
     def test_team_lists_and_manages_only_the_organizations_accounts(self):
         usernames = {u['username'] for u in self.client.get(reverse('user-list')).data['results']}
         self.assertEqual(usernames, {'master_a'})
-        url = reverse('user-detail', args=[self.master_b.pk])
+        url = reverse('user-detail', args=[self.master_b.public_id])
         self.assertEqual(self.client.get(url).status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(self.client.patch(url, {'first_name': 'X'}, format='json').status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(self.client.delete(url).status_code, status.HTTP_404_NOT_FOUND)
@@ -260,7 +275,7 @@ class UserIsolationTests(IsolationTestCase):
     def test_superuser_does_not_manage_another_organization(self):
         root = User.objects.create_superuser('root', email='root@ejemplo.cl', password='R00t!pass', organization=self.org_a)
         self.client.force_authenticate(root)
-        self.assertEqual(self.client.get(reverse('user-detail', args=[self.master_b.pk])).status_code,
+        self.assertEqual(self.client.get(reverse('user-detail', args=[self.master_b.public_id])).status_code,
                          status.HTTP_404_NOT_FOUND)
 
     def test_new_account_goes_to_the_creators_organization(self):
@@ -282,7 +297,7 @@ class UserIsolationTests(IsolationTestCase):
     def test_me_includes_the_organization(self):
         me = self.client.get(reverse('user-me')).data
         organization = {key: me['organization'][key] for key in ('id', 'kind', 'display_name', 'property_access', 'access')}
-        self.assertEqual(organization, {'id': self.org_a.pk, 'kind': 'legal', 'display_name': 'Corredora A',
+        self.assertEqual(organization, {'id': str(self.org_a.public_id), 'kind': 'legal', 'display_name': 'Corredora A',
                                         'property_access': 'all', 'access': 'full'})
 
 
@@ -291,7 +306,7 @@ class OrganizationEndpointTests(IsolationTestCase):
         guest = make_member(self.org_a, 'invitada', role='GUEST')
         self.client.force_authenticate(guest)
         data = self.client.get(reverse('organization')).data
-        self.assertEqual((data['id'], data['kind'], data['legal_display']), (self.org_a.pk, 'legal', 'Corredora A SpA'))
+        self.assertEqual((data['id'], data['kind'], data['legal_display']), (str(self.org_a.public_id), 'legal', 'Corredora A SpA'))
         self.assertEqual(data['town_detail']['id'], self.org_a.town_id)
 
     def test_only_titular_and_admins_edit_it(self):

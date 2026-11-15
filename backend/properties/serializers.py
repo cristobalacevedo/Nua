@@ -1,6 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 from organizations.plans import check_storage_quota
+from core.public_ids import public_id
 from organizations.scoping import OrganizationScopedSerializer, organization_id_of, scope_queryset
 from people.models import PersonType
 from .models import Property, PropertyType, Rental, PropertyImage, Payment, Expense
@@ -97,7 +98,7 @@ class PropertySerializer(OrganizationScopedSerializer):
         agent = obj.agent
         if agent is None:
             return None
-        return {'id': agent.id, 'full_name': agent.get_full_name() or agent.email, 'role': agent.role}
+        return {'id': public_id(agent), 'full_name': agent.get_full_name() or agent.email, 'role': agent.role}
 
     def validate_agent(self, agent):
         if agent is not None and (agent.role == 'GUEST' or not agent.is_active):
@@ -137,7 +138,7 @@ class PropertySerializer(OrganizationScopedSerializer):
         if rental is None:
             return None
         return {
-            'id': rental.id,
+            'id': public_id(rental),
             'tenant': person_ref(rental.tenant),
             'price_clp': rental.price_clp,
             'start_date': rental.start_date.isoformat(),
@@ -269,13 +270,13 @@ class RentalSerializer(OrganizationScopedSerializer):
         """La primera cuota vigente sin pagar (puede estar atrasada)."""
         for payment in self._payments(obj):
             if payment.payment_date is None and not self._voided(obj, payment):
-                return {'id': payment.id, 'due_date': payment.due_date.isoformat(), 'amount': payment.amount}
+                return {'id': public_id(payment), 'due_date': payment.due_date.isoformat(), 'amount': payment.amount}
         return None
 
     def get_schedule(self, obj):
         """Todas las cuotas, para la grilla de la lista y la ficha."""
         return [{
-            'id': payment.id,
+            'id': public_id(payment),
             'due_date': payment.due_date.isoformat(),
             'payment_date': payment.payment_date.isoformat() if payment.payment_date else None,
             'amount': payment.amount,
@@ -285,7 +286,7 @@ class RentalSerializer(OrganizationScopedSerializer):
     def get_tenant_detail(self, obj):
         if obj.tenant:
             return {
-                'id': obj.tenant.id,
+                'id': public_id(obj.tenant),
                 'full_name': f"{obj.tenant.name} {obj.tenant.surname}".strip(),
                 'rut': obj.tenant.rut
             }
@@ -294,14 +295,14 @@ class RentalSerializer(OrganizationScopedSerializer):
     def get_property_detail(self, obj):
         if obj.property:
             return {
-                'id': obj.property.id,
+                'id': public_id(obj.property),
                 'street_name': obj.property.street_name,
                 'num1': obj.property.num1,
                 'num2': obj.property.num2 or '',
                 'town_name': obj.property.town.name if obj.property.town else "N/A",
                 # La ficha del arriendo muestra el propietario sin otra consulta.
                 'landlord': {
-                    'id': obj.property.landlord_id,
+                    'id': public_id(obj.property.landlord),
                     'full_name': f"{obj.property.landlord.name} {obj.property.landlord.surname}".strip(),
                 } if obj.property.landlord_id else None,
             }
@@ -401,7 +402,7 @@ class PaymentSerializer(OrganizationScopedSerializer):
     def get_rental_detail(self, obj):
         rental = obj.rental
         return {
-            'id': rental.id,
+            'id': public_id(rental),
             'active': rental.active,
             'ended_on': rental.ended_on.isoformat() if rental.ended_on else None,
             'duration_months': rental.duration_months,

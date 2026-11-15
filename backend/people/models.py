@@ -3,7 +3,7 @@ from django.conf import settings
 from core.models import Bank, BankAccountType
 from core.utils import format_rut
 from core.validators import rut_validator
-from core.models_base import TimeStampedModel
+from core.models_base import PublicIdModel, TimeStampedModel
 
 
 class PersonType(models.TextChoices):
@@ -16,7 +16,7 @@ class PersonType(models.TextChoices):
     ADMIN = 'admin', 'Administrador'
 
 
-class Person(TimeStampedModel):
+class Person(PublicIdModel, TimeStampedModel):
     # Corredora dueña del registro: la misma persona puede ser cliente de dos corredoras, con
     # un registro en cada una que la otra no ve.
     organization = models.ForeignKey('organizations.Organization', on_delete=models.PROTECT,

@@ -12,7 +12,7 @@ from django.db.models import Q
 
 from accounts.timezones import DEFAULT_USER_TIMEZONE, validate_timezone_name
 from core.models import Bank, BankAccountType, Town
-from core.models_base import TimeStampedModel
+from core.models_base import PublicIdModel, TimeStampedModel
 from core.utils import format_rut
 from core.validators import rut_validator
 
@@ -28,7 +28,7 @@ class PropertyAccess(models.TextChoices):
     ASSIGNED = 'assigned', 'Solo las propias'
 
 
-class Organization(TimeStampedModel):
+class Organization(PublicIdModel, TimeStampedModel):
     kind = models.CharField(max_length=10, choices=OrganizationKind.choices)
     # Identidad legal: el tipo y el RUT solo los cambia el staff de Nua (hoy, desde el admin de Django).
     rut = models.CharField(max_length=20, unique=True, validators=[rut_validator])

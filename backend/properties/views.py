@@ -3,6 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.filters import SearchFilter
 from core.models import Region, Town, Notification
+from core.public_ids import get_by_public_id, parse_public_id, public_id
 from core.viewsets import CatalogViewSet, ProtectedDestroyMixin
 from organizations.scoping import (
     OrganizationFilterBackend, OrganizationScopedMixin, filter_by_agent, organization_id_of, sees_all_properties,
@@ -47,7 +48,7 @@ class ExpenseViewSet(OrganizationScopedMixin, viewsets.ModelViewSet):
 class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
     """
     Estadísticas del Resumen: solo lo que el usuario ve (todas las consultas pasan por self.scope).
-    Con ?agent=ID, quien ve toda la cartera mira solo lo que está a cargo de ese corredor (plan, 4.5).
+    Con ?agent=<id público>, quien ve toda la cartera mira solo lo que está a cargo de ese corredor (plan, 4.5).
     """
     pagination_class = None
     agent = None
@@ -62,8 +63,7 @@ class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
         value = request.query_params.get('agent')
         if not value or not sees_all_properties(request.user):
             return None
-        agent = get_user_model().objects.filter(pk=value if value.isdigit() else None,
-                                                organization_id=request.user.organization_id).first()
+        agent = get_by_public_id(get_user_model().objects.filter(organization_id=request.user.organization_id), value)
         if agent is None:
             raise ValidationError({'agent': 'No encontramos a esa persona en tu corredora.'})
         return agent
@@ -228,7 +228,7 @@ class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
             'receivables': month_receivables(self.scope, today, month_start, next_month_start),
             'pending': pending_items(self.scope, today, month_start),
             'movements': month_movements(self.scope, month_start, next_month_start),
-            'agent': self.agent.pk if self.agent is not None else None,
+            'agent': public_id(self.agent),
             # Con qué "hoy" y en qué zona horaria se calcularon los datos.
             'today': today.isoformat(),
             'timezone': timezone.get_current_timezone_name(),
@@ -252,7 +252,7 @@ class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
         for pay in upcoming_payments:
             title = "Próximo Vencimiento de Pago"
             msg = f"El pago de {pay.rental.tenant.name} por la propiedad {pay.rental.property.street_name} vence el {pay.due_date.strftime('%d/%m/%Y')}."
-            link = f"/dashboard/arriendos/{pay.rental.id}/pagos"
+            link = f"/dashboard/arriendos/{pay.rental.public_id}/pagos"
             
             if not Notification.objects.filter(user=user, link=link, is_read=False).exists():
                 Notification.objects.create(user=user, title=title, message=msg, type='payment_due', link=link)
@@ -349,7 +349,7 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
             super().perform_create(serializer)
 
     @action(detail=True, methods=['post'])
-    def archive(self, request, pk=None):
+    def archive(self, request, **kwargs):
         """
         Archiva una propiedad (POST {reason?}): sale de las listas, deja de contar para el límite del
         plan y no admite contratos ni ediciones; conserva su historial. No se archiva con un contrato
@@ -373,7 +373,7 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
         return Response(self.get_serializer(self.get_queryset().get(pk=prop.pk)).data)
 
     @action(detail=True, methods=['post'])
-    def unarchive(self, request, pk=None):
+    def unarchive(self, request, **kwargs):
         """Desarchiva una propiedad si el cupo del plan lo permite."""
         prop = self.get_object()
         if not prop.is_archived:
@@ -390,8 +390,9 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
     @action(detail=False, methods=['post'], url_path='assign-agent')
     def assign_agent(self, request):
         """
-        Reasigna el corredor a cargo de varias propiedades (POST {properties: [ids], agent: id}). Solo el
-        titular, los administradores y los supervisores de una persona jurídica (plan, sección 4.5).
+        Reasigna el corredor a cargo de varias propiedades (POST {properties: [ids], agent: id}, con los
+        identificadores públicos). Solo el titular, los administradores y los supervisores de una
+        persona jurídica (plan, sección 4.5).
         """
         from accounts.permissions import can_assign_agents
         from django.contrib.auth import get_user_model
@@ -401,12 +402,16 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
         ids = request.data.get('properties') or []
         if not isinstance(ids, list) or not ids:
             raise ValidationError({'properties': 'Elige al menos una propiedad.'})
-        agent = (get_user_model().objects.filter(pk=request.data.get('agent'), organization_id=request.user.organization_id,
-                                                 is_active=True).exclude(role='GUEST').first())
+        agent = get_by_public_id(get_user_model().objects.filter(organization_id=request.user.organization_id,
+                                                                 is_active=True).exclude(role='GUEST'),
+                                 request.data.get('agent'))
         if agent is None:
             raise ValidationError({'agent': 'Elige a alguien del equipo con cuenta activa (no un invitado).'})
-        properties = list(self.scope(Property.objects.filter(pk__in=ids)))
-        if len(properties) != len(set(ids)):
+        public_ids = {parse_public_id(value) for value in ids}
+        if None in public_ids:
+            raise ValidationError({'properties': 'Alguna propiedad no existe.'})
+        properties = list(self.scope(Property.objects.filter(public_id__in=public_ids)))
+        if len(properties) != len(public_ids):
             raise ValidationError({'properties': 'Alguna propiedad no existe.'})
         if any(prop.is_archived for prop in properties):
             raise ValidationError({'properties': 'Alguna propiedad está archivada: desarchívala para reasignarla.'})
@@ -414,7 +419,7 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
             for prop in properties:
                 prop.agent = agent
                 prop.save(update_fields=['agent', 'updated_at'])
-        return Response({'updated': len(properties), 'agent': agent.pk})
+        return Response({'updated': len(properties), 'agent': public_id(agent)})
     search_fields = ['street_name', 'num1', 'num2', 'town__name', 'landlord__name', 'landlord__surname', 'rol_sii']
     ordering_fields = ['price_clp', 'size', 'created_at', 'street_name', 'available_since']
 
@@ -433,14 +438,18 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
         archived = SearchFilter().filter_queryset(request, scoped.filter(archived_at__isnull=False), self)
         property_type = request.query_params.get('property_type')
         if property_type:
-            queryset = queryset.filter(property_type=property_type)
-            archived = archived.filter(property_type=property_type)
+            property_type = parse_public_id(property_type)
+            if property_type is None:
+                raise ValidationError({'property_type': 'El tipo de propiedad no es válido.'})
+            queryset = queryset.filter(property_type__public_id=property_type)
+            archived = archived.filter(property_type__public_id=property_type)
         agent = request.query_params.get('agent')
         if agent:
-            if not agent.isdigit():
+            agent = parse_public_id(agent)
+            if agent is None:
                 raise ValidationError({'agent': 'El corredor no es válido.'})
-            queryset = queryset.filter(agent_id=int(agent))
-            archived = archived.filter(agent_id=int(agent))
+            queryset = queryset.filter(agent__public_id=agent)
+            archived = archived.filter(agent__public_id=agent)
         today = timezone.localdate()
         uf_value = get_cached_uf_value(today)
 
@@ -470,7 +479,7 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
             'archived': totals(archived),
             'landlords': queryset.values('landlord').distinct().count(),
             'oldest_available': {
-                'id': oldest.id,
+                'id': public_id(oldest),
                 'address': f"{oldest.street_name} {oldest.num1}".strip(),
                 'available_since': oldest.available_since.isoformat(),
                 'days': (today - oldest.available_since).days,
@@ -495,9 +504,9 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
                 town_data['region'] = {'id': t.region.id, 'name': t.region.name}
             towns.append(town_data)
         types_qs = PropertyType.objects.filter(id__in=type_ids)
-        types = [{'id': t.id, 'name': t.name} for t in types_qs]
+        types = [{'id': public_id(t), 'name': t.name} for t in types_qs]
         landlords_qs = Person.objects.filter(id__in=landlord_ids)
-        landlords = [{'id': l.id, 'full_name': f"{l.name} {l.surname}".strip() or l.name} for l in landlords_qs]
+        landlords = [{'id': public_id(l), 'full_name': f"{l.name} {l.surname}".strip() or l.name} for l in landlords_qs]
         return Response({'regions': regions, 'towns': towns, 'property_types': types, 'landlords': landlords})
 
 

@@ -20,6 +20,10 @@ from django_filters import rest_framework as filters
 from rest_framework import serializers
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
+from core.public_ids import (
+    PUBLIC_ID_FIELD, PublicIdLookupMixin, PublicIdModelSerializer, PublicIdRelatedField, has_public_id,
+)
+
 # Camino desde cada modelo de la cartera hasta el corredor a cargo de su propiedad.
 AGENT_PATHS = {
     'properties.Property': 'agent',
@@ -111,11 +115,12 @@ class OrganizationRolePolicy(BasePermission):
         return request.method in SAFE_METHODS or can_write_portfolio(request.user)
 
 
-class OrganizationScopedMixin:
+class OrganizationScopedMixin(PublicIdLookupMixin):
     """
     Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve
     (un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones
-    propias (summary, dashboard) usan self.scope(queryset) con el mismo criterio.
+    propias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca
+    por el identificador público (core/public_ids.py), nunca por el id entero.
     """
 
     def get_permissions(self):
@@ -137,10 +142,11 @@ class OrganizationScopedMixin:
         serializer.save(**extra)
 
 
-class OrganizationScopedSerializer(serializers.ModelSerializer):
+class OrganizationScopedSerializer(PublicIdModelSerializer):
     """
     ModelSerializer que deja `organization` de solo lectura y limita los querysets de sus campos FK
-    (simples o múltiples) a lo que ve quien hace la petición. Sin request no acepta ninguno.
+    (simples o múltiples) a lo que ve quien hace la petición. Sin request no acepta ninguno. Como
+    PublicIdModelSerializer, nombra cada registro por su identificador público.
     """
 
     def get_fields(self):
@@ -149,7 +155,7 @@ class OrganizationScopedSerializer(serializers.ModelSerializer):
         user = getattr(request, 'user', None)
         for name, field in fields.items():
             if name == 'organization':
-                fields[name] = serializers.PrimaryKeyRelatedField(read_only=True)
+                fields[name] = PublicIdRelatedField(read_only=True)
                 continue
             relation = getattr(field, 'child_relation', field)
             queryset = getattr(relation, 'queryset', None)
@@ -159,15 +165,22 @@ class OrganizationScopedSerializer(serializers.ModelSerializer):
 
 
 class OrganizationFilterSet(filters.FilterSet):
-    """FilterSet que limita los filtros por FK (?property=, ?rental=…) a lo que ve el usuario."""
+    """
+    FilterSet que limita los filtros por FK (?property=, ?rental=…) a lo que ve el usuario y los
+    recibe por identificador público.
+    """
 
     def __init__(self, *args, request=None, **kwargs):
         super().__init__(*args, request=request, **kwargs)
         user = getattr(request, 'user', None)
         for f in self.filters.values():
             queryset = getattr(f, 'queryset', None)
-            if queryset is not None and not callable(queryset) and has_organization_field(queryset.model):
+            if queryset is None or callable(queryset):
+                continue
+            if has_organization_field(queryset.model):
                 f.queryset = scope_for_user(queryset, user)
+            if has_public_id(queryset.model):
+                f.extra['to_field_name'] = PUBLIC_ID_FIELD
 
 
 class OrganizationFilterBackend(filters.DjangoFilterBackend):

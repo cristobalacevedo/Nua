@@ -1,19 +1,25 @@
 /** Datos de prueba con la forma de la API (types/api.ts), para los tests de contratos y pagos. */
-import type { OrganizationSummary, Payment, Profile, ProfilePermissions, Rental, ScheduleItem } from "../types/api";
+import type { OrganizationSummary, Payment, Profile, ProfilePermissions, PublicId, Rental, ScheduleItem } from "../types/api";
 
-export const personRef = (id: number, full_name: string) => ({ id, full_name });
-export const placeRef = (id: number, address: string, unit = "", town = "Ñuñoa") => ({ id, address, unit, town });
+/**
+ * Identificador público de prueba (UUID válido) a partir de un número corto, para que los tests se lean
+ * igual que antes: uid(31) → "00000000-0000-4000-8000-000000000031".
+ */
+export const uid = (n: number): PublicId => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+export const personRef = (id: number, full_name: string) => ({ id: uid(id), full_name });
+export const placeRef = (id: number, address: string, unit = "", town = "Ñuñoa") => ({ id: uid(id), address, unit, town });
 
 export function makeRental(overrides: Partial<Rental> = {}): Rental {
   const schedule: ScheduleItem[] = overrides.schedule ?? [
-    { id: 1, due_date: "2026-09-03", payment_date: "2026-09-03", amount: 450000, voided: false },
-    { id: 2, due_date: "2026-10-03", payment_date: "2026-10-09", amount: 450000, voided: false },
-    { id: 3, due_date: "2026-11-03", payment_date: null, amount: 450000, voided: false },
+    { id: uid(1), due_date: "2026-09-03", payment_date: "2026-09-03", amount: 450000, voided: false },
+    { id: uid(2), due_date: "2026-10-03", payment_date: "2026-10-09", amount: 450000, voided: false },
+    { id: uid(3), due_date: "2026-11-03", payment_date: null, amount: 450000, voided: false },
   ];
   return {
-    id: 31,
-    property: 1,
-    tenant: 1,
+    id: uid(31),
+    property: uid(1),
+    tenant: uid(1),
     price_clp: 450000,
     duration_months: 3,
     start_date: "2026-09-03",
@@ -26,16 +32,16 @@ export function makeRental(overrides: Partial<Rental> = {}): Rental {
     expiration_notified: false,
     status: "ending",
     installments: { total: 3, paid: 2, paid_late: 1, overdue: 1, pending: 0, voided: 0 },
-    next_installment: { id: 3, due_date: "2026-11-03", amount: 450000 },
+    next_installment: { id: uid(3), due_date: "2026-11-03", amount: 450000 },
     property_detail: {
-      id: 1,
+      id: uid(1),
       street_name: "Av. Italia",
       num1: "1420",
       num2: "depto 52",
       town_name: "Ñuñoa",
       landlord: personRef(20, "Marta Fuentes"),
     },
-    tenant_detail: { id: 1, full_name: "Camila Rojas", rut: "12.345.678-5" },
+    tenant_detail: { id: uid(1), full_name: "Camila Rojas", rut: "12.345.678-5" },
     created_at: "2026-08-20T10:00:00-04:00",
     updated_at: "2026-08-20T10:00:00-04:00",
     created_by: null,
@@ -47,8 +53,8 @@ export function makeRental(overrides: Partial<Rental> = {}): Rental {
 
 export function makePayment(overrides: Partial<Payment> = {}): Payment {
   return {
-    id: 1,
-    rental: 31,
+    id: uid(1),
+    rental: uid(31),
     due_date: "2026-11-03",
     payment_date: null,
     amount: 450000,
@@ -57,7 +63,7 @@ export function makePayment(overrides: Partial<Payment> = {}): Payment {
     voided: false,
     number: 3,
     rental_detail: {
-      id: 31,
+      id: uid(31),
       active: true,
       ended_on: null,
       duration_months: 12,
@@ -79,7 +85,7 @@ export function makeProfile(
   overrides: Omit<Partial<Profile>, "permissions"> & { permissions?: Partial<ProfilePermissions> } = {},
 ): Profile {
   return {
-    id: 2,
+    id: uid(2),
     username: "ana",
     email: "ana@nua.cl",
     first_name: "Ana",
@@ -112,7 +118,7 @@ export function makeProfile(
  */
 export function makeOrganizationSummary(overrides: Partial<OrganizationSummary> = {}): OrganizationSummary {
   return {
-    id: 1,
+    id: uid(1),
     kind: "legal",
     display_name: "Fuentes Propiedades",
     property_access: "all",

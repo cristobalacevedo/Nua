@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../utils/api";
-import type { Expense, Paginated, Property, PropertyImage, PropertySummary, Rental } from "../types/api";
+import type { Expense, Paginated, Property, PropertyImage, PropertySummary, PublicId, Rental } from "../types/api";
 
 export type PropertyFilter = "todas" | "arrendadas" | "disponibles" | "sin-corredor" | "archivadas";
 
@@ -67,7 +67,7 @@ export function usePropertySummary({
   });
 }
 
-export function useProperty(id: number | null) {
+export function useProperty(id: PublicId | null) {
   return useQuery({
     queryKey: ["properties", "detail", id],
     queryFn: async () => (await api.get<Property>(`api/properties/${id}/`)).data,
@@ -76,7 +76,7 @@ export function useProperty(id: number | null) {
 }
 
 /** Propiedades de un propietario (ficha de la persona). */
-export function useLandlordProperties(landlordId: number | null) {
+export function useLandlordProperties(landlordId: PublicId | null) {
   return useQuery({
     queryKey: ["properties", "landlord", landlordId],
     queryFn: async () =>
@@ -94,7 +94,7 @@ export function useLandlordProperties(landlordId: number | null) {
 }
 
 /** Contratos y gastos de una propiedad (ficha). */
-export function usePropertyHistory(propertyId: number | null) {
+export function usePropertyHistory(propertyId: PublicId | null) {
   const rentals = useQuery({
     queryKey: ["rentals", "property", propertyId],
     queryFn: async () =>
@@ -142,12 +142,12 @@ export function usePropertyActions() {
     onSuccess: refresh,
   });
   const update = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: PropertyPayload }) =>
+    mutationFn: async ({ id, data }: { id: PublicId; data: PropertyPayload }) =>
       (await api.patch<Property>(`api/properties/${id}/`, data)).data,
     onSuccess: refresh,
   });
   const remove = useMutation({
-    mutationFn: async (id: number) => {
+    mutationFn: async (id: PublicId) => {
       await api.delete(`api/properties/${id}/`);
     },
     // La ficha de la propiedad eliminada sale del caché: si se volviera a pedir, sería un 404.
@@ -157,7 +157,7 @@ export function usePropertyActions() {
     },
   });
   const addImages = useMutation({
-    mutationFn: async ({ propertyId, files }: { propertyId: number; files: File[] }) => {
+    mutationFn: async ({ propertyId, files }: { propertyId: PublicId; files: File[] }) => {
       const uploaded: PropertyImage[] = [];
       for (const file of files) {
         const form = new FormData();
@@ -170,14 +170,14 @@ export function usePropertyActions() {
     onSuccess: refresh,
   });
   const removeImage = useMutation({
-    mutationFn: async (imageId: number) => {
+    mutationFn: async (imageId: PublicId) => {
       await api.delete(`api/property-images/${imageId}/`);
     },
     onSuccess: refresh,
   });
   // Archivar y desarchivar (plan de la consola, 4.6): la ficha se actualiza con la respuesta.
   const archive = useMutation({
-    mutationFn: async ({ id, reason }: { id: number; reason: string }) =>
+    mutationFn: async ({ id, reason }: { id: PublicId; reason: string }) =>
       (await api.post<Property>(`api/properties/${id}/archive/`, { reason })).data,
     onSuccess: (property) => {
       queryClient.setQueryData(["properties", "detail", property.id], property);
@@ -185,7 +185,7 @@ export function usePropertyActions() {
     },
   });
   const unarchive = useMutation({
-    mutationFn: async (id: number) => (await api.post<Property>(`api/properties/${id}/unarchive/`)).data,
+    mutationFn: async (id: PublicId) => (await api.post<Property>(`api/properties/${id}/unarchive/`)).data,
     onSuccess: (property) => {
       queryClient.setQueryData(["properties", "detail", property.id], property);
       return refresh();
@@ -193,8 +193,8 @@ export function usePropertyActions() {
   });
   // Reasignar el corredor a cargo de varias propiedades (titular, administradores y supervisores).
   const assignAgent = useMutation({
-    mutationFn: async (input: { properties: number[]; agent: number }) =>
-      (await api.post<{ updated: number; agent: number }>("api/properties/assign-agent/", input)).data,
+    mutationFn: async (input: { properties: PublicId[]; agent: PublicId }) =>
+      (await api.post<{ updated: number; agent: PublicId }>("api/properties/assign-agent/", input)).data,
     onSuccess: refresh,
   });
   return { create, update, remove, addImages, removeImage, assignAgent, archive, unarchive };

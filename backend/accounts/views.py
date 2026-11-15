@@ -14,6 +14,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from core.public_ids import PublicIdLookupMixin, parse_public_id, public_id
 from organizations.models import Organization
 from organizations.plans import check_user_quota
 from organizations.policies import ORGANIZATION_PERMISSIONS
@@ -30,13 +31,14 @@ from .serializers import (
 User = get_user_model()
 
 
-class UserViewSet(viewsets.ModelViewSet):
+class UserViewSet(PublicIdLookupMixin, viewsets.ModelViewSet):
     """
     Gestión de usuarios con control de acceso por rol (ver accounts/permissions.py), solo dentro de la
     corredora de quien pide. Quien no administra usuarios solo ve y edita su propia cuenta.
     """
 
     permission_classes = [*ORGANIZATION_PERMISSIONS, UserAccessPolicy]
+    # Las cuentas se nombran por su identificador público: /api/users/<uuid>/ (PublicIdLookupMixin).
     # Con la cuenta suspendida (solo lectura) igual se edita el perfil propio y se cambia la contraseña.
     allowed_when_read_only = ('me', 'change_password')
 
@@ -65,8 +67,8 @@ class UserViewSet(viewsets.ModelViewSet):
         instance.delete()
 
     def _is_self_lookup(self):
-        lookup = self.kwargs.get(self.lookup_url_kwarg or self.lookup_field)
-        return lookup is not None and str(lookup) == str(self.request.user.pk)
+        lookup = parse_public_id(self.kwargs.get(self.lookup_url_kwarg or self.lookup_field))
+        return lookup is not None and lookup == self.request.user.public_id
 
     def get_serializer_class(self):
         if getattr(self, 'swagger_fake_view', False):
@@ -97,7 +99,8 @@ class UserViewSet(viewsets.ModelViewSet):
         """
         members = (User.objects.filter(organization_id=request.user.organization_id, is_active=True)
                    .exclude(role='GUEST').order_by('first_name', 'last_name', 'id'))
-        return Response([{'id': u.id, 'full_name': u.get_full_name() or u.email, 'role': u.role} for u in members])
+        return Response([{'id': public_id(u), 'full_name': u.get_full_name() or u.email, 'role': u.role}
+                         for u in members])
 
     @action(detail=False, methods=['post'], url_path='change-password')
     def change_password(self, request):

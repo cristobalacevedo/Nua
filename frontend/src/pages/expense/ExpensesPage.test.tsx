@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import ExpensesPage from "./ExpensesPage";
 import { useExpense, useExpenseActions, useExpenses } from "../../hooks/useExpenses";
 import type { Expense } from "../../types/api";
+import { uid } from "../../test/fixtures";
 
 vi.mock("../../hooks/useMe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks/useMe")>()),
@@ -16,17 +17,17 @@ vi.mock("../../hooks/useMe", async (importOriginal) => ({
 vi.mock("../../hooks/useExpenses", () => ({ useExpenses: vi.fn(), useExpense: vi.fn(), useExpenseActions: vi.fn() }));
 vi.mock("../../hooks/useProperties", () => ({
   usePropertyOptions: () => ({
-    data: [{ id: 3, street_name: "Av. Italia", num1: "1420", num2: "depto 52", town_name: "Ñuñoa" }],
+    data: [{ id: uid(3), street_name: "Av. Italia", num1: "1420", num2: "depto 52", town_name: "Ñuñoa" }],
     isLoading: false,
   }),
 }));
 
 const place = (id: number, address: string) => ({
-  id,
+  id: uid(id),
   address,
   unit: "",
   town: "Ñuñoa",
-  landlord: { id: 7, full_name: "Patricia Valenzuela" },
+  landlord: { id: uid(7), full_name: "Patricia Valenzuela" },
 });
 const italia = place(3, "Av. Italia 1420");
 const leones = place(4, "Los Leones 2270");
@@ -40,7 +41,7 @@ const expense = (
   invoice: string | null = null,
 ) =>
   ({
-    id,
+    id: uid(id),
     date,
     category,
     description,
@@ -61,7 +62,7 @@ const expenses = [
 ];
 
 const actions = {
-  create: { mutateAsync: vi.fn(() => Promise.resolve({ id: 70 })), isPending: false },
+  create: { mutateAsync: vi.fn(() => Promise.resolve({ id: uid(70) })), isPending: false },
   remove: { mutateAsync: vi.fn(() => Promise.resolve()), isPending: false },
 };
 
@@ -85,7 +86,7 @@ describe("Gastos", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useExpenses).mockReturnValue({ data: expenses, isLoading: false, isError: false } as never);
-    vi.mocked(useExpense).mockImplementation(((id: number | null) => ({
+    vi.mocked(useExpense).mockImplementation(((id: string | null) => ({
       data: expenses.find((e) => e.id === id),
       isLoading: false,
       isError: false,
@@ -114,14 +115,14 @@ describe("Gastos", () => {
     await userEvent.click(screen.getByRole("button", { name: "Reparación 2" }));
     expect(ubicacion()).toBe("?categoria=Reparación");
     expect(screen.getByText("Total").nextSibling).toHaveTextContent("$281.000");
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Propiedad" }), "4");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Propiedad" }), uid(4));
     expect(screen.getByText("Total").nextSibling).toHaveTextContent("$96.000");
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Período" }), "anio");
     expect(useExpenses).toHaveBeenLastCalledWith({ from: "2026-01-01", to: "2026-11-09" });
   });
 
   it("la ficha muestra la boleta y elimina el gasto después de confirmar", async () => {
-    renderPage("/dashboard/gastos?gasto=1");
+    renderPage(`/dashboard/gastos?gasto=${uid(1)}`);
     const ficha = screen.getByRole("dialog");
     expect(ficha).toHaveTextContent("Reparación · 7 de noviembre de 2026");
     expect(ficha).toHaveTextContent("PropietarioPatricia Valenzuela");
@@ -131,7 +132,7 @@ describe("Gastos", () => {
     );
     await userEvent.click(within(ficha).getByRole("button", { name: "Eliminar gasto" }));
     await userEvent.click(within(ficha).getByRole("button", { name: "Eliminar" }));
-    expect(actions.remove.mutateAsync).toHaveBeenCalledWith(1);
+    expect(actions.remove.mutateAsync).toHaveBeenCalledWith(uid(1));
   });
 
   it("registra un gasto con su boleta y abre la ficha", async () => {
@@ -154,7 +155,7 @@ describe("Gastos", () => {
 
     await waitFor(() =>
       expect(actions.create.mutateAsync).toHaveBeenCalledWith({
-        property: 3,
+        property: uid(3),
         category: "Impuestos",
         amount: 128400,
         description: "Contribuciones 1.ª cuota",
@@ -162,6 +163,6 @@ describe("Gastos", () => {
         invoice: boleta,
       }),
     );
-    await waitFor(() => expect(ubicacion()).toBe("?gasto=70"));
+    await waitFor(() => expect(ubicacion()).toBe(`?gasto=${uid(70)}`));
   });
 });

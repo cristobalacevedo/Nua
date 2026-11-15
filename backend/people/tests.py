@@ -154,7 +154,7 @@ class PeopleListingTests(TestCase):
         Property.objects.create(street_name='Calle', num1='1', town=Town.objects.create(name='Santiago'),
                                 landlord=landlord, property_type=PropertyType.objects.create(name='Casa'), size=50)
 
-        response = self.client.delete(reverse('person-detail', args=[landlord.pk]))
+        response = self.client.delete(reverse('person-detail', args=[landlord.public_id]))
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertTrue(Person.objects.filter(pk=landlord.pk).exists())
 
@@ -228,13 +228,13 @@ class PersonValidationTests(TestCase):
     def test_typed_endpoint_assigns_its_type_when_omitted(self):
         response = self.post('tenant-list')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(Person.objects.get(pk=response.data['id']).type, 'tenant')
+        self.assertEqual(Person.objects.get(public_id=response.data['id']).type, 'tenant')
 
     def test_typed_endpoint_cannot_change_type_on_update(self):
         landlord_id = self.post('landlord-list').data['id']
         response = self.client.patch(reverse('landlord-detail', args=[landlord_id]), {'type': 'tenant'}, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(Person.objects.get(pk=landlord_id).type, 'landlord')
+        self.assertEqual(Person.objects.get(public_id=landlord_id).type, 'landlord')
 
     def test_generic_endpoint_requires_a_known_type(self):
         self.assertEqual(self.post('person-list', type='alien').status_code, status.HTTP_400_BAD_REQUEST)

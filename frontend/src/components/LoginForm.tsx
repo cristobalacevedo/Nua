@@ -117,7 +117,7 @@ const LoginForm: React.FC = () => {
       const access = res.data.access;
       const payload = decodeJwt(access);
       const userProfile: User = {
-        id: (payload?.user_id as number) ?? 0,
+        id: (payload?.user_id as string) ?? "",
         username: (payload?.username as string) || data.email,
         email: data.email,
         role: payload?.role as string | undefined,

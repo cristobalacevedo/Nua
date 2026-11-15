@@ -20,7 +20,8 @@ import { useUrlState } from "../../hooks/useUrlState";
 import { api } from "../../utils/api";
 import { apiErrorMessage } from "../../utils/apiErrors";
 import { formatAddress } from "../../utils/formatters";
-import type { Paginated, Person, ScoringInput, ScoringResult, TenantSummary } from "../../types/api";
+import type { Paginated, Person, PublicId, ScoringInput, ScoringResult, TenantSummary } from "../../types/api";
+import { parsePublicId } from "../../utils/publicId";
 
 /** Ejemplos con los perfiles de /api/scoring/options/ (mismos datos que el simulador anterior). */
 const EXAMPLES: { key: string; label: string }[] = [
@@ -163,7 +164,7 @@ function SaveAssessment({ input }: { input: ScoringInput }) {
   });
   const save = useSaveAssessment();
   const toast = useToast();
-  const [tenantId, setTenantId] = useState<number | null>(/^\d+$/.test(tenantParam) ? Number(tenantParam) : null);
+  const [tenantId, setTenantId] = useState<PublicId | null>(parsePublicId(tenantParam));
   const [withRental, setWithRental] = useState(true);
   // "Crear arrendatario" abre su formulario aquí mismo, sin perder la evaluación.
   const [creating, setCreating] = useState(false);

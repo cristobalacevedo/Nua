@@ -65,19 +65,19 @@ class PropertyAvailabilityTests(PortfolioBase):
         landlord, tenant = self.person('Dueña', 'landlord'), self.person('Arrendataria', 'tenant')
         with frozen(2026, 10, 1, 15, 0):
             response = self.client.post(reverse('property-list'), {
-                'street_name': 'Bilbao', 'num1': '2875', 'town': self.town.id, 'landlord': landlord.id,
-                'property_type': self.casa.id, 'size': 120, 'price_uf': '6900.00', 'is_uf': True,
+                'street_name': 'Bilbao', 'num1': '2875', 'town': self.town.id, 'landlord': str(landlord.public_id),
+                'property_type': str(self.casa.public_id), 'size': 120, 'price_uf': '6900.00', 'is_uf': True,
             }, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertEqual(response.data['available_since'], '2026-10-01')
         prop_id = response.data['id']
 
         def since():
-            return Property.objects.get(pk=prop_id).available_since
+            return Property.objects.get(public_id=prop_id).available_since
 
         with frozen(2026, 10, 5, 15, 0):
             rental = self.client.post(reverse('rental-list'), {
-                'property': prop_id, 'tenant': tenant.id, 'price_clp': 900000, 'duration_months': 12,
+                'property': prop_id, 'tenant': str(tenant.public_id), 'price_clp': 900000, 'duration_months': 12,
                 'start_date': '2026-10-05',
             }, format='json').data
         self.assertIsNone(since())
@@ -106,7 +106,7 @@ class PropertyAvailabilityTests(PortfolioBase):
         response, queries = list_queries()
         first, second = response.data['results']
         self.assertEqual(first['current_rental'], {
-            'id': rental.id, 'tenant': {'id': rental.tenant_id, 'full_name': 'Camila Rojas'}, 'price_clp': 450000,
+            'id': str(rental.public_id), 'tenant': {'id': str(rental.tenant.public_id), 'full_name': 'Camila Rojas'}, 'price_clp': 450000,
             'start_date': '2026-01-10', 'end_date': '2027-01-10', 'status': 'current',
         })
         self.assertEqual((first['rentals_count'], first['current_tenant_name']), (1, 'Camila Rojas'))
@@ -131,14 +131,14 @@ class PropertyAvailabilityTests(PortfolioBase):
 
         with override_settings(MEDIA_ROOT=media):
             upload = SimpleUploadedFile('frente.png', buffer.getvalue(), content_type='image/png')
-            response = self.client.post(reverse('propertyimage-list'), {'property': prop.id, 'image': upload},
+            response = self.client.post(reverse('propertyimage-list'), {'property': str(prop.public_id), 'image': upload},
                                         format='multipart')
             self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
-            images = self.client.get(reverse('property-detail', args=[prop.id])).data['images']
+            images = self.client.get(reverse('property-detail', args=[prop.public_id])).data['images']
             self.assertEqual([i['id'] for i in images], [response.data['id']])
             self.assertEqual(self.client.delete(reverse('propertyimage-detail', args=[response.data['id']])).status_code,
                              status.HTTP_204_NO_CONTENT)
-            self.assertEqual(self.client.get(reverse('property-detail', args=[prop.id])).data['images'], [])
+            self.assertEqual(self.client.get(reverse('property-detail', args=[prop.public_id])).data['images'], [])
 
     def test_summary_counts_and_values_the_portfolio_in_uf(self):
         ana, bruno = self.person('Ana', 'landlord'), self.person('Bruno', 'landlord')
@@ -152,14 +152,14 @@ class PropertyAvailabilityTests(PortfolioBase):
 
         with frozen(2026, 11, 15, 15, 0):
             data = self.client.get(reverse('property-summary')).data
-            casas = self.client.get(reverse('property-summary'), {'property_type': self.casa.id}).data
+            casas = self.client.get(reverse('property-summary'), {'property_type': str(self.casa.public_id)}).data
             searched = self.client.get(reverse('property-summary'), {'search': 'condell'}).data
 
         self.assertEqual(data['all'], {'count': 3, 'value_uf': 6500.5})
         self.assertEqual(data['rented'], {'count': 1, 'value_uf': 3000.0})
         self.assertEqual(data['available'], {'count': 2, 'value_uf': 3500.5})
         self.assertEqual(data['landlords'], 2)
-        self.assertEqual((data['oldest_available']['id'], data['oldest_available']['days']), (condell.id, 75))
+        self.assertEqual((data['oldest_available']['id'], data['oldest_available']['days']), (str(condell.public_id), 75))
         self.assertEqual((casas['all']['count'], casas['all']['value_uf']), (1, 2000.0))
         self.assertEqual(searched['all']['count'], 1)
 
@@ -193,7 +193,7 @@ class PeopleSummaryTests(PortfolioBase):
             searched = self.client.get(reverse('tenant-list'), {'search': 'camila'}).data
         summary = results['Camila']['summary']
         self.assertEqual(summary['rentals'], 2)
-        self.assertEqual(summary['active_rental']['id'], current.id)
+        self.assertEqual(summary['active_rental']['id'], str(current.public_id))
         self.assertEqual(summary['active_rental']['property']['address'], f'Actual {current.property.num1}')
         self.assertEqual(summary['active_rental']['next_installment']['due_date'], '2026-10-03')
         self.assertEqual(results['Camila']['next_payment_date'], '2026-10-03')

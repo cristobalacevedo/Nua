@@ -100,15 +100,15 @@ class RowLevelSecurityTests(TestCase):
         with app_role():
             response = client.get('/api/properties/')
             self.assertEqual(response.status_code, 200, response.data)
-            self.assertEqual([p['id'] for p in response.data['results']], [self.a['property'].pk])
-            self.assertEqual(client.get(f"/api/properties/{self.b['property'].pk}/").status_code, 404)
+            self.assertEqual([p['id'] for p in response.data['results']], [str(self.a['property'].public_id)])
+            self.assertEqual(client.get(f"/api/properties/{self.b['property'].public_id}/").status_code, 404)
             # Crear sigue funcionando: la fila nueva queda en la corredora del usuario.
             contact = self.contact()
             payload = {'rut': '9.876.543-3', 'name': 'Nueva', 'surname': 'Dueña', **contact,
                        'bank': contact['bank'].pk, 'bank_account_type': contact['bank_account_type'].pk}
             created = client.post('/api/landlords/', payload, format='json')
             self.assertEqual(created.status_code, 201, created.data)
-        self.assertEqual(Person.objects.get(pk=created.data['id']).organization_id, self.org_a.pk)
+        self.assertEqual(Person.objects.get(public_id=created.data['id']).organization_id, self.org_a.pk)
 
     def test_console_reads_usage_only_through_the_context(self):
         staff = get_user_model().objects.create_user(username='owner@nua.cl', email='owner@nua.cl', password='Cl4ve!segura',

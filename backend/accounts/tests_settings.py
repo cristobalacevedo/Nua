@@ -47,7 +47,7 @@ class TeamTests(TestCase):
 
     def test_last_login_is_read_only(self):
         response = self.as_user(self.admin).patch(
-            reverse('user-detail', args=[self.user.pk]), {'last_login': '2020-01-01T00:00:00Z'}, format='json'
+            reverse('user-detail', args=[self.user.public_id]), {'last_login': '2020-01-01T00:00:00Z'}, format='json'
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.user.refresh_from_db()
@@ -86,7 +86,7 @@ class TeamTests(TestCase):
         self.assertEqual(team, {'master': False, 'admin1': False, 'admin2': False, 'plain': False, 'root': True})
         self.assertTrue(self.as_user(self.root).get(reverse('user-me')).data['is_superuser'])
         response = self.as_user(self.master).patch(
-            reverse('user-detail', args=[self.user.pk]), {'is_superuser': True}, format='json'
+            reverse('user-detail', args=[self.user.public_id]), {'is_superuser': True}, format='json'
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.user.refresh_from_db()
@@ -147,11 +147,11 @@ class CatalogTests(TestCase):
 
     def test_property_type_in_use_cannot_be_deleted(self):
         client = self.as_user(self.admin)
-        response = client.delete(reverse('propertytype-detail', args=[self.house.pk]))
+        response = client.delete(reverse('propertytype-detail', args=[self.house.public_id]))
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response.data['detail'],
                          'No se puede eliminar el tipo de propiedad porque hay propiedades que lo usan.')
-        self.assertEqual(client.delete(reverse('propertytype-detail', args=[self.loft.pk])).status_code,
+        self.assertEqual(client.delete(reverse('propertytype-detail', args=[self.loft.public_id])).status_code,
                          status.HTTP_204_NO_CONTENT)
 
     def test_property_type_names_do_not_repeat(self):
@@ -164,7 +164,7 @@ class CatalogTests(TestCase):
         self.assertEqual(created.status_code, status.HTTP_201_CREATED)
         self.assertEqual((created.data['name'], created.data['properties_count']), ('Bodega', 0))
         # Renombrar con el mismo nombre (otra capitalización) no choca consigo mismo.
-        renamed = client.patch(reverse('propertytype-detail', args=[self.loft.pk]), {'name': 'LOFT'}, format='json')
+        renamed = client.patch(reverse('propertytype-detail', args=[self.loft.public_id]), {'name': 'LOFT'}, format='json')
         self.assertEqual(renamed.status_code, status.HTTP_200_OK)
 
     def test_only_admins_edit_catalogs(self):

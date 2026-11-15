@@ -31,7 +31,8 @@ import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
 import { dueLabel, formatShortDate } from "../../utils/dates";
 import { formatAddress } from "../../utils/formatters";
 import { capitalize, countWords, numberWord, plural } from "../../utils/text";
-import type { LandlordSummary, PeopleSummary, Person, TenantSummary } from "../../types/api";
+import type { LandlordSummary, PeopleSummary, Person, PublicId, TenantSummary } from "../../types/api";
+import { parsePublicId } from "../../utils/publicId";
 
 const KINDS: PersonKind[] = ["propietarios", "arrendatarios"];
 const NEW_KIND: Record<string, PersonKind> = { propietario: "propietarios", arrendatario: "arrendatarios" };
@@ -53,8 +54,8 @@ export default function PeoplePage(): React.ReactElement {
   const [personParam, openPerson, closePerson] = useUrlPanel("persona");
   const [newParam, openNew, closeNew] = useUrlPanel("nuevo");
   const [editParam, openEdit, closeEdit] = useUrlPanel("editar");
-  const personId = /^\d+$/.test(personParam) ? Number(personParam) : null;
-  const editId = /^\d+$/.test(editParam) ? Number(editParam) : null;
+  const personId = parsePublicId(personParam);
+  const editId = parsePublicId(editParam);
   const newKind = NEW_KIND[newParam];
 
   const updateParams = (change: (next: URLSearchParams) => void) =>
@@ -86,7 +87,7 @@ export default function PeoplePage(): React.ReactElement {
     });
 
   // Al guardar, el formulario se cambia por la ficha en la misma entrada del historial.
-  const showSaved = (savedKind: PersonKind) => (id: number) =>
+  const showSaved = (savedKind: PersonKind) => (id: PublicId) =>
     updateParams((next) => {
       next.delete("nuevo");
       next.delete("editar");

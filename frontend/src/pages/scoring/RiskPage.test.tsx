@@ -8,7 +8,7 @@ import { RiskSection } from "../../components/risk/RiskSection";
 import { usePredict, useRiskAssessments, useSaveAssessment, useScoringOptions } from "../../hooks/useRisk";
 import { useHasRisk, useMe } from "../../hooks/useMe";
 import { usePersonActions } from "../../hooks/usePeople";
-import { makeOrganizationSummary, makeProfile } from "../../test/fixtures";
+import { makeOrganizationSummary, makeProfile, uid } from "../../test/fixtures";
 import type { RiskAssessment, ScoringOptions, ScoringResult } from "../../types/api";
 
 vi.mock("../../hooks/useRisk", () => ({
@@ -37,12 +37,12 @@ vi.mock("../../utils/api", () => ({
         data: {
           results: [
             {
-              id: 1,
+              id: uid(1),
               name: "Camila",
               surname: "Rojas",
               rut: "12.345.678-5",
               summary: {
-                active_rental: { id: 31, property: { id: 1, address: "Av. Italia 1420", unit: "", town: "Ñuñoa" } },
+                active_rental: { id: uid(31), property: { id: uid(1), address: "Av. Italia 1420", unit: "", town: "Ñuñoa" } },
                 rentals: 1,
               },
             },
@@ -97,7 +97,7 @@ const predict = { mutateAsync: vi.fn(() => Promise.resolve(output)), isPending: 
 const save = { mutateAsync: vi.fn(() => Promise.resolve({})), isPending: false };
 const personActions = {
   create: {
-    mutateAsync: vi.fn(() => Promise.resolve({ id: 77, name: "Ana Luisa", surname: "Cortés Peña", rut: "10.345.678-9", summary: null })),
+    mutateAsync: vi.fn(() => Promise.resolve({ id: uid(77), name: "Ana Luisa", surname: "Cortés Peña", rut: "10.345.678-9", summary: null })),
     isPending: false,
   },
   update: { mutateAsync: vi.fn(), isPending: false },
@@ -153,7 +153,7 @@ describe("Riesgo", () => {
   });
 
   it("guarda la evaluación en la ficha del arrendatario y de su contrato", async () => {
-    renderPage("/dashboard/riesgo?arrendatario=1");
+    renderPage(`/dashboard/riesgo?arrendatario=${uid(1)}`);
     await userEvent.click(screen.getByRole("button", { name: "Evaluar" }));
     const resultado = screen.getByRole("region", { name: "Resultado" });
     await waitFor(() =>
@@ -163,8 +163,8 @@ describe("Riesgo", () => {
     await userEvent.click(within(resultado).getByRole("button", { name: "Guardar evaluación" }));
     expect(save.mutateAsync).toHaveBeenCalledWith({
       inputs: expect.objectContaining({ comuna: "Providencia", monto_arriendo_clp: 650000 }),
-      person: 1,
-      rental: 31,
+      person: uid(1),
+      rental: uid(31),
     });
   });
 
@@ -191,16 +191,16 @@ describe("Riesgo", () => {
     expect(resultado).toHaveTextContent("Altopuntaje 5 de 100");
     expect(within(resultado).getByRole("combobox", { name: "Arrendatario" })).toHaveValue("Ana Luisa Cortés Peña · 10.345.678-9");
     await user.click(within(resultado).getByRole("button", { name: "Guardar evaluación" }));
-    expect(save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ person: 77, rental: null }));
+    expect(save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ person: uid(77), rental: null }));
   });
 });
 
 describe("Riesgo en las fichas", () => {
   const assessment = (overrides: Partial<RiskAssessment>): RiskAssessment => ({
-    id: 1,
-    person: 1,
-    person_detail: { id: 1, full_name: "Camila Rojas" },
-    rental: 31,
+    id: uid(1),
+    person: uid(1),
+    person_detail: { id: uid(1), full_name: "Camila Rojas" },
+    rental: uid(31),
     inputs: options.presets.riesgoso,
     score: 5.2,
     probability: 0.95,
@@ -210,10 +210,10 @@ describe("Riesgo en las fichas", () => {
     recommendation: "",
     model_version: "LightGBM Classifier 3d1bb9b61f74",
     created_at: "2026-11-01T12:00:00-03:00",
-    created_by: 1,
+    created_by: uid(1),
     ...overrides,
   });
-  const renderSection = (props: { rentalId?: number | null; personId: number | null }) =>
+  const renderSection = (props: { rentalId?: string | null; personId: string | null }) =>
     render(
       <MemoryRouter>
         <RiskSection {...props} />
@@ -226,10 +226,10 @@ describe("Riesgo en las fichas", () => {
       isLoading: false,
       isSuccess: true,
     })) as never);
-    renderSection({ rentalId: 31, personId: 1 });
+    renderSection({ rentalId: uid(31), personId: uid(1) });
     expect(screen.getByRole("region", { name: "Riesgo de atraso" })).toHaveTextContent("Altopuntaje 5 de 100");
     expect(screen.getByText(/Evaluado el 1 nov 2026 con el modelo/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Evaluar de nuevo" })).toHaveAttribute("href", "/dashboard/riesgo?arrendatario=1");
+    expect(screen.getByRole("link", { name: "Evaluar de nuevo" })).toHaveAttribute("href", `/dashboard/riesgo?arrendatario=${uid(1)}`);
   });
 
   it("sin evaluación del contrato usa la última del arrendatario", () => {
@@ -244,16 +244,16 @@ describe("Riesgo en las fichas", () => {
       isLoading: false,
       isSuccess: true,
     })) as never);
-    renderSection({ rentalId: 31, personId: 1 });
+    renderSection({ rentalId: uid(31), personId: uid(1) });
     expect(screen.getByRole("region", { name: "Riesgo de atraso" })).toHaveTextContent("Mediopuntaje 55 de 100");
     expect(screen.getByText(/antes de este contrato/)).toBeInTheDocument();
   });
 
   it("sin evaluaciones invita a evaluar", () => {
     vi.mocked(useRiskAssessments).mockReturnValue({ data: [], isLoading: false, isSuccess: true } as never);
-    renderSection({ personId: 1 });
+    renderSection({ personId: uid(1) });
     expect(screen.getByText("Sin evaluación guardada.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Evaluar riesgo" })).toHaveAttribute("href", "/dashboard/riesgo?arrendatario=1");
+    expect(screen.getByRole("link", { name: "Evaluar riesgo" })).toHaveAttribute("href", `/dashboard/riesgo?arrendatario=${uid(1)}`);
   });
 });
 
@@ -271,7 +271,7 @@ describe("Riesgo según el plan", () => {
     expect(screen.getByText(/Riesgo no está incluido en tu plan Independiente/)).toBeInTheDocument();
     expect(useScoringOptions).not.toHaveBeenCalled();
 
-    render(<RiskSection personId={1} />);
+    render(<RiskSection personId={uid(1)} />);
     expect(screen.queryByText("Sin evaluación guardada.")).not.toBeInTheDocument();
   });
 });

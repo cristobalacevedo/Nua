@@ -12,7 +12,7 @@ import {
 } from "../../hooks/useProperties";
 import { useMe } from "../../hooks/useMe";
 import { useAgents } from "../../hooks/useUsers";
-import { makeOrganizationSummary, makeProfile } from "../../test/fixtures";
+import { makeOrganizationSummary, makeProfile, uid } from "../../test/fixtures";
 import type { Property, PropertySummary } from "../../types/api";
 
 vi.mock("../../hooks/useMe", async (importOriginal) => ({
@@ -27,8 +27,8 @@ vi.mock("../../hooks/useDashboard", () => ({ useUf: () => ({ data: { date: "2026
 vi.mock("../../hooks/useCoreData", () => ({
   usePropertyTypes: () => ({
     data: [
-      { id: 1, name: "Casa" },
-      { id: 2, name: "Departamento" },
+      { id: uid(1), name: "Casa" },
+      { id: uid(2), name: "Departamento" },
     ],
   }),
   useRegions: () => ({ data: [{ id: 13, name: "Región Metropolitana de Santiago" }] }),
@@ -39,7 +39,7 @@ vi.mock("../../hooks/useCoreData", () => ({
     ],
   }),
   useLandlords: () => ({
-    data: [{ id: 7, name: "Patricia", surname: "Valenzuela Rojas", rut: "9.876.543-3" }],
+    data: [{ id: uid(7), name: "Patricia", surname: "Valenzuela Rojas", rut: "9.876.543-3" }],
     isLoading: false,
   }),
 }));
@@ -56,9 +56,9 @@ const base = {
   town: 101,
   town_name: "Santiago",
   town_detail: { id: 101, name: "Santiago", region: 13 },
-  landlord: 7,
+  landlord: uid(7),
   landlord_name: "Patricia Valenzuela",
-  property_type: 2,
+  property_type: uid(2),
   property_type_name: "Departamento",
   is_uf: true,
   price_clp: null,
@@ -75,7 +75,7 @@ const base = {
 
 const rented: Property = {
   ...base,
-  id: 3,
+  id: uid(3),
   street_name: "Av. Matta",
   num1: "820",
   num2: "depto 1103",
@@ -87,8 +87,8 @@ const rented: Property = {
   rentals_count: 2,
   has_balcony: true,
   current_rental: {
-    id: 31,
-    tenant: { id: 1, full_name: "Camila Rojas" },
+    id: uid(31),
+    tenant: { id: uid(1), full_name: "Camila Rojas" },
     price_clp: 450000,
     start_date: "2026-03-01",
     end_date: "2027-03-01",
@@ -97,7 +97,7 @@ const rented: Property = {
 };
 const free: Property = {
   ...base,
-  id: 4,
+  id: uid(4),
   street_name: "Carmen",
   num1: "1250",
   num2: null,
@@ -118,19 +118,19 @@ const summary: PropertySummary = {
   landlords: 1,
   unassigned: { count: 0, value_uf: 0 },
   archived: { count: 0, value_uf: 0 },
-  oldest_available: { id: 4, address: "Carmen 1250", available_since: "2026-10-17", days: 23 },
+  oldest_available: { id: uid(4), address: "Carmen 1250", available_since: "2026-10-17", days: 23 },
   uf_value: 40000,
 };
 
 const actions = {
-  create: { mutateAsync: vi.fn(() => Promise.resolve({ id: 50 })), isPending: false },
-  update: { mutateAsync: vi.fn(() => Promise.resolve({ id: 3 })), isPending: false },
+  create: { mutateAsync: vi.fn(() => Promise.resolve({ id: uid(50) })), isPending: false },
+  update: { mutateAsync: vi.fn(() => Promise.resolve({ id: uid(3) })), isPending: false },
   remove: { mutateAsync: vi.fn(() => Promise.resolve()), isPending: false },
   addImages: { mutateAsync: vi.fn(), isPending: false },
   removeImage: { mutateAsync: vi.fn(), isPending: false },
-  archive: { mutateAsync: vi.fn(() => Promise.resolve({ id: 4 })), isPending: false },
-  unarchive: { mutateAsync: vi.fn(() => Promise.resolve({ id: 4 })), isPending: false },
-  assignAgent: { mutateAsync: vi.fn(() => Promise.resolve({ updated: 1, agent: 5 })), isPending: false },
+  archive: { mutateAsync: vi.fn(() => Promise.resolve({ id: uid(4) })), isPending: false },
+  unarchive: { mutateAsync: vi.fn(() => Promise.resolve({ id: uid(4) })), isPending: false },
+  assignAgent: { mutateAsync: vi.fn(() => Promise.resolve({ updated: 1, agent: uid(5) })), isPending: false },
 };
 
 function Ubicacion() {
@@ -159,8 +159,8 @@ describe("Propiedades", () => {
       isLoading: false,
     } as never);
     vi.mocked(usePropertySummary).mockReturnValue({ data: summary } as never);
-    vi.mocked(useProperty).mockImplementation(((id: number | null) => ({
-      data: id === 3 ? rented : id === 4 ? free : undefined,
+    vi.mocked(useProperty).mockImplementation(((id: string | null) => ({
+      data: id === uid(3) ? rented : id === uid(4) ? free : undefined,
       isLoading: false,
       isError: false,
     })) as never);
@@ -208,19 +208,19 @@ describe("Propiedades", () => {
     await userEvent.click(screen.getByRole("button", { name: "Disponibles 1" }));
     expect(ubicacion()).toBe("?filtro=disponibles");
     expect(screen.getByText("Valor total").nextSibling).toHaveTextContent("UF 1.900");
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Tipo de propiedad" }), "1");
-    expect(useProperties).toHaveBeenLastCalledWith({ filter: "disponibles", search: "", type: "1", agent: "", page: 1 });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Tipo de propiedad" }), uid(1));
+    expect(useProperties).toHaveBeenLastCalledWith({ filter: "disponibles", search: "", type: uid(1), agent: "", page: 1 });
     await userEvent.type(screen.getByRole("searchbox", { name: "Buscar propiedades" }), "matta");
     await waitFor(() =>
-      expect(useProperties).toHaveBeenLastCalledWith({ filter: "disponibles", search: "matta", type: "1", agent: "", page: 1 }),
+      expect(useProperties).toHaveBeenLastCalledWith({ filter: "disponibles", search: "matta", type: uid(1), agent: "", page: 1 }),
     );
-    expect(usePropertySummary).toHaveBeenCalledWith({ search: "matta", type: "1", agent: "" });
+    expect(usePropertySummary).toHaveBeenCalledWith({ search: "matta", type: uid(1), agent: "" });
   });
 
   it("la ficha no deja eliminar una propiedad con contratos y explica por qué", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "Av. Matta 820, depto 1103" }));
-    expect(ubicacion()).toBe("?propiedad=3");
+    expect(ubicacion()).toBe(`?propiedad=${uid(3)}`);
     const ficha = screen.getByRole("dialog");
     expect(ficha).toHaveTextContent("Arrendada a Camila Rojas hasta el 1 de marzo de 2027.");
     expect(ficha).toHaveTextContent("ValorUF 2.150");
@@ -232,18 +232,18 @@ describe("Propiedades", () => {
   });
 
   it("una propiedad disponible ofrece un nuevo arriendo y se puede eliminar", async () => {
-    renderPage("/dashboard/propiedades?propiedad=4");
+    renderPage(`/dashboard/propiedades?propiedad=${uid(4)}`);
     const ficha = screen.getByRole("dialog");
     // El valor se muestra como se ingresó (en pesos) y la UF, con la de hoy.
     expect(ficha).toHaveTextContent("Valor$76.000.000");
     expect(ficha).toHaveTextContent("En UF, a la UF de hoyUF 1.900");
     expect(within(ficha).getByRole("link", { name: "Nuevo arriendo" })).toHaveAttribute(
       "href",
-      "/dashboard/arriendos?nuevo=1&propiedad=4",
+      `/dashboard/arriendos?nuevo=1&propiedad=${uid(4)}`,
     );
     await userEvent.click(within(ficha).getByRole("button", { name: "Eliminar" }));
     await userEvent.click(within(ficha).getByRole("button", { name: "Eliminar" }));
-    expect(actions.remove.mutateAsync).toHaveBeenCalledWith(4);
+    expect(actions.remove.mutateAsync).toHaveBeenCalledWith(uid(4));
   });
 
   it("crea una propiedad en cuatro pasos y abre su ficha", async () => {
@@ -259,7 +259,7 @@ describe("Propiedades", () => {
     await user.selectOptions(within(panel).getByLabelText("Comuna"), "101");
     await user.type(within(panel).getByLabelText("Calle"), "Lira");
     await user.type(within(panel).getByLabelText("Número"), "340");
-    await user.selectOptions(within(panel).getByLabelText("Tipo de propiedad"), "2");
+    await user.selectOptions(within(panel).getByLabelText("Tipo de propiedad"), uid(2));
     await user.type(within(panel).getByLabelText("Valor de la propiedad"), "2300");
     await user.type(within(panel).getByLabelText("Superficie (m²)"), "42");
     expect(within(panel).getByText("$92.000.000 con la UF de hoy")).toBeInTheDocument();
@@ -283,22 +283,22 @@ describe("Propiedades", () => {
         town: 101,
         street_name: "Lira",
         num1: "340",
-        property_type: 2,
+        property_type: uid(2),
         size: 42,
         room_qty: 1,
         has_storage: true,
         is_uf: true,
         price_uf: "2300.00",
         price_clp: 92000000,
-        landlord: 7,
+        landlord: uid(7),
       }),
     );
-    await waitFor(() => expect(ubicacion()).toBe("?propiedad=50"));
+    await waitFor(() => expect(ubicacion()).toBe(`?propiedad=${uid(50)}`));
   });
 
   it("edita una propiedad desde su ficha sin reenviar el valor si no cambió", async () => {
     const user = userEvent.setup();
-    renderPage("/dashboard/propiedades?propiedad=3");
+    renderPage(`/dashboard/propiedades?propiedad=${uid(3)}`);
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Editar" }));
     const panel = await screen.findByRole("dialog", { name: "Editar Av. Matta 820, depto 1103" });
     expect(within(panel).getByLabelText("Calle")).toHaveValue("Av. Matta");
@@ -308,7 +308,7 @@ describe("Propiedades", () => {
     await user.click(within(panel).getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(actions.update.mutateAsync).toHaveBeenCalled());
     const [{ id, data }] = actions.update.mutateAsync.mock.calls[0] as unknown as [{ id: number; data: Record<string, unknown> }];
-    expect(id).toBe(3);
+    expect(id).toBe(uid(3));
     expect(data.street_name).toBe("Av. Matta Oriente");
     expect("price_uf" in data).toBe(false);
   });
@@ -316,10 +316,10 @@ describe("Propiedades", () => {
 
 describe("Propiedades: corredor a cargo y roles", () => {
   const AGENTS = [
-    { id: 2, full_name: "Ana Pérez", role: "ADMIN" as const },
-    { id: 5, full_name: "Luis Soto", role: "USER" as const },
+    { id: uid(2), full_name: "Ana Pérez", role: "ADMIN" as const },
+    { id: uid(5), full_name: "Luis Soto", role: "USER" as const },
   ];
-  const withAgent: Property = { ...rented, agent: 5, agent_detail: AGENTS[1] };
+  const withAgent: Property = { ...rented, agent: uid(5), agent_detail: AGENTS[1] };
   const withoutAgent: Property = { ...free, agent: null, agent_detail: null };
 
   beforeEach(() => {
@@ -329,8 +329,8 @@ describe("Propiedades: corredor a cargo y roles", () => {
       isLoading: false,
     } as never);
     vi.mocked(usePropertySummary).mockReturnValue({ data: { ...summary, unassigned: { count: 1, value_uf: 1900 } } } as never);
-    vi.mocked(useProperty).mockImplementation(((id: number | null) => ({
-      data: id === 3 ? withAgent : id === 4 ? withoutAgent : undefined,
+    vi.mocked(useProperty).mockImplementation(((id: string | null) => ({
+      data: id === uid(3) ? withAgent : id === uid(4) ? withoutAgent : undefined,
       isLoading: false,
       isError: false,
     })) as never);
@@ -354,27 +354,27 @@ describe("Propiedades: corredor a cargo y roles", () => {
     const lote = screen.getByRole("region", { name: "Reasignar en lote" });
     expect(lote).toHaveTextContent("una seleccionada");
     expect(within(lote).getByRole("button", { name: "Reasignar" })).toBeDisabled();
-    await user.selectOptions(within(lote).getByRole("combobox", { name: "Reasignar a" }), "5");
+    await user.selectOptions(within(lote).getByRole("combobox", { name: "Reasignar a" }), uid(5));
     await user.click(within(lote).getByRole("button", { name: "Reasignar" }));
-    await waitFor(() => expect(actions.assignAgent.mutateAsync).toHaveBeenCalledWith({ properties: [4], agent: 5 }));
+    await waitFor(() => expect(actions.assignAgent.mutateAsync).toHaveBeenCalledWith({ properties: [uid(4)], agent: uid(5) }));
     await waitFor(() => expect(screen.queryByRole("region", { name: "Reasignar en lote" })).not.toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "asígnalas" }));
     expect(ubicacion()).toBe("?filtro=sin-corredor");
     expect(screen.getByRole("button", { name: "Sin corredor 1" })).toBeInTheDocument();
-    await user.selectOptions(screen.getByRole("combobox", { name: "Corredor a cargo" }), "5");
-    expect(ubicacion()).toBe("?filtro=sin-corredor&corredor=5");
-    expect(useProperties).toHaveBeenLastCalledWith({ filter: "sin-corredor", search: "", type: "", agent: "5", page: 1 });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Corredor a cargo" }), uid(5));
+    expect(ubicacion()).toBe(`?filtro=sin-corredor&corredor=${uid(5)}`);
+    expect(useProperties).toHaveBeenLastCalledWith({ filter: "sin-corredor", search: "", type: "", agent: uid(5), page: 1 });
   });
 
   it("la ficha cambia el corredor a cargo", async () => {
     const user = userEvent.setup();
-    renderPage("/dashboard/propiedades?propiedad=4");
+    renderPage(`/dashboard/propiedades?propiedad=${uid(4)}`);
     const ficha = screen.getByRole("dialog");
     const select = within(ficha).getByRole("combobox", { name: "Corredor a cargo" });
     expect(select).toHaveValue("");
-    await user.selectOptions(select, "2");
-    await waitFor(() => expect(actions.update.mutateAsync).toHaveBeenCalledWith({ id: 4, data: { agent: 2 } }));
+    await user.selectOptions(select, uid(2));
+    await waitFor(() => expect(actions.update.mutateAsync).toHaveBeenCalledWith({ id: uid(4), data: { agent: uid(2) } }));
   });
 
   it("el invitado solo consulta: sin altas, ediciones ni casillas", () => {
@@ -384,7 +384,7 @@ describe("Propiedades: corredor a cargo y roles", () => {
         permissions: { manage_users: false, manage_catalogs: false, manage_organization: false, assign_agents: false, write_portfolio: false },
       }),
     } as never);
-    renderPage("/dashboard/propiedades?propiedad=4");
+    renderPage(`/dashboard/propiedades?propiedad=${uid(4)}`);
     // Deshabilitado y con la razón a la vista (mockup de avisos), no escondido.
     expect(screen.getByRole("button", { name: "Nueva propiedad" })).toBeDisabled();
     expect(screen.getAllByText("Tu rol es Invitado: solo puedes consultar.").length).toBeGreaterThan(0);
@@ -399,7 +399,7 @@ describe("Propiedades: corredor a cargo y roles", () => {
   it("un corredor con «solo las propias» no ve la columna ni el filtro del corredor", () => {
     vi.mocked(useMe).mockReturnValue({
       data: makeProfile({
-        id: 5,
+        id: uid(5),
         role: "USER",
         organization: makeOrganizationSummary({ property_access: "assigned" }),
         permissions: { manage_users: false, manage_organization: false, assign_agents: false, see_all_properties: false },
@@ -416,7 +416,7 @@ describe("Propiedades: corredor a cargo y roles", () => {
 describe("Propiedades: archivar y límites del plan", () => {
   const archived: Property = {
     ...free,
-    id: 7,
+    id: uid(7),
     street_name: "Bellavista",
     num1: "0112",
     archived_at: "2026-08-30T10:00:00-03:00",
@@ -430,8 +430,8 @@ describe("Propiedades: archivar y límites del plan", () => {
       isLoading: false,
     } as never);
     vi.mocked(usePropertySummary).mockReturnValue({ data: { ...summary, archived: { count: 1, value_uf: 3300 } } } as never);
-    vi.mocked(useProperty).mockImplementation(((id: number | null) => ({
-      data: id === 3 ? rented : id === 4 ? free : id === 7 ? archived : undefined,
+    vi.mocked(useProperty).mockImplementation(((id: string | null) => ({
+      data: id === uid(3) ? rented : id === uid(4) ? free : id === uid(7) ? archived : undefined,
       isLoading: false,
       isError: false,
     })) as never);
@@ -445,24 +445,24 @@ describe("Propiedades: archivar y límites del plan", () => {
 
   it("archiva una propiedad sin contrato, con motivo, y no deja archivar una arrendada", async () => {
     const user = userEvent.setup();
-    const { unmount } = renderPage("/dashboard/propiedades?propiedad=3");
+    const { unmount } = renderPage(`/dashboard/propiedades?propiedad=${uid(3)}`);
     const arrendada = screen.getByRole("dialog");
     expect(within(arrendada).getByRole("button", { name: "Archivar" })).toBeDisabled();
     expect(arrendada).toHaveTextContent("No se puede archivar: tiene un contrato vigente hasta el 1 mar 2027.");
     unmount();
 
-    renderPage("/dashboard/propiedades?propiedad=4");
+    renderPage(`/dashboard/propiedades?propiedad=${uid(4)}`);
     const ficha = screen.getByRole("dialog");
     await user.click(within(ficha).getByRole("button", { name: "Archivar" }));
     expect(ficha).toHaveTextContent("Sale de las listas y deja de contar para el límite de tu plan.");
     await user.type(within(ficha).getByLabelText(/Motivo/), "El propietario la vendió");
     await user.click(within(ficha).getByRole("button", { name: "Archivar" }));
-    expect(actions.archive.mutateAsync).toHaveBeenCalledWith({ id: 4, reason: "El propietario la vendió" });
+    expect(actions.archive.mutateAsync).toHaveBeenCalledWith({ id: uid(4), reason: "El propietario la vendió" });
   });
 
   it("una archivada se lista aparte, no se edita y se desarchiva", async () => {
     const user = userEvent.setup();
-    renderPage("/dashboard/propiedades?filtro=archivadas&propiedad=7");
+    renderPage(`/dashboard/propiedades?filtro=archivadas&propiedad=${uid(7)}`);
     expect(screen.getByRole("button", { name: "Archivadas 1" })).toBeInTheDocument();
     expect(useProperties).toHaveBeenLastCalledWith({ filter: "archivadas", search: "", type: "", agent: "", page: 1 });
     const ficha = screen.getByRole("dialog");
@@ -470,7 +470,7 @@ describe("Propiedades: archivar y límites del plan", () => {
     expect(within(ficha).queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
     expect(within(ficha).queryByText("Agregar fotos")).not.toBeInTheDocument();
     await user.click(within(ficha).getByRole("button", { name: "Desarchivar" }));
-    expect(actions.unarchive.mutateAsync).toHaveBeenCalledWith(7);
+    expect(actions.unarchive.mutateAsync).toHaveBeenCalledWith(uid(7));
   });
 
   it("al llegar al límite del plan, «Nueva propiedad» explica qué hacer en vez de abrir el formulario", async () => {
@@ -508,7 +508,7 @@ describe("Propiedades: archivar y límites del plan", () => {
         permissions: { write_portfolio: false, assign_agents: false },
       }),
     } as never);
-    renderPage("/dashboard/propiedades?propiedad=4");
+    renderPage(`/dashboard/propiedades?propiedad=${uid(4)}`);
     expect(screen.getByRole("button", { name: "Nueva propiedad" })).toBeDisabled();
     expect(screen.getAllByText("La cuenta de la corredora está suspendida: solo lectura.").length).toBe(2);
     expect(within(screen.getByRole("dialog")).queryByRole("button", { name: "Archivar" })).not.toBeInTheDocument();

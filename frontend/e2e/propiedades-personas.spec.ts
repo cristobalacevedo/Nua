@@ -25,7 +25,7 @@ function rut(body: number): string {
 }
 
 let api: APIRequestContext;
-const created: { landlord?: number; property?: number } = {};
+const created: { landlord?: string; property?: string } = {};
 
 test.beforeAll(async () => {
   const login = await (
@@ -65,8 +65,8 @@ test("crea un propietario y una propiedad suya desde los paneles", async ({ page
   await personForm.getByRole("button", { name: "Crear" }).click();
 
   // Al crearlo se abre su ficha.
-  await expect(page).toHaveURL(/persona=\d+/);
-  created.landlord = Number(new URL(page.url()).searchParams.get("persona"));
+  await expect(page).toHaveURL(/persona=[0-9a-f-]{36}/);
+  created.landlord = new URL(page.url()).searchParams.get("persona") ?? undefined;
   const personSheet = page.getByRole("dialog", { name: `${name} Prueba E2E` });
   await expect(personSheet).toContainText("No tiene propiedades a su nombre.");
   await personSheet.getByRole("button", { name: "Cerrar" }).click();
@@ -92,8 +92,8 @@ test("crea un propietario y una propiedad suya desde los paneles", async ({ page
   await form.getByRole("button", { name: "Crear propiedad" }).click();
 
   // Se abre su ficha: disponible, con el propietario y sin contratos (se puede eliminar).
-  await expect(page).toHaveURL(/propiedad=\d+/);
-  created.property = Number(new URL(page.url()).searchParams.get("propiedad"));
+  await expect(page).toHaveURL(/propiedad=[0-9a-f-]{36}/);
+  created.property = new URL(page.url()).searchParams.get("propiedad") ?? undefined;
   const sheet = page.getByRole("dialog", { name: `${street} 100` });
   await expect(sheet).toContainText("Disponible desde el");
   await expect(sheet).toContainText("UF 2.150");

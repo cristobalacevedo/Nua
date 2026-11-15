@@ -54,8 +54,8 @@ class ExpenseFilterTests(Base):
         response = self.client.get(reverse('expense-list'), {'date__gte': '2026-09-01', 'date__lte': '2026-11-30'})
         self.assertEqual([e['amount'] for e in response.data['results']], [3, 2])
         self.assertEqual(response.data['results'][0]['property_detail'], {
-            'id': self.prop.id, 'address': 'Av. Italia 1420', 'unit': '', 'town': 'Ñuñoa',
-            'landlord': {'id': self.landlord.id, 'full_name': 'Dueña A'},
+            'id': str(self.prop.public_id), 'address': 'Av. Italia 1420', 'unit': '', 'town': 'Ñuñoa',
+            'landlord': {'id': str(self.landlord.public_id), 'full_name': 'Dueña A'},
         })
 
     def test_receipt_is_uploaded_and_deleted_with_the_expense(self):
@@ -73,11 +73,11 @@ class ExpenseFilterTests(Base):
         Image.new('RGB', (4, 3), 'white').save(buffer, format='PNG')
         with override_settings(MEDIA_ROOT=media):
             response = self.client.post(reverse('expense-list'), {
-                'property': self.prop.id, 'description': 'Gasfiter', 'category': 'Reparación', 'amount': 35000,
+                'property': str(self.prop.public_id), 'description': 'Gasfiter', 'category': 'Reparación', 'amount': 35000,
                 'date': '2026-11-01', 'invoice_image': SimpleUploadedFile('boleta.png', buffer.getvalue(), 'image/png'),
             }, format='multipart')
             self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
-            path = Expense.objects.get(pk=response.data['id']).invoice_image.path
+            path = Expense.objects.get(public_id=response.data['id']).invoice_image.path
             self.assertTrue(os.path.exists(path))
             self.client.delete(reverse('expense-detail', args=[response.data['id']]))
             self.assertFalse(os.path.exists(path))  # sin archivos huérfanos en media/
@@ -85,7 +85,7 @@ class ExpenseFilterTests(Base):
     def test_future_date_is_rejected(self):
         with frozen(2026, 11, 9, 15, 0):
             response = self.client.post(reverse('expense-list'), {
-                'property': self.prop.id, 'description': 'Gasfiter', 'category': 'Reparación', 'amount': 35000,
+                'property': str(self.prop.public_id), 'description': 'Gasfiter', 'category': 'Reparación', 'amount': 35000,
                 'date': '2026-11-10',
             }, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -100,45 +100,45 @@ class RiskAssessmentTests(Base):
 
     def test_create_runs_the_model_and_stores_inputs_result_and_version(self):
         # El resultado lo calcula el backend: lo que mande el cliente se ignora.
-        response = self.post(person=self.tenant.id, score=99, level='Bajo')
+        response = self.post(person=str(self.tenant.public_id), score=99, level='Bajo')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         data = response.data
         self.assertEqual(data['level'], 'Alto')
         self.assertLess(data['score'], 40)
         self.assertAlmostEqual(data['rent_to_income'], 480000 / 1170000, places=3)
         self.assertTrue(data['model_version'].startswith('LightGBM'))
-        self.assertEqual(data['person_detail'], {'id': self.tenant.id, 'full_name': 'Camila Rojas'})
+        self.assertEqual(data['person_detail'], {'id': str(self.tenant.public_id), 'full_name': 'Camila Rojas'})
         self.assertEqual(data['inputs']['comuna'], 'Ñuñoa')
         self.assertTrue(data['factors'])
-        saved = RiskAssessment.objects.get(pk=data['id'])
+        saved = RiskAssessment.objects.get(public_id=data['id'])
         self.assertEqual((saved.created_by, saved.inputs['monto_arriendo_clp']), (self.user, 480000))
 
     def test_validation_of_person_rental_and_inputs(self):
         rental = Rental.objects.create(property=self.prop, tenant=self.tenant, price_clp=480000, duration_months=12,
                                        start_date=date(2026, 9, 1))
         other = Person.objects.create(organization=default_organization(), rut='22222222-2', name='Otra', surname='B', type='tenant', **self.common)
-        self.assertIn('person', self.post(person=self.landlord.id).data)
-        self.assertIn('rental', self.post(person=other.id, rental=rental.id).data)
+        self.assertIn('person', self.post(person=str(self.landlord.public_id)).data)
+        self.assertIn('rental', self.post(person=str(other.public_id), rental=str(rental.public_id)).data)
         bad = self.client.post(reverse('risk-assessment-list'), {'inputs': {**INPUTS, 'comuna': 'Atlántida'}}, format='json')
         self.assertEqual(bad.status_code, status.HTTP_400_BAD_REQUEST)
         # Solo con el contrato, la persona es su arrendatario; sin persona, queda como postulante.
-        self.assertEqual(self.post(rental=rental.id).data['person'], self.tenant.id)
+        self.assertEqual(self.post(rental=str(rental.public_id)).data['person'], str(self.tenant.public_id))
         self.assertIsNone(self.post().data['person'])
-        self.assertEqual(self.client.get(reverse('risk-assessment-list'), {'rental': rental.id}).data['count'], 1)
+        self.assertEqual(self.client.get(reverse('risk-assessment-list'), {'rental': str(rental.public_id)}).data['count'], 1)
 
     def test_new_rental_takes_the_tenants_recent_assessment(self):
         old = RiskAssessment.objects.create(person=self.tenant, inputs=INPUTS, score=80, probability=0.2, level='Bajo',
                                             rent_to_income=0.3, recommendation='', model_version='v')
         RiskAssessment.objects.filter(pk=old.pk).update(created_at=datetime(2026, 1, 1, tzinfo=dt_timezone.utc))
-        recent = self.post(person=self.tenant.id).data['id']
+        recent = self.post(person=str(self.tenant.public_id)).data['id']
         with frozen(2026, 11, 9, 15, 0):
-            RiskAssessment.objects.filter(pk=recent).update(created_at=datetime(2026, 11, 1, tzinfo=dt_timezone.utc))
+            RiskAssessment.objects.filter(public_id=recent).update(created_at=datetime(2026, 11, 1, tzinfo=dt_timezone.utc))
             response = self.client.post(reverse('rental-list'), {
-                'property': self.prop.id, 'tenant': self.tenant.id, 'price_clp': 480000, 'duration_months': 12,
+                'property': str(self.prop.public_id), 'tenant': str(self.tenant.public_id), 'price_clp': 480000, 'duration_months': 12,
                 'start_date': '2026-11-09',
             }, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
-        self.assertEqual(RiskAssessment.objects.get(pk=recent).rental_id, response.data['id'])
+        self.assertEqual(str(RiskAssessment.objects.get(public_id=recent).rental.public_id), response.data['id'])
         self.assertIsNone(RiskAssessment.objects.get(pk=old.pk).rental_id)
 
     def test_summary_receivables_show_the_risk_level(self):
@@ -147,13 +147,13 @@ class RiskAssessmentTests(Base):
         Payment.objects.create(rental=rental, due_date=date(2026, 11, 10), amount=480000)
         with frozen(2026, 11, 9, 15, 0):
             before = self.client.get(reverse('dashboard-stats-list')).data['receivables'][0]['risk_level']
-            self.post(person=self.tenant.id)  # sin contrato: vale la última del arrendatario
+            self.post(person=str(self.tenant.public_id))  # sin contrato: vale la última del arrendatario
             by_person = self.client.get(reverse('dashboard-stats-list')).data['receivables'][0]['risk_level']
         self.assertIsNone(before)
         self.assertEqual(by_person, 'Alto')
 
     def test_assessments_are_not_editable(self):
-        created = self.post(person=self.tenant.id).data['id']
+        created = self.post(person=str(self.tenant.public_id)).data['id']
         url = reverse('risk-assessment-detail', args=[created])
         self.assertEqual(self.client.patch(url, {'level': 'Bajo'}, format='json').status_code,
                          status.HTTP_405_METHOD_NOT_ALLOWED)

@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../utils/api";
-import type { Paginated, PeopleSummary, Person, Rental } from "../types/api";
+import type { Paginated, PeopleSummary, Person, PublicId, Rental } from "../types/api";
 
 /** Propietarios o arrendatarios: cada uno tiene su endpoint, que fija el tipo. */
 export type PersonKind = "propietarios" | "arrendatarios";
@@ -34,7 +34,7 @@ export function usePeopleSummary() {
   });
 }
 
-export function usePerson(kind: PersonKind, id: number | null) {
+export function usePerson(kind: PersonKind, id: PublicId | null) {
   return useQuery({
     queryKey: ["people", kind, "detail", id],
     queryFn: async () => (await api.get<Person>(`${PEOPLE_ENDPOINT[kind]}${id}/`)).data,
@@ -43,7 +43,7 @@ export function usePerson(kind: PersonKind, id: number | null) {
 }
 
 /** Contratos de un arrendatario (ficha), del más reciente al más antiguo. */
-export function useTenantRentals(tenantId: number | null) {
+export function useTenantRentals(tenantId: PublicId | null) {
   return useQuery({
     queryKey: ["rentals", "tenant", tenantId],
     queryFn: async () =>
@@ -82,12 +82,12 @@ export function usePersonActions(kind: PersonKind) {
     onSuccess: refresh,
   });
   const update = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: Partial<PersonPayload> }) =>
+    mutationFn: async ({ id, data }: { id: PublicId; data: Partial<PersonPayload> }) =>
       (await api.patch<Person>(`${endpoint}${id}/`, data)).data,
     onSuccess: refresh,
   });
   const remove = useMutation({
-    mutationFn: async (id: number) => {
+    mutationFn: async (id: PublicId) => {
       await api.delete(`${endpoint}${id}/`);
     },
     // La ficha de la persona eliminada sale del caché: si se volviera a pedir, sería un 404.

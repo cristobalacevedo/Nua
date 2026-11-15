@@ -34,7 +34,8 @@ import { dueLabel, formatDayMonth, formatMediumDate, monthNameFromISO } from "..
 import { formatMoney } from "../../utils/formatters";
 import { paymentStatus } from "../../utils/installments";
 import { capitalize, countWords, numberWord, plural } from "../../utils/text";
-import type { Rental, RentalSummary } from "../../types/api";
+import type { PublicId, Rental, RentalSummary } from "../../types/api";
+import { parsePublicId } from "../../utils/publicId";
 
 const FILTERS: RentalFilter[] = ["vigentes", "terminar", "finalizados", "todos"];
 const FILTER_LABEL: Record<RentalFilter, string> = {
@@ -80,7 +81,7 @@ export default function RentalsPage(): React.ReactElement {
   const [newParam, openNew, closeNew] = useUrlPanel("nuevo");
   // ?nuevo=1&propiedad=ID abre el formulario con la propiedad elegida (desde su ficha).
   const [newPropertyParam] = useUrlState("propiedad", "");
-  const rentalId = /^\d+$/.test(rentalParam) ? Number(rentalParam) : null;
+  const rentalId = parsePublicId(rentalParam);
 
   // La búsqueda se escribe libre y llega a la URL (y a la API) 300 ms después.
   const [query, setQuery] = useState(search);
@@ -117,7 +118,7 @@ export default function RentalsPage(): React.ReactElement {
     );
 
   // Al crear un contrato se cambia el formulario por la ficha del nuevo, en la misma entrada del historial.
-  const showCreated = (id: number) =>
+  const showCreated = (id: PublicId) =>
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -226,7 +227,7 @@ export default function RentalsPage(): React.ReactElement {
         onClose={closeNew}
         onCreated={showCreated}
         today={today}
-        initialPropertyId={/^\d+$/.test(newPropertyParam) ? Number(newPropertyParam) : null}
+        initialPropertyId={parsePublicId(newPropertyParam)}
       />
     </>
   );

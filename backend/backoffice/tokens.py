@@ -38,7 +38,7 @@ def rotate(refresh):
     """Un refresh nuevo con el mismo vencimiento que `refresh` (ya verificado), que pasa a la lista negra."""
     from django.contrib.auth import get_user_model
 
-    user = get_user_model().objects.get(pk=refresh['user_id'])
+    user = get_user_model().objects.get(public_id=refresh['user_id'])
     new = BackofficeRefreshToken.for_user(user)
     new['role'] = user.platform_role
     new.payload['exp'] = refresh['exp']  # la sesión no se alarga más allá de 8 horas desde el ingreso
@@ -48,11 +48,11 @@ def rotate(refresh):
 
 def make_mfa_token(user, stage):
     """`stage`: "mfa" (ya enrolado) o "enroll" (debe enrolarse antes de entrar)."""
-    return signing.dumps({'uid': user.pk, 'stage': stage}, salt=MFA_TOKEN_SALT)
+    return signing.dumps({'uid': str(user.public_id), 'stage': stage}, salt=MFA_TOKEN_SALT)
 
 
 def read_mfa_token(value, stage):
-    """El id del usuario, o None si el token no es válido, venció o es de otra etapa."""
+    """El identificador público del usuario, o None si el token no es válido, venció o es de otra etapa."""
     try:
         data = signing.loads(value or '', salt=MFA_TOKEN_SALT, max_age=MFA_TOKEN_MAX_AGE)
     except signing.BadSignature:  # incluye SignatureExpired

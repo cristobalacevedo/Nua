@@ -12,7 +12,7 @@ import { accessLabel, DEFAULT_TIMEZONE } from "../../utils/dates";
 import { accountRoleLabel, ROLES } from "../../utils/roles";
 import { countWords } from "../../utils/text";
 import { teamUserSchema, type TeamUserFormData } from "../../utils/schemas";
-import type { Profile, Role, User } from "../../types/api";
+import type { Profile, PublicId, Role, User } from "../../types/api";
 
 interface UserFormPanelProps {
   open: boolean;
@@ -386,7 +386,7 @@ function TransferPanel({ me, team, onBack, onDone }: { me: Profile; team: User[]
     if (Object.keys(next).length) return;
     try {
       const result = await transfer.mutateAsync({
-        new_titular: Number(target),
+        new_titular: target,
         password,
       });
       toast.show(`${result.detail} Tú quedaste como Administrador.`);

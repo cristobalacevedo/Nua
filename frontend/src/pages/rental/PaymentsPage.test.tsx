@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import PaymentsPage from "./PaymentsPage";
 import { useMonthPayments, useRegisterPayment, useRentalPayments } from "../../hooks/usePayments";
 import { useRental } from "../../hooks/useRental";
-import { makePayment, makeRental, placeRef, personRef } from "../../test/fixtures";
+import { makePayment, makeRental, personRef, placeRef, uid } from "../../test/fixtures";
 
 vi.mock("../../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
 vi.mock("../../hooks/useMe", async (importOriginal) => ({
@@ -26,7 +26,7 @@ vi.mock("../../hooks/useRental", () => ({
 }));
 
 const detail = (id: number, address: string, tenant: string) => ({
-  id,
+  id: uid(id),
   active: true,
   ended_on: null,
   duration_months: 12,
@@ -38,15 +38,15 @@ const detail = (id: number, address: string, tenant: string) => ({
 // Noviembre de 2026 con "hoy" = 8 de noviembre.
 const month = [
   makePayment({
-    id: 1,
-    rental: 31,
+    id: uid(1),
+    rental: uid(31),
     due_date: "2026-11-03",
     number: 3,
     rental_detail: detail(31, "Av. Italia 1420", "Camila Rojas"),
   }),
   makePayment({
-    id: 2,
-    rental: 32,
+    id: uid(2),
+    rental: uid(32),
     due_date: "2026-11-05",
     payment_date: "2026-11-07",
     payment_method: "Efectivo",
@@ -54,8 +54,8 @@ const month = [
     rental_detail: detail(32, "Los Leones 2270", "Matías Soto"),
   }),
   makePayment({
-    id: 3,
-    rental: 33,
+    id: uid(3),
+    rental: uid(33),
     due_date: "2026-11-20",
     amount: 300000,
     number: 8,
@@ -131,7 +131,7 @@ describe("Pagos del mes", () => {
 
     await userEvent.selectOptions(within(panel).getByLabelText("Método"), "Efectivo");
     await userEvent.click(within(panel).getByRole("button", { name: "Registrar $450.000" }));
-    expect(register.mutateAsync).toHaveBeenCalledWith({ id: 1, payment_date: "2026-11-08", payment_method: "Efectivo" });
+    expect(register.mutateAsync).toHaveBeenCalledWith({ id: uid(1), payment_date: "2026-11-08", payment_method: "Efectivo" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -165,9 +165,9 @@ describe("Pagos de un contrato", () => {
     } as never);
     vi.mocked(useRentalPayments).mockReturnValue({
       data: [
-        makePayment({ id: 1, due_date: "2026-09-03", payment_date: "2026-09-03", number: 1, rental_detail: ended }),
-        makePayment({ id: 2, due_date: "2026-10-03", payment_date: "2026-10-09", number: 2, rental_detail: ended }),
-        makePayment({ id: 3, due_date: "2026-11-03", voided: true, number: 3, rental_detail: ended }),
+        makePayment({ id: uid(1), due_date: "2026-09-03", payment_date: "2026-09-03", number: 1, rental_detail: ended }),
+        makePayment({ id: uid(2), due_date: "2026-10-03", payment_date: "2026-10-09", number: 2, rental_detail: ended }),
+        makePayment({ id: uid(3), due_date: "2026-11-03", voided: true, number: 3, rental_detail: ended }),
       ],
       isLoading: false,
       isError: false,
@@ -175,8 +175,8 @@ describe("Pagos de un contrato", () => {
   });
 
   it("muestra todas las cuotas, también las que quedaron sin efecto", () => {
-    renderAt("/dashboard/arriendos/31/pagos");
-    expect(useRentalPayments).toHaveBeenCalledWith(31);
+    renderAt(`/dashboard/arriendos/${uid(31)}/pagos`);
+    expect(useRentalPayments).toHaveBeenCalledWith(uid(31));
     expect(screen.getByText(/arrendado a/).closest("p")).toHaveTextContent(
       "Av. Italia 1420, depto 52, arrendado a Camila Rojas. De 2 cuotas hay dos pagadas. Una quedó sin efecto al finalizar el contrato.",
     );
@@ -185,5 +185,20 @@ describe("Pagos de un contrato", () => {
     expect(filas()[2]).toHaveTextContent("Sin efectocontrato finalizado el 1 nov 2026");
     expect(within(filas()[2]).queryByRole("button", { name: /Registrar/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Todos los pagos" })).toHaveAttribute("href", "/dashboard/pagos");
+  });
+
+  it("un enlace con un id numérico no consulta la API y dice que no se encontró", () => {
+    renderAt("/dashboard/arriendos/62/pagos");
+    expect(screen.getByText("No se encontró el contrato")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Volver a Arriendos" })).toHaveAttribute("href", "/dashboard/arriendos");
+    expect(useRental).not.toHaveBeenCalled();
+    expect(useRentalPayments).not.toHaveBeenCalled();
+  });
+
+  it("un contrato que no existe o es de otra corredora muestra el mismo aviso", () => {
+    vi.mocked(useRental).mockReturnValue({ data: undefined, isLoading: false, isError: true } as never);
+    renderAt(`/dashboard/arriendos/${uid(99)}/pagos`);
+    expect(screen.getByText("No se encontró el contrato")).toBeInTheDocument();
+    expect(screen.getByText(/Puede que se haya eliminado o que el enlace no sea válido/)).toBeInTheDocument();
   });
 });

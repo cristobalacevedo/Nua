@@ -2,6 +2,7 @@ import re
 
 from rest_framework import serializers
 from .models import Country, Region, Town, Bank, BankAccountType, Notification
+from .public_ids import PublicIdModelSerializer
 
 class CountrySerializer(serializers.ModelSerializer):
     class Meta:
@@ -36,7 +37,7 @@ class BankAccountTypeSerializer(serializers.ModelSerializer):
         model = BankAccountType
         fields = '__all__'
 
-class NotificationSerializer(serializers.ModelSerializer):
+class NotificationSerializer(PublicIdModelSerializer):
     # Ruta interna de la app: empieza con "/" y no con "//" (que el navegador trata como
     # otro dominio). Sin espacios ni "\", que algunos navegadores convierten en "/".
     INTERNAL_LINK_RE = re.compile(r'^/(?!/)[^\s\\]*$')

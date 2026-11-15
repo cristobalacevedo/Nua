@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../utils/api";
-import type { Expense, ExpenseCategory, Paginated } from "../types/api";
+import type { Expense, ExpenseCategory, Paginated, PublicId } from "../types/api";
 
 /**
  * Gastos de un período (B6: ?date__gte=&date__lte=), del más reciente al más antiguo. Se traen
@@ -19,7 +19,7 @@ export function useExpenses({ from, to }: { from: string | null; to: string }) {
   });
 }
 
-export function useExpense(id: number | null) {
+export function useExpense(id: PublicId | null) {
   return useQuery({
     queryKey: ["expenses", "detail", id],
     queryFn: async () => (await api.get<Expense>(`api/expenses/${id}/`)).data,
@@ -28,7 +28,7 @@ export function useExpense(id: number | null) {
 }
 
 export interface NewExpense {
-  property: number;
+  property: PublicId;
   category: ExpenseCategory;
   amount: number;
   description: string;
@@ -51,7 +51,7 @@ export function useExpenseActions() {
     onSuccess: refresh,
   });
   const remove = useMutation({
-    mutationFn: async (id: number) => {
+    mutationFn: async (id: PublicId) => {
       await api.delete(`api/expenses/${id}/`);
     },
     // La ficha de lo eliminado sale del caché: si se volviera a pedir, sería un 404.

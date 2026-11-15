@@ -9,7 +9,7 @@ import { AppThemeProvider } from "../../theme/AppThemeProvider";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useUIStore } from "../../store/useUIStore";
 import { api } from "../../utils/api";
-import { makeOrganizationSummary } from "../../test/fixtures";
+import { makeOrganizationSummary, uid } from "../../test/fixtures";
 import type { Organization, Profile, PropertyType, User } from "../../types/api";
 
 vi.mock("../../utils/api", () => ({
@@ -18,7 +18,7 @@ vi.mock("../../utils/api", () => ({
 const mockedApi = api as unknown as Record<"get" | "patch" | "post" | "delete", ReturnType<typeof vi.fn>>;
 
 const ADMIN: Profile = {
-  id: 2,
+  id: uid(2),
   username: "aperez",
   email: "ana@nua.cl",
   first_name: "Ana",
@@ -43,7 +43,7 @@ const ADMIN: Profile = {
 };
 const PLAIN: Profile = {
   ...ADMIN,
-  id: 5,
+  id: uid(5),
   username: "lsoto",
   first_name: "Luis",
   last_name: "Soto",
@@ -63,7 +63,7 @@ const PLAIN: Profile = {
 };
 const TITULAR: Profile = {
   ...ADMIN,
-  id: 1,
+  id: uid(1),
   username: "cfuentes",
   email: "cfuentes@nua.cl",
   first_name: "Carla",
@@ -87,7 +87,7 @@ const member = (p: Partial<User> & Pick<User, "id" | "username" | "role">): User
 });
 const TEAM: User[] = [
   member({
-    id: 5,
+    id: uid(5),
     username: "lsoto",
     first_name: "Luis",
     last_name: "Soto",
@@ -96,9 +96,9 @@ const TEAM: User[] = [
     manageable: true,
     last_login: "2026-11-03T18:40:00-03:00",
   }),
-  member({ id: 2, username: "aperez", first_name: "Ana", last_name: "Pérez", role: "ADMIN", rut: "15.234.567-4" }),
+  member({ id: uid(2), username: "aperez", first_name: "Ana", last_name: "Pérez", role: "ADMIN", rut: "15.234.567-4" }),
   member({
-    id: 1,
+    id: uid(1),
     username: "cfuentes",
     first_name: "Carla",
     last_name: "Fuentes",
@@ -107,16 +107,16 @@ const TEAM: User[] = [
     timezone: "America/Lima",
     assigned_properties: 3,
   }),
-  member({ id: 9, username: "root", role: "USER", rut: "13.987.654-7", is_superuser: true }),
+  member({ id: uid(9), username: "root", role: "USER", rut: "13.987.654-7", is_superuser: true }),
 ];
 const TYPES: PropertyType[] = [
   // Departamento es global de Nua; Bodega y Loft, propios de la corredora.
-  { id: 1, name: "Departamento", properties_count: 2, organization: null, is_global: true, created_at: "", updated_at: "" },
-  { id: 2, name: "Bodega", properties_count: 0, organization: 1, is_global: false, created_at: "", updated_at: "" },
-  { id: 3, name: "Loft", properties_count: 1, organization: 1, is_global: false, created_at: "", updated_at: "" },
+  { id: uid(1), name: "Departamento", properties_count: 2, organization: null, is_global: true, created_at: "", updated_at: "" },
+  { id: uid(2), name: "Bodega", properties_count: 0, organization: uid(1), is_global: false, created_at: "", updated_at: "" },
+  { id: uid(3), name: "Loft", properties_count: 1, organization: uid(1), is_global: false, created_at: "", updated_at: "" },
 ];
 const ORG: Organization = {
-  id: 1,
+  id: uid(1),
   kind: "legal",
   kind_display: "Persona jurídica",
   rut: "77.345.678-5",
@@ -221,7 +221,7 @@ beforeEach(() => {
   );
   mockedApi.post.mockResolvedValue({ data: {} });
   mockedApi.delete.mockResolvedValue({ data: null });
-  useAuthStore.getState().setSession(SEVEN_DAYS_TOKEN, { id: 2, username: "aperez", email: "ana@nua.cl" });
+  useAuthStore.getState().setSession(SEVEN_DAYS_TOKEN, { id: uid(2), username: "aperez", email: "ana@nua.cl" });
   useUIStore.setState({ showCollectionAlert: true });
   localStorage.removeItem("themeMode");
 });
@@ -367,7 +367,7 @@ describe("Configuración: equipo", () => {
     // Propiedades a cargo, con enlace a la lista filtrada.
     expect(within(rows[1]).getByRole("link", { name: "3 propiedades a cargo de Carla Fuentes" })).toHaveAttribute(
       "href",
-      "/dashboard/propiedades?corredor=1",
+      `/dashboard/propiedades?corredor=${uid(1)}`,
     );
     expect(within(rows[3]).getByText("(tú)")).toBeInTheDocument();
     expect(within(rows[1]).getByText("todavía no ingresa")).toBeInTheDocument();
@@ -414,7 +414,7 @@ describe("Configuración: equipo", () => {
     await user.selectOptions(role, "GUEST");
     await user.click(within(panel).getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() =>
-      expect(mockedApi.patch).toHaveBeenCalledWith("api/users/5/", {
+      expect(mockedApi.patch).toHaveBeenCalledWith(`api/users/${uid(5)}/`, {
         first_name: "Luis",
         last_name: "Soto",
         email: "lsoto@nua.cl",
@@ -428,17 +428,17 @@ describe("Configuración: equipo", () => {
 
   it("elimina una cuenta después de confirmar", async () => {
     const user = userEvent.setup();
-    renderAt("equipo?usuario=5");
+    renderAt(`equipo?usuario=${uid(5)}`);
     const panel = await screen.findByRole("dialog");
     await user.click(within(panel).getByRole("button", { name: "Eliminar" }));
     expect(within(panel).getByText("¿Eliminar a Luis Soto? Perderá el acceso de inmediato.")).toBeInTheDocument();
     await user.click(within(panel).getByRole("button", { name: "Eliminar" }));
-    await waitFor(() => expect(mockedApi.delete).toHaveBeenCalledWith("api/users/5/"));
+    await waitFor(() => expect(mockedApi.delete).toHaveBeenCalledWith(`api/users/${uid(5)}/`));
     expect(await screen.findByText("Usuario eliminado.")).toBeInTheDocument();
   });
 
   it("en la cuenta propia no se cambia el rol ni se elimina", async () => {
-    renderAt("equipo?usuario=2");
+    renderAt(`equipo?usuario=${uid(2)}`);
     const panel = await screen.findByRole("dialog");
     expect(within(panel).getByLabelText("Rol")).toBeDisabled();
     expect(within(panel).getByText("No puedes eliminar tu propia cuenta ni cambiar tu rol.")).toBeInTheDocument();
@@ -449,21 +449,21 @@ describe("Configuración: equipo", () => {
 
   it("una cuenta con propiedades a cargo no se elimina hasta reasignarlas", async () => {
     profile = TITULAR;
-    renderAt("equipo?usuario=1");
+    renderAt(`equipo?usuario=${uid(1)}`);
     // El titular ve su propia cuenta: no la elimina, pero sí ofrece transferir la titularidad.
     const panel = await screen.findByRole("dialog");
     expect(within(panel).getByRole("link", { name: "tres propiedades" })).toHaveAttribute(
       "href",
-      "/dashboard/propiedades?corredor=1",
+      `/dashboard/propiedades?corredor=${uid(1)}`,
     );
     expect(within(panel).getByRole("button", { name: "Transferir la titularidad" })).toBeInTheDocument();
   });
 
   it("el titular transfiere la titularidad a alguien que ya ingresó, con su contraseña", async () => {
     profile = TITULAR;
-    mockedApi.post.mockResolvedValueOnce({ data: { titular: 5, detail: "Luis Soto es el nuevo titular." } });
+    mockedApi.post.mockResolvedValueOnce({ data: { titular: uid(5), detail: "Luis Soto es el nuevo titular." } });
     const user = userEvent.setup();
-    renderAt("equipo?usuario=1");
+    renderAt(`equipo?usuario=${uid(1)}`);
     const panel = await screen.findByRole("dialog");
     await user.click(within(panel).getByRole("button", { name: "Transferir la titularidad" }));
     const transfer = await screen.findByRole("dialog");
@@ -475,12 +475,12 @@ describe("Configuración: equipo", () => {
     expect(await within(transfer).findByText("Elige al nuevo titular.")).toBeInTheDocument();
     expect(within(transfer).getByText("Escribe tu contraseña para confirmar que eres tú.")).toBeInTheDocument();
 
-    await user.selectOptions(target, "5");
+    await user.selectOptions(target, uid(5));
     await user.type(within(transfer).getByLabelText("Tu contraseña"), "Actual!123");
     await user.click(within(transfer).getByRole("button", { name: "Transferir" }));
     await waitFor(() =>
       expect(mockedApi.post).toHaveBeenCalledWith("api/organization/transfer-ownership/", {
-        new_titular: 5,
+        new_titular: uid(5),
         password: "Actual!123",
       }),
     );
@@ -596,7 +596,7 @@ describe("Configuración: datos de la corredora", () => {
   it("una persona natural no tiene modo de acceso", async () => {
     profile = {
       ...TITULAR,
-      organization: makeOrganizationSummary({ id: 3, kind: "natural", display_name: "Marcela Tapia Propiedades" }),
+      organization: makeOrganizationSummary({ id: uid(3), kind: "natural", display_name: "Marcela Tapia Propiedades" }),
     };
     mockedApi.get.mockImplementation((url: string) =>
       Promise.resolve(
@@ -677,13 +677,13 @@ describe("Configuración: catálogos", () => {
     expect(screen.getByText("de Nua")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Quitar Loft" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Quitar Bodega" }));
-    await waitFor(() => expect(mockedApi.delete).toHaveBeenCalledWith("api/property-types/2/"));
+    await waitFor(() => expect(mockedApi.delete).toHaveBeenCalledWith(`api/property-types/${uid(2)}/`));
     expect(await screen.findByText("Se quitó «Bodega».")).toBeInTheDocument();
     expect(screen.getByText(/regiones y/).textContent).toContain("2 regiones y 62 comunas de Chile");
   });
 
   it("agrega un tipo nuevo y avisa si ya existe", async () => {
-    mockedApi.post.mockResolvedValueOnce({ data: { id: 9, name: "Galpón", properties_count: 0 } });
+    mockedApi.post.mockResolvedValueOnce({ data: { id: uid(9), name: "Galpón", properties_count: 0 } });
     const user = userEvent.setup();
     renderAt("catalogos");
     const input = await screen.findByRole("textbox", { name: "Nuevo tipo de propiedad" });

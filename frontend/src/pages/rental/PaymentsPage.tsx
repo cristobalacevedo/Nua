@@ -33,7 +33,8 @@ import { formatAddress, formatMoney } from "../../utils/formatters";
 import { paymentStatus, type InstallmentStatus } from "../../utils/installments";
 import { scrollToSection } from "../../utils/motion";
 import { capitalize, countWords, numberWord, plural } from "../../utils/text";
-import type { Payment, Rental } from "../../types/api";
+import type { Payment, PublicId, Rental } from "../../types/api";
+import { parsePublicId } from "../../utils/publicId";
 
 type Filter = "todas" | "cobrar" | "atrasadas" | "pagadas";
 const FILTERS: Filter[] = ["todas", "cobrar", "atrasadas", "pagadas"];
@@ -56,8 +57,23 @@ const shiftMonth = (month: string, delta: number) => addMonths(`${month}-01`, de
  */
 export default function PaymentsPage(): React.ReactElement {
   const { id } = useParams();
-  const rentalId = id && /^\d+$/.test(id) ? Number(id) : null;
-  return rentalId != null ? <RentalPayments rentalId={rentalId} /> : <MonthPayments />;
+  if (id === undefined) return <MonthPayments />;
+  // El contrato va por su identificador público (UUID); un enlace con otro valor, como un id numérico
+  // antiguo, no llega a consultar la API.
+  const rentalId = parsePublicId(id);
+  return rentalId != null ? <RentalPayments rentalId={rentalId} /> : <RentalNotFound />;
+}
+
+/** Mismo aviso para un enlace mal formado, un contrato eliminado o uno de otra corredora. */
+function RentalNotFound() {
+  return (
+    <Alert severity="error" title="No se encontró el contrato">
+      Puede que se haya eliminado o que el enlace no sea válido.{" "}
+      <Link to="/dashboard/arriendos" className={linkClasses}>
+        Volver a Arriendos
+      </Link>
+    </Alert>
+  );
 }
 
 function MonthPayments() {
@@ -67,7 +83,7 @@ function MonthPayments() {
   const month = MONTH_RE.test(monthParam) ? monthParam : currentMonth;
   const payments = useMonthPayments(month);
   const [rentalParam, openRental, closeRental] = useUrlPanel("arriendo");
-  const rentalId = /^\d+$/.test(rentalParam) ? Number(rentalParam) : null;
+  const rentalId = parsePublicId(rentalParam);
 
   const goTo = (next: string) => setMonth(next === currentMonth ? null : next);
   const nav = (
@@ -105,22 +121,13 @@ function MonthPayments() {
   );
 }
 
-function RentalPayments({ rentalId }: { rentalId: number }) {
+function RentalPayments({ rentalId }: { rentalId: PublicId }) {
   const today = useToday();
   const rental = useRental(rentalId);
   const payments = useRentalPayments(rentalId);
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  if (rental.isError) {
-    return (
-      <Alert severity="error" title="No se encontró el contrato">
-        Puede que se haya eliminado.{" "}
-        <Link to="/dashboard/arriendos" className={linkClasses}>
-          Volver a Arriendos
-        </Link>
-      </Alert>
-    );
-  }
+  if (rental.isError) return <RentalNotFound />;
 
   const nav = (
     <div className="flex flex-wrap items-center gap-5 text-sm">
@@ -170,7 +177,7 @@ interface PaymentsViewProps {
   today: string;
   mode: "month" | "rental";
   sentence: (state: ViewState) => React.ReactNode;
-  onOpenRental?: (id: number) => void;
+  onOpenRental?: (id: PublicId) => void;
   footer?: React.ReactNode;
 }
 

@@ -52,7 +52,7 @@ export const propertySchema = z
     streetName: z.string().trim(),
     num1: z.string().trim(),
     num2: z.string().trim(),
-    propertyTypeId: z.number().nullable(),
+    propertyTypeId: z.string().nullable(),
     rolSii: z.string().trim(),
     currency: z.enum(["UF", "CLP"]),
     valueText: z.string(),
@@ -63,7 +63,7 @@ export const propertySchema = z
     parkingQty: z.number().int().min(0, "No puede ser negativo.").nullable(),
     storageQty: z.number().int().min(0, "No puede ser negativo.").nullable(),
     extras: z.record(z.string(), z.boolean()),
-    landlordId: z.number().nullable(),
+    landlordId: z.string().nullable(),
   })
   .superRefine((data, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
@@ -84,8 +84,8 @@ export type PropertyFormData = z.infer<typeof propertySchema>;
  */
 export const rentalSchema = z
   .object({
-    propertyId: z.number().nullable(),
-    tenantId: z.number().nullable(),
+    propertyId: z.string().nullable(),
+    tenantId: z.string().nullable(),
     priceClp: z.number().nullable(),
     durationMonths: z.number().int().min(1, "La duración es de al menos 1 mes."),
     startDate: z.string(),
@@ -115,7 +115,7 @@ export type RentalFormData = z.infer<typeof rentalSchema>;
 export const expenseSchema = (today: string) =>
   z
     .object({
-      propertyId: z.number().nullable(),
+      propertyId: z.string().nullable(),
       category: z.enum(["Mantenimiento", "Reparación", "Impuestos", "Seguros", "Otros"]),
       amount: z.number().nullable(),
       description: z.string().trim(),

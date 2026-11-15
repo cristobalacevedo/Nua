@@ -4,6 +4,7 @@ from django.db.models.functions import Lower
 from django.contrib.auth.models import AbstractUser
 from simple_history.models import HistoricalRecords
 
+from core.models_base import PublicIdModel
 from core.utils import format_rut
 from core.validators import rut_validator
 from .timezones import DEFAULT_USER_TIMEZONE, validate_timezone_name
@@ -25,7 +26,7 @@ class PlatformRole(models.TextChoices):
     VIEWER = 'VIEWER', 'Lectura'
 
 
-class User(AbstractUser):
+class User(PublicIdModel, AbstractUser):
     # AbstractUser already provides fields like username, email, password, first_name, last_name
     role = models.CharField(max_length=20, choices=RoleChoices.choices, default=RoleChoices.USER)
     # Zona horaria IANA del usuario: define qué día es "hoy" para él (ver accounts/timezones.py).

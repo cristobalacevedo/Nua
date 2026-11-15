@@ -53,7 +53,7 @@ class RentalStatusAndInstallmentsTests(TestCase):
 
     def post_rental(self, start, months, price=500000):
         response = self.client.post(reverse('rental-list'), {
-            'property': self.make_property().id, 'tenant': self.make_tenant().id, 'price_clp': price,
+            'property': str(self.make_property().public_id), 'tenant': str(self.make_tenant().public_id), 'price_clp': price,
             'duration_months': months, 'start_date': start,
         }, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
@@ -134,10 +134,10 @@ class RentalStatusAndInstallmentsTests(TestCase):
             summary = self.client.get(reverse('rental-summary')).data
             searched = self.client.get(reverse('rental-summary'), {'search': 'Ana'}).data
 
-        self.assertEqual(by_status, {'current': [current.id], 'ending': sorted([ending.id, overdue_end.id]),
-                                     'upcoming': [upcoming.id], 'ended': [ended.id]})
-        self.assertEqual(listed, {current.id: 'current', ending.id: 'ending', overdue_end.id: 'ending',
-                                  upcoming.id: 'upcoming', ended.id: 'ended'})
+        self.assertEqual(by_status, {'current': [str(current.public_id)], 'ending': sorted([str(ending.public_id), str(overdue_end.public_id)]),
+                                     'upcoming': [str(upcoming.public_id)], 'ended': [str(ended.public_id)]})
+        self.assertEqual(listed, {str(current.public_id): 'current', str(ending.public_id): 'ending', str(overdue_end.public_id): 'ending',
+                                  str(upcoming.public_id): 'upcoming', str(ended.public_id): 'ended'})
         self.assertEqual(summary['active'], {'count': 4, 'monthly': 1000000})
         self.assertEqual(summary['ending'], {'count': 2, 'monthly': 500000})
         self.assertEqual(summary['upcoming'], {'count': 1, 'monthly': 400000, 'next_start': '2026-12-01'})
@@ -150,9 +150,9 @@ class RentalStatusAndInstallmentsTests(TestCase):
         finished = self.make_rental(date(2025, 1, 1), 12, tenant_name='Terminada', active=False).tenant
         free = self.make_tenant('Libre')
         response = self.client.get(reverse('tenant-list'), {'has_active_rental': 'false'})
-        self.assertEqual(sorted(p['id'] for p in response.data['results']), sorted([finished.id, free.id]))
+        self.assertEqual(sorted(p['id'] for p in response.data['results']), sorted([str(finished.public_id), str(free.public_id)]))
         response = self.client.get(reverse('tenant-list'), {'has_active_rental': 'true'})
-        self.assertEqual([p['id'] for p in response.data['results']], [busy.id])
+        self.assertEqual([p['id'] for p in response.data['results']], [str(busy.public_id)])
 
     def test_listing_does_not_query_once_per_rental(self):
         def list_queries():
@@ -197,21 +197,21 @@ class PaymentFilterTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['count'], 1)
         payment = response.data['results'][0]
-        self.assertEqual((payment['id'], payment['number'], payment['voided']), (self.payments[2].id, 3, False))
+        self.assertEqual((payment['id'], payment['number'], payment['voided']), (str(self.payments[2].public_id), 3, False))
         self.assertEqual(payment['rental_detail'], {
-            'id': self.rental.id, 'active': True, 'ended_on': None, 'duration_months': 4, 'payment_method': 'Efectivo',
-            'property': {'id': self.rental.property_id, 'address': 'Av. Italia 1420', 'unit': 'depto 52', 'town': 'Ñuñoa'},
-            'tenant': {'id': self.rental.tenant_id, 'full_name': 'Camila Rojas'},
+            'id': str(self.rental.public_id), 'active': True, 'ended_on': None, 'duration_months': 4, 'payment_method': 'Efectivo',
+            'property': {'id': str(self.rental.property.public_id), 'address': 'Av. Italia 1420', 'unit': 'depto 52', 'town': 'Ñuñoa'},
+            'tenant': {'id': str(self.rental.tenant.public_id), 'full_name': 'Camila Rojas'},
         })
 
     def test_state_filters(self):
         def ids(state):
             return [p['id'] for p in self.get({'state': state}).data['results']]
 
-        self.assertEqual(ids('paid'), [self.payments[0].id, self.payments[2].id])
-        self.assertEqual(ids('unpaid'), [self.payments[1].id, self.payments[3].id])
-        self.assertEqual(ids('overdue'), [self.payments[1].id])
-        self.assertEqual(ids('pending'), [self.payments[3].id])
+        self.assertEqual(ids('paid'), [str(self.payments[0].public_id), str(self.payments[2].public_id)])
+        self.assertEqual(ids('unpaid'), [str(self.payments[1].public_id), str(self.payments[3].public_id)])
+        self.assertEqual(ids('overdue'), [str(self.payments[1].public_id)])
+        self.assertEqual(ids('pending'), [str(self.payments[3].public_id)])
 
     def test_due_date_range_and_invalid_month(self):
         response = self.get({'due_date__gte': '2026-10-01', 'due_date__lt': '2026-12-01'})

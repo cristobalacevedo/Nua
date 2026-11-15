@@ -25,7 +25,7 @@ function rut(body: number): string {
 }
 
 let api: APIRequestContext;
-const created: { landlord?: number; tenant?: number; property?: number; rental?: number } = {};
+const created: { landlord?: string; tenant?: string; property?: string; rental?: string } = {};
 
 test.beforeAll(async () => {
   const login = await (await request.newContext({ baseURL: API_URL })).post('/api/auth/login/', {
@@ -37,7 +37,7 @@ test.beforeAll(async () => {
 
   const first = async (path: string) => {
     const data = await (await api.get(path)).json();
-    return (Array.isArray(data) ? data : data.results)[0].id as number;
+    return (Array.isArray(data) ? data : data.results)[0].id as number | string; // catálogos: número; tipos de propiedad: identificador público
   };
   const [bank, accountType, town, propertyType] = await Promise.all([
     first('/api/banks/'),
@@ -52,7 +52,7 @@ test.beforeAll(async () => {
   const post = async (path: string, data: object) => {
     const response = await api.post(path, { data });
     expect(response.ok(), `${path}: ${await response.text()}`).toBeTruthy();
-    return (await response.json()).id as number;
+    return (await response.json()).id as string;
   };
   created.landlord = await post('/api/landlords/', person(`Propietaria${stamp}`, 20000000 + Number(stamp)));
   created.tenant = await post('/api/tenants/', person(tenantName, 30000000 + Number(stamp)));
@@ -104,8 +104,8 @@ test('crea un contrato, registra un pago y lo ve en Pagos y en el Resumen', asyn
   await form.getByRole('button', { name: 'Crear contrato' }).click();
 
   // Al crearlo se abre su ficha.
-  await expect(page).toHaveURL(/arriendo=\d+/);
-  created.rental = Number(new URL(page.url()).searchParams.get('arriendo'));
+  await expect(page).toHaveURL(/arriendo=[0-9a-f-]{36}/);
+  created.rental = new URL(page.url()).searchParams.get('arriendo') ?? undefined;
   const sheet = page.getByRole('dialog', { name: `${street} 100` });
   await expect(sheet).toContainText('0 de 3 pagadas');
   await sheet.getByRole('button', { name: 'Cerrar' }).click();

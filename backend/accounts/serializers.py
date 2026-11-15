@@ -6,6 +6,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
+from core.public_ids import PublicIdModelSerializer, public_id
 from core.utils import format_rut
 from .models import RoleChoices
 from .permissions import (
@@ -81,7 +82,7 @@ def _username_from_email(email):
     return candidate
 
 
-class UserSerializer(serializers.ModelSerializer):
+class UserSerializer(PublicIdModelSerializer):
     """
     Serializer de administración: lo usan MASTER/ADMIN para gestionar otras cuentas (Equipo).
     `last_login` lo fija cada ingreso (SIMPLE_JWT UPDATE_LAST_LOGIN, B8) y `manageable` dice si
@@ -169,7 +170,7 @@ class UserSerializer(serializers.ModelSerializer):
         return instance
 
 
-class ProfileSerializer(serializers.ModelSerializer):
+class ProfileSerializer(PublicIdModelSerializer):
     """
     Perfil propio: el usuario no puede cambiar su rol ni su nombre de usuario aquí.
     `permissions` resume lo que su rol le deja hacer en Configuración (Equipo y Catálogos), con las
@@ -221,7 +222,7 @@ class ProfileSerializer(serializers.ModelSerializer):
                          'price_uf': str(plan.price_uf) if is_admin_role(obj) else None},
             }
         return {
-            'id': org.id, 'kind': org.kind, 'display_name': org.display_name,
+            'id': public_id(org), 'kind': org.kind, 'display_name': org.display_name,
             'property_access': org.property_access,
             'access': access,
             'read_only_reason': read_only_message(org) if access == Access.READ_ONLY else None,

@@ -26,7 +26,7 @@ import { useRentalActions } from "../../hooks/useRental";
 import { useHasRisk } from "../../hooks/useMe";
 import { PersonFormPanel } from "../person/PersonFormPanel";
 import { RiskPanel } from "../risk/RiskPanel";
-import type { Paginated, PaymentMethod, Person, Property } from "../../types/api";
+import type { Paginated, PaymentMethod, Person, Property, PublicId } from "../../types/api";
 import type { z } from "zod";
 
 type FormValues = z.infer<typeof rentalSchema>;
@@ -64,11 +64,11 @@ interface NewRentalPanelProps {
   open: boolean;
   onClose: () => void;
   /** Con el id del contrato creado, para abrir su ficha. */
-  onCreated: (rentalId: number) => void;
+  onCreated: (rentalId: PublicId) => void;
   /** "Hoy" en la zona del usuario: fecha de inicio por defecto. */
   today: string;
   /** Propiedad ya elegida (desde la ficha de una propiedad disponible). */
-  initialPropertyId?: number | null;
+  initialPropertyId?: PublicId | null;
 }
 
 /**
@@ -158,7 +158,7 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
     createdTenant && !tenants.data?.some((t) => t.id === createdTenant.id)
       ? [createdTenant, ...(tenants.data ?? [])]
       : (tenants.data ?? []);
-  const tenantCreated = (id: number, person: Person) => {
+  const tenantCreated = (id: PublicId, person: Person) => {
     setCreatedTenant(person);
     setValue("tenantId", id, { shouldValidate: true, shouldDirty: true });
     setCreatingTenant(false);

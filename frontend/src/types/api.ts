@@ -7,6 +7,9 @@
  * - Fechas como texto ISO: ISODate "AAAA-MM-DD", ISODateTime con hora y zona.
  * - Montos en CLP como enteros.
  * - Los DecimalField (UF) llegan como texto ("3150.00"): DRF los serializa así por defecto.
+ * - Los registros de la corredora (personas, propiedades, contratos, cuotas, gastos, usuarios…) se
+ *   nombran por su identificador público (PublicId, un UUID): su `id` y las FK que apuntan a ellos.
+ *   Los catálogos globales (región, comuna, banco, tipo de cuenta) siguen con su id numérico.
  * - Las FK llegan como id; los nombres vienen en campos *_name / *_detail.
  *
  * Si cambia un serializer, actualiza aquí el tipo correspondiente.
@@ -16,6 +19,11 @@ export type ISODate = string;
 export type ISODateTime = string;
 /** Valor de un DecimalField serializado por DRF, p. ej. "3150.00". */
 export type DecimalString = string;
+/**
+ * Identificador público de un registro (UUID, backend/core/public_ids.py). Es opaco: no se ordena,
+ * no se suma ni se convierte a número; se compara y se pone tal cual en la URL.
+ */
+export type PublicId = string;
 
 /** Campos de TimeStampedModel (core/models_base.py). */
 export interface Timestamped {
@@ -23,10 +31,10 @@ export interface Timestamped {
   updated_at: ISODateTime;
 }
 
-/** Campos de auditoría de quien creó o modificó el registro (id de usuario). */
+/** Campos de auditoría de quien creó o modificó el registro (identificador del usuario). */
 export interface Audited {
-  created_by: number | null;
-  updated_by: number | null;
+  created_by: PublicId | null;
+  updated_by: PublicId | null;
 }
 
 /** Respuesta paginada (core/pagination.py, 10 por página salvo ?page_size=). */
@@ -65,12 +73,12 @@ export interface BankAccountType extends Timestamped {
 }
 
 export interface PropertyType extends Timestamped {
-  id: number;
+  id: PublicId;
   name: string;
   /** Propiedades de la corredora que lo usan: con alguna, no se puede eliminar. */
   properties_count: number;
   /** Corredora dueña del tipo; null en los globales de Nua. */
-  organization: number | null;
+  organization: PublicId | null;
   /** Tipo global de Nua: la corredora lo ve, pero no lo edita ni lo quita. */
   is_global: boolean;
 }
@@ -78,8 +86,8 @@ export interface PropertyType extends Timestamped {
 export type NotificationType = "payment_due" | "rental_expiring" | "system";
 
 export interface Notification extends Timestamped {
-  id: number;
-  user: number;
+  id: PublicId;
+  user: PublicId;
   title: string;
   message: string;
   type: NotificationType;
@@ -92,7 +100,7 @@ export interface Notification extends Timestamped {
 export type PersonType = "landlord" | "tenant" | "broker" | "doorman" | "admin";
 
 export interface Person extends Timestamped, Audited {
-  id: number;
+  id: PublicId;
   /** Formato canónico "12.345.678-5". */
   rut: string;
   name: string;
@@ -126,12 +134,12 @@ export interface LandlordSummary {
 /** Arrendatario: su contrato vigente (si tiene) y cuántos contratos tiene en total. */
 export interface TenantSummary {
   active_rental: {
-    id: number;
+    id: PublicId;
     property: PropertyRef;
     price_clp: number;
     start_date: ISODate;
     end_date: ISODate | null;
-    next_installment: { id: number; due_date: ISODate; amount: number } | null;
+    next_installment: { id: PublicId; due_date: ISODate; amount: number } | null;
   } | null;
   rentals: number;
 }
@@ -147,8 +155,8 @@ export interface PeopleSummary {
 // ── Propiedades, contratos, pagos y gastos (properties) ───────────────────────────────────────
 
 export interface PropertyImage {
-  id: number;
-  property: number;
+  id: PublicId;
+  property: PublicId;
   image: string;
   is_main: boolean;
   created_at: ISODateTime;
@@ -165,22 +173,22 @@ export interface PropertySummary {
   archived: { count: number; value_uf: number };
   /** Propietarios con propiedades en la selección. */
   landlords: number;
-  oldest_available: { id: number; address: string; available_since: ISODate; days: number } | null;
+  oldest_available: { id: PublicId; address: string; available_since: ISODate; days: number } | null;
   /** UF usada para convertir las propiedades con valor solo en pesos (null si no hubo UF). */
   uf_value: number | null;
 }
 
 export interface Property extends Timestamped, Audited {
-  id: number;
+  id: PublicId;
   street_name: string;
   num1: string;
   num2: string | null;
   town: number;
   town_name: string;
   town_detail: { id: number; name: string; region: number | null } | null;
-  landlord: number;
+  landlord: PublicId;
   landlord_name: string;
-  property_type: number;
+  property_type: PublicId;
   property_type_name: string;
   /** Superficie en m². */
   size: number;
@@ -220,7 +228,7 @@ export interface Property extends Timestamped, Audited {
   available_since: ISODate | null;
   /** B4: contrato vigente, si tiene. */
   current_rental: {
-    id: number;
+    id: PublicId;
     tenant: PersonRef;
     price_clp: number;
     start_date: ISODate;
@@ -230,7 +238,7 @@ export interface Property extends Timestamped, Audited {
   /** Cantidad de contratos (vigentes o no): con alguno, la propiedad no se puede eliminar. */
   rentals_count: number;
   /** Corredor a cargo (plan de la consola, 4.5); null en las anteriores a ese campo. */
-  agent: number | null;
+  agent: PublicId | null;
   agent_detail: AgentRef | null;
   /** Archivada (plan de la consola, 4.6): fuera de las listas y del límite, sin contratos ni ediciones. */
   archived_at: string | null;
@@ -239,7 +247,7 @@ export interface Property extends Timestamped, Audited {
 
 /** Alguien del equipo que puede tener propiedades a cargo (api/users/agents/). */
 export interface AgentRef {
-  id: number;
+  id: PublicId;
   full_name: string;
   role: Role;
 }
@@ -248,10 +256,10 @@ export interface AgentRef {
 export type PaymentMethod = "Transferencia" | "Efectivo" | "Cheque" | "Otro";
 
 export interface Rental extends Timestamped, Audited {
-  id: number;
-  property: number;
+  id: PublicId;
+  property: PublicId;
   property_detail: {
-    id: number;
+    id: PublicId;
     street_name: string;
     num1: string;
     /** Depto u oficina; "" si no tiene. */
@@ -259,8 +267,8 @@ export interface Rental extends Timestamped, Audited {
     town_name: string;
     landlord: PersonRef | null;
   } | null;
-  tenant: number;
-  tenant_detail: { id: number; full_name: string; rut: string } | null;
+  tenant: PublicId;
+  tenant_detail: { id: PublicId; full_name: string; rut: string } | null;
   /** Arriendo mensual. Inmutable después de crear el contrato. */
   price_clp: number;
   duration_months: number;
@@ -280,7 +288,7 @@ export interface Rental extends Timestamped, Audited {
   status: RentalStatus;
   installments: InstallmentSummary;
   /** Primera cuota vigente sin pagar (puede estar atrasada). */
-  next_installment: { id: number; due_date: ISODate; amount: number } | null;
+  next_installment: { id: PublicId; due_date: ISODate; amount: number } | null;
   /** Todas las cuotas, de la primera a la última. */
   schedule: ScheduleItem[];
 }
@@ -300,7 +308,7 @@ export interface InstallmentSummary {
 }
 
 export interface ScheduleItem {
-  id: number;
+  id: PublicId;
   due_date: ISODate;
   payment_date: ISODate | null;
   amount: number;
@@ -317,8 +325,8 @@ export interface RentalSummary {
 }
 
 export interface Payment extends Timestamped {
-  id: number;
-  rental: number;
+  id: PublicId;
+  rental: PublicId;
   due_date: ISODate;
   /** null mientras no se registra el pago; con valor, el pago ya no se puede borrar. */
   payment_date: ISODate | null;
@@ -330,7 +338,7 @@ export interface Payment extends Timestamped {
   /** Número de la cuota en su contrato (1, 2, …). */
   number: number | null;
   rental_detail: {
-    id: number;
+    id: PublicId;
     active: boolean;
     ended_on: ISODate | null;
     duration_months: number;
@@ -344,8 +352,8 @@ export interface Payment extends Timestamped {
 export type ExpenseCategory = "Mantenimiento" | "Reparación" | "Impuestos" | "Seguros" | "Otros";
 
 export interface Expense extends Timestamped {
-  id: number;
-  property: number;
+  id: PublicId;
+  property: PublicId;
   property_name: string;
   description: string;
   category: ExpenseCategory;
@@ -361,13 +369,13 @@ export interface Expense extends Timestamped {
 
 /** Persona en una respuesta resumida (properties/dashboard.py). */
 export interface PersonRef {
-  id: number;
+  id: PublicId;
   full_name: string;
 }
 
 /** Propiedad en una respuesta resumida: calle y número, depto u oficina aparte ("" si no hay). */
 export interface PropertyRef {
-  id: number;
+  id: PublicId;
   address: string;
   unit: string;
   town: string;
@@ -375,8 +383,8 @@ export interface PropertyRef {
 
 /** Cuota del mes sin pagar. */
 export interface Receivable {
-  id: number;
-  rental_id: number;
+  id: PublicId;
+  rental_id: PublicId;
   due_date: ISODate;
   amount: number;
   /** Venció antes de hoy. */
@@ -395,14 +403,14 @@ export interface PendingGroup<T> {
 
 export interface DashboardPending {
   /** Contratos vigentes que terminan en 30 días o menos (o ya terminaron sin finalizarse). */
-  ending_rentals: PendingGroup<{ rental_id: number; end_date: ISODate; property: PropertyRef; tenant: PersonRef }>;
+  ending_rentals: PendingGroup<{ rental_id: PublicId; end_date: ISODate; property: PropertyRef; tenant: PersonRef }>;
   /** Propiedades disponibles, la que lleva más tiempo primero. */
   available_properties: PendingGroup<{ property: PropertyRef; available_since: ISODate; days: number }>;
   /** Todas las cuotas vencidas sin pagar, también de meses anteriores. */
   overdue: { count: number; amount: number; previous_months_count: number; previous_months_amount: number };
   /** Contratos vigentes que todavía no comienzan. */
   upcoming_rentals: PendingGroup<{
-    rental_id: number;
+    rental_id: PublicId;
     start_date: ISODate;
     first_amount: number | null;
     property: PropertyRef;
@@ -415,7 +423,7 @@ export type Movement =
       type: "payment";
       date: ISODate;
       amount: number;
-      rental_id: number;
+      rental_id: PublicId;
       payment_method: PaymentMethod | "";
       property: PropertyRef;
       tenant: PersonRef;
@@ -425,7 +433,7 @@ export type Movement =
       type: "rental";
       date: ISODate;
       amount: null;
-      rental_id: number;
+      rental_id: PublicId;
       start_date: ISODate;
       duration_months: number;
       property: PropertyRef;
@@ -470,7 +478,7 @@ export interface DashboardStats {
   today: ISODate;
   timezone: string;
   /** Corredor a cargo por el que se filtró (?agent=); null, toda la cartera visible. */
-  agent: number | null;
+  agent: PublicId | null;
 }
 
 /** GET api/uf/ */
@@ -484,7 +492,7 @@ export interface UfValue {
 export type Role = "MASTER" | "ADMIN" | "SUPERUSER" | "USER" | "GUEST";
 
 interface AccountBase {
-  id: number;
+  id: PublicId;
   username: string;
   email: string;
   first_name: string;
@@ -560,7 +568,7 @@ export interface OrganizationUsageSummary {
 
 /** La corredora de la persona: cabecera, menú de cuenta, avisos y límites del plan. */
 export interface OrganizationSummary {
-  id: number;
+  id: PublicId;
   kind: OrganizationKind;
   display_name: string;
   property_access: PropertyAccess;
@@ -593,7 +601,7 @@ export type OrganizationKind = "natural" | "legal";
  * solo lectura: los corrige el equipo de Nua. El resto lo editan el titular y los administradores.
  */
 export interface Organization {
-  id: number;
+  id: PublicId;
   kind: OrganizationKind;
   kind_display: string;
   rut: string;
@@ -652,11 +660,11 @@ import type { RiskFactor, ScoringInput } from "../services/scoringService";
 
 /** B7: evaluación de riesgo guardada (GET api/risk-assessments/?person=&rental=). */
 export interface RiskAssessment {
-  id: number;
+  id: PublicId;
   /** Arrendatario evaluado; null si se guardó como postulante sin ficha. */
-  person: number | null;
+  person: PublicId | null;
   person_detail: PersonRef | null;
-  rental: number | null;
+  rental: PublicId | null;
   inputs: ScoringInput;
   /** 0 a 100: más alto, menos riesgo. */
   score: number;
@@ -668,5 +676,5 @@ export interface RiskAssessment {
   recommendation: string;
   model_version: string;
   created_at: ISODateTime;
-  created_by: number | null;
+  created_by: PublicId | null;
 }
