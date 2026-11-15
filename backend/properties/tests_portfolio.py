@@ -143,9 +143,12 @@ class PropertyAvailabilityTests(PortfolioBase):
     def test_summary_counts_and_values_the_portfolio_in_uf(self):
         ana, bruno = self.person('Ana', 'landlord'), self.person('Bruno', 'landlord')
         self.prop(ana, 'Alameda', price_uf=Decimal('3000.00'), available=False, available_since=None)
-        self.prop(ana, 'Bilbao', price_clp=80000000, property_type=self.casa,
-                  available_since=date(2026, 10, 20))  # solo en pesos: 80.000.000 / 40.000 = 2.000 UF
-        condell = self.prop(bruno, 'Condell', price_uf=Decimal('1500.50'), available_since=date(2026, 9, 1))
+        # Ingresada en pesos: 80.000.000 / 40.000 = 2.000 UF; la UF guardada (de otro día) no se usa.
+        self.prop(ana, 'Bilbao', price_clp=80000000, price_uf=Decimal('2010.00'), property_type=self.casa,
+                  available_since=date(2026, 10, 20))
+        # Ingresada en UF: los pesos guardados no se usan.
+        condell = self.prop(bruno, 'Condell', is_uf=True, price_uf=Decimal('1500.50'), price_clp=59000000,
+                            available_since=date(2026, 9, 1))
 
         with frozen(2026, 11, 15, 15, 0):
             data = self.client.get(reverse('property-summary')).data

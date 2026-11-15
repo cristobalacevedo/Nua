@@ -40,20 +40,26 @@ export function formatUfValue(value: number | string | null | undefined): string
 }
 
 /**
- * Valor de la propiedad en UF y en pesos. Se usa el que se ingresó (price_uf o price_clp) y el
- * otro se calcula con la UF de hoy; sin UF, solo se muestra el ingresado.
+ * Valor de la propiedad en UF y en pesos. Se usa el que se ingresó (`main`, según is_uf) y el otro
+ * se calcula con la UF de hoy; sin UF, solo se muestra el ingresado. El otro campo guardado no se
+ * usa: quedó calculado con la UF del día en que se guardó la propiedad. Si falta el ingresado, se
+ * usa el que haya.
  */
-export function propertyValue(p: Pick<Property, "price_uf" | "price_clp">, uf: number | null | undefined) {
+export function propertyValue(
+  p: Pick<Property, "price_uf" | "price_clp" | "is_uf">,
+  uf: number | null | undefined,
+): { main: "uf" | "clp" | null; uf: number | null; clp: number | null } {
   const priceUf = p.price_uf != null && Number(p.price_uf) > 0 ? Number(p.price_uf) : null;
   const priceClp = p.price_clp != null && p.price_clp > 0 ? p.price_clp : null;
-  return {
-    uf: priceUf ?? (priceClp && uf ? priceClp / uf : null),
-    clp: priceUf && uf ? Math.round(priceUf * uf) : priceClp,
-  };
+  if (priceUf != null && (p.is_uf || priceClp == null)) {
+    return { main: "uf", uf: priceUf, clp: uf ? Math.round(priceUf * uf) : null };
+  }
+  if (priceClp != null) return { main: "clp", uf: uf ? priceClp / uf : null, clp: priceClp };
+  return { main: null, uf: null, clp: null };
 }
 
 /** Texto del valor para tablas: en UF si se puede, si no en pesos. */
-export function formatPropertyValue(p: Pick<Property, "price_uf" | "price_clp">, uf: number | null | undefined): string {
+export function formatPropertyValue(p: Pick<Property, "price_uf" | "price_clp" | "is_uf">, uf: number | null | undefined): string {
   const value = propertyValue(p, uf);
   return value.uf != null ? formatUfValue(value.uf) : value.clp != null ? formatMoney(value.clp) : "—";
 }

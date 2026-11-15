@@ -444,11 +444,16 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
         today = timezone.localdate()
         uf_value = get_cached_uf_value(today)
 
+        # Cada propiedad suma el valor que se ingresó (is_uf); el otro campo quedó calculado con la UF
+        # del día en que se guardó. Sin el ingresado, se usa el que haya.
+        in_uf = Q(price_uf__gt=0) & (Q(is_uf=True) | Q(price_clp__isnull=True) | Q(price_clp__lte=0))
+        in_clp = Q(price_clp__gt=0) & (Q(is_uf=False) | Q(price_uf__isnull=True) | Q(price_uf__lte=0))
+
         def totals(qs):
             sums = qs.aggregate(
                 count=Count('id'),
-                uf=Sum('price_uf', filter=Q(price_uf__gt=0), default=0),
-                clp=Sum('price_clp', filter=Q(price_uf__isnull=True) | Q(price_uf__lte=0), default=0),
+                uf=Sum('price_uf', filter=in_uf, default=0),
+                clp=Sum('price_clp', filter=in_clp, default=0),
             )
             value = float(sums['uf']) + (sums['clp'] / uf_value if uf_value else 0)
             return {'count': sums['count'], 'value_uf': round(value, 2)}

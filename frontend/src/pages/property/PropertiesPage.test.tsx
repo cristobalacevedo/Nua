@@ -103,7 +103,9 @@ const free: Property = {
   num2: null,
   size: 39,
   rol_sii: null,
-  price_uf: null,
+  // Ingresada en pesos; price_uf quedó calculado con la UF del día en que se guardó.
+  is_uf: false,
+  price_uf: "1950.00",
   price_clp: 76000000,
   available: true,
   available_since: "2026-10-17",
@@ -178,7 +180,7 @@ describe("Propiedades", () => {
     expect(filas()[0]).toHaveTextContent("Depto. · 45 m² · 2D 1B");
     expect(filas()[0]).toHaveTextContent("ArrendadaCamila Rojas · hasta 1 mar 2027");
     expect(filas()[0]).toHaveTextContent("UF 2.150");
-    // Solo con valor en pesos: se convierte con la UF de hoy (76.000.000 / 40.000).
+    // Ingresada en pesos: se convierte con la UF de hoy (76.000.000 / 40.000), no con la UF guardada.
     expect(filas()[1]).toHaveTextContent("Disponiblehace 23 días");
     expect(filas()[1]).toHaveTextContent("UF 1.900");
     expect(screen.getByText("Valor total").nextSibling).toHaveTextContent("UF 4.050");
@@ -232,6 +234,9 @@ describe("Propiedades", () => {
   it("una propiedad disponible ofrece un nuevo arriendo y se puede eliminar", async () => {
     renderPage("/dashboard/propiedades?propiedad=4");
     const ficha = screen.getByRole("dialog");
+    // El valor se muestra como se ingresó (en pesos) y la UF, con la de hoy.
+    expect(ficha).toHaveTextContent("Valor$76.000.000");
+    expect(ficha).toHaveTextContent("En UF, a la UF de hoyUF 1.900");
     expect(within(ficha).getByRole("link", { name: "Nuevo arriendo" })).toHaveAttribute(
       "href",
       "/dashboard/arriendos?nuevo=1&propiedad=4",

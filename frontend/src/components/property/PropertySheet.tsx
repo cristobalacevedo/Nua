@@ -317,15 +317,19 @@ function PropertyDetails({
         <LeaderRow label="Rol SII" mono>
           {property.rol_sii || "—"}
         </LeaderRow>
+        {/* Primero el valor ingresado, tal cual; debajo, el otro con la UF de hoy. */}
         <LeaderRow label="Valor" mono>
-          {value.uf != null ? formatUfValue(value.uf) : "—"}
+          {value.main === "clp" ? <Money amount={value.clp} /> : value.uf != null ? formatUfValue(value.uf) : "—"}
         </LeaderRow>
-        <LeaderRow
-          label={property.price_uf && Number(property.price_uf) > 0 ? "En pesos, a la UF de hoy" : "En pesos"}
-          valueClassName="text-tinta-3"
-        >
-          {value.clp != null ? <Money amount={value.clp} /> : "—"}
-        </LeaderRow>
+        {value.main === "clp" ? (
+          <LeaderRow label="En UF, a la UF de hoy" mono valueClassName="text-tinta-3">
+            {value.uf != null ? formatUfValue(value.uf) : "—"}
+          </LeaderRow>
+        ) : value.main === "uf" ? (
+          <LeaderRow label="En pesos, a la UF de hoy" valueClassName="text-tinta-3">
+            {value.clp != null ? <Money amount={value.clp} /> : "—"}
+          </LeaderRow>
+        ) : null}
       </Leaders>
 
       <Subtitle>Características</Subtitle>
