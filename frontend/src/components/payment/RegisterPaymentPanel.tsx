@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Alert, Button, Cifra, LeaderRow, Leaders, Money, Select, SidePanel, TextField, useToast } from "../ui";
+import { Alert, Button, Cifra, LeaderRow, Leaders, DateField, Money, Select, SidePanel, useToast } from "../ui";
 import { useRegisterPayment } from "../../hooks/usePayments";
 import { apiErrorMessage } from "../../utils/apiErrors";
 import { dueLabel, formatDayMonth, formatMediumDate } from "../../utils/dates";
@@ -101,14 +101,7 @@ export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymen
           <form id="form-pago" className="mt-8 space-y-5" noValidate onSubmit={submit}>
             {error ? <Alert severity="error">{error}</Alert> : null}
             <div className="grid grid-cols-2 gap-4">
-              <TextField
-                label="Fecha de pago"
-                type="date"
-                className="cifra"
-                value={date}
-                max={today}
-                onChange={(e) => setDate(e.target.value)}
-              />
+              <DateField label="Fecha de pago" value={date} max={today} today={today} onChange={setDate} />
               <Select label="Método" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
                 {METHODS.map((m) => (
                   <option key={m} value={m}>

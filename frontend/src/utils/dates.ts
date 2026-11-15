@@ -189,3 +189,41 @@ export const accessLabel = (iso: string | null | undefined, todayISO: string): s
   const when = days === 0 ? "hoy" : days === 1 ? "ayer" : formatMediumDate(day);
   return `${when}, ${time}`;
 };
+
+// ── Campo de fecha (DD/MM/AAAA) ─────────────────────────────────────────────────────────────────
+// El campo de fecha del kit (components/ui/DateField.tsx) muestra y recibe DD/MM/AAAA, pero guarda
+// ISO "AAAA-MM-DD", que es lo que espera la API. No usa <input type="date">: Chrome lo muestra en
+// el formato del idioma del navegador (MM/DD/AAAA en uno en inglés) aunque la página sea "es".
+
+/** "2026-11-05" → "05/11/2026". Vacío o inválido → "". */
+export const formatNumericDate = (iso: string): string => {
+  const match = ISO_DATE.exec(iso ?? "");
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : "";
+};
+
+/**
+ * "5/11/2026" o "05/11/2026" → "2026-11-05". Devuelve null si el texto no tiene la forma
+ * DD/MM/AAAA o si la fecha no existe ("31/02/2026"). Con `shortYear`, acepta "05/11/26" (20AA).
+ */
+export const parseNumericDate = (text: string, { shortYear = false } = {}): string | null => {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/.exec(text.trim());
+  if (!match) return null;
+  if (match[3].length === 2 && !shortYear) return null;
+  const d = Number(match[1]);
+  const m = Number(match[2]);
+  const y = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
+  if (y < 1000 || m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m)) return null;
+  return toISO(y, m, d);
+};
+
+/** Días del mes de una fecha ISO ("2026-02-10" → 28). */
+export const daysInMonthOf = (iso: string): number => {
+  const { y, m } = parseISODate(iso);
+  return daysInMonth(y, m);
+};
+
+/** Día de la semana con el lunes como 0 (la semana en Chile parte el lunes). */
+export const mondayWeekday = (iso: string): number => {
+  const { y, m, d } = parseISODate(iso);
+  return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+};

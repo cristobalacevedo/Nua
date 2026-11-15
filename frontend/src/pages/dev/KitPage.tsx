@@ -22,6 +22,7 @@ import {
   LinearProgress,
   Menu,
   MenuItem,
+  DateField,
   Money,
   MoneyField,
   MonthRuler,
@@ -110,6 +111,7 @@ export default function KitPage(): React.ReactElement {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [rut, setRut] = useState("");
   const [monto, setMonto] = useState<number | null>(450000);
+  const [fecha, setFecha] = useState("2026-11-15");
   const [tab, setTab] = useState<"cuenta" | "seguridad" | "preferencias">("cuenta");
   const [paso, setPaso] = useState(1);
   const [slider, setSlider] = useState(30);
@@ -320,6 +322,7 @@ export default function KitPage(): React.ReactElement {
             <Autocomplete label="Banco" options={BANCOS} value={banco} onChange={setBanco} placeholder="Busca un banco" />
             <RutField value={rut} onChange={setRut} />
             <MoneyField label="Arriendo mensual" value={monto} onChange={setMonto} helperText={`Valor numérico: ${monto ?? "vacío"}`} />
+            <DateField label="Fecha de inicio" value={fecha} onChange={setFecha} helperText={`Valor ISO: ${fecha || "vacío"}`} />
             <TextField label="Descripción" multiline rows={3} placeholder="Reparación de calefont" containerClassName="sm:col-span-2" />
             <div className="space-y-3">
               <Checkbox label="Recordar mi usuario en este equipo" />

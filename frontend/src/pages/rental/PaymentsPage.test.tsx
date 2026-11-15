@@ -126,7 +126,7 @@ describe("Pagos del mes", () => {
     const panel = screen.getByRole("dialog");
     expect(panel).toHaveTextContent("Esta cuota venció el 3 de noviembre y lleva 5 días de atraso.");
     expect(panel).toHaveTextContent("Cuota3 de 12");
-    expect(within(panel).getByLabelText("Fecha de pago")).toHaveValue("2026-11-08");
+    expect(within(panel).getByLabelText("Fecha de pago")).toHaveValue("08/11/2026");
     expect(within(panel).getByLabelText("Método")).toHaveValue("Transferencia");
 
     await userEvent.selectOptions(within(panel).getByLabelText("Método"), "Efectivo");
@@ -141,7 +141,7 @@ describe("Pagos del mes", () => {
     const panel = screen.getByRole("dialog");
     const fecha = within(panel).getByLabelText("Fecha de pago");
     await userEvent.clear(fecha);
-    await userEvent.type(fecha, "2026-11-30");
+    await userEvent.type(fecha, "30/11/2026");
     await userEvent.click(within(panel).getByRole("button", { name: "Registrar $300.000" }));
     expect(panel).toHaveTextContent("La fecha de pago no puede ser futura.");
     expect(register.mutateAsync).not.toHaveBeenCalled();

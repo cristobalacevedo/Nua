@@ -18,7 +18,7 @@ import {
   TR,
   Table,
   TableEmptyRow,
-  TextField,
+  DateField,
   cn,
 } from "../../components/ui";
 import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
@@ -259,8 +259,8 @@ export default function AuditPage(): React.ReactElement {
                 ? <option value={me.data.id}>Solo yo</option>
                 : null}
           </Select>
-          <TextField aria-label="Desde" type="date" value={from} max={to || today} onChange={(e) => setFilter("desde", e.target.value)} />
-          <TextField aria-label="Hasta" type="date" value={to} min={from || undefined} max={today} onChange={(e) => setFilter("hasta", e.target.value)} />
+          <DateField aria-label="Desde" value={from} max={to || today} today={today} onChange={(iso) => setFilter("desde", iso)} />
+          <DateField aria-label="Hasta" value={to} min={from || undefined} max={today} today={today} onChange={(iso) => setFilter("hasta", iso)} />
         </div>
 
         <div className="mt-3">

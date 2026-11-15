@@ -237,7 +237,7 @@ describe("Arriendos", () => {
     await user.type(within(panel).getByLabelText("Arriendo mensual"), "520000");
     await user.selectOptions(within(panel).getByLabelText("Duración"), "6");
     await user.clear(within(panel).getByLabelText("Fecha de inicio"));
-    await user.type(within(panel).getByLabelText("Fecha de inicio"), "2027-01-31");
+    await user.type(within(panel).getByLabelText("Fecha de inicio"), "31/01/2027");
 
     const preview = within(panel).getByRole("list", { name: "Vista previa de las cuotas" });
     expect(preview).toHaveTextContent("0131 ene 2027$520.000");

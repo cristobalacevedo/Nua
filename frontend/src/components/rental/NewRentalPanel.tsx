@@ -10,7 +10,7 @@ import {
   MoneyField,
   Select,
   SidePanel,
-  TextField,
+  DateField,
   TotalLine,
   Money,
   cn,
@@ -303,10 +303,10 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
             control={control}
             name="startDate"
             render={({ field }) => (
-              <TextField
+              <DateField
+                ref={field.ref}
                 label="Fecha de inicio"
-                type="date"
-                className="cifra"
+                today={today}
                 value={field.value}
                 onChange={field.onChange}
                 onBlur={field.onBlur}

@@ -16,6 +16,8 @@ interface Options {
   offset?: number;
   /** Alto máximo preferido del panel. */
   preferredHeight?: number;
+  /** Si abajo queda menos que esto (y arriba hay más), el panel se abre hacia arriba. */
+  flipBelow?: number;
 }
 
 /**
@@ -24,7 +26,7 @@ interface Options {
  * terminar una animación o transición: si se abre mientras el panel lateral todavía entra
  * (`animate-slide-in-right`), el ancla se mueve sin scroll y la lista quedaba fuera de la pantalla.
  */
-export function useFloatingPosition(anchor: HTMLElement | null, open: boolean, { align = "left", offset = 6, preferredHeight = 288 }: Options = {}) {
+export function useFloatingPosition(anchor: HTMLElement | null, open: boolean, { align = "left", offset = 6, preferredHeight = 288, flipBelow = 180 }: Options = {}) {
   const [pos, setPos] = useState<FloatingPosition | null>(null);
 
   const update = useCallback(() => {
@@ -34,7 +36,7 @@ export function useFloatingPosition(anchor: HTMLElement | null, open: boolean, {
     const vw = window.innerWidth;
     const below = vh - r.bottom - offset - 8;
     const above = r.top - offset - 8;
-    const openUp = below < Math.min(preferredHeight, 180) && above > below;
+    const openUp = below < Math.min(preferredHeight, flipBelow) && above > below;
     const maxHeight = Math.max(120, Math.min(preferredHeight, openUp ? above : below));
     const next: FloatingPosition = { width: r.width, maxHeight };
     if (openUp) next.bottom = vh - r.top + offset;
@@ -42,7 +44,7 @@ export function useFloatingPosition(anchor: HTMLElement | null, open: boolean, {
     if (align === "right") next.right = Math.max(8, vw - r.right);
     else next.left = Math.max(8, r.left);
     setPos(next);
-  }, [anchor, offset, preferredHeight, align]);
+  }, [anchor, offset, preferredHeight, flipBelow, align]);
 
   useLayoutEffect(() => {
     if (!open) return;

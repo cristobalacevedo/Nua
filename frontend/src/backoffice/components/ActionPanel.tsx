@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Alert, Button, Select, SidePanel, TextField } from "../../components/ui";
+import { Alert, Button, DateField, Select, SidePanel, TextField } from "../../components/ui";
 import { apiErrorMessage, apiFieldErrors } from "../../utils/apiErrors";
 
 export interface ActionField {
@@ -113,6 +113,15 @@ export function ActionPanel({
                 </option>
               ))}
             </Select>
+          ) : field.type === "date" ? (
+            <DateField
+              key={field.name}
+              label={field.label}
+              value={values[field.name] ?? ""}
+              onChange={(iso) => set(field.name, iso)}
+              error={Boolean(errors[field.name])}
+              helperText={errors[field.name] ?? field.help}
+            />
           ) : (
             <TextField
               key={field.name}

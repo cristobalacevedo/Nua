@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Autocomplete, Button, MoneyField, Select, SidePanel, TextField, useToast } from "../ui";
+import { Alert, Autocomplete, Button, DateField, MoneyField, Select, SidePanel, TextField, useToast } from "../ui";
 import { useExpenseActions } from "../../hooks/useExpenses";
 import { usePropertyOptions } from "../../hooks/useProperties";
 import { apiErrorMessage } from "../../utils/apiErrors";
@@ -148,11 +148,10 @@ function ExpenseForm({ onClose, onSaved, today, initialPropertyId = null }: Expe
             control={control}
             name="date"
             render={({ field }) => (
-              <TextField
+              <DateField
                 label="Fecha"
-                type="date"
-                className="cifra"
                 max={today}
+                today={today}
                 {...field}
                 error={Boolean(errors.date)}
                 helperText={errors.date?.message}
