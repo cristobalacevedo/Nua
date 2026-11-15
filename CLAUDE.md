@@ -1,6 +1,6 @@
 # CLAUDE.md — Nua
 
-Nua es una plataforma SaaS PropTech para corredoras de propiedades PYME en Chile: gestión del ciclo de arriendo (propietarios, arrendatarios, propiedades, contratos, pagos y gastos) más un **scoring de morosidad con ML supervisado** (LightGBM entrenado con datos sintéticos). Es el proyecto de título de Ingeniería Civil Informática (UNAB) de Cristóbal Acevedo; ver "Contexto académico" al final.
+Nua es una plataforma SaaS PropTech para corredoras de propiedades PYME en Chile: gestión del ciclo de arriendo (propietarios, arrendatarios, propiedades, contratos, pagos y gastos) más un **scoring de morosidad con ML supervisado** (LightGBM entrenado con datos sintéticos). Es el proyecto de título de Ingeniería Civil Informática (UNAB) de Cristóbal Acevedo; ver "Contexto académico" al final. **La consola de plataforma (backoffice) NO es parte del proyecto de título**: no se considera en ningún trabajo académico (ver "Alcance académico").
 
 Monorepo con Docker Compose: `backend/` (Django 6 + DRF + PostgreSQL 16) y `frontend/` (React 18 + TypeScript + Vite 5).
 
@@ -219,6 +219,14 @@ Están comprometidas en el informe académico, pero aún no existen en el códig
 - **`e2e_test.py` falla:** el POST a `/api/rentals/` devuelve 400 porque el payload está desactualizado.
 
 ## Contexto académico
+
+### Alcance académico: la consola queda fuera (decisión del 2026-11-15)
+
+- **La consola de plataforma no forma parte del proyecto de título.** Esto abarca `backend/backoffice/` y `api/backoffice/`, el staff de Nua con MFA, la auditoría del staff (`AuditEntry`), los comandos `create_staff`, `reset_staff_mfa` y `activation_link`, `frontend/src/backoffice/`, `frontend/consola/`, el servicio `consola`, el origen `consola.localhost` de nginx y `e2e/consola.spec.ts`.
+- No se menciona ni se cuenta en informes, presentaciones, diagramas, bitácoras, requerimientos, planificación ni cifras de pruebas. Tampoco se propone como trabajo para la tesis.
+  - Al reportar pruebas, se restan las de la consola: 46 del backend (`backoffice/tests*.py`), 18 de Vitest y 4 e2e.
+  - Sus commits (`feat(consola)`, `fix(consola)`, `docs(consola)`) no entran en la bitácora. Del commit de la fase 7 solo cuenta lo de la app (RLS y cabeceras).
+- Sí entran el aislamiento entre corredoras (incluida la RLS) y los roles dentro de la corredora (OE1). El código de la consola sigue en el repo: la exclusión es solo académica.
 
 Hay tres asignaturas de 12–13 semanas. Los avances del Gantt son acumulativos: Seminario ≈25%, Anteproyecto ≈50%, Proyecto de Título 100%.
 
