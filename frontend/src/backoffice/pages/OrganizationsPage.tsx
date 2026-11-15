@@ -193,7 +193,7 @@ export default function OrganizationsPage(): React.ReactElement {
               {(plans.data ?? []).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
-                  {p.is_offered ? "" : " (retirado)"}
+                  {p.is_offered ? "" : " (no disponible)"}
                 </option>
               ))}
             </Select>

@@ -141,13 +141,25 @@ function PlanFormPanel({ plan, onClose }: { plan?: Plan; onClose: () => void }) 
             onChange={(e) => set("max_storage_mb", e.target.value)} error={Boolean(errors.max_storage_mb)}
             helperText={errors.max_storage_mb ?? "Vacío: sin límite."} />
         </div>
-        <Checkbox label="Incluye la evaluación de riesgo" checked={values.includes_risk} onChange={(e) => set("includes_risk", e.target.checked)} />
-        <Checkbox
-          label="Se ofrece en altas nuevas"
-          description={locked && !values.is_offered ? "Retirado: las corredoras que lo tienen lo conservan." : undefined}
-          checked={values.is_offered}
-          onChange={(e) => set("is_offered", e.target.checked)}
-        />
+        {/* Una debajo de la otra: el Checkbox del kit es inline y, seguidas, quedaban en la misma línea. */}
+        <div className="flex flex-col gap-4">
+          <Checkbox
+            label="Incluye la evaluación de riesgo"
+            description="Las corredoras con este plan pueden evaluar el riesgo de sus postulantes."
+            checked={values.includes_risk}
+            onChange={(e) => set("includes_risk", e.target.checked)}
+          />
+          <Checkbox
+            label="Disponible para nuevas corredoras"
+            description={
+              values.is_offered
+                ? "Se puede elegir al dar de alta una corredora o al cambiarle el plan."
+                : "No disponible: nadie nuevo puede elegirlo, pero las corredoras que ya lo tienen lo conservan."
+            }
+            checked={values.is_offered}
+            onChange={(e) => set("is_offered", e.target.checked)}
+          />
+        </div>
         {locked ? (
           <p className="text-xs text-tinta-3">
             Lo usan {plan!.subscriptions_count} corredoras: no cambia de tipo ni se borra. Bajar un límite no borra nada; esas corredoras
@@ -215,7 +227,7 @@ export default function PlansPage(): React.ReactElement {
                       )}
                       <div className="mt-0.5 text-xs text-tinta-3">
                         <span className="cifra">{p.code}</span>
-                        {p.is_offered ? "" : " · retirado"}
+                        {p.is_offered ? "" : " · no disponible"}
                       </div>
                     </TD>
                     <TD align="right" className="cifra whitespace-nowrap">{formatUf(p.price_uf)}</TD>
@@ -239,7 +251,7 @@ export default function PlansPage(): React.ReactElement {
             "El límite de cada corredora es el de su plan, salvo que la consola lo haya ajustado en su ficha.",
             "Las propiedades archivadas no cuentan. En persona natural el usuario es siempre uno, sin importar el plan.",
             "Bajar un límite por debajo del uso no borra nada: la corredora solo deja de poder crear más.",
-            "Un plan con suscripciones no se borra: se retira de la oferta y las corredoras que lo tienen lo conservan.",
+            "Un plan con suscripciones no se borra: deja de estar disponible para nuevas corredoras y las que lo tienen lo conservan.",
             "Sin «Riesgo», la corredora no ve esa página y la API responde que su plan no la incluye.",
           ].map((rule) => (
             <li key={rule} className="flex gap-2">

@@ -198,7 +198,7 @@ export default function SummaryPage(): React.ReactElement {
             <SectionHeader id="t-planes" title="Por plan" aside={<Link to="/planes" className={linkClasses}>Planes</Link>} />
             <Leaders className="mt-4">
               {data.by_plan.map((plan) => (
-                <LeaderRow key={plan.id} label={plan.is_offered ? plan.name : `${plan.name} · retirado`} mono>
+                <LeaderRow key={plan.id} label={plan.is_offered ? plan.name : `${plan.name} · no disponible`} mono>
                   {plan.subscriptions}
                 </LeaderRow>
               ))}
