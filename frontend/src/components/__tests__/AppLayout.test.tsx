@@ -7,6 +7,7 @@ import { AppRoutes } from "../../App";
 import { AppThemeProvider } from "../../theme/AppThemeProvider";
 import { useAuthStore } from "../../store/useAuthStore";
 import { uid } from "../../test/fixtures";
+import { api } from "../../utils/api";
 
 // API simulada: perfil propio, UF del día y sin avisos.
 vi.mock("../../utils/api", () => ({
@@ -71,6 +72,24 @@ describe("cabecera del Libro", () => {
     expect(nav.querySelector('[aria-current="page"]')).toHaveTextContent("Resumen");
     // La UF de hoy viene de api/uf/ (caché diaria en el backend).
     expect(await screen.findByText("UF $41.290,15")).toBeInTheDocument();
+    expect(screen.getByTitle("Valor UF del día")).toBeInTheDocument();
+  });
+
+  it("si las fuentes de la UF no responden, muestra el último valor guardado con su día", async () => {
+    const get = vi.mocked(api.get);
+    const original = get.getMockImplementation()!;
+    get.mockImplementation(((url: string) =>
+      url.includes("api/uf/")
+        ? Promise.resolve({ data: { date: "2026-11-25", value: 41290.15, value_date: "2026-11-24", stale: true } })
+        : original(url)) as typeof original);
+    try {
+      renderEn("/dashboard");
+      expect(await screen.findByText("UF $41.290,15")).toBeInTheDocument();
+      expect(screen.getByText("al 24 nov")).toBeInTheDocument();
+      expect(screen.getByTitle("Último valor UF disponible, del 24 de noviembre")).toBeInTheDocument();
+    } finally {
+      get.mockImplementation(original);
+    }
   });
 
   it("el menú de cuenta se abre con el teclado, enlaza a Configuración y Escape lo cierra", async () => {

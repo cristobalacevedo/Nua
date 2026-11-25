@@ -481,10 +481,15 @@ export interface DashboardStats {
   agent: PublicId | null;
 }
 
-/** GET api/uf/ */
+/**
+ * GET api/uf/. Si ninguna fuente respondió, `value` es el último valor guardado, `stale` es true y
+ * `value_date` es el día de ese valor. `value` es null solo si nunca se obtuvo una UF.
+ */
 export interface UfValue {
   date: ISODate;
   value: number | null;
+  value_date?: ISODate | null;
+  stale?: boolean;
 }
 
 // ── Cuentas (accounts) ────────────────────────────────────────────────────────────────────────

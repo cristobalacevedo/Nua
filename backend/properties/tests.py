@@ -435,14 +435,17 @@ class DashboardKpiTests(TestCase):
         self.assertEqual(by_period['2026-01'], (0, 100000))
         self.assertNotIn('2025-11', by_period)
 
-    def test_uf_value_is_cached_per_day_and_null_when_unavailable(self):
+    def test_uf_value_is_cached_per_day_and_falls_back_to_the_last_stored_value(self):
         first = self.stats_at(2026, 11, 15, 15, 0)['kpis']['uf_value']
         self.stats_at(2026, 11, 15, 18, 0)
         self.assertEqual(first, 40628.14)
         self.assertEqual(self.get_uf_value.call_count, 1)  # la segunda petición del día usa la caché
 
-        self.get_uf_value.return_value = None               # mindicador.cl no responde
-        self.assertIsNone(self.stats_at(2026, 11, 16, 15, 0)['kpis']['uf_value'])
+        # Al día siguiente ninguna fuente responde: se usa la UF guardada del 15 (RNF06), no null.
+        self.get_uf_value.return_value = None
+        with self.assertLogs('core.uf_utils', level='WARNING'):
+            self.assertEqual(self.stats_at(2026, 11, 16, 15, 0)['kpis']['uf_value'], 40628.14)
+        self.assertEqual(self.get_uf_value.call_count, 2)
 
     def test_portfolio_counts(self):
         self.make_property('Otra', '2')

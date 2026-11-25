@@ -4,6 +4,7 @@ import { Wordmark, cn } from "../ui";
 import { useAppTheme } from "../../theme/AppThemeProvider";
 import { useHasRisk } from "../../hooks/useMe";
 import { formatUF } from "../../utils/formatters";
+import { formatDayMonth, formatShortDate } from "../../utils/dates";
 import { prefersReducedMotion } from "../../utils/motion";
 import { AccountMenu } from "./AccountMenu";
 import { NotificationsMenu } from "./NotificationsMenu";
@@ -76,7 +77,7 @@ function useScrollableNav(pathname: string) {
  * Cabecera del Libro: marca, navegación de texto (con scroll horizontal en móvil), valor UF si el
  * backend lo entrega, avisos, cambio de tema y menú de cuenta. Reemplaza a la barra lateral.
  */
-export function AppHeader({ ufValue }: { ufValue?: number | null }) {
+export function AppHeader({ ufValue, ufStaleDate }: { ufValue?: number | null; ufStaleDate?: string | null }) {
   const { mode, toggleTheme } = useAppTheme();
   const { pathname } = useLocation();
   const nav = useScrollableNav(pathname);
@@ -107,8 +108,13 @@ export function AppHeader({ ufValue }: { ufValue?: number | null }) {
         </nav>
         <div className="flex shrink-0 items-center gap-5 text-sm text-tinta-2">
           {ufValue ? (
-            <span className="cifra hidden lg:inline" title="Valor UF del día">
-              UF ${formatUF(ufValue)}
+            // Sin respuesta de las fuentes, el backend entrega la última UF guardada: se indica su día.
+            <span
+              className="hidden lg:inline"
+              title={ufStaleDate ? `Último valor UF disponible, del ${formatDayMonth(ufStaleDate)}` : "Valor UF del día"}
+            >
+              <span className="cifra">UF ${formatUF(ufValue)}</span>
+              {ufStaleDate ? <span className="text-tinta-3"> al {formatShortDate(ufStaleDate)}</span> : null}
             </span>
           ) : null}
           <NotificationsMenu />

@@ -57,6 +57,7 @@ anexos/mockup/.vite/
 .eslintcache
 playwright-report/
 test-results/
+frontend/capturas/
 
 # IDEs y Editores
 .vscode/

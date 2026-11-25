@@ -1,7 +1,9 @@
 import logging
+from decimal import Decimal
 
 import requests
 from django.core.cache import cache
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -46,13 +48,66 @@ def get_uf_value():
     return None
 
 
-def get_cached_uf_value(day=None):
-    """UF del día con caché diaria. `day` es "hoy" en la zona del usuario. None si no hay dato."""
+def store_uf_value(day, value):
+    """
+    Guarda (o corrige) la UF de `day`. Un error de la base de datos no debe tumbar la petición que
+    pidió la UF: se registra y la UF se sigue usando desde la caché. Va en un savepoint porque las
+    peticiones corren dentro de una transacción (ATOMIC_REQUESTS).
+    """
+    from .models import UFValue
+
+    try:
+        with transaction.atomic():
+            UFValue.objects.update_or_create(date=day, defaults={'value': Decimal(str(value)).quantize(Decimal('0.01'))})
+    except DatabaseError as exc:
+        logger.warning("No se pudo guardar la UF del %s: %s", day.isoformat(), exc)
+
+
+def _quote_from(row, day):
+    return {'value': float(row.value), 'date': row.date.isoformat(), 'stale': row.date != day}
+
+
+def get_uf_quote(day=None):
+    """
+    UF para `day` ("hoy" en la zona del usuario) como {'value', 'date', 'stale'}:
+
+    1. La caché del día.
+    2. El valor guardado de ese día (sobrevive a un reinicio sin consultar afuera).
+    3. Las fuentes externas; el valor obtenido se guarda.
+    4. Si ninguna responde, el último valor guardado de un día anterior (`stale` = True, `date` es el
+       día de ese valor) y se reintenta a los 10 minutos.
+
+    `value` es None solo si nunca se ha obtenido una UF.
+    """
+    from .models import UFValue
+
     day = day or timezone.localdate()
-    key = f'uf_value:{day.isoformat()}'
+    key = f'uf_quote:{day.isoformat()}'
     cached = cache.get(key)
     if cached is not None:
-        return cached['value']
+        return cached
+
+    stored = UFValue.objects.filter(date=day).first()
+    if stored is not None:
+        quote = _quote_from(stored, day)
+        cache.set(key, quote, UF_CACHE_SECONDS)
+        return quote
+
     value = get_uf_value()
-    cache.set(key, {'value': value}, UF_CACHE_SECONDS if value is not None else UF_RETRY_SECONDS)
-    return value
+    if value is not None:
+        store_uf_value(day, value)
+        quote = {'value': value, 'date': day.isoformat(), 'stale': False}
+        cache.set(key, quote, UF_CACHE_SECONDS)
+        return quote
+
+    last = UFValue.objects.filter(date__lt=day).order_by('-date').first()
+    if last is not None:
+        logger.warning("Se usa la UF guardada del %s porque ninguna fuente respondió.", last.date.isoformat())
+    quote = _quote_from(last, day) if last is not None else {'value': None, 'date': None, 'stale': False}
+    cache.set(key, quote, UF_RETRY_SECONDS)
+    return quote
+
+
+def get_cached_uf_value(day=None):
+    """UF del día (o la última conocida si las fuentes no responden), o None si nunca se obtuvo."""
+    return get_uf_quote(day)['value']

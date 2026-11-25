@@ -28,7 +28,7 @@ const MainLayout: React.FC = () => {
       >
         Saltar al contenido
       </a>
-      <AppHeader ufValue={uf.data?.value} />
+      <AppHeader ufValue={uf.data?.value} ufStaleDate={uf.data?.stale ? uf.data.value_date : null} />
       {/* Prueba, pago pendiente o cuenta suspendida (plan de la consola, 4.6). */}
       <SubscriptionBanner />
       <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-libro flex-1 px-4 pb-20 pt-8 outline-none sm:px-8">

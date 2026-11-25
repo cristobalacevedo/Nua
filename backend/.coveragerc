@@ -1,0 +1,26 @@
+# Cobertura de la suite del backend: `coverage run manage.py test --noinput && coverage report`.
+# Se mide el código de la aplicación; quedan fuera las migraciones, las pruebas, los scripts sueltos
+# y la consola de plataforma (backoffice), que no es parte del proyecto de título.
+[run]
+source = .
+branch = True
+omit =
+    */migrations/*
+    */tests.py
+    */tests_*.py
+    */testing.py
+    manage.py
+    seed_*.py
+    e2e_test.py
+    test_predict.py
+    verify_schema.py
+    generate_rental_dataset.py
+    train_delinquency_model.py
+    nua_backend/test_runner.py
+    nua_backend/wsgi.py
+    nua_backend/asgi.py
+    backoffice/*
+
+[report]
+skip_empty = True
+precision = 1

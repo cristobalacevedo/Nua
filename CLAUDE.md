@@ -14,9 +14,10 @@ docker compose exec backend python seed_core_data.py        # catálogos, admin,
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional; después de seed_core_data)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 321 tests, deben pasar (incluye la RLS)
+docker compose exec backend python manage.py test --noinput # 333 tests, deben pasar (incluye la RLS)
 docker compose exec backend python manage.py subscription <id o RUT> show|suspend|reactivate|…  # suscripción de una corredora
 docker compose exec backend python manage.py refresh_organization_usage  # uso de cada corredora (OrganizationUsage)
+docker compose exec backend python manage.py sync_uf        # guarda la UF de hoy (para un cron diario; sin él la obtiene la primera petición del día)
 docker compose exec backend python manage.py create_staff --email … --role OWNER|OPERATOR|VIEWER  # staff de la consola
 docker compose exec backend python manage.py reset_staff_mfa --email … --reason "…"  # vuelve a enrolar el MFA
 docker compose exec backend python manage.py activation_link --email … --reason "…" --verification "…"  # enlace /activar
@@ -26,10 +27,13 @@ docker compose exec backend python manage.py purge_organization <id o RUT> [--re
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
 
 ```bash
-cd frontend && npx vitest run          # 249 tests (18 de la consola)
+cd frontend && npx vitest run          # 250 tests (18 de la consola)
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
 cd frontend && npx playwright test     # 26 e2e (4 de la consola), requiere el stack levantado (los de arriendos, propiedades, gastos y configuración crean y borran sus datos)
+cd frontend && npx playwright test -c playwright.cp.config.ts   # casos de prueba CP-01..15 con una captura por caso en CP_SHOTS (por defecto capturas/); usa E2E_* y E2E_OTHER_EMAIL (titular de otra corredora)
 ```
+
+- Mediciones (iteración I6, 2026-11-25): cobertura con `docker compose exec backend python -m coverage run manage.py test --noinput accounts core ml nua_backend organizations people properties` y `coverage report` (`backend/.coveragerc` excluye la consola, migraciones y pruebas; `coverage` no está en `requirements.txt`: se instala con pip en el contenedor). Carga y latencia con `backend/perf/load_test.py` contra el stack de producción (`perf/seed_load.py` siembra la cartera de prueba); se corre en un contenedor de la imagen del backend en la red del stack, con `--ramp-up` para repartir los ingresos.
 
 - Los e2e incluyen accesibilidad (`e2e/accesibilidad.spec.ts`: axe WCAG 2.1 A/AA en claro y oscuro, teclado y movimiento reducido) y móvil a 375 px (`e2e/movil.spec.ts`: sin desborde, panel a pantalla completa, la barra muestra la página activa, formulario de propiedad a 320 px y controles de 44 px con el dedo; `hasTouch` basta para `pointer: coarse`). Para otro entorno: `E2E_BASE_URL`, `E2E_API_URL`, `E2E_EMAIL` (por defecto el del titular de `seed_core_data.py`; si cambiaste el correo de esa cuenta en Mi cuenta, pásalo aquí), `E2E_PASSWORD`. Se ingresa con el correo. En Playwright el movimiento reducido va en `contextOptions: { reducedMotion }` (como opción directa de `test.use` se ignora).
 - `e2e/consola.spec.ts` prueba la consola en `E2E_CONSOLE_URL` (por defecto `http://localhost:5175`) con las cuentas `consola-e2e@nua.cl` (Owner) y `lectura-e2e@nua.cl` (Lectura) que crea `seed_core_data.py` solo con `DEBUG`, con el MFA ya enrolado: el spec calcula el código TOTP con el secreto fijo de desarrollo (`E2E_OWNER_TOTP`, `E2E_VIEWER_TOTP` para otras cuentas). Corre en serie e ingresa por la API para no gastar códigos; repetirlo en menos de un minuto puede chocar con el límite de 5 ingresos por minuto (429).
@@ -56,7 +60,7 @@ cd frontend && npx playwright test     # 26 e2e (4 de la consola), requiere el s
 |---|---|
 | `accounts` | `User` custom (`AUTH_USER_MODEL`) con `role` (MASTER/ADMIN/SUPERUSER/USER/GUEST, rol dentro de la corredora), `organization` (una sola), `platform_role` (staff de Nua en la consola; excluye tener corredora), `rut` (único en la corredora; Equipo lo pide) y `timezone` (IANA, por defecto `America/Santiago`); login JWT con **correo** y contraseña en `/api/auth/login/` (`accounts/backends.py`, `EmailBackend`; el correo es obligatorio y único en Nua sin importar mayúsculas, y `username` es interno, lo arma el backend; fija `last_login`: `UPDATE_LAST_LOGIN`). Un solo titular (MASTER) por corredora (constraint), que no se asigna: lo transfiere él mismo en `POST /api/organization/transfer-ownership/` (`new_titular`, `password`) y pasa a ADMIN. Una persona natural tiene un solo usuario (`User.save()` y la API lo impiden). En la interfaz: Titular, Administrador, Supervisor (SUPERUSER), Corredor (USER) e Invitado (GUEST, solo lectura de la cartera). La zona del usuario se activa en cada petición (`accounts/authentication.py`), así `timezone.localdate()` es "hoy" para ese usuario. Reglas de rango en `accounts/permissions.py`, solo dentro de la misma corredora (el superusuario de Django cuenta como MASTER de la suya) |
 | `organizations` | La corredora (`Organization`, el "tenant" del SaaS; en el código nunca se llama tenant porque eso es el arrendatario): persona natural o jurídica (`kind`), RUT único, domicilio obligatorio y campos por tipo (`CheckConstraint`). `GET/PATCH /api/organization/` (la del usuario; editan titular y administradores; tipo, RUT y nombre legal de solo lectura, se corrigen en el admin de Django). El aislamiento vive en `organizations/scoping.py` (ver abajo). Planes, suscripción y uso (fase 3, ver abajo): `Plan`, `Subscription`, `OrganizationUsage`, `plans.py`, `subscriptions.py`, `policies.py` y `usage.py`. RLS de PostgreSQL en `rls.py` y retención en `retention.py` (fase 7, ver abajo). Ayudantes de tests en `organizations/testing.py` (`make_plan`, `subscribe`) |
-| `core` | Country/Region/Town, Bank, BankAccountType, Notification; validador de RUT y `format_rut` (formato canónico "12.345.678-5") en `core/utils.py` y `core/validators.py`; `uf_utils.get_cached_uf_value()` (UF de mindicador.cl con caché diaria; `GET /api/uf/`); meses en español en `core/dates.py` |
+| `core` | Country/Region/Town, Bank, BankAccountType, Notification; validador de RUT y `format_rut` (formato canónico "12.345.678-5") en `core/utils.py` y `core/validators.py`; `uf_utils.get_uf_quote()`/`get_cached_uf_value()` (UF de fuentes públicas en orden, mindicador.cl, findic.cl y boostr, con caché diaria; se guarda en `UFValue` y, si ninguna fuente responde, se usa el último valor guardado; `GET /api/uf/` trae `value_date` y `stale`, y la cabecera muestra "al <día>" cuando es un respaldo); meses en español en `core/dates.py` |
 | `people` | `Person` único, diferenciado por `type` (`PersonType`: `landlord`, `tenant`, `broker` = corredor externo, `doorman`, `admin`); el RUT se guarda en formato canónico y es único por tipo dentro de la corredora (constraint en BD). `/api/landlords/` y `/api/tenants/` fijan su tipo y no aceptan otro |
 | `properties` | Property, Rental, Payment, Expense, PropertyImage; `DashboardViewSet` (`/api/dashboard-stats/`) con los KPIs, 12 meses de flujo, UF y el resumen del mes de `properties/dashboard.py` (cuotas por cobrar, pendientes y movimientos) |
 | `ml` | `ScoringService` (singleton, carga `ml/models/*.pkl`), endpoints `/api/scoring/predict/` y `/options/` (requieren sesión) y `RiskAssessmentViewSet` |
@@ -208,7 +212,7 @@ Están comprometidas en el informe académico, pero aún no existen en el códig
   - Las fotos y boletas (`/media/`) se sirven a quien tenga la URL: la RLS protege filas, no archivos.
   - El cifrado de campos en reposo (AES-256) del informe no existe; solo el secreto del MFA del staff va cifrado (Fernet).
   - react-router 6 tiene dos avisos moderados de `npm audit` que solo cierra la versión 7.
-- **Operación:** en producción falta el cron que corra `refresh_organization_usage` (el uso que ve la consola).
+- **Operación:** en producción falta el cron que corra `refresh_organization_usage` (el uso que ve la consola) y, opcional, `sync_uf`.
 - **Métrica ML:** medido el 2026-11-05 sobre el test set (split 80/20 con `random_state=42`; tasa base de morosidad 9,54%).
   - ROC-AUC 0.919.
   - Con el umbral 0.5 que usa la API: precision 0.488, recall 0.809, F1 0.609 y accuracy 0.901, por debajo del baseline trivial de 0.905.
@@ -233,6 +237,8 @@ Hay tres asignaturas de 12–13 semanas. Los avances del Gantt son acumulativos:
 1. **Seminario de Licenciatura** (terminado, sept 2026). Informe final de fase 3: problemática, objetivos, marco teórico y metodología XP adaptada a un desarrollador.
 2. **Anteproyecto** (en curso, 9° trimestre). Según el Gantt: arquitectura Cloud y modelo de BD (S13–16), selección de ML y setup (S17–20), prototipo UI/UX (S21–24), defensa en S24.
 3. **Proyecto de Título**: codificación iterativa, ajuste del modelo, UAT con corredores reales, despliegue cloud y defensa.
+
+**Validación con usuarios (decisión del 2026-11-25):** la validación con corredores (UAT, SUS) se hace en el Proyecto de Título, no en el Anteproyecto. En los informes del Anteproyecto se declara pendiente: se presentan el protocolo y los instrumentos listos (tareas, hoja de observación, SUS), sin resultados. Nunca se informa una validación que no ocurrió.
 
 Objetivos específicos:
 

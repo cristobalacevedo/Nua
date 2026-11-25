@@ -11,7 +11,7 @@ from .serializers import (
 )
 from .public_ids import PublicIdLookupMixin
 from .viewsets import GlobalCatalogViewSet
-from .uf_utils import get_cached_uf_value
+from .uf_utils import get_uf_quote
 
 class CountryViewSet(GlobalCatalogViewSet):
     queryset = Country.objects.all()
@@ -78,8 +78,12 @@ def health_check(request):
 @api_view(['GET'])
 def uf_value(request):
     """
-    Valor de la UF de hoy (en la zona del usuario), desde mindicador.cl con caché diaria.
-    `value` es null si la API externa no respondió. Lo usa la cabecera del frontend.
+    Valor de la UF de hoy (en la zona del usuario), de las fuentes públicas con caché diaria y guardado
+    en la base de datos. Si ninguna fuente responde, entrega el último valor guardado con `stale` en
+    true y `value_date` = el día de ese valor. `value` es null solo si nunca se obtuvo una UF.
+    Lo usa la cabecera del frontend.
     """
     today = timezone.localdate()
-    return Response({'date': today.isoformat(), 'value': get_cached_uf_value(today)})
+    quote = get_uf_quote(today)
+    return Response({'date': today.isoformat(), 'value': quote['value'],
+                     'value_date': quote['date'], 'stale': quote['stale']})
