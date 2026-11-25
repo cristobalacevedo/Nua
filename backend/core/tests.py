@@ -118,8 +118,30 @@ class CoreAPITests(TestCase):
                 self.assertLogs('core.uf_utils', level='WARNING') as logs:
             response = self.client.get(reverse('uf_value'))
         self.assertIn('sin red', logs.output[0])
+        self.assertEqual(len(logs.output), 3)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIsNone(response.data['value'])
+
+    def test_uf_value_falls_back_to_the_next_source(self):
+        from unittest import mock
+        import requests
+        from django.core.cache import cache
+
+        def fake_get(url, timeout):
+            if 'mindicador.cl' in url:
+                raise requests.ReadTimeout('sin respuesta')
+            response = mock.Mock()
+            response.raise_for_status.return_value = None
+            response.json.return_value = {'serie': [{'fecha': '2026-11-25', 'valor': 41405.45}]}
+            return response
+
+        cache.clear()
+        with mock.patch('core.uf_utils.requests.get', side_effect=fake_get) as get, \
+                self.assertLogs('core.uf_utils', level='WARNING') as logs:
+            response = self.client.get(reverse('uf_value'))
+        self.assertEqual(response.data['value'], 41405.45)
+        self.assertEqual(get.call_count, 2)
+        self.assertIn('mindicador.cl', logs.output[0])
 
     def test_notifications_endpoints(self):
         # List
