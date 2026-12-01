@@ -216,7 +216,7 @@ Cada fase va en su propia rama (`feat/libro-fN-...`) con commits convencionales 
 
 ### Fase 5: Propiedades y Personas (1,5 semanas) · backend B4 y B5
 
-- **Propiedades:** lista con búsqueda, filtro por tipo y por estado, y valor total en UF. Ficha con características, valor en UF y en pesos, propietario, contratos, gastos y fotos (`PropertyImage` ya existe). Alta en el panel con los cuatro pasos de hoy (`AddressAndTypeStep`, `FeaturesStep`, `AssignLandlordStep`, `ReviewStep`, a los que solo se les cambia el estilo). Edición en el panel.
+- **Propiedades:** lista con búsqueda, filtro por tipo y por estado, y valor total en UF (quitado el 2026-11-25: sumar el valor de las propiedades no le sirve a la corredora). Ficha con características, valor en UF y en pesos, propietario, contratos, gastos y fotos (`PropertyImage` ya existe). Alta en el panel con los cuatro pasos de hoy (`AddressAndTypeStep`, `FeaturesStep`, `AssignLandlordStep`, `ReviewStep`, a los que solo se les cambia el estilo). Edición en el panel.
 - **Personas:** una página con filtro Propietarios / Arrendatarios. Ficha con datos bancarios y propiedades o contrato vigente. Formulario de persona con `RutField`. Eliminar bloqueado con la razón real (tiene propiedades o contratos).
 
 **Listo cuando:** se puede dar de alta una propiedad y un propietario desde el panel, las rutas antiguas redirigen y se eliminan `CreateLandlord`, `CreateRenter` y `QuickCreateTenantDialog`.

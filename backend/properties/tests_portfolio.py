@@ -140,13 +140,11 @@ class PropertyAvailabilityTests(PortfolioBase):
                              status.HTTP_204_NO_CONTENT)
             self.assertEqual(self.client.get(reverse('property-detail', args=[prop.public_id])).data['images'], [])
 
-    def test_summary_counts_and_values_the_portfolio_in_uf(self):
+    def test_summary_counts_the_portfolio_without_adding_up_its_value(self):
         ana, bruno = self.person('Ana', 'landlord'), self.person('Bruno', 'landlord')
         self.prop(ana, 'Alameda', price_uf=Decimal('3000.00'), available=False, available_since=None)
-        # Ingresada en pesos: 80.000.000 / 40.000 = 2.000 UF; la UF guardada (de otro día) no se usa.
         self.prop(ana, 'Bilbao', price_clp=80000000, price_uf=Decimal('2010.00'), property_type=self.casa,
                   available_since=date(2026, 10, 20))
-        # Ingresada en UF: los pesos guardados no se usan.
         condell = self.prop(bruno, 'Condell', is_uf=True, price_uf=Decimal('1500.50'), price_clp=59000000,
                             available_since=date(2026, 9, 1))
 
@@ -155,12 +153,14 @@ class PropertyAvailabilityTests(PortfolioBase):
             casas = self.client.get(reverse('property-summary'), {'property_type': str(self.casa.public_id)}).data
             searched = self.client.get(reverse('property-summary'), {'search': 'condell'}).data
 
-        self.assertEqual(data['all'], {'count': 3, 'value_uf': 6500.5})
-        self.assertEqual(data['rented'], {'count': 1, 'value_uf': 3000.0})
-        self.assertEqual(data['available'], {'count': 2, 'value_uf': 3500.5})
+        # Solo cantidades: el valor total de la cartera se quitó (2026-11-25).
+        self.assertEqual(data['all'], {'count': 3})
+        self.assertEqual(data['rented'], {'count': 1})
+        self.assertEqual(data['available'], {'count': 2})
+        self.assertNotIn('uf_value', data)
         self.assertEqual(data['landlords'], 2)
         self.assertEqual((data['oldest_available']['id'], data['oldest_available']['days']), (str(condell.public_id), 75))
-        self.assertEqual((casas['all']['count'], casas['all']['value_uf']), (1, 2000.0))
+        self.assertEqual(casas['all'], {'count': 1})
         self.assertEqual(searched['all']['count'], 1)
 
 

@@ -162,20 +162,21 @@ export interface PropertyImage {
   created_at: ISODateTime;
 }
 
-/** GET api/properties/summary/?search=&property_type= : cantidad y valor en UF por estado (B4). */
+/**
+ * GET api/properties/summary/?search=&property_type=&agent= : cantidad por estado (B4). No trae el
+ * valor total de la cartera (se quitó el 2026-11-25).
+ */
 export interface PropertySummary {
-  all: { count: number; value_uf: number };
-  rented: { count: number; value_uf: number };
-  available: { count: number; value_uf: number };
+  all: { count: number };
+  rented: { count: number };
+  available: { count: number };
   /** Sin corredor a cargo (plan de la consola, 4.5). */
-  unassigned: { count: number; value_uf: number };
+  unassigned: { count: number };
   /** Archivadas: no están en las demás cifras ni cuentan para el límite del plan. */
-  archived: { count: number; value_uf: number };
+  archived: { count: number };
   /** Propietarios con propiedades en la selección. */
   landlords: number;
   oldest_available: { id: PublicId; address: string; available_since: ISODate; days: number } | null;
-  /** UF usada para convertir las propiedades con valor solo en pesos (null si no hubo UF). */
-  uf_value: number | null;
 }
 
 export interface Property extends Timestamped, Audited {

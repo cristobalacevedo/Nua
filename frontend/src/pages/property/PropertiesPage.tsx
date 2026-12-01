@@ -21,7 +21,6 @@ import {
   Table,
   TableEmptyRow,
   TextField,
-  TotalLine,
   cn,
   linkClasses,
   useToast,
@@ -44,7 +43,7 @@ import { roleLabel } from "../../utils/roles";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
 import { daysAgoLabel, formatMediumDate } from "../../utils/dates";
-import { formatPropertyValue, formatUfValue, propertyAddress, propertyBrief } from "../../utils/property";
+import { formatPropertyValue, propertyAddress, propertyBrief } from "../../utils/property";
 import { capitalize, countWords } from "../../utils/text";
 import type { AgentRef, Property, PropertySummary, PublicId } from "../../types/api";
 import { parsePublicId } from "../../utils/publicId";
@@ -67,8 +66,9 @@ const SUMMARY_KEY: Record<PropertyFilter, "all" | "rented" | "available" | "unas
 
 /**
  * Propiedades con el diseño "Libro" (anexos/mockup/libro/propiedades.html): frase de la cartera,
- * filtros por estado, búsqueda y tipo, valor total en UF, ficha (?propiedad=ID) y alta o edición en
- * el panel (?nueva=1, ?editar=ID). B4 da la disponibilidad y los contratos de cada propiedad.
+ * filtros por estado, búsqueda y tipo, ficha (?propiedad=ID) y alta o edición en el panel (?nueva=1,
+ * ?editar=ID). B4 da la disponibilidad y los contratos de cada propiedad. Sin valor total de la cartera
+ * al pie (se quitó el 2026-11-25: sumar el valor de las propiedades no le sirve a la corredora).
  *
  * En una persona jurídica, quienes ven toda la cartera tienen la columna y el filtro del corredor a
  * cargo (?corredor=ID); el titular, los administradores y los supervisores además ven las que no
@@ -319,10 +319,6 @@ export default function PropertiesPage(): React.ReactElement {
             onPageChange={(p) => setPage(String(p + 1))}
           />
         ) : null}
-        <TotalLine
-          label="Valor total"
-          value={<span className="cifra">{formatUfValue(summary.data?.[SUMMARY_KEY[filter]].value_uf ?? 0)}</span>}
-        />
       </section>
 
       <PropertySheet

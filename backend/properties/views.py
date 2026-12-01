@@ -426,12 +426,11 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
     @action(detail=False, methods=['get'])
     def summary(self, request):
         """
-        Cantidad y valor total en UF de la cartera (sin las archivadas, que van aparte), arrendadas y
-        disponibles (B4), con ?search=,
-        ?property_type= y ?agent= (no ?available= ni ?agent__isnull=, que es lo que se cuenta). Las
-        propiedades con valor solo en pesos se convierten con la UF del día; si la UF no está
-        disponible, no suman al valor. También cuenta los propietarios y cuál propiedad lleva más
-        tiempo disponible.
+        Cantidad de propiedades de la cartera (sin las archivadas, que van aparte), arrendadas y
+        disponibles (B4), con ?search=, ?property_type= y ?agent= (no ?available= ni ?agent__isnull=,
+        que es lo que se cuenta). También cuenta los propietarios y cuál propiedad lleva más tiempo
+        disponible. No suma el valor de las propiedades: el total de la cartera no le dice nada a la
+        corredora y se quitó de Propiedades (2026-11-25).
         """
         scoped = self.scope(Property.objects.all())
         queryset = SearchFilter().filter_queryset(request, scoped.filter(archived_at__isnull=True), self)
@@ -451,21 +450,9 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
             queryset = queryset.filter(agent__public_id=agent)
             archived = archived.filter(agent__public_id=agent)
         today = timezone.localdate()
-        uf_value = get_cached_uf_value(today)
-
-        # Cada propiedad suma el valor que se ingresó (is_uf); el otro campo quedó calculado con la UF
-        # del día en que se guardó. Sin el ingresado, se usa el que haya.
-        in_uf = Q(price_uf__gt=0) & (Q(is_uf=True) | Q(price_clp__isnull=True) | Q(price_clp__lte=0))
-        in_clp = Q(price_clp__gt=0) & (Q(is_uf=False) | Q(price_uf__isnull=True) | Q(price_uf__lte=0))
 
         def totals(qs):
-            sums = qs.aggregate(
-                count=Count('id'),
-                uf=Sum('price_uf', filter=in_uf, default=0),
-                clp=Sum('price_clp', filter=in_clp, default=0),
-            )
-            value = float(sums['uf']) + (sums['clp'] / uf_value if uf_value else 0)
-            return {'count': sums['count'], 'value_uf': round(value, 2)}
+            return {'count': qs.count()}
 
         available = queryset.filter(available=True)
         oldest = available.exclude(available_since=None).order_by('available_since', 'id').first()
@@ -484,7 +471,6 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
                 'available_since': oldest.available_since.isoformat(),
                 'days': (today - oldest.available_since).days,
             } if oldest else None,
-            'uf_value': uf_value,
         })
 
 

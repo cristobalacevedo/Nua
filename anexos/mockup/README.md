@@ -81,6 +81,7 @@ En oscuro, el oro y el ladrillo casi no se distinguen por luminosidad (~1,1:1). 
 - Comprobantes PDF: pendiente; su generación depende de Celery, que no está instalado.
 - Datos de la empresa: hecho como "Datos de la corredora" (B10), con la corredora del plan de la consola (fase 1): campos según el tipo, domicilio, cuenta bancaria y logo.
 - Roles: desde la fase 2 del plan de la consola también limitan la cartera: el Invitado solo lee y, en modo "solo las propias", cada Corredor ve solo sus propiedades y lo que cuelga de ellas.
+- "Valor total" al pie de Propiedades: quitado el 2026-11-25, porque sumar el valor de todas las propiedades no le dice nada a la corredora. El mockup lo sigue mostrando; el valor de cada propiedad sigue en la tabla y en la ficha.
 
 ---
 

@@ -112,14 +112,13 @@ const free: Property = {
 };
 
 const summary: PropertySummary = {
-  all: { count: 2, value_uf: 4050 },
-  rented: { count: 1, value_uf: 2150 },
-  available: { count: 1, value_uf: 1900 },
+  all: { count: 2 },
+  rented: { count: 1 },
+  available: { count: 1 },
   landlords: 1,
-  unassigned: { count: 0, value_uf: 0 },
-  archived: { count: 0, value_uf: 0 },
+  unassigned: { count: 0 },
+  archived: { count: 0 },
   oldest_available: { id: uid(4), address: "Carmen 1250", available_since: "2026-10-17", days: 23 },
-  uf_value: 40000,
 };
 
 const actions = {
@@ -183,11 +182,12 @@ describe("Propiedades", () => {
     // Ingresada en pesos: se convierte con la UF de hoy (76.000.000 / 40.000), no con la UF guardada.
     expect(filas()[1]).toHaveTextContent("Disponiblehace 23 días");
     expect(filas()[1]).toHaveTextContent("UF 1.900");
-    expect(screen.getByText("Valor total").nextSibling).toHaveTextContent("UF 4.050");
+    // Sin valor total de la cartera al pie (se quitó el 2026-11-25).
+    expect(screen.queryByText("Valor total")).not.toBeInTheDocument();
   });
 
   it("si ninguna o todas están arrendadas lo dice con palabras, sin un 0 suelto", () => {
-    const none = { ...summary, rented: { count: 0, value_uf: 0 }, available: { count: 2, value_uf: 4050 } };
+    const none = { ...summary, rented: { count: 0 }, available: { count: 2 } };
     vi.mocked(usePropertySummary).mockReturnValue({ data: none } as never);
     const { unmount } = renderPage();
     expect(screen.getByText(/Administras/).closest("p")).toHaveTextContent(
@@ -195,7 +195,7 @@ describe("Propiedades", () => {
     );
     unmount();
 
-    const all = { ...summary, rented: { count: 2, value_uf: 4050 }, available: { count: 0, value_uf: 0 }, oldest_available: null };
+    const all = { ...summary, rented: { count: 2 }, available: { count: 0 }, oldest_available: null };
     vi.mocked(usePropertySummary).mockReturnValue({ data: all } as never);
     renderPage();
     expect(screen.getByText(/Administras/).closest("p")).toHaveTextContent(
@@ -207,7 +207,6 @@ describe("Propiedades", () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "Disponibles 1" }));
     expect(ubicacion()).toBe("?filtro=disponibles");
-    expect(screen.getByText("Valor total").nextSibling).toHaveTextContent("UF 1.900");
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Tipo de propiedad" }), uid(1));
     expect(useProperties).toHaveBeenLastCalledWith({ filter: "disponibles", search: "", type: uid(1), agent: "", page: 1 });
     await userEvent.type(screen.getByRole("searchbox", { name: "Buscar propiedades" }), "matta");
@@ -328,7 +327,7 @@ describe("Propiedades: corredor a cargo y roles", () => {
       data: { count: 2, next: null, previous: null, results: [withAgent, withoutAgent] },
       isLoading: false,
     } as never);
-    vi.mocked(usePropertySummary).mockReturnValue({ data: { ...summary, unassigned: { count: 1, value_uf: 1900 } } } as never);
+    vi.mocked(usePropertySummary).mockReturnValue({ data: { ...summary, unassigned: { count: 1 } } } as never);
     vi.mocked(useProperty).mockImplementation(((id: string | null) => ({
       data: id === uid(3) ? withAgent : id === uid(4) ? withoutAgent : undefined,
       isLoading: false,
@@ -429,7 +428,7 @@ describe("Propiedades: archivar y límites del plan", () => {
       data: { count: 2, next: null, previous: null, results: [rented, free] },
       isLoading: false,
     } as never);
-    vi.mocked(usePropertySummary).mockReturnValue({ data: { ...summary, archived: { count: 1, value_uf: 3300 } } } as never);
+    vi.mocked(usePropertySummary).mockReturnValue({ data: { ...summary, archived: { count: 1 } } } as never);
     vi.mocked(useProperty).mockImplementation(((id: string | null) => ({
       data: id === uid(3) ? rented : id === uid(4) ? free : id === uid(7) ? archived : undefined,
       isLoading: false,

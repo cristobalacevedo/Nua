@@ -45,7 +45,7 @@ export function useProperties({ filter, search, type, agent = "", page }: ListPa
   });
 }
 
-/** Cantidad y valor en UF por estado (GET api/properties/summary/), con la misma búsqueda, tipo y corredor. */
+/** Cantidad por estado (GET api/properties/summary/), con la misma búsqueda, tipo y corredor. */
 export function usePropertySummary({
   search = "",
   type = "",
