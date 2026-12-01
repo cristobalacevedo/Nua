@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Wordmark, cn } from "../ui";
-import { useAppTheme } from "../../theme/AppThemeProvider";
+import { ThemeToggle, Wordmark, cn } from "../ui";
 import { useHasRisk } from "../../hooks/useMe";
 import { formatUF } from "../../utils/formatters";
 import { formatDayMonth, formatShortDate } from "../../utils/dates";
@@ -78,7 +77,6 @@ function useScrollableNav(pathname: string) {
  * backend lo entrega, avisos, cambio de tema y menú de cuenta. Reemplaza a la barra lateral.
  */
 export function AppHeader({ ufValue, ufStaleDate }: { ufValue?: number | null; ufStaleDate?: string | null }) {
-  const { mode, toggleTheme } = useAppTheme();
   const { pathname } = useLocation();
   const nav = useScrollableNav(pathname);
   // "Riesgo" no aparece si el plan de la corredora no lo incluye (plan de la consola, 4.6).
@@ -119,14 +117,7 @@ export function AppHeader({ ufValue, ufStaleDate }: { ufValue?: number | null; u
           ) : null}
           <NotificationsMenu />
           {/* En móvil el cambio de tema pasa al menú de cuenta, para dejarle espacio a la navegación. */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="tactil hidden underline decoration-linea underline-offset-4 transition-colors hover:decoration-acento sm:inline"
-            aria-label={mode === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
-          >
-            {mode === "dark" ? "Claro" : "Oscuro"}
-          </button>
+          <ThemeToggle className="hidden sm:inline-flex" />
           <AccountMenu active={pathname.startsWith("/dashboard/configuracion")} />
         </div>
       </div>

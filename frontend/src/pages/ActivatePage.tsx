@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Alert, Button, LoadingBlock, TextField, Wordmark, buttonClasses } from "../components/ui";
-import { useAppTheme } from "../theme/AppThemeProvider";
+import { Alert, Button, LoadingBlock, TextField, ThemeToggle, Wordmark, buttonClasses } from "../components/ui";
 import { api } from "../utils/api";
 import { apiErrorMessage, apiFieldErrors } from "../utils/apiErrors";
 import { parseActivationFragment, type ActivationLink } from "../utils/activation";
@@ -29,7 +28,6 @@ type Stage = { kind: "loading" } | { kind: "invalid" } | { kind: "form"; info: L
 export default function ActivatePage(): React.ReactElement {
   const location = useLocation();
   const navigate = useNavigate();
-  const { mode, toggleTheme } = useAppTheme();
   // El token se lee una vez del fragmento y se quita de la barra de direcciones.
   const link = useRef<ActivationLink | null>(parseActivationFragment(location.hash));
   const [stage, setStage] = useState<Stage>(link.current ? { kind: "loading" } : { kind: "invalid" });
@@ -54,13 +52,7 @@ export default function ActivatePage(): React.ReactElement {
     <div className="flex min-h-screen flex-col bg-papel px-4 text-tinta sm:px-8">
       <header className="mx-auto flex h-14 w-full max-w-libro items-center justify-between">
         <Wordmark />
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className="tactil text-sm text-tinta-2 underline decoration-linea underline-offset-4 hover:decoration-acento"
-        >
-          {mode === "dark" ? "Claro" : "Oscuro"}
-        </button>
+        <ThemeToggle />
       </header>
       <main id="contenido" className="mx-auto my-auto w-full max-w-sm py-12">
         {stage.kind === "loading" ? <LoadingBlock label="Revisando el enlace" /> : null}

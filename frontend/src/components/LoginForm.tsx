@@ -3,10 +3,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Button, Checkbox, LeaderRow, Leaders, TextField, Wordmark, cn } from "./ui";
+import { Alert, Button, Checkbox, LeaderRow, Leaders, TextField, ThemeToggle, Wordmark, cn } from "./ui";
 import { api, apiStatus } from "../utils/api";
 import { useAuthStore, User } from "../store/useAuthStore";
-import { useAppTheme } from "../theme/AppThemeProvider";
 import { decodeJwt } from "../utils/jwt";
 
 /*
@@ -39,7 +38,6 @@ const RECHECK_MS = 5000;
 
 
 const LoginForm: React.FC = () => {
-  const { mode, toggleTheme } = useAppTheme();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const setSession = useAuthStore((state) => state.setSession);
@@ -200,14 +198,7 @@ const LoginForm: React.FC = () => {
                 </>
               )}
             </span>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="tactil text-tinta-2 underline decoration-linea underline-offset-4 hover:decoration-acento"
-              aria-label={mode === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
-            >
-              {mode === "dark" ? "Claro" : "Oscuro"}
-            </button>
+            <ThemeToggle />
           </div>
         </div>
 

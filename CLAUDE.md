@@ -27,7 +27,7 @@ docker compose exec backend python manage.py purge_organization <id o RUT> [--re
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
 
 ```bash
-cd frontend && npx vitest run          # 250 tests (18 de la consola)
+cd frontend && npx vitest run          # 251 tests (18 de la consola)
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
 cd frontend && npx playwright test     # 26 e2e (4 de la consola), requiere el stack levantado (los de arriendos, propiedades, gastos y configuración crean y borran sus datos)
 cd frontend && npx playwright test -c playwright.cp.config.ts   # casos de prueba CP-01..15 con una captura por caso en CP_SHOTS (por defecto capturas/); usa E2E_* y E2E_OTHER_EMAIL (titular de otra corredora)
@@ -160,7 +160,7 @@ cd frontend && npx playwright test -c playwright.cp.config.ts   # casos de prueb
 - Kit propio en `components/ui/` (importar desde `components/ui`): `Button`/`IconButton` (+ `buttonClasses()` para `<Link>`), `TextField`, `Select` (nativo), `Autocomplete`, `Checkbox`, `Switch`, `Dialog*`, `Alert`, `Snackbar`, `Chip`, `Menu`, `Tabs`, `Stepper`, `Tooltip`, `Slider`, `LinearProgress`, `Skeleton`, tabla (`TableContainer`, `Table`, `THead`, `TH`, `TR`, `TD`, `Pagination`) y `PageHeader`.
 - Íconos: `components/ui/icons.tsx`, SVG en línea con los trazados de Material Icons (Apache 2.0); solo quedan los que se usan. Para uno nuevo, copiar su `d` y usar `createIcon`.
 - No hay `tailwind-merge`: para sobrescribir una clase base del kit usa el modificador `!` (p. ej. `!p-0`).
-- Dark mode: Tailwind `darkMode: "class"`; `theme/AppThemeProvider.tsx` maneja la preferencia `system` / `light` / `dark` (con `system` sigue al sistema operativo; se guarda en `localStorage.themeMode`, sin valor = `system`), pone la clase `dark` en `<html>` y `index.html` la aplica antes del primer render.
+- Dark mode: Tailwind `darkMode: "class"`; `theme/AppThemeProvider.tsx` maneja la preferencia `system` / `light` / `dark` (con `system` sigue al sistema operativo; se guarda en `localStorage.themeMode`, sin valor = `system`), pone la clase `dark` en `<html>` y `index.html` la aplica antes del primer render. El cambio rápido de tema es `ThemeToggle` del kit (2026-11-25: reemplazó a los botones de texto "Claro" y "Oscuro"): un ícono que muestra adónde lleva (luna en claro, sol en oscuro; `DarkModeRoundedIcon` y `LightModeRoundedIcon`), con el nombre accesible "Cambiar a tema oscuro/claro" y `tone="inverted"` para la cabecera de la consola. Va en la cabecera de la app, el ingreso, `/activar` y la consola; en móvil el de la cabecera pasa al menú de cuenta como texto ("Tema oscuro"), y Preferencias conserva Sistema, Claro y Oscuro.
 - Rediseño "Libro" terminado el 2026-11-10 (plan en `anexos/plan-frontend-libro.md`, mockup en `anexos/mockup/libro/`, resumen en `frontend/README.md`). Fases 0 a 8:
   - Tokens como variables CSS en `src/index.css` (`papel`, `hoja`, `tinta`/`tinta-2`/`tinta-3`, `linea`/`linea-2`, `ladrillo`, `acento`/`acento-vivo`), redefinidas bajo `html.dark`. En Tailwind: `bg-papel`, `text-tinta-2`, `border-linea`, etc. El ladrillo es el único color de señal (atrasos, riesgo alto). **No usar `slate-*`, `blue-*` ni otros colores de Tailwind en código nuevo.**
   - Color secundario (2026-11-11): el acento es azul de libro en claro y tinta dorada en oscuro.

@@ -42,7 +42,7 @@ Variables (`.env`, ver `.env.example`):
 | `backoffice/` | La consola: su cliente de la API y su sesión (`api.ts`, `session.ts`), rutas (`ConsoleApp.tsx`), páginas (ingreso con MFA, Resumen, Corredoras, Planes, Auditoría, Staff y Mi cuenta), componentes (`ConsoleLayout`, `ActionPanel`, `OrganizationSheet`, `NewOrganizationPanel`…), textos (`labels.ts`) y consultas (`hooks.ts`). |
 | `types/api.ts` | Tipos de las respuestas de la API de la app (los de la consola están en `backoffice/types.ts`). |
 | `store/` | Zustand: sesión de la app (`useAuthStore`) y preferencias (`useUIStore`). |
-| `theme/` | Tema `system` / `light` / `dark` (clase `dark` en `<html>`). Antes del primer render lo aplica `public/tema.js`, en ambos orígenes. |
+| `theme/` | Tema `system` / `light` / `dark` (clase `dark` en `<html>`). Antes del primer render lo aplica `public/tema.js`, en ambos orígenes. El botón de la cabecera y del ingreso es `ThemeToggle` del kit: luna para pasar a oscuro y sol para pasar a claro (antes eran los textos "Oscuro" y "Claro"; cambiado el 2026-11-25). |
 
 Rutas de la app bajo `/dashboard/*` en español (`arriendos`, `pagos`, `propiedades`, `personas`, `gastos`, `riesgo`, `configuracion/:seccion`). Rutas de la consola en su origen: `/` (Resumen), `/corredoras`, `/planes`, `/auditoria`, `/staff`, `/cuenta`, `/login` y `/activar`. En las dos, los filtros y la ficha abierta viven en la URL (`?filtro=`, `?arriendo=ID`, `?corredora=ID`, `?nuevo=1`…), así un enlace abre la página igual y "atrás" cierra el panel.
 

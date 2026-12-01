@@ -61,6 +61,7 @@ export { ToastProvider, useToast } from "./Toast";
 export { RutField } from "./RutField";
 export { MoneyField } from "./MoneyField";
 export { DateField } from "./DateField";
+export { ThemeToggle } from "./ThemeToggle";
 export type { DateFieldProps } from "./DateField";
 export { RiskMeter, RiskScale, toRiskLevel, riskLevelFromScore } from "./Risk";
 export type { RiskLevel } from "./Risk";
