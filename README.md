@@ -100,21 +100,6 @@ docker compose exec backend python seed_api.py
 
 ---
 
-## 📦 Cómo Subir este Proyecto a GitHub
-
-Este repositorio ya está inicializado localmente con Git y contiene su primer commit listo. Para vincularlo a tu cuenta de GitHub:
-
-1. Ingresa a [GitHub](https://github.com/new) y crea un nuevo repositorio llamado `Nua` (deja desmarcada la opción de inicializar con README).
-2. En tu terminal dentro de la carpeta `Nua`, ejecuta:
-
-```bash
-git remote add origin https://github.com/<tu-usuario>/Nua.git
-git branch -M main
-git push -u origin main
-```
-
-*(Si usas SSH, reemplaza la URL por `git@github.com:<tu-usuario>/Nua.git`)*
-
 ---
 
 ## 🛠️ Comandos Útiles
