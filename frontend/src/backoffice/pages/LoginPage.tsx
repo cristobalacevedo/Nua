@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Button, Checkbox, TextField } from "../../components/ui";
-import { useAppTheme } from "../../theme/AppThemeProvider";
+import { Alert, Button, Checkbox, TextField, ThemeToggle } from "../../components/ui";
 import { apiErrorMessage } from "../../utils/apiErrors";
 import { consoleApi } from "../api";
 import { ConsoleWordmark } from "../components/ConsoleLayout";
@@ -28,7 +27,6 @@ export default function LoginPage(): React.ReactElement {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const setTokens = useConsoleSession((s) => s.setTokens);
-  const { mode, toggleTheme } = useAppTheme();
   const [step, setStep] = useState<Step>("clave");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -155,9 +153,7 @@ export default function LoginPage(): React.ReactElement {
           <span className="lg:invisible">
             <ConsoleWordmark />
           </span>
-          <button type="button" onClick={toggleTheme} className="tactil text-tinta-2 underline decoration-linea underline-offset-4">
-            {mode === "dark" ? "Claro" : "Oscuro"}
-          </button>
+          <ThemeToggle />
         </div>
         <div className="mx-auto my-auto w-full max-w-sm py-12">
           {notice && step === "clave" && !error ? <Alert severity="info" className="mb-8">{notice}</Alert> : null}

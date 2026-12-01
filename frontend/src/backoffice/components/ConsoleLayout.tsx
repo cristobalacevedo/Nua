@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { cn } from "../../components/ui";
+import { ThemeToggle, cn } from "../../components/ui";
 import { useAppTheme } from "../../theme/AppThemeProvider";
 import { goToLogin, signOut } from "../api";
 import { useStaffMe } from "../hooks";
@@ -98,9 +98,7 @@ export function ConsoleLayout() {
             ))}
           </nav>
           <div className="relative flex shrink-0 items-center gap-5 text-sm text-papel/80">
-            <button type="button" onClick={toggleTheme} className="tactil hidden underline decoration-papel/40 underline-offset-4 hover:text-papel sm:inline">
-              {mode === "dark" ? "Claro" : "Oscuro"}
-            </button>
+            <ThemeToggle tone="inverted" className="hidden sm:inline-flex" />
             <button
               type="button"
               aria-haspopup="menu"
