@@ -110,6 +110,8 @@ test("CP-01 ingreso con credenciales válidas (correo en mayúsculas)", async ({
   await signIn(page, EMAIL.toUpperCase());
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("navigation", { name: "Principal" })).toBeVisible();
+  // La captura espera el Resumen cargado: sin esto solo mostraba la cabecera y el indicador de carga.
+  await expect(page.getByText("Llevas recaudado")).toBeVisible();
   await shot(page, "CP-01_ingreso_valido");
 });
 
@@ -126,6 +128,7 @@ test("CP-03 el Invitado no puede crear una propiedad", async ({ page }) => {
   await page.goto("/dashboard/propiedades");
   await expect(page.getByRole("button", { name: "Nueva propiedad" })).toBeDisabled();
   await expect(page.getByText("Tu rol es Invitado: solo puedes consultar.").first()).toBeVisible();
+  await expect(page.getByRole("table").getByRole("row").nth(1)).toBeVisible(); // la lista cargada, no el indicador
   await shot(page, "CP-03_invitado_solo_lectura");
 });
 
@@ -177,6 +180,8 @@ test("CP-08 contrato de 12 meses con su calendario de cuotas", async ({ page }) 
   created.rental = new URL(page.url()).searchParams.get("arriendo") ?? undefined;
   const sheet = page.getByRole("dialog", { name: `${street} 100` });
   await expect(sheet).toContainText("0 de 12 pagadas");
+  await expect(sheet.getByText("Sin evaluación guardada.")).toBeVisible(); // el riesgo ya cargado
+  await page.waitForTimeout(800); // la ficha termina de entrar
   await shot(page, "CP-08b_contrato_creado");
 });
 
