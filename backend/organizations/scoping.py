@@ -15,6 +15,7 @@ organizations/tests_isolation.py falla si un ViewSet nuevo no usa el mixin ni es
 """
 from django.apps import apps
 from django.conf import settings
+from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q
 from django_filters import rest_framework as filters
 from rest_framework import serializers
@@ -139,7 +140,26 @@ class OrganizationScopedMixin(PublicIdLookupMixin):
         extra = {'organization_id': organization_id_of(self.request)}
         if any(f.name == 'created_by' for f in serializer.Meta.model._meta.get_fields()):
             extra['created_by'] = self.request.user
-        serializer.save(**extra)
+        save_reporting_duplicates(serializer, **extra)
+
+    def perform_update(self, serializer):
+        save_reporting_duplicates(serializer)
+
+
+def save_reporting_duplicates(serializer, **kwargs):
+    """
+    Guarda y, si choca con una restricción única de la base (RUT de la persona, rol del SII), responde el
+    mismo 400 que la validación del serializer. Pasa cuando dos peticiones guardan el mismo dato a la vez:
+    las dos validan antes de que la otra guarde y la segunda choca en el INSERT
+    (properties/tests_concurrency.py). Al validar de nuevo, la fila de la otra ya se ve y el serializer
+    explica el problema; si la validación no lo explica, el error sigue su curso.
+    """
+    try:
+        with transaction.atomic():
+            return serializer.save(**kwargs)
+    except IntegrityError:
+        serializer.run_validation(serializer.initial_data)
+        raise
 
 
 class OrganizationScopedSerializer(PublicIdModelSerializer):

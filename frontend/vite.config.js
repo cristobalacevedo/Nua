@@ -22,7 +22,7 @@ export default defineConfig({
     testTimeout: 15000,
     // `npx vitest run --coverage` (anexos/plan-pruebas-automatizadas.md, sección 9). Se mide la app: la
     // consola (backoffice) queda fuera, igual que en backend/.coveragerc. Los umbrales son el piso medido al
-    // terminar la fase P1 (2026-12-08): la cobertura no puede bajar; se suben a medida que avanza el plan.
+    // terminar la fase P2 (2026-12-08): la cobertura no puede bajar; se suben a medida que avanza el plan.
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
@@ -38,7 +38,7 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       reporter: ['text-summary', 'html', 'json-summary'],
-      thresholds: { lines: 87, statements: 86, functions: 80, branches: 75 },
+      thresholds: { lines: 88, statements: 87, functions: 82, branches: 76 },
     },
   },
   build: {

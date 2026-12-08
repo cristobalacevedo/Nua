@@ -1,4 +1,5 @@
 import logging
+import math
 from decimal import Decimal
 
 import requests
@@ -40,7 +41,8 @@ def get_uf_value():
             response = requests.get(url, timeout=UF_TIMEOUT_SECONDS)
             response.raise_for_status()
             value = float(parse(response.json()))
-            if value <= 0:
+            # NaN o infinito (una fuente que responde "NaN") tampoco es una UF: core/tests_uf_sources.py.
+            if not math.isfinite(value) or value <= 0:
                 raise ValueError(f'valor inválido: {value}')
             return value
         except (requests.RequestException, KeyError, IndexError, TypeError, ValueError) as exc:

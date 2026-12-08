@@ -14,7 +14,7 @@ docker compose exec backend python seed_core_data.py        # catálogos, admin,
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional; después de seed_core_data)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 389 tests, deben pasar (incluye la RLS)
+docker compose exec backend python manage.py test --noinput # 442 tests, deben pasar (incluye la RLS)
 docker compose exec backend python manage.py subscription <id o RUT> show|suspend|reactivate|…  # suscripción de una corredora
 docker compose exec backend python manage.py refresh_organization_usage  # uso de cada corredora (OrganizationUsage)
 docker compose exec backend python manage.py sync_uf        # guarda la UF de hoy (para un cron diario; sin él la obtiene la primera petición del día)
@@ -28,17 +28,26 @@ docker compose exec backend python manage.py e2e_setup [--json|--cleanup-only]  
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
 
 ```bash
-cd frontend && npx vitest run          # 420 tests (18 de la consola); con --coverage, los umbrales de vite.config.js
+cd frontend && npx vitest run          # 431 tests (18 de la consola); con --coverage, los umbrales de vite.config.js
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
 cd frontend && npx playwright test     # 26 e2e (4 de la consola), requiere el stack levantado y seed_core_data.py; --grep @critical para los 8 del PR
 cd frontend && npx playwright test -c playwright.cp.config.ts   # casos de prueba CP-01..15 con una captura por caso en CP_SHOTS (por defecto capturas/); usa E2E_* y E2E_OTHER_EMAIL (titular de otra corredora)
 ```
 
-- Plan de pruebas en `anexos/plan-pruebas-automatizadas.md` (unitario, integración, humo, regresión y E2E; fases P0 y P1 terminadas el 2026-12-08).
-- Cobertura: `docker compose exec backend python -m coverage run manage.py test --noinput` y `coverage report`. `backend/.coveragerc` excluye la consola, migraciones y pruebas, y fija el piso (`fail_under = 91.5`; medida al cerrar P1: 92,0 % en líneas y ramas). `coverage` e `hypothesis` están en `backend/requirements-dev.txt` (fuera de la imagen: `docker compose exec backend pip install -r requirements-dev.txt`). En el frontend, `npx vitest run --coverage` con los umbrales de `vite.config.js` (piso al cerrar P1: 87 % de líneas, 86 % de sentencias, 80 % de funciones y 75 % de ramas; sin la consola).
+- Plan de pruebas en `anexos/plan-pruebas-automatizadas.md` (unitario, integración, humo, regresión y E2E; fases P0, P1 y P2 terminadas el 2026-12-08).
+- Cobertura: `docker compose exec backend python -m coverage run manage.py test --noinput` y `coverage report`. `backend/.coveragerc` excluye la consola, migraciones y pruebas, y fija el piso (`fail_under = 93.5`; medida al cerrar P2: 94,2 % en líneas y ramas). `coverage`, `hypothesis` y `responses` están en `backend/requirements-dev.txt` (fuera de la imagen: `docker compose exec backend pip install -r requirements-dev.txt`). En el frontend, `npx vitest run --coverage` con los umbrales de `vite.config.js` (piso al cerrar P2: 88 % de líneas, 87 % de sentencias, 82 % de funciones y 76 % de ramas; sin la consola).
 - Pruebas unitarias: `tests_unit.py` en `accounts`, `core`, `ml`, `organizations` y `properties` (`SimpleTestCase` donde no hace falta la base; etiquetas `@tag('unit')`/`('integration')` y del requerimiento, p. ej. `RF05`). Con datos generados: `hypothesis` en el backend (perfil `nua` en `nua_backend/test_runner.py`: sin plazo ni base de ejemplos en disco) y `fast-check` en el frontend.
 - Tablas compartidas en `backend/testdata/` (`rut.json`, `cuotas.json`, `meses.json`, `claves.json`): las mismas reglas se prueban con los mismos casos en Python y en TypeScript (`src/test/sharedData.ts` las importa). Si cambias una regla que existe en los dos lados (RUT, calendario de cuotas, sumar meses, reglas de contraseña), cambia la tabla y ambos lados. El calendario de cuotas vive en `properties/installments.py` (`build_installments`, lo usa `RentalViewSet.perform_create`) y en `previewInstallments` de `NewRentalPanel.tsx`.
 - Accesibilidad por componente: `axeViolations()` de `src/test/axe.ts` (axe-core en jsdom, sin contraste); el contraste lo revisan los e2e.
+- Integración (fase P2):
+  - `organizations/tests_access_matrix.py`: actor × endpoint × método, estado de la suscripción y plan sin Riesgo contra la tabla `RULES`. Un ViewSet nuevo necesita sus filas en `endpoints()` (hay un guardia).
+  - `organizations/tests_rls_only.py`: la matriz como `nua_app` con el filtro de la app apagado; prueba que la RLS sola aísla.
+  - `properties/tests_concurrency.py`: hilos con su propia conexión (`TransactionTestCase`).
+  - `accounts/tests_tokens.py`, `properties/tests_files.py`, `core/tests_robustness.py` (cuerpos de `hypothesis` sin 500 y N+1 de todas las listas, con un `created_by` distinto por fila), `organizations/tests_commands.py` (comandos, migraciones de ida y vuelta y la siembra dos veces) y `core/tests_uf_sources.py` (`responses`).
+- Guardar con restricciones únicas: `OrganizationScopedMixin` guarda con `save_reporting_duplicates` (`organizations/scoping.py`). Si dos peticiones guardan el mismo RUT o rol a la vez, la segunda recibe el 400 del serializer y no un 500.
+- Contrato con la API: `backend/openapi.json` es la línea base. `core/tests_schema.py` falla si queda desactualizado: regenéralo con `docker compose exec backend python manage.py spectacular --format openapi-json --file openapi.json`. `src/types/contract.test.ts` valida contra él los datos de prueba (`makeRental`, `makePayment`) y los tipos del riesgo.
+- Páginas con la red simulada: `src/test/msw.tsx` (`useApiServer` con rutas `"MÉTODO ruta"`, `renderPage`, `apiError` y `paginated`; MSW 2). Los hooks, TanStack Query y axios son los reales, y una petición sin ruta declarada responde 599. Ejemplos: `PeoplePage.integration.test.tsx` y `PaymentsPage.integration.test.tsx`.
+- Fichas (persona, propiedad, contrato, gasto): ante un 404 muestran `sheetLoadError` (`utils/apiErrors.ts`), que dice que no existe o no está a tu cargo y no invita a reintentar (DEF-24).
 - Mediciones (iteración I6, 2026-11-25): Carga y latencia con `backend/perf/load_test.py` contra el stack de producción (`perf/seed_load.py` siembra la cartera de prueba); se corre en un contenedor de la imagen del backend en la red del stack, con `--ramp-up` para repartir los ingresos.
 
 - Los e2e incluyen accesibilidad (`e2e/accesibilidad.spec.ts`: axe WCAG 2.1 A/AA en claro y oscuro, teclado y movimiento reducido) y móvil a 375 px (`e2e/movil.spec.ts`: sin desborde, panel a pantalla completa, la barra muestra la página activa, formulario de propiedad a 320 px y controles de 44 px con el dedo; `hasTouch` basta para `pointer: coarse`). Se ingresa con el correo.

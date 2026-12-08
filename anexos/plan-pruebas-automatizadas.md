@@ -17,7 +17,35 @@ Plan para llevar las pruebas de Nua a cinco niveles explícitos (unitario, integ
 >   - **RUT con cero a la izquierda:** el frontend mostraba `01.234.567-4` y el backend guardaba `1.234.567-4`. Se corrigió `formatRUT`.
 >   - **Diálogos anidados:** con un `Dialog` abierto dentro de otro, Escape cerraba los dos. Hoy solo afecta a `/dev/kit`. Se corrigió con el mismo apilado de `SidePanel`.
 > - Ajustes al plan: el backend no convierte UF ↔ CLP al guardar una propiedad (solo el frontend al mostrarla), así que esa fila de 4.1 se quitó. El estado de la cuota y la tasa del Resumen no tienen función pura en el backend: siguen probados por integración.
-> - Siguiente: P2.
+>
+> **P2 terminada (8 de diciembre de 2026).**
+> - **Matriz de acceso** (`organizations/tests_access_matrix.py`): unas 900 peticiones contra la tabla `RULES`, en tres cortes.
+>   - Siete actores × 59 endpoints y métodos.
+>   - Siete estados de la suscripción.
+>   - El plan sin Riesgo.
+>   - Además, la mutación de la tabla (Invitado que escribe) da 33 fallas: la matriz sí prueba.
+> - **La RLS sola aísla:** con el filtro de la app apagado y la conexión como `nua_app`, no se ve, ni se cambia, ni se referencia nada de otra corredora (`tests_rls_only.py`).
+> - **Otras pruebas de integración:**
+>   - Concurrencia real con hilos.
+>   - Tokens malos y archivos subidos.
+>   - Cuerpos generados por `hypothesis`: ningún 500 en unas 400 peticiones.
+>   - N+1 de las 12 listas.
+>   - Comandos y migraciones de ida y vuelta (la RLS y los permisos siguen en su lugar).
+>   - La siembra dos veces.
+>   - Fuentes de la UF con `responses`.
+> - **Contrato:** `backend/openapi.json` versionado, con prueba de que está al día, y `src/types/contract.test.ts` valida los datos de prueba del frontend.
+> - **MSW** en Personas y Pagos: errores de campo del backend, invalidaciones, solo lectura, 404 y 500 con reintentos.
+> - **Defectos que encontraron las pruebas (corregidos):**
+>   - Dos altas simultáneas con el mismo RUT daban 500 (ahora 400, `save_reporting_duplicates`).
+>   - N+1 en `/api/people/` (una consulta por persona), en las fotos y en `created_by`/`updated_by` de cinco listas.
+>   - Una fuente de la UF que responde "NaN" o "Infinity" se aceptaba.
+>   - El comando `subscription` mostraba un límite de 0 como "sin límite".
+>   - DEF-24: las fichas invitaban a reintentar ante un 404.
+> - **Ajustes al plan:**
+>   - La comparación de tipos con `openapi-typescript` (5.2.2) no aporta mientras 40 campos calculados del backend salgan como texto en el esquema; en su lugar, los datos de prueba se validan contra el esquema.
+>   - MSW cubre dos páginas; las demás se migran cuando se toquen.
+> - Backend: 442 pruebas, cobertura 94,2 % (piso 93,5). Vitest: 431 (pisos de 88 % de líneas y 76 % de ramas).
+> - Siguiente: P3 (humo).
 
 > **Alcance académico.** El cuerpo del plan cubre solo la app de las corredoras. La consola de plataforma queda en el [anexo A](#anexo-a-consola-de-plataforma-fuera-del-alcance-académico) y no se cuenta en informes ni cifras del proyecto de título.
 

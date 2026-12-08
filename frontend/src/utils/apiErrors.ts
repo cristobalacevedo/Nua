@@ -33,6 +33,21 @@ export function apiFieldErrors(error: unknown): Record<string, string> {
   return fields;
 }
 
+/** Si la API respondió 404: el registro no existe, se eliminó o no está a cargo de quien consulta. */
+export function isNotFound(error: unknown): boolean {
+  return (error as { response?: { status?: number } })?.response?.status === 404;
+}
+
+/**
+ * Mensaje de una ficha que no se pudo cargar (DEF-24): ante un 404, reintentar no sirve, así que no se
+ * invita a hacerlo. `cosa` va con su artículo: "la persona", "el contrato".
+ */
+export function sheetLoadError(error: unknown, cosa: string): string {
+  return isNotFound(error)
+    ? `No encontramos ${cosa}: puede que se haya eliminado o que no esté a tu cargo.`
+    : `No se pudo cargar ${cosa}. Intenta de nuevo en unos segundos.`;
+}
+
 /**
  * Código de un 403 de la API de la corredora (plan de la consola, 4.6): "plan_limit" (límite del
  * plan), "plan_feature" (función que el plan no incluye), "organization_suspended" (solo lectura) u

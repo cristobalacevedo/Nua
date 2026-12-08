@@ -18,7 +18,7 @@ import {
 import { useCanWrite } from "../../hooks/useMe";
 import { useLandlordProperties } from "../../hooks/useProperties";
 import { usePerson, usePersonActions, useTenantRentals, type PersonKind } from "../../hooks/usePeople";
-import { apiErrorMessage } from "../../utils/apiErrors";
+import { apiErrorMessage, sheetLoadError } from "../../utils/apiErrors";
 import { MONTHS_ES_SHORT, dueLabel, formatMediumDate, formatShortDate } from "../../utils/dates";
 import { paymentStatus } from "../../utils/installments";
 import { propertyAddress } from "../../utils/property";
@@ -138,7 +138,7 @@ export function PersonSheet({ kind, personId, onClose, onEdit, today }: PersonSh
       {person.isLoading ? (
         <LoadingBlock />
       ) : person.isError || !data ? (
-        <Alert severity="error">No se pudo cargar la persona. Intenta de nuevo en unos segundos.</Alert>
+        <Alert severity="error">{sheetLoadError(person.error, "la persona")}</Alert>
       ) : (
         <>
           <Leaders className="mt-8">
