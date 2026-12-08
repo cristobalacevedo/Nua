@@ -297,9 +297,14 @@ class AccountTests(ConsoleTestCase):
         import time
 
         secret = enroll(self.owner)
+        # Un instante fijo: si se calculara now() de nuevo más abajo y en medio se cruzara el límite de 30 s
+        # (cambiar la clave con PBKDF2 toma su tiempo), el código "reutilizado" sería el del paso siguiente,
+        # que es válido, y la prueba fallaba al azar en el CI.
+        started = time.time()
+        login_code = pyotp.TOTP(secret).at(started)
         step = self.login().data
         tokens = self.client.post(reverse('backoffice:mfa'), {'mfa_token': step['mfa_token'],
-                                                              'code': pyotp.TOTP(secret).now()}, format='json').data
+                                                              'code': login_code}, format='json').data
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
         bad = self.client.post(reverse('backoffice:me-change-password'),
                                {'current_password': 'mala', 'new_password': 'Pradera!Norte58'}, format='json')
@@ -310,11 +315,10 @@ class AccountTests(ConsoleTestCase):
         self.owner.refresh_from_db()
         self.assertTrue(self.owner.check_password('Pradera!Norte58'))
         # Códigos nuevos con el código del paso siguiente (el actual ya se usó para entrar).
-        reused = self.client.post(reverse('backoffice:me-recovery-codes'), {'code': pyotp.TOTP(secret).now()},
-                                  format='json')
+        reused = self.client.post(reverse('backoffice:me-recovery-codes'), {'code': login_code}, format='json')
         self.assertEqual(reused.status_code, status.HTTP_400_BAD_REQUEST)
         fresh = self.client.post(reverse('backoffice:me-recovery-codes'),
-                                 {'code': pyotp.TOTP(secret).at(time.time() + 30)}, format='json')
+                                 {'code': pyotp.TOTP(secret).at(started + 30)}, format='json')
         self.assertEqual(len(fresh.data['recovery_codes']), 10)
         self.assertEqual(self.client.get(reverse('backoffice:me')).data['recovery_codes_left'], 10)
         self.assertTrue(AuditEntry.objects.filter(action='staff.change_password').exists())
