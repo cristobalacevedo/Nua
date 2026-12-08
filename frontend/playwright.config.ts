@@ -21,9 +21,18 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
+  // El humo (e2e/humo.spec.ts, sección 6.2) es la primera puerta: si falla, los demás no corren.
+  // Solo el humo: npx playwright test --project smoke
   projects: [
     {
+      name: 'smoke',
+      testMatch: /humo\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
       name: 'chromium',
+      testIgnore: /humo\.spec\.ts/,
+      dependencies: ['smoke'],
       use: { ...devices['Desktop Chrome'] },
     },
   ],
