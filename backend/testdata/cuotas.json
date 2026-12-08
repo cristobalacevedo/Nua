@@ -1,0 +1,197 @@
+{
+  "_doc": "Calendario de cuotas: build_installments (properties/installments.py) y previewInstallments (components/rental/NewRentalPanel.tsx). Montos en CLP.",
+  "cases": [
+    {
+      "case": "fin de mes y prorrateo de la primera",
+      "start": "2026-01-31",
+      "months": 3,
+      "price": 500000,
+      "prorated": true,
+      "proratedAmount": 16129,
+      "expected": [
+        [
+          "2026-01-31",
+          16129
+        ],
+        [
+          "2026-02-28",
+          500000
+        ],
+        [
+          "2026-03-31",
+          500000
+        ]
+      ]
+    },
+    {
+      "case": "febrero de año bisiesto",
+      "start": "2024-01-31",
+      "months": 2,
+      "price": 400000,
+      "prorated": false,
+      "proratedAmount": null,
+      "expected": [
+        [
+          "2024-01-31",
+          400000
+        ],
+        [
+          "2024-02-29",
+          400000
+        ]
+      ]
+    },
+    {
+      "case": "de un mes de 31 a uno de 30",
+      "start": "2026-03-31",
+      "months": 2,
+      "price": 300000,
+      "prorated": false,
+      "proratedAmount": null,
+      "expected": [
+        [
+          "2026-03-31",
+          300000
+        ],
+        [
+          "2026-04-30",
+          300000
+        ]
+      ]
+    },
+    {
+      "case": "un año completo que cruza de año",
+      "start": "2026-11-16",
+      "months": 12,
+      "price": 450000,
+      "prorated": false,
+      "proratedAmount": null,
+      "expected": [
+        [
+          "2026-11-16",
+          450000
+        ],
+        [
+          "2026-12-16",
+          450000
+        ],
+        [
+          "2027-01-16",
+          450000
+        ],
+        [
+          "2027-02-16",
+          450000
+        ],
+        [
+          "2027-03-16",
+          450000
+        ],
+        [
+          "2027-04-16",
+          450000
+        ],
+        [
+          "2027-05-16",
+          450000
+        ],
+        [
+          "2027-06-16",
+          450000
+        ],
+        [
+          "2027-07-16",
+          450000
+        ],
+        [
+          "2027-08-16",
+          450000
+        ],
+        [
+          "2027-09-16",
+          450000
+        ],
+        [
+          "2027-10-16",
+          450000
+        ]
+      ]
+    },
+    {
+      "case": "un solo mes",
+      "start": "2026-12-01",
+      "months": 1,
+      "price": 280000,
+      "prorated": false,
+      "proratedAmount": null,
+      "expected": [
+        [
+          "2026-12-01",
+          280000
+        ]
+      ]
+    },
+    {
+      "case": "prorrateo sin monto: canon completo",
+      "start": "2026-08-10",
+      "months": 3,
+      "price": 350000,
+      "prorated": true,
+      "proratedAmount": null,
+      "expected": [
+        [
+          "2026-08-10",
+          350000
+        ],
+        [
+          "2026-09-10",
+          350000
+        ],
+        [
+          "2026-10-10",
+          350000
+        ]
+      ]
+    },
+    {
+      "case": "monto prorrateado sin prorrateo: se ignora",
+      "start": "2026-08-10",
+      "months": 2,
+      "price": 350000,
+      "prorated": false,
+      "proratedAmount": 120000,
+      "expected": [
+        [
+          "2026-08-10",
+          350000
+        ],
+        [
+          "2026-09-10",
+          350000
+        ]
+      ]
+    },
+    {
+      "case": "prorrateo igual al canon",
+      "start": "2027-12-15",
+      "months": 3,
+      "price": 600000,
+      "prorated": true,
+      "proratedAmount": 600000,
+      "expected": [
+        [
+          "2027-12-15",
+          600000
+        ],
+        [
+          "2028-01-15",
+          600000
+        ],
+        [
+          "2028-02-15",
+          600000
+        ]
+      ]
+    }
+  ]
+}

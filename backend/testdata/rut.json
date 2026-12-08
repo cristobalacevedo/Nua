@@ -1,0 +1,97 @@
+{
+  "_doc": "RUT válidos con su forma canónica (format_rut en core/utils.py y formatRUT en RUTValidator.ts) e inválidos. Los usan core/tests_unit.py y src/utils/RUTValidator.shared.test.ts.",
+  "valid": [
+    {
+      "input": "12.345.678-5",
+      "canonical": "12.345.678-5",
+      "case": "con puntos y guion"
+    },
+    {
+      "input": "12345678-5",
+      "canonical": "12.345.678-5",
+      "case": "sin puntos"
+    },
+    {
+      "input": "123456785",
+      "canonical": "12.345.678-5",
+      "case": "sin puntos ni guion"
+    },
+    {
+      "input": "11.111.111-1",
+      "canonical": "11.111.111-1",
+      "case": "dígitos repetidos"
+    },
+    {
+      "input": "10.000.013-K",
+      "canonical": "10.000.013-K",
+      "case": "verificador K"
+    },
+    {
+      "input": "10000013-k",
+      "canonical": "10.000.013-K",
+      "case": "verificador k minúscula"
+    },
+    {
+      "input": "10.000.004-0",
+      "canonical": "10.000.004-0",
+      "case": "verificador 0"
+    },
+    {
+      "input": "1.234.567-4",
+      "canonical": "1.234.567-4",
+      "case": "cuerpo de 7 dígitos"
+    },
+    {
+      "input": "01234567-4",
+      "canonical": "1.234.567-4",
+      "case": "cero a la izquierda: se quita"
+    },
+    {
+      "input": "99.999.999-9",
+      "canonical": "99.999.999-9",
+      "case": "cuerpo máximo"
+    }
+  ],
+  "invalid": [
+    {
+      "input": "12.345.678-9",
+      "case": "verificador equivocado"
+    },
+    {
+      "input": "12.345.678-K",
+      "case": "K donde no corresponde"
+    },
+    {
+      "input": "",
+      "case": "vacío"
+    },
+    {
+      "input": "1-9",
+      "case": "cuerpo de un dígito"
+    },
+    {
+      "input": "999.999-9",
+      "case": "cuerpo de 6 dígitos"
+    },
+    {
+      "input": "123.456.789-0",
+      "case": "cuerpo de 9 dígitos"
+    },
+    {
+      "input": "12.345.678",
+      "case": "sin verificador"
+    },
+    {
+      "input": "ab.cde.fgh-1",
+      "case": "letras en el cuerpo"
+    },
+    {
+      "input": "12 345 678-5",
+      "case": "espacios"
+    },
+    {
+      "input": "12.345.678-55",
+      "case": "verificador de dos caracteres"
+    }
+  ]
+}

@@ -1,0 +1,520 @@
+# Plan de implementación: pruebas automatizadas
+
+Plan para llevar las pruebas de Nua a cinco niveles explícitos (unitario, integración, humo, regresión y E2E) y para medir qué tan buenas son. Redactado el 8 de diciembre de 2026 a partir de `main` (commit `29c8852`) y de las mediciones de la iteración I6 (2026-11-25).
+
+> **Estado (8 de diciembre de 2026): P0 terminada.**
+> - Cobertura en el CI con piso: backend 90 % (`.coveragerc`, medida 90,4 %) y frontend con los umbrales de `vite.config.js` (83 % de líneas, 81 % de sentencias, 77 % de funciones y 70 % de ramas).
+> - `backend/requirements-dev.txt` con `coverage` y `@vitest/coverage-v8` en el frontend. Las demás dependencias de la sección 3.3 se agregan en la fase que las empieza a usar.
+> - `manage.py e2e_setup` (6 pruebas) y `e2e/global-setup.mjs`: una corredora propia por corrida con una cuenta y una sesión guardada por rol (cierra DEF-23). `movil.spec.ts` ya usa las sesiones.
+> - Etiquetas `@smoke` y `@critical`: 8 e2e críticos corren en cada push y PR.
+> - `e2e_test.py` eliminado (DEF-21).
+>
+> **P1 terminada (8 de diciembre de 2026).**
+> - Backend: 50 pruebas unitarias nuevas (389 en total) en `tests_unit.py` de cinco apps. Incluyen RUT, cuotas y meses con `hypothesis`, la matriz de rangos (6 actores × 5 roles), la de suscripciones (5 estados × 7 acciones), los límites efectivos, las reglas del scoring con un modelo falso y `status_on` contra `with_status` en SQL con datos generados. Cobertura 92,0 % (piso 91,5).
+> - Frontend: 169 pruebas nuevas (420 en total). Cubren los utils que no tenían prueba, los interceptores de `utils/api.ts`, propiedades con `fast-check`, los stores, `useDebounce` y el kit (teclado, ARIA y axe). Cobertura: 87,8 % de líneas y 75,5 % de ramas (pisos 87 y 75).
+> - Tablas compartidas en `backend/testdata/`. `build_installments` quedó extraído a `properties/installments.py`.
+> - Defectos que encontraron las pruebas:
+>   - **RUT con cero a la izquierda:** el frontend mostraba `01.234.567-4` y el backend guardaba `1.234.567-4`. Se corrigió `formatRUT`.
+>   - **Diálogos anidados:** con un `Dialog` abierto dentro de otro, Escape cerraba los dos. Hoy solo afecta a `/dev/kit`. Se corrigió con el mismo apilado de `SidePanel`.
+> - Ajustes al plan: el backend no convierte UF ↔ CLP al guardar una propiedad (solo el frontend al mostrarla), así que esa fila de 4.1 se quitó. El estado de la cuota y la tasa del Resumen no tienen función pura en el backend: siguen probados por integración.
+> - Siguiente: P2.
+
+> **Alcance académico.** El cuerpo del plan cubre solo la app de las corredoras. La consola de plataforma queda en el [anexo A](#anexo-a-consola-de-plataforma-fuera-del-alcance-académico) y no se cuenta en informes ni cifras del proyecto de título.
+
+---
+
+## 1. Resumen
+
+- **Punto de partida:** la base es sólida en integración de la API: 287 pruebas de backend sobre PostgreSQL real, con la matriz de aislamiento entre corredoras y la RLS. La cobertura del backend es de 90,4 % en líneas y ramas. Hay 233 pruebas de Vitest, 22 e2e y 12 casos CP.
+- **Vacíos principales:**
+  1. El frontend se prueba con los hooks simulados (`vi.mock`): ninguna prueba une la página, TanStack Query, axios y la forma real de las respuestas.
+  2. No hay contrato entre frontend y backend. `types/api.ts` (686 líneas) se escribe a mano, y la regla de las cuotas está duplicada en Python y TypeScript sin una prueba que las compare.
+  3. No hay suite de humo contra el stack de producción.
+  4. La regresión es implícita: ninguna prueba está etiquetada por defecto, y no hay regresión visual ni del modelo.
+  5. Los e2e cubren el camino feliz de seis flujos, corren solo en Chromium y se lanzan a mano. Dependen además de la cuenta titular de la semilla (DEF-23).
+  6. La concurrencia se simula con `mock`, no con transacciones simultáneas.
+  7. No se mide la calidad de las pruebas (mutación) ni la cobertura del frontend.
+- **Qué significa "al extremo"** (criterios de salida, sección 9):
+  - Cada requerimiento implementado tiene pruebas en al menos dos niveles.
+  - Cada defecto del registro (DEF-01 a DEF-24) tiene una prueba que falla sin su arreglo.
+  - La autorización se prueba con una matriz completa de rol, endpoint, método y estado de suscripción.
+  - Los módulos críticos tienen umbrales de cobertura de ramas y de mutación que el CI hace cumplir.
+- **Duración estimada:** 8 a 9 semanas en siete fases (sección 11). Cabe en el Proyecto de Título antes de la UAT.
+
+---
+
+## 2. Punto de partida
+
+### 2.1 Inventario (solo la app)
+
+| Nivel actual | Herramienta | Cantidad | Dónde | CI |
+| :--- | :--- | ---: | :--- | :--- |
+| Backend (API + modelos) | `manage.py test` (unittest de Django) + PostgreSQL 16 | 287 | `*/tests*.py` | Cada push y PR |
+| Frontend (componentes y utils) | Vitest 4 + Testing Library + jsdom | 233 | `src/**/*.test.ts(x)` | Cada push y PR |
+| E2E | Playwright (Chromium) + axe | 22 | `frontend/e2e/` | A mano (Run workflow) |
+| Casos de prueba con captura | Playwright | 12 (CP-01 a CP-15) | `frontend/e2e-cp/casos.spec.ts` | No |
+| Carga | `perf/load_test.py` | — | backend | No |
+| Seguridad | `pip-audit`, `npm audit`, ZAP baseline (a mano) | — | CI / local | Las auditorías sí |
+
+Se restan las de la consola: 46 del backend, 18 de Vitest y 4 e2e.
+
+### 2.2 Cobertura del backend (I6, módulos de la app bajo 90 %)
+
+| Módulo | Cobertura | Qué falta |
+| :--- | ---: | :--- |
+| `properties/utils.py` | 25,6 % | Comprobante PDF, desactivado (requiere Celery) |
+| `organizations/management/commands/db_app_role.py` | 0 % | El comando que da ingreso a `nua_app` |
+| `organizations/management/commands/subscription.py` | 52,4 % | Subcomandos y errores |
+| `core/pagination.py` | 69,2 % | Bordes de la paginación |
+| `ml/views.py` | 74,0 % | Errores del endpoint de scoring |
+| `people/views.py` | 75,6 % | Borrado y búsquedas |
+| `ml/services.py` | 78,4 % | Factores de riesgo y ramas de validación |
+| `core/utils.py` | 79,6 % | **Validador de RUT** (5 ramas parciales) |
+| `core/public_ids.py` | 83,8 % | Errores de `parse_public_id` |
+| `organizations/serializers.py` | 88,4 % | Validaciones por tipo de corredora |
+| `properties/views.py` | 88,9 % | Ramas de crear, finalizar y reactivar contratos |
+
+El frontend no mide cobertura: `@vitest/coverage-v8` no está instalado.
+
+### 2.3 Vacíos detectados
+
+| Id | Vacío | Nivel afectado |
+| :--- | :--- | :--- |
+| V1 | No hay `SimpleTestCase`: toda prueba de backend crea BD, incluso las de funciones puras | Unitario |
+| V2 | Sin pruebas basadas en propiedades para RUT, cuotas, prorrateo, UF y fechas | Unitario |
+| V3 | Sin prueba propia: 8 utils (`activation`, `api`, `apiErrors`, `expenses`, `jwt`, `motion`, `passwordRules`, `roles`), 12 hooks, `useUIStore`, `scoringService` y los componentes del kit de `Autocomplete`, `Dialog`, `Menu`, `Misc`, `Ledger`, `Risk`, `Toast`, `Toggle`, `GuardedActions`, `Button`, `Chip` y `Alert` | Unitario |
+| V4 | Las páginas se prueban con `vi.mock` de hooks y de `utils/api`: no se ejercen las invalidaciones, los interceptores (401, 403 `organization_cancelled`) ni los errores de campo | Integración |
+| V5 | La matriz de permisos cubre el aislamiento, pero no la combinación de rol, modo de acceso y estado de suscripción para cada endpoint y método | Integración |
+| V6 | La RLS se prueba en 9 casos; la matriz de la API corre como superusuario (sin RLS) | Integración |
+| V7 | Concurrencia simulada (`test_create_rechecks_availability_with_property_locked` usa `mock`): sin `TransactionTestCase` con hilos | Integración |
+| V8 | Sin contrato con el esquema OpenAPI; `types/api.ts`, `scoringService.ts` y `passwordRules.ts` pueden divergir del backend sin que nada falle | Integración |
+| V9 | Sin suite de humo; `e2e_test.py` está roto (DEF-21) | Humo |
+| V10 | Pruebas sin etiquetas: no se sabe qué prueba protege qué defecto | Regresión |
+| V11 | Sin regresión visual ni del modelo ML; el `.pkl` puede cambiar sin que ninguna prueba lo note | Regresión |
+| V12 | Los e2e no corren en los PR, solo en Chromium, y comparten la semilla, así que se pisan entre corridas | E2E |
+| V13 | Sin e2e para editar, archivar, fotos, reasignar, finalizar y reactivar desde la ficha, anular pagos, suscripción en solo lectura, modo `assigned`, activación y transferencia de titularidad | E2E |
+| V14 | No se mide la calidad de las pruebas (mutación) ni se exige un umbral de cobertura | Todos |
+
+---
+
+## 3. Estrategia
+
+### 3.1 Qué va en cada nivel
+
+| Nivel | Qué prueba en Nua | Herramientas | Cuándo corre | Tiempo objetivo |
+| :--- | :--- | :--- | :--- | :--- |
+| **Unitario** | Una función o clase sin BD ni red: RUT, fechas, cuotas, límites, transiciones, rangos de rol, utils y componentes del kit aislados | `SimpleTestCase`, `hypothesis` · Vitest, `fast-check` | Cada push | < 30 s por lado |
+| **Integración** | Varias piezas reales juntas: API + PostgreSQL + RLS + permisos; página + hooks + TanStack Query + axios con la red simulada en la frontera HTTP; contrato con el esquema | `TestCase`/`TransactionTestCase` · Vitest + MSW · `drf-spectacular` + `openapi-typescript` | Cada push | < 6 min backend, < 3 min frontend |
+| **Humo** | Si el build desplegado vive: servicios, login, páginas principales, cabeceras de nginx, admin y docs apagados | Script de API + proyecto `smoke` de Playwright | Tras cada despliegue y como primera puerta de los e2e | < 2 min |
+| **Regresión** | Que lo que funcionaba siga funcionando: la suite completa, más las pruebas etiquetadas por defecto, la regresión visual, la del modelo y la del esquema de la API | Etiquetas `@tag`/`@DEF-xx`, `toHaveScreenshot`, pruebas de métricas del modelo | Subconjunto rápido en cada PR; todo, cada noche | < 25 min de noche |
+| **E2E** | Flujos completos de usuario por rol en el navegador contra el stack real | Playwright (Chromium en PR; Firefox y WebKit de noche), axe | `@critical` en PR; todos en `main` y de noche | < 8 min en PR |
+
+La regresión no es otro tipo de prueba: es un conjunto que se arma con las de los demás niveles y se ejecuta con una frecuencia definida.
+
+### 3.2 Reglas comunes
+
+- **Pruebas como especificación:** el nombre describe la regla de negocio, como en las actuales (`test_collected_payment_cannot_be_deleted_directly`).
+- **"Hoy" fijo:** en el backend con `time-machine` (en lugar de parches a `timezone.localdate`). En el frontend con `vi.setSystemTime` y "hoy" como parámetro, como ya hacen `utils/dates.ts`. Toda prueba de bordes de mes corre al menos con `America/Santiago`, `Pacific/Easter` y `UTC`.
+- **Datos:** fábricas en `organizations/testing.py`, que se extiende con `make_rental`, `make_payment` y `make_member(role=…)`. Nada depende de `seed_core_data.py`, salvo el humo local.
+- **Etiquetas:** Django `@tag("unit"|"integration"|"regresion"|"DEF-03"|"RF05")`; Vitest y Playwright `{ tag: ["@critical", "@DEF-03", "@RF05"] }`. Las etiquetas RF alimentan la matriz de trazabilidad (anexo B).
+- **Defecto encontrado = prueba primero:** se escribe la prueba que lo reproduce, se ve fallar, se arregla y se registra el DEF.
+
+### 3.3 Dependencias nuevas
+
+| Lado | Paquete | Para qué |
+| :--- | :--- | :--- |
+| Backend (`requirements-dev.txt`, nuevo) | `coverage`, `hypothesis`, `time-machine`, `responses`, `mutmut` | Cobertura en CI, propiedades, fechas, HTTP de las fuentes de la UF y mutación |
+| Frontend (dev) | `@vitest/coverage-v8`, `msw`, `fast-check`, `vitest-axe`, `openapi-typescript`, `@stryker-mutator/core` + `@stryker-mutator/vitest-runner` | Cobertura, red simulada, propiedades, accesibilidad por componente, tipos del esquema y mutación |
+
+No se agrega ninguna librería de componentes ni de producción.
+
+---
+
+## 4. Pruebas unitarias
+
+### 4.1 Backend
+
+Las funciones puras se prueban con `SimpleTestCase` (sin BD, milisegundos). Donde la lógica vive dentro de una vista se extrae primero a una función. El caso principal es la generación de cuotas, hoy dentro de `RentalViewSet.perform_create`: pasa a `properties/installments.py` (`build_installments(start, months, price, prorated)`), sin cambiar su comportamiento.
+
+| Módulo | Casos | Técnica |
+| :--- | :--- | :--- |
+| `core/utils.py`, `core/validators.py` (RUT) | Para todo RUT válido generado: `validate_rut(format_rut(x))`; `clean_rut` idempotente; cambiar un dígito o el verificador lo invalida; verificador `K`/`k`; formatos con y sin puntos, guion o espacios; vacíos, letras y largos extremos | `hypothesis` + casos de la tabla compartida (4.3) |
+| `properties/installments.py` (nuevo) | Cantidad = duración; vencimientos estrictamente crecientes con `relativedelta` (31 de enero → 28 o 29 de febrero, años bisiestos); primera cuota prorrateada ≤ canon; suma = canon × meses − ajuste del prorrateo; duración de 1 y de 120 meses | `hypothesis` + tabla compartida |
+| `Rental.status_on`, `Rental.end_date` | Bordes de `ending` (exactamente 30 días, el día del término, el día después); `upcoming` el día antes del inicio; `ended_on` igual a hoy | Tabla de casos |
+| Estado de una cuota | `paid`, `unpaid`, `overdue` y `pending` con vencimiento ayer, hoy y mañana; sin efecto desde `ended_on` | Tabla de casos |
+| `properties/dashboard.py` | Tasa de recaudación siempre en [0, 100]; meses sin cuotas; pagos atrasados de meses anteriores; 12 meses con cambio de año | `hypothesis` sobre listas de cuotas |
+| `accounts/permissions.py` | Matriz exhaustiva de actor × objetivo (5 roles + superusuario de Django) × acción (ver, crear, editar, borrar, asignar rol, reiniciar clave) contra una tabla declarativa del resultado esperado | `subTest` por celda |
+| `organizations/plans.py` | Límite efectivo para cada combinación de ajuste de Nua (nulo, menor y mayor que el plan), plan sin límite y persona natural (siempre 1 usuario) | Tabla de casos |
+| `organizations/subscriptions.py` | Las 5 × 7 combinaciones de estado y transición: válida (estado final) o `InvalidTransition`; `trial_expired` derivado de la fecha | Tabla exhaustiva |
+| `organizations/scoping.py` | `filter_by_agent` y `sees_all_properties` por rol y modo de acceso | Tabla de casos |
+| `core/public_ids.py` | `parse_public_id` con UUID válido, entero, UUID v1, texto, vacío y `None` | Tabla de casos |
+| `core/pagination.py`, `core/dates.py` | Página fuera de rango y tamaño máximo; tablas de meses | Casos directos |
+| `ml/services.py` | Preparación de las variables; factores de riesgo (cada regla se activa y no se activa); umbrales de nivel; comuna o región desconocida; `model_version` estable para el mismo `.pkl` | Casos directos |
+| Serializers | `is_valid()` sin HTTP para cada validación: montos ≤ 0, fecha futura, tipo de persona, prorrateo > canon, campos por tipo de corredora | Tabla de casos |
+
+`properties/utils.py` (comprobante PDF) queda excluido de la cobertura con `# pragma: no cover` mientras Celery no exista: no hay camino que lo ejecute.
+
+### 4.2 Frontend
+
+| Pieza | Casos |
+| :--- | :--- |
+| `utils/apiErrors.ts` | `apiErrorMessage`, `apiFieldErrors` y `apiErrorCode` con errores de DRF: `detail`, campo, `non_field_errors`, lista, error de red, timeout y respuesta HTML de nginx |
+| `utils/installments.ts` | `paymentStatus` (hoy probado dentro de `Installments.test.tsx`) se amplía con la misma tabla de bordes que el backend |
+| `utils/passwordRules.ts` | Cada regla por separado y combinadas, con los mismos casos que los validadores de Django (4.3) |
+| `utils/roles.ts`, `utils/jwt.ts`, `utils/activation.ts`, `utils/expenses.ts`, `utils/motion.ts` | Etiquetas por rol (incluido "(superusuario)"); token malformado, sin `exp` o vencido; fragmento de activación válido, alterado o vacío; períodos `3m`, `12m`, `anio` y `todo` en cambios de año; `scrollToSection` con movimiento reducido |
+| `utils/api.ts` | Bearer agregado; 401 cierra la sesión y lleva a `/login?motivo=expirada`; 403 `organization_cancelled` lleva a `?motivo=cancelada`; otras respuestas no redirigen (con MSW) |
+| `utils/RUTValidator.ts`, `utils/formatters.ts`, `utils/dates.ts` | Propiedades con `fast-check`: formatear y validar RUT; `formatMoney` con negativos, cero y miles de millones; `addMonths` igual a `relativedelta`; `toLocalISODate` en zonas a ambos lados de la medianoche UTC |
+| `store/useUIStore.ts`, `store/useAuthStore.ts` | Persistencia según "recordarme" (localStorage o sessionStorage); limpiar al cerrar la sesión |
+| `hooks/useDebounce.ts` | Con temporizadores falsos |
+| Kit (`components/ui`) | Cada componente sin prueba propia: interacción con el teclado (flechas, Enter, Escape, Tab), roles y atributos ARIA, estado deshabilitado y `vitest-axe` sin fallas. Autocomplete abierto durante la animación del panel (DEF-08); `GuardedActions` con la razón visible. Las de `RutField` y `MoneyField` (en `Fields.test.tsx`) se amplían con pegado y borrado |
+
+### 4.3 Tablas compartidas entre Python y TypeScript
+
+Las reglas que existen en los dos lados se prueban con los mismos casos, desde archivos JSON en `testdata/` en la raíz:
+
+- `testdata/rut.json`: RUT válidos e inválidos con su forma canónica.
+- `testdata/cuotas.json`: inicio, duración, canon y prorrateo, con el calendario esperado. El backend lo usa en `build_installments` y el frontend en la vista previa de `NewRentalPanel`.
+- `testdata/meses.json`: `addMonths` frente a `relativedelta`.
+- `testdata/claves.json`: contraseñas con el resultado de los validadores de Django y de `passwordRules.ts`.
+
+Si alguien cambia la regla en un solo lado, falla la prueba del otro.
+
+---
+
+## 5. Pruebas de integración
+
+### 5.1 Backend: API, base de datos y RLS
+
+Las pruebas de API actuales ya son de integración (PostgreSQL real, autenticación real). Se agregan:
+
+1. **Matriz de acceso completa** (`organizations/tests_access_matrix.py`). Se genera desde el router, igual que la de aislamiento, contra una tabla declarativa del resultado esperado. Para no multiplicar todo por todo, va en dos cortes:
+   - Rol (titular, administrador, supervisor, corredor en `all` y en `assigned`, invitado y superusuario de Django) × endpoint × método, con la suscripción activa (unas 600 peticiones).
+   - Estado de suscripción (sin suscripción, `trial`, `active`, `past_due`, `suspended`, `trial_expired`, `cancelled`) × endpoint × clase de método (lectura, escritura y `allowed_when_read_only`), con un solo rol (unas 500 peticiones).
+   - Plan sin `includes_risk` × los endpoints de riesgo.
+   - Un endpoint nuevo sin fila en la tabla hace fallar la prueba, como el guardia de aislamiento.
+2. **La RLS sola aísla.** La matriz de aislamiento se corre otra vez como `nua_app`, con un token real y con el filtro de la app desactivado (`scope_for_user` parcheado para devolver todo). Así se prueba que la segunda capa basta por sí misma. Hoy solo `test_api_sees_only_its_organization` lo hace, para un caso.
+3. **Concurrencia real** (`TransactionTestCase` con dos hilos y una conexión cada uno, sincronizados con `threading.Barrier`):
+   - Dos contratos a la vez sobre la misma propiedad: exactamente un 201.
+   - Dos propiedades a la vez con el cupo del plan en N − 1: exactamente una se crea.
+   - Reactivar un contrato mientras se crea otro sobre la misma propiedad.
+   - Registrar y anular el mismo pago a la vez: queda un estado coherente.
+   - Dos altas con el mismo RUT de persona: una sola pasa, y la otra recibe 400 (no 500).
+4. **Comandos de `manage.py`** con `call_command`: `subscription` (cada subcomando y sus errores), `db_app_role` (crea el ingreso; repetirlo es idempotente), `purge_organization` (sin `--confirm` no cambia nada), `sync_uf` y `refresh_organization_usage`. También `seed_core_data.py` dos veces seguidas sin errores ni duplicados.
+5. **Migraciones:** además de `makemigrations --check`, se migra hacia atrás y adelante la última migración de cada app (con `MigrationExecutor`) y se revisa que las políticas de la RLS siguen activas al final.
+6. **Fuentes de la UF** con `responses`: timeout, 500, JSON malformado, valor de otra fecha y fuente lenta. Se verifica el orden mindicador.cl → findic.cl → boostr y el respaldo guardado.
+7. **Archivos:** tipo de contenido falso (un PDF renombrado `.jpg`), imagen que excede el límite de píxeles de Pillow, nombre con `../`, tamaño justo en el límite del plan y un byte más.
+8. **Autenticación:** token vencido, firma alterada, `alg: none`, token de la consola usado en la app, token de un usuario desactivado y token con el `user_id` entero anterior.
+9. **N+1 sistemático:** para cada endpoint de lista, el número de consultas con 1 y con 20 registros es el mismo (`CaptureQueriesContext`). Se genera desde el router.
+10. **Errores:** ningún endpoint responde 500 ante un cuerpo malformado (JSON inválido, tipos cambiados, campos de más). Se hace con `hypothesis` para generar cuerpos sobre los serializers principales, y todos los mensajes salen en español.
+
+### 5.2 Contrato entre frontend y backend
+
+1. `manage.py spectacular --file schema.yml --validate` en el CI, con `schema.yml` versionado. Un cambio en la API se ve en el diff del PR, y si no se actualizó el archivo el CI falla.
+2. `openapi-typescript schema.yml -o src/types/schema.gen.ts`. Una prueba de tipos (`src/types/contract.test-d.ts`, que revisa `tsc`) comprueba que cada tipo de `types/api.ts` es asignable desde el generado para los recursos principales: contratos, cuotas, propiedades, personas, gastos, evaluaciones, `me` y el resumen. La decisión de reemplazar los tipos escritos a mano por los generados queda pendiente (sección 13).
+3. Las variables del modelo (`monto_arriendo_clp`, `sueldo_liquido_clp`, …) de `scoringService.ts` se comparan con las del serializer, leídas del esquema.
+4. Los manejadores de MSW (5.3) responden con fixtures que se validan contra el esquema en una prueba aparte, para que un fixture desactualizado no haga pasar una prueba falsa.
+
+### 5.3 Frontend: páginas con la red simulada
+
+Se agrega MSW (`src/test/msw/`) y las pruebas nuevas de página dejan de simular los hooks: usan los hooks reales, un `QueryClient` real, axios con sus interceptores y la red simulada en la frontera HTTP. Las pruebas actuales con `vi.mock` se conservan y se migran cuando se toquen.
+
+Casos por página (Resumen, Arriendos, Pagos, Propiedades, Personas, Gastos, Riesgo y Configuración):
+
+- Lista → filtro → URL actualizada → recargar conserva el filtro → abrir la ficha → "atrás" la cierra.
+- Crear o editar → la mutación invalida las consultas correctas. Por ejemplo, crear un contrato vuelve a pedir `rentals`, `payments`, `properties` y `dashboard`, y eliminar saca la ficha del caché.
+- Errores 400 de campo → `setError` en el campo correcto; 403 `plan_limit` → panel de límite; 403 `organization_suspended` → solo lectura con la razón; 404 en la ficha → mensaje correcto (DEF-24); error de red → sin reintento ante 4xx y con reintento ante 5xx.
+- Permisos de `me` → botones habilitados o deshabilitados con la razón, para cada rol (tabla que reusa `makeProfile`).
+
+---
+
+## 6. Pruebas de humo
+
+Hoy no existen; `e2e_test.py` (roto, DEF-21) se elimina y su intención pasa a esta suite.
+
+### 6.1 Humo de API e infraestructura (`backend/smoke/smoke.py`)
+
+Corre con la biblioteca estándar de Python contra una URL base y una cuenta de humo (variables `SMOKE_BASE_URL`, `SMOKE_CONSOLE_URL`, `SMOKE_EMAIL` y `SMOKE_PASSWORD`).
+
+| Chequeo | Esperado |
+| :--- | :--- |
+| `GET /api/health/` | 200 |
+| `POST /api/auth/login/` con la cuenta de humo | 200 con token |
+| `GET /api/users/me/` | 200 con la corredora y `access` |
+| `GET /api/dashboard-stats/` | 200 en menos de 1 s |
+| `GET /api/uf/` | 200 con valor (o `stale: true` con su fecha) |
+| `GET /api/scoring/options/` | 200: el modelo cargó |
+| `GET /api/properties/`, `/api/rentals/`, `/api/payments/?month=` | 200 |
+| Cabeceras en `/` | CSP exacta (`script-src 'self'; style-src 'self'`), `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP, COEP y CORP |
+| `/admin/` y `/api/docs/` | 404 |
+| `/api/backoffice/` desde el origen de la app | 404 |
+| `/dashboard/arriendos` (enlace directo) | 200 con `index.html` |
+| Recurso estático con hash | 200 con caché larga |
+| `manage.py check --deploy` y `showmigrations --plan` | Sin errores ni migraciones pendientes |
+
+### 6.2 Humo de interfaz (proyecto `smoke` de Playwright, `@smoke`)
+
+Ingresar → el Resumen se ve sin errores en la consola del navegador → visitar cada página de la cabecera sin `ErrorBoundary` → abrir y cerrar una ficha → cerrar la sesión. Toma menos de un minuto.
+
+### 6.3 Dónde corre
+
+- En el CI, un trabajo `smoke` levanta `docker-compose.prod.yml` (proyecto `nua-smoke`), siembra la cuenta de humo con `seed_smoke` (comando nuevo, solo con `DEBUG` o con `--allow-prod` explícito) y corre 6.1 y 6.2. Va en cada push a `main`.
+- Es la primera puerta del trabajo e2e: si el humo falla, no corren los demás.
+- En un entorno real, solo los chequeos de lectura, con una corredora de humo dedicada. Nunca con datos de clientes.
+
+---
+
+## 7. Pruebas de regresión
+
+### 7.1 Composición y frecuencia
+
+| Conjunto | Contenido | Cuándo |
+| :--- | :--- | :--- |
+| Rápido (PR) | Backend completo + Vitest + `tsc` + builds + contrato + humo + e2e `@critical` | Cada PR y push |
+| Completo (noche) | Lo anterior + todos los e2e en tres navegadores + visual + modelo + carga + ZAP | Cron diario sobre `main` |
+| Mutación | `mutmut` y Stryker sobre los módulos críticos | Semanal |
+
+Hoy los e2e no corren en los PR: es el vacío de regresión más importante (V12).
+
+### 7.2 Una prueba por defecto
+
+Cada DEF tiene al menos una prueba etiquetada `DEF-xx`. Para dar por cubierto un defecto se revierte su arreglo en una rama y se confirma que la prueba falla. Estado según los nombres de las pruebas actuales (a verificar al revertir):
+
+| Defecto | Prueba que lo protege | Qué falta |
+| :--- | :--- | :--- |
+| DEF-01 Escalada de rol en `/api/users/` | `accounts/tests.py` `UserAuthorizationTests` | Etiquetar; queda incluido en la matriz 4.1 |
+| DEF-02 Catálogos y notificaciones abiertos | `core/tests.py` `CatalogAuthorizationTests`, `NotificationAuthorizationTests` | Etiquetar |
+| DEF-03 Doble arriendo, condiciones mutables, pagos borrables | `properties/tests.py` `RentalIntegrityTests` | Concurrencia real (5.1.3) |
+| DEF-04 RUT repetido en otro formato | `people/tests.py` `PersonValidationTests`, CP-07 | Etiquetar; propiedades (4.1) |
+| DEF-05 Fecha futura, montos ≤ 0, calendario editable | `AmountAndTypeValidationTests`, CP-11 | Etiquetar |
+| DEF-06 Tasa sobre 100 %, meses en inglés, mes en UTC | `DashboardKpiTests`, `UserTimezoneTests` | Propiedad de la tasa (4.1); zonas extremas |
+| DEF-07 "Evaluar con IA" con datos inventados | `RiskPage`, `NewRentalPanel` (por verificar) | Prueba que revise que el cuerpo enviado lleva los datos del formulario |
+| DEF-08 Autocomplete fuera de pantalla | — | Vitest del kit + e2e en el panel de gasto |
+| DEF-09 Controles táctiles a 320 px | `e2e/movil.spec.ts` | Etiquetar |
+| DEF-10 Vulnerabilidades de dependencias | `pip-audit` en CI | — |
+| DEF-11 Valor en pesos recalculado desde la UF | `utils/property.test.ts` | Etiquetar (el backend no convierte: la conversión es solo del frontend) |
+| DEF-12 "Sin conexión" no se recuperaba | `LoginForm.test.tsx` ("vuelve a revisar sola cada 5 s") | Etiquetar |
+| DEF-13 Ids correlativos | `core/tests_public_ids.py` | Etiquetar |
+| DEF-14 a DEF-17 Modelo (F1, comuna y edad, calibración, combinaciones incoherentes) | — | Regresión del modelo (7.4), con `expectedFailure` mientras sigan abiertos |
+| DEF-18 UF sin respaldo | `core/tests_uf.py` | Etiquetar |
+| DEF-19 `/media/` público | — | Humo: `GET /media/…` sin sesión debe dar 403 (`expectedFailure` hasta arreglarlo) |
+| DEF-20 Token de 7 días | — | Prueba de que el access dura ≤ 30 min (`expectedFailure` hasta arreglarlo) |
+| DEF-21 `e2e_test.py` roto | — | Se elimina; lo reemplaza el humo (6) |
+| DEF-22 Avisos de react-router 6 | `npm audit` en CI | Cerrado el 2026-12-08: los avisos pasaron a severidad alta y se subió a react-router 7 |
+| DEF-23 e2e dependían de la cuenta titular | — | Datos propios por corrida (8.1) |
+| DEF-24 La ficha 404 decía "intenta de nuevo" | — | Vitest de la ficha con 404 (5.3) |
+
+Un `expectedFailure` que empieza a pasar hace fallar la suite ("unexpected success"). Así, cuando se arregla el defecto, la prueba avisa que hay que quitar la marca.
+
+### 7.3 Regresión visual
+
+- `toHaveScreenshot` de Playwright para las nueve pantallas, en claro y oscuro, a 1366 px y a 375 px: 36 capturas base. Se agregan una ficha y un formulario abiertos por módulo.
+- Las capturas base se generan y comparan **dentro de la imagen oficial de Playwright** (`mcr.microsoft.com/playwright:v1.62.1-noble`), no en Windows: las fuentes del sistema cambian el renderizado. Las fuentes de Nua ya están autoalojadas.
+- Datos deterministas (8.1) y máscaras para lo que cambia con el día: la UF, "hace N días" y las fechas relativas.
+- Umbral `maxDiffPixelRatio: 0.01`. Una diferencia intencional se acepta con `--update-snapshots` en el mismo PR.
+
+### 7.4 Regresión del modelo ML (`ml/tests_regression.py`)
+
+El dataset (`ml/data/dataset_arriendos_morosidad_60k.csv`) y el `.pkl` están versionados, así que esto corre en el CI:
+
+| Prueba | Criterio | Hoy |
+| :--- | :--- | :--- |
+| Versión fijada | `model_version` igual al hash esperado: reentrenar obliga a actualizar la prueba a propósito | Pasa |
+| Piso de métricas | Con el split 80/20 y `random_state=42`: ROC-AUC ≥ 0,91 y PR-AUC ≥ 0,70 | Pasa (0,919 y 0,711) |
+| Predicciones de referencia | 20 perfiles fijos (los presets y los bordes): el nivel no cambia y el puntaje varía ≤ 0,01 | Pasa |
+| Monotonía | Más atrasos, más días de atraso o DICOM no bajan el riesgo; más sueldo o más antigüedad no lo suben | `expectedFailure` (DEF-15) |
+| Invariancia a la comuna | El mismo perfil no cambia de nivel al cambiar de comuna | `expectedFailure` (DEF-15) |
+| Sensibilidad a la edad | La edad no cambia el nivel (Ley 21.719) | `expectedFailure` (DEF-15) |
+| Calibración | ECE ≤ 0,05; probabilidad media ≈ tasa base ± 2 puntos | `expectedFailure` (DEF-16) |
+| Validación cruzada de entradas | Sueldo de $1, o 0 atrasos con días de atraso: 400 | `expectedFailure` (DEF-17) |
+| Generador determinista | `generate_rental_dataset.py` con la semilla da el mismo hash del CSV | Por medir |
+| Latencia | Inferencia de una fila < 50 ms (RNF04 pide < 250 ms el endpoint) | Pasa (~2 ms) |
+
+### 7.5 Regresión de la API
+
+El `schema.yml` versionado (5.2) es la línea base: un campo que desaparece o cambia de tipo se ve en el diff del PR.
+
+### 7.6 Regresión de rendimiento (noche)
+
+`perf/load_test.py` contra el stack de producción, con 50 usuarios: p95 < 500 ms (RNF03; en I6 fue 229 ms) y scoring p95 < 250 ms (RNF04; en I6 fue 43 ms). Falla si se pasa un 30 % de la última medición guardada.
+
+---
+
+## 8. Pruebas E2E
+
+### 8.1 Base
+
+- **Datos propios por corrida.** Un comando `e2e_setup` (solo con `DEBUG`) crea una corredora nueva con una cuenta por rol (titular, administrador, supervisor, corredor e invitado), una segunda corredora para el aislamiento y una cartera determinista: propiedades, personas, contratos con cuotas pagadas, atrasadas y por vencer, y gastos. Las fechas son relativas a hoy. Devuelve las credenciales en JSON al `globalSetup` de Playwright, y el `globalTeardown` la purga. Esto cierra DEF-23 y elimina el choque con el cupo del plan que obligó a correr `configuracion.spec.ts` en serie.
+- **Una sesión por rol.** `storageState` por rol: se ingresa una vez por corrida y no en cada prueba.
+- **Etiquetas:** `@smoke`, `@critical`, `@regresion`, `@a11y`, `@movil`, `@cp` y `@RFxx`.
+- **Navegadores:** Chromium en los PR; Chromium, Firefox, WebKit y un móvil emulado (Pixel 7) de noche.
+- **Diagnóstico:** `trace: "retain-on-failure"`, video y captura al fallar, subidos como artefactos del CI.
+- **Estado de la suscripción:** un endpoint solo con `DEBUG` (`api/e2e/subscription/`), o `docker compose exec backend python manage.py subscription …` desde el `globalSetup`, para poner la corredora de prueba en cada estado.
+
+### 8.2 Catálogo de flujos
+
+| Módulo | Flujo | Rol | Estado |
+| :--- | :--- | :--- | :--- |
+| Ingreso | Válido con el correo en mayúsculas; clave incorrecta en español | — | Existe (login, CP-01, CP-02) |
+| Ingreso | Sesión expirada → aviso | — | Existe |
+| Ingreso | "Recordarme": la sesión sobrevive a cerrar la pestaña solo si se marcó | Titular | Nuevo |
+| Ingreso | 401 en medio del uso → `/login?motivo=expirada` y volver a la página tras ingresar | Titular | Nuevo |
+| Ingreso | Corredora cancelada → aviso y sin ingreso; cuenta de staff rechazada | — | Nuevo |
+| Activación | `/activar#…`: saludo, reglas de la clave en vivo, activa una vez; enlace usado o alterado | — | Nuevo |
+| Resumen | Las cifras coinciden exactamente con la cartera sembrada (tasa, por cobrar, atrasos, 12 meses) | Titular | Nuevo (CP-15 revisa solo la tasa) |
+| Resumen | "Ver el resumen de" un corredor; pendientes que abren la ficha | Titular | Nuevo |
+| Propiedades | Crear con propietario nuevo desde el panel | Corredor | Existe |
+| Propiedades | Editar (cuatro pasos), en UF y en CLP (DEF-11) | Corredor | Nuevo |
+| Propiedades | Archivar con motivo, verla en "Archivadas", desarchivar; no se archiva con contrato activo | Administrador | Nuevo |
+| Propiedades | Subir y eliminar fotos | Corredor | Nuevo |
+| Propiedades | Reasignar corredor en lote; filtros por tipo, corredor y "sin corredor"; búsqueda | Supervisor | Nuevo |
+| Propiedades | Eliminar sin contratos; con contratos lo impide | Administrador | Nuevo |
+| Propiedades | Cupo del plan lleno → panel de límite | Titular | Nuevo |
+| Personas | Crear, editar y eliminar arrendatario; eliminar con dependencias lo impide | Corredor | Nuevo |
+| Personas | RUT repetido en otro formato | Corredor | Existe (CP-07) |
+| Arriendos | Crear con la vista previa de las cuotas, con y sin prorrateo | Corredor | Existe (arriendos-pagos, CP-08) |
+| Arriendos | La propiedad arrendada no se ofrece | Corredor | Existe (CP-09) |
+| Arriendos | Crear arrendatario y evaluar su riesgo desde el panel sin perder lo escrito; la evaluación queda asociada al contrato | Corredor | Nuevo |
+| Arriendos | Finalizar → cuotas sin efecto; reactivar; reactivar bloqueado si la propiedad se volvió a arrendar | Administrador | Parcial (CP-10) |
+| Arriendos | Eliminar sin pagos; con un pago lo impide | Administrador | Existe (CP-12) |
+| Pagos | Registrar | Corredor | Existe |
+| Pagos | Fecha futura rechazada | Corredor | Existe (CP-11) |
+| Pagos | Anular el registro; filtros por mes y estado; cuotas de un contrato | Corredor | Nuevo |
+| Gastos | Registrar con boleta y eliminar | Corredor | Existe |
+| Gastos | Filtros por período, categoría y propiedad; fecha futura rechazada; Autocomplete en el panel (DEF-08) | Corredor | Nuevo |
+| Riesgo | Evaluar y guardar en la ficha | Corredor | Existe (CP-14) |
+| Riesgo | Errores de validación del perfil; ver el riesgo en la ficha del contrato; plan sin riesgo → "Riesgo" oculto | Corredor, titular | Nuevo |
+| Configuración | Equipo: agregar, cambiar rol y eliminar; Administrador con rangos menores; Preferencias; Catálogos | Titular, administrador | Existe |
+| Configuración | Mi cuenta: cambiar nombre y correo e ingresar con el correo nuevo | Corredor | Nuevo |
+| Configuración | Seguridad: cambiar la clave, cerrar sesión e ingresar con la nueva; la anterior falla | Corredor | Nuevo |
+| Configuración | Datos de la corredora con logo; tipo, RUT y nombre legal de solo lectura | Titular | Nuevo |
+| Configuración | Transferir la titularidad (pide la clave) y quedar como Administrador | Titular | Nuevo |
+| Configuración | Plan y uso: las barras coinciden con la cartera | Titular | Nuevo |
+| Roles | Modo `assigned`: dos contextos a la vez; el corredor A no ve la cartera del B, ni por la lista ni por la URL directa de la ficha | Corredor × 2 | Nuevo |
+| Roles | Para cada rol, cada página muestra los botones habilitados o deshabilitados con la razón (parametrizada) | 5 roles | Parcial (invitado) |
+| Suscripción | Suspendida y prueba vencida: banner y solo lectura en todas las páginas; Mi cuenta y calcular el riesgo siguen; morosa: banner y acceso completo | Titular, corredor | Nuevo |
+| Aislamiento | Un registro de otra corredora por URL directa da la ficha "no encontrado" | Titular | Existe (CP-05) |
+| Navegación | Rutas antiguas redirigen (tabla completa); "atrás" cierra la ficha; 404 (DEF-24) | — | Parcial |
+| Accesibilidad | axe AA en claro y oscuro en todas las páginas, **con cada panel abierto y con errores de validación a la vista**; teclado; movimiento reducido | — | Parcial (falta paneles con errores) |
+| Móvil | 375 px y 320 px, controles de 44 px | — | Existe |
+
+Unas 45 pruebas nuevas, que se suman a las 22 actuales.
+
+### 8.3 Casos CP
+
+`e2e-cp/casos.spec.ts` sigue siendo la suite de evidencia con capturas para los informes. CP-04, CP-06 y CP-13 no tienen prueba propia en el archivo (sus capturas salen de otros casos); se agregan o se documenta de cuál salen. La suite se etiqueta `@cp` y pasa a correr en el CI de noche, con el mismo `e2e_setup`.
+
+---
+
+## 9. Calidad de las pruebas: criterios de salida
+
+| Métrica | Umbral | Dónde se hace cumplir |
+| :--- | :--- | :--- |
+| Cobertura del backend (líneas y ramas) | ≥ 92 % global; ≥ 95 % de ramas en `organizations/{scoping,rls,plans,subscriptions}.py`, `accounts/permissions.py`, `core/utils.py`, `properties/{views,dashboard,installments}.py` | `coverage report --fail-under` en el CI |
+| Cobertura del frontend | ≥ 80 % de líneas global; ≥ 95 % en `utils/` | `coverage.thresholds` en `vite.config.js` |
+| Mutación (backend) | ≥ 80 % de mutantes muertos en los módulos críticos de arriba | `mutmut`, semanal, en un contenedor (no corre bien en Windows) |
+| Mutación (frontend) | ≥ 80 % en `utils/RUTValidator.ts`, `dates.ts`, `formatters.ts`, `installments.ts`, `passwordRules.ts`, `roles.ts` y `plan.ts` | Stryker, semanal |
+| Trazabilidad | Cada RF implementado tiene pruebas en ≥ 2 niveles (anexo B) | Script que lee las etiquetas `RFxx` y arma la matriz |
+| Defectos | Cada DEF con prueba verificada al revertir su arreglo (7.2) | Revisión al cerrar el DEF |
+| Inestabilidad | Ninguna prueba falla y pasa al reintentar más de una vez en 14 noches; la que lo hace va a cuarentena con un DEF | Reporte de Playwright |
+| Duración | PR < 12 min de reloj; noche < 45 min | Tiempos del CI |
+
+RNF08 del informe ("cobertura ≥ 80 % en la lógica financiera") queda cubierto y medido por el primer umbral.
+
+---
+
+## 10. CI: cuándo corre cada cosa
+
+| Disparador | Trabajos |
+| :--- | :--- |
+| PR y push | `backend` (tests con cobertura y umbral, `makemigrations --check`, `schema.yml` al día, `pip-audit`) · `frontend` (`tsc` con el contrato, Vitest con cobertura y umbral, builds, `npm audit`) · `e2e-pr` (stack de desarrollo, `e2e_setup`, `@smoke` + `@critical` en Chromium) |
+| Push a `main` | Lo anterior + `smoke` (stack de producción) + todos los e2e en Chromium |
+| Noche (cron) | E2E en Chromium, Firefox, WebKit y móvil · `@cp` · visual · modelo ML · carga · ZAP baseline de la app |
+| Semanal | Mutación (backend y frontend) |
+| Despliegue | Humo 6.1 y 6.2 contra el entorno destino; si falla, se vuelve a la versión anterior |
+
+El backend se puede partir en dos trabajos paralelos (unitarias y matrices) si pasa de 8 minutos. `manage.py test --parallel` queda por probar con la RLS, porque cada clon de la BD debe tener el rol `nua_app` y sus políticas.
+
+---
+
+## 11. Fases y estimación
+
+| Fase | Contenido | Duración |
+| :--- | :--- | :--- |
+| P0 Base | `requirements-dev.txt` y dependencias del frontend; cobertura en el CI (con el umbral actual como piso); etiquetas; `e2e_setup` y `storageState`; e2e `@critical` en los PR; eliminar `e2e_test.py` | 1 semana |
+| P1 Unitarias | Extraer `build_installments`; pruebas de propiedades y tablas compartidas (4.3); módulos de 4.1; utils, stores y kit de 4.2 | 1,5 semanas |
+| P2 Integración | Matriz de acceso; la RLS sola; concurrencia; comandos y migraciones; UF con `responses`; archivos; autenticación; N+1; esquema y contrato; MSW en las páginas | 2 semanas |
+| P3 Humo | `smoke.py`, proyecto `smoke`, `seed_smoke` y el trabajo del CI con el stack de producción | 0,5 semanas |
+| P4 Regresión | Etiquetar y verificar DEF-01 a DEF-24 revirtiendo cada arreglo; regresión visual; regresión del modelo; carga de noche | 1,5 semanas |
+| P5 E2E | Flujos nuevos de 8.2, roles, suscripción, `assigned` con dos contextos, tres navegadores, CP completos | 2 semanas |
+| P6 Calidad | Mutación, umbrales definitivos, matriz de trazabilidad y limpieza de inestables | 0,5 a 1 semana |
+
+**Orden por riesgo:** después de P0 conviene adelantar la matriz de acceso y la de la RLS sola (P2, puntos 1 y 2), porque protegen el objetivo general (aislamiento entre corredoras) y el OE1.
+
+**Volumen estimado al terminar:** unas 250 pruebas más en el backend (sin contar las celdas de las matrices), unas 200 más en Vitest y unas 45 e2e más.
+
+---
+
+## 12. Riesgos
+
+| Riesgo | Efecto | Mitigación |
+| :--- | :--- | :--- |
+| Las matrices alargan la suite | PR lentos | `subTest` dentro de una sola transacción por corte; trabajos paralelos; las matrices completas de noche y una muestra en el PR |
+| Capturas visuales que dependen del sistema | Falsos positivos | Generarlas y compararlas solo en la imagen de Playwright |
+| Vitest no arranca en el host bajo OneDrive | No se puede correr local | Correrlo desde una copia fuera de OneDrive o en el CI (ya documentado en `CLAUDE.md`) |
+| Las pruebas destapan defectos reales | Suite en rojo | Se registran como DEF y se marcan `expectedFailure` con el id; nunca se borran ni se debilitan para que pase |
+| Minutos de GitHub Actions (e2e en cada PR) | Costo o cupo | Solo `@critical` en el PR; lo demás de noche |
+| Fixtures de MSW desactualizados | Pruebas que pasan en falso | Validarlos contra `schema.yml` (5.2.4) |
+
+---
+
+## 13. Decisiones pendientes
+
+1. **Throttling del ingreso de la app.** `/api/auth/login/` no tiene límite de intentos (solo la consola y la activación lo tienen). Una prueba de fuerza bruta fallaría hoy. Se decide si se agrega el límite (y la prueba) o si se registra como DEF.
+2. **Tipos generados.** Reemplazar `types/api.ts` por los tipos generados del esquema, o solo comprobar que son compatibles (5.2.2).
+3. **E2E en los PR.** Aceptar el costo de unos 8 minutos por PR, o dejarlos solo en `main` y de noche.
+4. **Regresión visual.** Mantener 36 o más capturas base cuesta trabajo en cada cambio de diseño. Se puede limitar a claro, a 1366 px y a 375 px.
+5. **DEF-19 y DEF-20 con `expectedFailure`** (documentan el defecto en la suite) o solo en el registro de defectos.
+
+---
+
+## Anexo A: Consola de plataforma (fuera del alcance académico)
+
+Ya tiene 46 pruebas de backend, 18 de Vitest y 4 e2e. Se completa con lo mismo de arriba, en trabajos y etiquetas propias (`@consola`) para poder restarlas de las cifras del proyecto:
+
+- **Unitarias:** MFA con la deriva del reloj (±1 paso) y el mismo código usado dos veces; códigos de recuperación con hash; enmascarado del RUT.
+- **Integración:**
+  - Throttling `backoffice_auth`: el sexto intento da 429.
+  - Tokens de la app en la consola y viceversa.
+  - Vencimiento del refresh a las 8 h aunque se rote.
+  - Cada mutación deja una sola entrada de auditoría, también ante un fallo a mitad de camino.
+  - Matriz de los permisos del staff generada desde su router.
+- **Humo:** origen `consola.localhost`: la consola carga y su ingreso responde; el resto de la API, `/media/`, `/static/` y `/admin/` dan 404, y `CONSOLE_ALLOWED_IPS` se respeta.
+- **E2E:** alta en cinco pasos con el enlace mostrado una vez; cada acción de suscripción desde la ficha; staff y reinicio del MFA; cierre por inactividad a los 15 minutos (con el reloj de Playwright).
+
+---
+
+## Anexo B: Matriz de trazabilidad (requerimiento → niveles)
+
+U = unitario, I = integración, H = humo, R = regresión etiquetada, E = E2E. ✓ existe, + se agrega en este plan.
+
+| Requerimiento | U | I | H | R | E |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| RF01 Acceso y roles | + (rangos) | ✓ + (matriz de acceso) | + (ingreso) | + (DEF-01) | ✓ + |
+| RF02 Aislamiento | + (scoping) | ✓ + (la RLS sola) | — | + (DEF-13) | ✓ + |
+| RF03 Personas | + (RUT con propiedades) | ✓ + (concurrencia RUT) | — | + (DEF-04) | ✓ + |
+| RF04 Propiedades y gastos | ✓ (UF ↔ CLP, frontend) | ✓ + (archivos) | + (lista) | + (DEF-08, DEF-11) | ✓ + |
+| RF05 Contratos | + (cuotas, estados) | ✓ + (concurrencia) | + (lista) | + (DEF-03) | ✓ + |
+| RF06 UF | + | ✓ + (`responses`) | + (`/api/uf/`) | + (DEF-18) | — |
+| RF07 Registro de pagos | + (estado de la cuota) | ✓ + | + (lista) | + (DEF-05) | ✓ + |
+| RF09 Scoring | + (factores, niveles) | ✓ | + (opciones) | + (modelo, DEF-07, DEF-14 a 17) | ✓ + |
+| RF11 Auditoría (historial y protección) | — | ✓ + (migraciones) | — | + (DEF-03) | + |
+| RF12 Alertas (pendientes) | + (bordes de 30 días) | ✓ | — | — | + |
+| RF13 Dashboard | + (tasa con propiedades) | ✓ | + (tiempo) | + (DEF-06, visual) | + |
+| RNF02 Seguridad | — | + (autenticación, archivos) | + (cabeceras, admin) | + (DEF-10, 19, 20) | — |
+| RNF03/RNF04 Rendimiento | + (latencia del modelo) | + (N+1) | + (< 1 s) | + (carga de noche) | — |
+| RNF05 Métricas del modelo | — | — | — | + (piso y `expectedFailure`) | — |
+| RNF06 UF de respaldo | — | ✓ | — | + (DEF-18) | — |
+| RNF07 Accesibilidad y móvil | + (axe por componente) | — | — | + (DEF-09, visual) | ✓ + |
+| RNF08 Cobertura financiera | Umbral de la sección 9 | | | | |
+
+RF08 (comprobantes), RF10 (SHAP) y RF14 (portal) no tienen pruebas porque no están implementados; se agregan con su desarrollo.

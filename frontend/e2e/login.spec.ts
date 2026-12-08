@@ -8,7 +8,7 @@ const EMAIL = process.env.E2E_EMAIL ?? 'admin@nua.cl';
 const PASSWORD = process.env.E2E_PASSWORD ?? 'admin123';
 
 test.describe('login y navegación del Libro', () => {
-  test('ingresa, navega con la cabecera y cierra sesión', async ({ page }) => {
+  test('ingresa, navega con la cabecera y cierra sesión', { tag: ['@smoke', '@critical'] }, async ({ page }) => {
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Ingresar' })).toBeVisible();
     await expect(page.getByText('Servidor en línea')).toBeVisible();
@@ -29,12 +29,13 @@ test.describe('login y navegación del Libro', () => {
     await page.goto('/dashboard/scoring-ia');
     await expect(page).toHaveURL(/\/dashboard\/riesgo$/);
 
-    await page.getByRole('button', { name: /Cuenta|admin/ }).first().click();
+    // El botón del menú de cuenta lleva el nombre de quien ingresó (o "Cuenta" en un teléfono).
+    await page.getByRole('banner').locator('button[aria-haspopup="menu"]').click();
     await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('con datos incorrectos muestra el error en español', async ({ page }) => {
+  test('con datos incorrectos muestra el error en español', { tag: ['@critical'] }, async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel('Correo', { exact: true }).fill('no-existe@ejemplo.cl');
     await page.getByLabel('Contraseña', { exact: true }).fill('clave-incorrecta');

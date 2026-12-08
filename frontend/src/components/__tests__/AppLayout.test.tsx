@@ -107,7 +107,7 @@ describe("cabecera del Libro", () => {
 
     await user.click(boton);
     await user.click(screen.getByRole("menuitem", { name: "Seguridad" }));
-    expect(ubicacion()).toBe("/dashboard/configuracion/seguridad");
+    await waitFor(() => expect(ubicacion()).toBe("/dashboard/configuracion/seguridad"));
   });
 
   it("cerrar sesión borra la sesión y vuelve al login", async () => {
@@ -115,7 +115,7 @@ describe("cabecera del Libro", () => {
     renderEn("/dashboard");
     await user.click(await screen.findByRole("button", { name: /Carla Fuentes/ }));
     await user.click(screen.getByRole("menuitem", { name: "Cerrar sesión" }));
-    expect(ubicacion()).toBe("/login");
+    await waitFor(() => expect(ubicacion()).toBe("/login"));
     expect(useAuthStore.getState().token).toBeNull();
   });
 });
@@ -132,7 +132,7 @@ describe("rutas", () => {
   ])("%s redirige a %s", async (antes, despues, contenido) => {
     renderEn(antes);
     expect(await screen.findByText(contenido)).toBeInTheDocument();
-    expect(ubicacion()).toBe(despues);
+    await waitFor(() => expect(ubicacion()).toBe(despues));
   });
 
   it("con el token vencido manda al login avisando que la sesión expiró", async () => {

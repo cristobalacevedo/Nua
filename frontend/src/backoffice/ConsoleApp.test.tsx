@@ -94,7 +94,7 @@ describe("ingreso a la consola", () => {
     serve("OPERATOR");
     renderConsole("/corredoras");
     expect(await screen.findByRole("heading", { name: "Ingresar" })).toBeInTheDocument();
-    expect(location()).toBe("/login");
+    await waitFor(() => expect(location()).toBe("/login"));
   });
 
   it("pide la clave y después el código de la app", async () => {

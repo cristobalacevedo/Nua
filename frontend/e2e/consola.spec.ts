@@ -103,6 +103,9 @@ test.describe("Owner", () => {
 
   for (const scheme of ["light", "dark"] as const) {
     test(`axe sin fallas WCAG 2.1 A/AA en ${scheme === "light" ? "claro" : "oscuro"}`, async ({ page }) => {
+      // Recorre todas las páginas con axe y la red quieta en cada una: en paralelo con los demás specs
+      // pasaba los 30 s por defecto.
+      test.slow();
       await page.emulateMedia({ colorScheme: scheme });
       await useSession(page, tokens);
       for (const path of PAGES) {

@@ -101,7 +101,7 @@ async function signIn(page: Page) {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
-test("registra un gasto con boleta, lo ve en el registro y lo elimina", async ({ page }) => {
+test("registra un gasto con boleta, lo ve en el registro y lo elimina", { tag: ["@critical"] }, async ({ page }) => {
   await signIn(page);
   await page.goto("/dashboard/gastos");
   await page.getByRole("button", { name: "Registrar gasto" }).click();
@@ -130,7 +130,7 @@ test("registra un gasto con boleta, lo ve en el registro y lo elimina", async ({
   await expect(page.getByRole("listitem").filter({ hasText: description })).toHaveCount(0);
 });
 
-test("evalúa el riesgo de un postulante y lo guarda en su ficha", async ({ page }) => {
+test("evalúa el riesgo de un postulante y lo guarda en su ficha", { tag: ["@critical"] }, async ({ page }) => {
   await signIn(page);
   await page.goto(`/dashboard/riesgo?arrendatario=${created.tenant}`);
   await page.getByRole("button", { name: "riesgoso" }).click();

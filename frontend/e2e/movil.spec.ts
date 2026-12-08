@@ -1,12 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openDashboard, sessionOf, signIn } from "./support/session";
 
 // El Libro en un teléfono (375 px): ninguna página se desborda a lo ancho, la cabecera navega
-// y el panel lateral ocupa la pantalla y se cierra. Solo lee datos.
-declare const process: { env: Record<string, string | undefined> };
-const EMAIL = process.env.E2E_EMAIL ?? "admin@nua.cl";
-const PASSWORD = process.env.E2E_PASSWORD ?? "admin123";
-
-test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+// y el panel lateral ocupa la pantalla y se cierra. Solo lee datos. Parte con la sesión guardada del
+// titular (e2e/global-setup.mjs), salvo el primero, que también revisa el ingreso.
+test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, storageState: sessionOf("titular") });
 
 const PAGES = [
   "/dashboard",
@@ -24,31 +22,30 @@ const PAGES = [
   "/dashboard/configuracion/catalogos",
 ];
 
-async function signIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Correo", { exact: true }).fill(EMAIL);
-  await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
-
 const overflows = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
 
-test("ninguna página se desborda a lo ancho a 375 px", async ({ page }) => {
-  await page.goto("/login");
-  expect(await overflows(page), "/login").toBe(false);
-  await signIn(page);
-  const wide: string[] = [];
-  for (const url of PAGES) {
-    await page.goto(url);
-    await page.waitForLoadState("networkidle");
-    if (await overflows(page)) wide.push(url);
-  }
-  expect(wide).toEqual([]);
+test.describe("sin sesión", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("ninguna página se desborda a lo ancho a 375 px", async ({ page }) => {
+    // Recorre 13 páginas esperando que la red quede quieta en cada una: con los demás specs en paralelo
+    // contra el servidor de desarrollo pasaba los 30 s por defecto.
+    test.slow();
+    await page.goto("/login");
+    expect(await overflows(page), "/login").toBe(false);
+    await signIn(page);
+    const wide: string[] = [];
+    for (const url of PAGES) {
+      await page.goto(url);
+      await page.waitForLoadState("networkidle");
+      if (await overflows(page)) wide.push(url);
+    }
+    expect(wide).toEqual([]);
+  });
 });
 
 test("la cabecera navega y el panel ocupa la pantalla", async ({ page }) => {
-  await signIn(page);
+  await openDashboard(page);
   const nav = page.getByRole("navigation").first();
   await nav.getByRole("link", { name: "Gastos" }).click();
   await expect(page).toHaveURL(/\/dashboard\/gastos$/);
@@ -70,7 +67,7 @@ test("la cabecera navega y el panel ocupa la pantalla", async ({ page }) => {
 
 // Auditoría de diseño adaptable (2026-11-11): a 375 px la barra solo muestra dos de siete ítems.
 test("la navegación se desplaza hasta la página activa", async ({ page }) => {
-  await signIn(page);
+  await openDashboard(page);
   const nav = page.getByRole("navigation", { name: "Principal" });
   for (const name of ["Riesgo", "Gastos", "Resumen"]) {
     await nav.getByRole("link", { name }).click();
@@ -87,7 +84,7 @@ test("la navegación se desplaza hasta la página activa", async ({ page }) => {
 
 test("el formulario de propiedad no se aprieta a 320 px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await signIn(page);
+  await openDashboard(page);
   await page.goto("/dashboard/propiedades?nueva=1");
   const panel = page.getByRole("dialog", { name: "Nueva propiedad" });
   const width = async (label: string) => (await panel.getByLabel(label, { exact: true }).boundingBox())?.width ?? 0;
@@ -97,7 +94,7 @@ test("el formulario de propiedad no se aprieta a 320 px", async ({ page }) => {
 });
 
 test("con el dedo, los filtros y los controles de texto miden 44 px de alto", async ({ page }) => {
-  await signIn(page);
+  await openDashboard(page);
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
   await page.goto("/dashboard/arriendos");
   const filters = page.getByRole("group", { name: "Filtrar contratos" }).getByRole("button");

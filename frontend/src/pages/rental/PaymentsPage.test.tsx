@@ -114,10 +114,10 @@ describe("Pagos del mes", () => {
     expect(screen.getByText("Total atrasado").nextSibling).toHaveTextContent("$450.000");
 
     await userEvent.click(screen.getByRole("button", { name: "‹ octubre" }));
-    expect(ubicacion()).toContain("mes=2026-10");
+    await waitFor(() => expect(ubicacion()).toContain("mes=2026-10"));
     expect(useMonthPayments).toHaveBeenLastCalledWith("2026-10");
     await userEvent.click(screen.getByRole("button", { name: "Volver a noviembre" }));
-    expect(ubicacion()).not.toContain("mes=");
+    await waitFor(() => expect(ubicacion()).not.toContain("mes="));
   });
 
   it("registra el pago de una cuota con fecha y método", async () => {
