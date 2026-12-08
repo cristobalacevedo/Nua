@@ -155,7 +155,7 @@ describe("Personas", () => {
   it("cambia a arrendatarios y muestra su arriendo y próxima cuota", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "Arrendatarios 2" }));
-    expect(ubicacion()).toBe("?tipo=arrendatarios");
+    await waitFor(() => expect(ubicacion()).toBe("?tipo=arrendatarios"));
     expect(usePeople).toHaveBeenLastCalledWith({ kind: "arrendatarios", search: "", page: 1 });
     expect(filas()[0]).toHaveTextContent("Av. Italia 1420, depto 52Ñuñoa");
     expect(filas()[0]).toHaveTextContent("03 nov6 días de atraso");
@@ -201,7 +201,7 @@ describe("Personas", () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Nuevo propietario" }));
-    expect(ubicacion()).toBe("?nuevo=propietario");
+    await waitFor(() => expect(ubicacion()).toBe("?nuevo=propietario"));
     const panel = screen.getByRole("dialog", { name: "Nuevo propietario" });
 
     await user.click(within(panel).getByRole("button", { name: "Crear" }));

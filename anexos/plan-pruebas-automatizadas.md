@@ -299,7 +299,7 @@ Cada DEF tiene al menos una prueba etiquetada `DEF-xx`. Para dar por cubierto un
 | DEF-19 `/media/` público | — | Humo: `GET /media/…` sin sesión debe dar 403 (`expectedFailure` hasta arreglarlo) |
 | DEF-20 Token de 7 días | — | Prueba de que el access dura ≤ 30 min (`expectedFailure` hasta arreglarlo) |
 | DEF-21 `e2e_test.py` roto | — | Se elimina; lo reemplaza el humo (6) |
-| DEF-22 Avisos de react-router 6 | `npm audit` en CI | — |
+| DEF-22 Avisos de react-router 6 | `npm audit` en CI | Cerrado el 2026-12-08: los avisos pasaron a severidad alta y se subió a react-router 7 |
 | DEF-23 e2e dependían de la cuenta titular | — | Datos propios por corrida (8.1) |
 | DEF-24 La ficha 404 decía "intenta de nuevo" | — | Vitest de la ficha con 404 (5.3) |
 

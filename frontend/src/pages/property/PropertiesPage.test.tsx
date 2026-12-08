@@ -206,7 +206,7 @@ describe("Propiedades", () => {
   it("filtra por estado, tipo y búsqueda", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "Disponibles 1" }));
-    expect(ubicacion()).toBe("?filtro=disponibles");
+    await waitFor(() => expect(ubicacion()).toBe("?filtro=disponibles"));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Tipo de propiedad" }), uid(1));
     expect(useProperties).toHaveBeenLastCalledWith({ filter: "disponibles", search: "", type: uid(1), agent: "", page: 1 });
     await userEvent.type(screen.getByRole("searchbox", { name: "Buscar propiedades" }), "matta");
@@ -219,7 +219,7 @@ describe("Propiedades", () => {
   it("la ficha no deja eliminar una propiedad con contratos y explica por qué", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "Av. Matta 820, depto 1103" }));
-    expect(ubicacion()).toBe(`?propiedad=${uid(3)}`);
+    await waitFor(() => expect(ubicacion()).toBe(`?propiedad=${uid(3)}`));
     const ficha = screen.getByRole("dialog");
     expect(ficha).toHaveTextContent("Arrendada a Camila Rojas hasta el 1 de marzo de 2027.");
     expect(ficha).toHaveTextContent("ValorUF 2.150");
@@ -359,10 +359,10 @@ describe("Propiedades: corredor a cargo y roles", () => {
     await waitFor(() => expect(screen.queryByRole("region", { name: "Reasignar en lote" })).not.toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "asígnalas" }));
-    expect(ubicacion()).toBe("?filtro=sin-corredor");
+    await waitFor(() => expect(ubicacion()).toBe("?filtro=sin-corredor"));
     expect(screen.getByRole("button", { name: "Sin corredor 1" })).toBeInTheDocument();
     await user.selectOptions(screen.getByRole("combobox", { name: "Corredor a cargo" }), uid(5));
-    expect(ubicacion()).toBe(`?filtro=sin-corredor&corredor=${uid(5)}`);
+    await waitFor(() => expect(ubicacion()).toBe(`?filtro=sin-corredor&corredor=${uid(5)}`));
     expect(useProperties).toHaveBeenLastCalledWith({ filter: "sin-corredor", search: "", type: "", agent: uid(5), page: 1 });
   });
 
@@ -492,7 +492,7 @@ describe("Propiedades: archivar y límites del plan", () => {
     expect(panel).toHaveTextContent("Tu plan Independiente permite 25 propiedades y ya administras 25.");
     expect(within(panel).getByRole("link", { name: "Ver tu plan y uso" })).toHaveAttribute("href", "/dashboard/configuracion/plan");
     await user.click(within(panel).getByRole("button", { name: /Ver las disponibles/ }));
-    expect(ubicacion()).toBe("?filtro=disponibles");
+    await waitFor(() => expect(ubicacion()).toBe("?filtro=disponibles"));
     expect(screen.queryByRole("dialog", { name: "Nueva propiedad" })).not.toBeInTheDocument();
   });
 

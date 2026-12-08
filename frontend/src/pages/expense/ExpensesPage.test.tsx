@@ -113,7 +113,7 @@ describe("Gastos", () => {
   it("filtra por categoría, propiedad y período", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "Reparación 2" }));
-    expect(ubicacion()).toBe("?categoria=Reparación");
+    await waitFor(() => expect(ubicacion()).toBe("?categoria=Reparación"));
     expect(screen.getByText("Total").nextSibling).toHaveTextContent("$281.000");
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Propiedad" }), uid(4));
     expect(screen.getByText("Total").nextSibling).toHaveTextContent("$96.000");

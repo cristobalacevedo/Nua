@@ -51,7 +51,7 @@ cd frontend && npx playwright test -c playwright.cp.config.ts   # casos de prueb
   - El build del frontend usa Node 24 y `VITE_API_URL=/` y genera las dos entradas. Con `DEBUG=False` Django no sirve archivos: nginx sirve `/media/` y `/static/` desde los volúmenes (el entrypoint corre `collectstatic`).
   - El admin de Django y la documentación de la API se apagan en producción (`DJANGO_ADMIN_ENABLED` y `API_DOCS_ENABLED`; por defecto, el valor de `DEBUG`).
 - ZAP: con el stack de producción arriba, `docker run --rm --network <red del stack> --add-host consola.localhost:<IP de nginx> ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://consola.localhost/ -I` (y lo mismo con la app). Para levantar producción junto al stack de desarrollo usa otro proyecto: `docker compose -p nua-prod -f docker-compose.prod.yml …` (con el mismo proyecto, compose recrearía los contenedores de desarrollo).
-- CI en `.github/workflows/ci.yml`: backend (PostgreSQL 16, `makemigrations --check`, tests con la RLS y cobertura con piso, y `pip-audit`), frontend (`tsc`, Vitest con umbrales de cobertura, los dos builds y `npm audit --omit=dev --audit-level=high`) y los e2e `@critical` contra Docker Compose en cada push y PR; la suite e2e completa, a mano (Run workflow con `e2e`). Si fallan, el reporte de Playwright queda como artefacto. Quedan dos avisos moderados de react-router 6 que solo cierra la versión 7.
+- CI en `.github/workflows/ci.yml`: backend (PostgreSQL 16, `makemigrations --check`, tests con la RLS y cobertura con piso, y `pip-audit`), frontend (`tsc`, Vitest con umbrales de cobertura, los dos builds y `npm audit --omit=dev --audit-level=high`) y los e2e `@critical` contra Docker Compose en cada push y PR; la suite e2e completa, a mano (Run workflow con `e2e`). Si fallan, el reporte de Playwright queda como artefacto. Desde el 2026-12-08 la app usa react-router 7 (la 6 tenía avisos altos de `npm audit`): navega dentro de una transición de React, así que en las pruebas la URL se lee con `waitFor`, no justo después del clic.
 
 - Vitest usa `testTimeout: 15000` (`vite.config.js`): los flujos largos de los paneles pasaban los 5 s por defecto con todos los archivos en paralelo.
 - Si Vitest falla en todos los archivos con "Failed to resolve import" (el resolvedor nativo de vite 8 no lee el `node_modules` dentro de OneDrive, 2026-11-15), córrelo desde una copia del frontend fuera de OneDrive; `tsc` sí funciona en el lugar. El 2026-12-08 corrió bien en el lugar.
@@ -219,7 +219,6 @@ Están comprometidas en el informe académico, pero aún no existen en el códig
   - El access token JWT de la app dura 7 días (Seguridad lo muestra tal cual, leído del token). Los de la consola duran 15 minutos.
   - Las fotos y boletas (`/media/`) se sirven a quien tenga la URL: la RLS protege filas, no archivos.
   - El cifrado de campos en reposo (AES-256) del informe no existe; solo el secreto del MFA del staff va cifrado (Fernet).
-  - react-router 6 tiene dos avisos moderados de `npm audit` que solo cierra la versión 7.
 - **Operación:** en producción falta el cron que corra `refresh_organization_usage` (el uso que ve la consola) y, opcional, `sync_uf`.
 - **Métrica ML:** medido el 2026-11-05 sobre el test set (split 80/20 con `random_state=42`; tasa base de morosidad 9,54%).
   - ROC-AUC 0.919.

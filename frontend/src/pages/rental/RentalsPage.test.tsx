@@ -182,7 +182,7 @@ describe("Arriendos", () => {
   it("filtra por estado y busca con la API", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "Por terminar 1" }));
-    expect(ubicacion()).toBe("?filtro=terminar");
+    await waitFor(() => expect(ubicacion()).toBe("?filtro=terminar"));
     expect(useRentals).toHaveBeenLastCalledWith({ filter: "terminar", search: "", page: 1 });
     expect(screen.getByText("Suma mensual de los que terminan pronto").nextSibling).toHaveTextContent("$450.000");
 
@@ -195,7 +195,7 @@ describe("Arriendos", () => {
   it("la ficha finaliza el contrato y no deja eliminarlo si tiene pagos", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "Av. Italia 1420, depto 52" }));
-    expect(ubicacion()).toBe(`?arriendo=${uid(31)}`);
+    await waitFor(() => expect(ubicacion()).toBe(`?arriendo=${uid(31)}`));
     const ficha = screen.getByRole("dialog");
     expect(within(ficha).getByRole("button", { name: "Eliminar" })).toBeDisabled();
     expect(ficha).toHaveTextContent("No se puede eliminar: tiene 2 pagos registrados.");
@@ -220,7 +220,7 @@ describe("Arriendos", () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole("button", { name: "Nuevo arriendo" }));
-    expect(ubicacion()).toBe("?nuevo=1");
+    await waitFor(() => expect(ubicacion()).toBe("?nuevo=1"));
     const panel = screen.getByRole("dialog", { name: "Nuevo contrato" });
 
     // Sin elegir nada, el formulario pide los datos con los mensajes del Libro.
@@ -272,7 +272,7 @@ describe("Arriendos", () => {
     await user.click(within(contrato).getByRole("button", { name: "Crear arrendatario" }));
     const persona = screen.getByRole("dialog", { name: "Nuevo arrendatario" });
     expect(persona).toHaveTextContent("Al crearlo queda elegido en el nuevo contrato.");
-    expect(ubicacion()).toBe("?nuevo=1");
+    await waitFor(() => expect(ubicacion()).toBe("?nuevo=1"));
 
     await user.type(within(persona).getByLabelText("Nombre"), "Ana Luisa");
     await user.type(within(persona).getByLabelText("Apellidos"), "Cortés Peña");
@@ -312,7 +312,7 @@ describe("Arriendos", () => {
 
     await user.click(within(contrato).getByRole("button", { name: "Evaluar su riesgo" }));
     const riesgo = screen.getByRole("dialog", { name: "Evaluar el riesgo" });
-    expect(ubicacion()).toBe("?nuevo=1");
+    await waitFor(() => expect(ubicacion()).toBe("?nuevo=1"));
     expect(riesgo).toHaveTextContent("De Rocío Díaz, con los datos del contrato.");
     // Parte con la comuna de la propiedad, el arriendo y la duración del contrato (3 meses se agrega a la lista).
     expect(within(riesgo).getByLabelText("Comuna")).toHaveValue("Providencia");
