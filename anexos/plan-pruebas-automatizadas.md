@@ -45,7 +45,25 @@ Plan para llevar las pruebas de Nua a cinco niveles explícitos (unitario, integ
 >   - La comparación de tipos con `openapi-typescript` (5.2.2) no aporta mientras 40 campos calculados del backend salgan como texto en el esquema; en su lugar, los datos de prueba se validan contra el esquema.
 >   - MSW cubre dos páginas; las demás se migran cuando se toquen.
 > - Backend: 442 pruebas, cobertura 94,2 % (piso 93,5). Vitest: 431 (pisos de 88 % de líneas y 76 % de ramas).
-> - Siguiente: P3 (humo).
+>
+> **P3 terminada (8 de diciembre de 2026).**
+> - **Humo de API e infraestructura** (`backend/smoke/smoke.py`, solo biblioteca estándar): 13 chequeos de la app en unos 2 s contra el stack de producción (sección 6.1).
+>   - El Resumen tarda unos 130 ms (tope de 1 s).
+>   - Además de lo planeado, prueba el modelo con un cálculo real (`/api/scoring/predict/`, no solo las opciones). También revisa las cabeceras en la API, en un enlace directo y en un recurso con hash (nginx no hereda los `add_header` del `server`).
+>   - Con `SMOKE_MANAGE`, corre `check --deploy` y `migrate --check`. Falla con una `SECRET_KEY` débil (W009); las advertencias de TLS se esperan porque el TLS lo pone el balanceador.
+>   - **DEF-19** queda como defecto conocido ("xfail"): la foto de la corredora de humo se descarga sin sesión. Cuando se arregle, el humo falla ("xpass") hasta quitar la marca.
+> - **Humo de interfaz** (`e2e/humo.spec.ts`, proyecto `smoke`): ingresa, recorre las siete páginas de la cabecera sin errores en la consola del navegador ni `ErrorBoundary`, abre y cierra la ficha de un contrato y cierra la sesión.
+>   - Tarda 3 s contra producción y unos 30 s contra Vite.
+>   - Es dependencia del proyecto `chromium`: corre primero con cualquier filtro (`--grep`, un archivo) y, si falla, los demás no corren.
+> - **`manage.py seed_smoke`:** crea la "Corredora de humo" (`humo@nua.cl`) con una propiedad arrendada, su contrato de 60 meses, una cuota pagada y una foto. Volver a correrlo solo cambia la clave.
+>   - Sin `DEBUG` pide `--allow-prod` y una clave que pase los validadores de Django.
+> - **CI:** trabajo `smoke` con `docker-compose.prod.yml` (proyecto `nua-smoke`): siembra, `smoke.py` (también la consola) y el proyecto `smoke`.
+> - **Ajustes al plan:**
+>   - El humo corre en cada PR, no solo en `main`, como pedía el conjunto rápido de 7.1.
+>   - `docker-compose.prod.yml` ya no fija los nombres de los contenedores, que impedían dos proyectos `-p` a la vez.
+>   - `smoke.py` tiene sus propias pruebas (`core/tests_smoke_script.py`): sus chequeos de la API contra el servidor de pruebas de Django, y las cabeceras, xfail y xpass sin red.
+> - Backend: 457 pruebas (15 nuevas). e2e: 27.
+> - Siguiente: P4 (regresión).
 
 > **Alcance académico.** El cuerpo del plan cubre solo la app de las corredoras. La consola de plataforma queda en el [anexo A](#anexo-a-consola-de-plataforma-fuera-del-alcance-académico) y no se cuenta en informes ni cifras del proyecto de título.
 
@@ -257,7 +275,7 @@ Casos por página (Resumen, Arriendos, Pagos, Propiedades, Personas, Gastos, Rie
 
 ## 6. Pruebas de humo
 
-Hoy no existen; `e2e_test.py` (roto, DEF-21) se elimina y su intención pasa a esta suite.
+Hechas en la fase P3 (ver el estado al inicio); `e2e_test.py` (roto, DEF-21) se eliminó y su intención pasó a esta suite.
 
 ### 6.1 Humo de API e infraestructura (`backend/smoke/smoke.py`)
 
@@ -285,7 +303,7 @@ Ingresar → el Resumen se ve sin errores en la consola del navegador → visita
 
 ### 6.3 Dónde corre
 
-- En el CI, un trabajo `smoke` levanta `docker-compose.prod.yml` (proyecto `nua-smoke`), siembra la cuenta de humo con `seed_smoke` (comando nuevo, solo con `DEBUG` o con `--allow-prod` explícito) y corre 6.1 y 6.2. Va en cada push a `main`.
+- En el CI, un trabajo `smoke` levanta `docker-compose.prod.yml` (proyecto `nua-smoke`), siembra la cuenta de humo con `seed_smoke` (comando nuevo, solo con `DEBUG` o con `--allow-prod` explícito) y corre 6.1 y 6.2. Va en cada push y PR.
 - Es la primera puerta del trabajo e2e: si el humo falla, no corren los demás.
 - En un entorno real, solo los chequeos de lectura, con una corredora de humo dedicada. Nunca con datos de clientes.
 
@@ -324,7 +342,7 @@ Cada DEF tiene al menos una prueba etiquetada `DEF-xx`. Para dar por cubierto un
 | DEF-13 Ids correlativos | `core/tests_public_ids.py` | Etiquetar |
 | DEF-14 a DEF-17 Modelo (F1, comuna y edad, calibración, combinaciones incoherentes) | — | Regresión del modelo (7.4), con `expectedFailure` mientras sigan abiertos |
 | DEF-18 UF sin respaldo | `core/tests_uf.py` | Etiquetar |
-| DEF-19 `/media/` público | — | Humo: `GET /media/…` sin sesión debe dar 403 (`expectedFailure` hasta arreglarlo) |
+| DEF-19 `/media/` público | `smoke/smoke.py` (xfail) | Humo: `GET /media/…` sin sesión debe dar 403 (defecto conocido hasta arreglarlo; hecho en P3) |
 | DEF-20 Token de 7 días | — | Prueba de que el access dura ≤ 30 min (`expectedFailure` hasta arreglarlo) |
 | DEF-21 `e2e_test.py` roto | — | Se elimina; lo reemplaza el humo (6) |
 | DEF-22 Avisos de react-router 6 | `npm audit` en CI | Cerrado el 2026-12-08: los avisos pasaron a severidad alta y se subió a react-router 7 |
@@ -454,8 +472,8 @@ RNF08 del informe ("cobertura ≥ 80 % en la lógica financiera") queda cubierto
 
 | Disparador | Trabajos |
 | :--- | :--- |
-| PR y push | `backend` (tests con cobertura y umbral, `makemigrations --check`, `schema.yml` al día, `pip-audit`) · `frontend` (`tsc` con el contrato, Vitest con cobertura y umbral, builds, `npm audit`) · `e2e-pr` (stack de desarrollo, `e2e_setup`, `@smoke` + `@critical` en Chromium) |
-| Push a `main` | Lo anterior + `smoke` (stack de producción) + todos los e2e en Chromium |
+| PR y push | `backend` (tests con cobertura y umbral, `makemigrations --check`, `schema.yml` al día, `pip-audit`) · `frontend` (`tsc` con el contrato, Vitest con cobertura y umbral, builds, `npm audit`) · `smoke` (stack de producción) · `e2e-pr` (stack de desarrollo, `e2e_setup`, el proyecto `smoke` + `@critical` en Chromium) |
+| Push a `main` | Lo anterior + todos los e2e en Chromium |
 | Noche (cron) | E2E en Chromium, Firefox, WebKit y móvil · `@cp` · visual · modelo ML · carga · ZAP baseline de la app |
 | Semanal | Mutación (backend y frontend) |
 | Despliegue | Humo 6.1 y 6.2 contra el entorno destino; si falla, se vuelve a la versión anterior |

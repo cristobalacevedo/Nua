@@ -14,7 +14,7 @@ docker compose exec backend python seed_core_data.py        # catálogos, admin,
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional; después de seed_core_data)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 442 tests, deben pasar (incluye la RLS)
+docker compose exec backend python manage.py test --noinput # 457 tests, deben pasar (incluye la RLS)
 docker compose exec backend python manage.py subscription <id o RUT> show|suspend|reactivate|…  # suscripción de una corredora
 docker compose exec backend python manage.py refresh_organization_usage  # uso de cada corredora (OrganizationUsage)
 docker compose exec backend python manage.py sync_uf        # guarda la UF de hoy (para un cron diario; sin él la obtiene la primera petición del día)
@@ -23,6 +23,7 @@ docker compose exec backend python manage.py reset_staff_mfa --email … --reaso
 docker compose exec backend python manage.py activation_link --email … --reason "…" --verification "…"  # enlace /activar
 docker compose exec backend python manage.py purge_organization <id o RUT> [--reason "…" --confirm "<nombre>"]  # retención tras cancelar
 docker compose exec backend python manage.py e2e_setup [--json|--cleanup-only]  # corredora de los e2e (solo DEBUG; la usa Playwright)
+docker compose exec backend python manage.py seed_smoke [--allow-prod --password …]  # corredora de humo (humo@nua.cl; sin DEBUG, --allow-prod)
 ```
 
 Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 20) vitest 4 / jsdom 30 no arrancan.
@@ -30,11 +31,11 @@ Frontend: los tests se corren **en el host** (Node 24). En el contenedor (Node 2
 ```bash
 cd frontend && npx vitest run          # 431 tests (18 de la consola); con --coverage, los umbrales de vite.config.js
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
-cd frontend && npx playwright test     # 26 e2e (4 de la consola), requiere el stack levantado y seed_core_data.py; --grep @critical para los 8 del PR
+cd frontend && npx playwright test     # 27 e2e (4 de la consola), requiere el stack levantado y seed_core_data.py; --grep @critical para los 8 del PR; el humo (proyecto smoke) corre siempre primero
 cd frontend && npx playwright test -c playwright.cp.config.ts   # casos de prueba CP-01..15 con una captura por caso en CP_SHOTS (por defecto capturas/); usa E2E_* y E2E_OTHER_EMAIL (titular de otra corredora)
 ```
 
-- Plan de pruebas en `anexos/plan-pruebas-automatizadas.md` (unitario, integración, humo, regresión y E2E; fases P0, P1 y P2 terminadas el 2026-12-08).
+- Plan de pruebas en `anexos/plan-pruebas-automatizadas.md` (unitario, integración, humo, regresión y E2E; fases P0 a P3 terminadas el 2026-12-08).
 - Cobertura: `docker compose exec backend python -m coverage run manage.py test --noinput` y `coverage report`. `backend/.coveragerc` excluye la consola, migraciones y pruebas, y fija el piso (`fail_under = 93.5`; medida al cerrar P2: 94,2 % en líneas y ramas). `coverage`, `hypothesis` y `responses` están en `backend/requirements-dev.txt` (fuera de la imagen: `docker compose exec backend pip install -r requirements-dev.txt`). En el frontend, `npx vitest run --coverage` con los umbrales de `vite.config.js` (piso al cerrar P2: 88 % de líneas, 87 % de sentencias, 82 % de funciones y 76 % de ramas; sin la consola).
 - Pruebas unitarias: `tests_unit.py` en `accounts`, `core`, `ml`, `organizations` y `properties` (`SimpleTestCase` donde no hace falta la base; etiquetas `@tag('unit')`/`('integration')` y del requerimiento, p. ej. `RF05`). Con datos generados: `hypothesis` en el backend (perfil `nua` en `nua_backend/test_runner.py`: sin plazo ni base de ejemplos en disco) y `fast-check` en el frontend.
 - Tablas compartidas en `backend/testdata/` (`rut.json`, `cuotas.json`, `meses.json`, `claves.json`): las mismas reglas se prueban con los mismos casos en Python y en TypeScript (`src/test/sharedData.ts` las importa). Si cambias una regla que existe en los dos lados (RUT, calendario de cuotas, sumar meses, reglas de contraseña), cambia la tabla y ambos lados. El calendario de cuotas vive en `properties/installments.py` (`build_installments`, lo usa `RentalViewSet.perform_create`) y en `previewInstallments` de `NewRentalPanel.tsx`.
@@ -47,6 +48,10 @@ cd frontend && npx playwright test -c playwright.cp.config.ts   # casos de prueb
 - Guardar con restricciones únicas: `OrganizationScopedMixin` guarda con `save_reporting_duplicates` (`organizations/scoping.py`). Si dos peticiones guardan el mismo RUT o rol a la vez, la segunda recibe el 400 del serializer y no un 500.
 - Contrato con la API: `backend/openapi.json` es la línea base. `core/tests_schema.py` falla si queda desactualizado: regenéralo con `docker compose exec backend python manage.py spectacular --format openapi-json --file openapi.json`. `src/types/contract.test.ts` valida contra él los datos de prueba (`makeRental`, `makePayment`) y los tipos del riesgo.
 - Páginas con la red simulada: `src/test/msw.tsx` (`useApiServer` con rutas `"MÉTODO ruta"`, `renderPage`, `apiError` y `paginated`; MSW 2). Los hooks, TanStack Query y axios son los reales, y una petición sin ruta declarada responde 599. Ejemplos: `PeoplePage.integration.test.tsx` y `PaymentsPage.integration.test.tsx`.
+- Humo (fase P3, sección 6 del plan):
+  - `backend/smoke/smoke.py` (solo biblioteca estándar) prueba la API, las cabeceras de nginx, lo apagado (admin, docs, `/api/backoffice/` desde la app) y DEF-19 como defecto conocido ("xfail"; si se arregla, falla con "xpass" hasta quitar la marca). Se corre contra un despliegue: `SMOKE_BASE_URL`, `SMOKE_EMAIL` (por defecto `humo@nua.cl`) y `SMOKE_PASSWORD`; opcionales `SMOKE_CONSOLE_URL` y `SMOKE_MANAGE` (cómo correr `manage.py`, para `check --deploy` y `migrate --check`). En Windows, `py -3 backend/smoke/smoke.py`. Sus pruebas: `core/tests_smoke_script.py`.
+  - `e2e/humo.spec.ts` es el proyecto `smoke` de Playwright: dependencia de `chromium`, corre primero con cualquier filtro y, si falla, el resto no corre. Solo: `npx playwright test --project smoke`; contra producción, con `E2E_SETUP=off`, `E2E_BASE_URL` y la cuenta de humo.
+  - En el CI, el trabajo `smoke` levanta `docker-compose.prod.yml` como proyecto `nua-smoke` (puerto 8088), corre `seed_core_data.py` y `seed_smoke --allow-prod`, y después los dos humos.
 - Fichas (persona, propiedad, contrato, gasto): ante un 404 muestran `sheetLoadError` (`utils/apiErrors.ts`), que dice que no existe o no está a tu cargo y no invita a reintentar (DEF-24).
 - Mediciones (iteración I6, 2026-11-25): Carga y latencia con `backend/perf/load_test.py` contra el stack de producción (`perf/seed_load.py` siembra la cartera de prueba); se corre en un contenedor de la imagen del backend en la red del stack, con `--ramp-up` para repartir los ingresos.
 
@@ -59,7 +64,7 @@ cd frontend && npx playwright test -c playwright.cp.config.ts   # casos de prueb
   - Cabeceras en `frontend/nginx/snippets/`: CSP sin scripts, estilos ni eval en línea (`script-src 'self'; style-src 'self'`: el tema antes del primer render está en `public/tema.js`, React aplica los `style` por CSSOM y `src/zodConfig.ts`, importado primero en `main.tsx`, apaga la prueba de `new Function` de zod), `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP, COEP, CORP y HSTS (solo vale tras el TLS del balanceador). Una `location` con su propio `add_header` vuelve a incluir el snippet: nginx no hereda los del `server`.
   - El build del frontend usa Node 24 y `VITE_API_URL=/` y genera las dos entradas. Con `DEBUG=False` Django no sirve archivos: nginx sirve `/media/` y `/static/` desde los volúmenes (el entrypoint corre `collectstatic`).
   - El admin de Django y la documentación de la API se apagan en producción (`DJANGO_ADMIN_ENABLED` y `API_DOCS_ENABLED`; por defecto, el valor de `DEBUG`).
-- ZAP: con el stack de producción arriba, `docker run --rm --network <red del stack> --add-host consola.localhost:<IP de nginx> ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://consola.localhost/ -I` (y lo mismo con la app). Para levantar producción junto al stack de desarrollo usa otro proyecto: `docker compose -p nua-prod -f docker-compose.prod.yml …` (con el mismo proyecto, compose recrearía los contenedores de desarrollo).
+- ZAP: con el stack de producción arriba, `docker run --rm --network <red del stack> --add-host consola.localhost:<IP de nginx> ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://consola.localhost/ -I` (y lo mismo con la app). Para levantar producción junto al stack de desarrollo usa otro proyecto: `docker compose -p nua-prod -f docker-compose.prod.yml …` (con el mismo proyecto, compose recrearía los contenedores de desarrollo). Los contenedores de producción no tienen nombre fijo (`<proyecto>-backend-1`…), así que conviven varios proyectos.
 - CI en `.github/workflows/ci.yml`: backend (PostgreSQL 16, `makemigrations --check`, tests con la RLS y cobertura con piso, y `pip-audit`), frontend (`tsc`, Vitest con umbrales de cobertura, los dos builds y `npm audit --omit=dev --audit-level=high`) y los e2e `@critical` contra Docker Compose en cada push y PR; la suite e2e completa, a mano (Run workflow con `e2e`). Si fallan, el reporte de Playwright queda como artefacto. Desde el 2026-12-08 la app usa react-router 7 (la 6 tenía avisos altos de `npm audit`): navega dentro de una transición de React, así que en las pruebas la URL se lee con `waitFor`, no justo después del clic.
 
 - Vitest usa `testTimeout: 15000` (`vite.config.js`): los flujos largos de los paneles pasaban los 5 s por defecto con todos los archivos en paralelo.

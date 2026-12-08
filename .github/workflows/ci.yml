@@ -1,6 +1,6 @@
 # Integración continua (anexos/plan-consola-plataforma.md, sección 6.5, y anexos/plan-pruebas-automatizadas.md,
-# sección 10). Backend, frontend y los e2e @critical corren en cada push y PR; la suite e2e completa se corre a
-# mano (Actions > CI > Run workflow, con "e2e").
+# sección 10). Backend, frontend, el humo con el stack de producción y los e2e @critical corren en cada push y PR;
+# la suite e2e completa se corre a mano (Actions > CI > Run workflow, con "e2e").
 name: CI
 
 on:
@@ -92,8 +92,69 @@ jobs:
       - name: Dependencias de producción (npm audit)
         run: npm audit --omit=dev --audit-level=high
 
+  # Humo (plan de pruebas, sección 6): el stack de producción recién construido (docker-compose.prod.yml, con
+  # nginx, gunicorn y la RLS) y la corredora de humo de manage.py seed_smoke. Primero la API y nginx
+  # (backend/smoke/smoke.py, con check --deploy y las migraciones), después la interfaz (proyecto smoke de
+  # Playwright). No espera a los demás trabajos: si el despliegue no vive, se sabe primero.
+  smoke:
+    name: Humo (stack de producción)
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE: docker compose -p nua-smoke -f docker-compose.prod.yml
+      # Solo para este stack desechable. SECRET_KEY larga: check --deploy falla con una débil (security.W009).
+      SECRET_KEY: ci-smoke-secret-key-solo-para-el-stack-desechable-del-ci-0123456789
+      DB_APP_PASSWORD: ci-smoke-nua-app-password
+      PROD_HTTP_PORT: "8088"
+      SMOKE_BASE_URL: http://localhost:8088
+      SMOKE_CONSOLE_URL: http://consola.localhost:8088
+      SMOKE_EMAIL: humo@nua.cl
+      SMOKE_PASSWORD: Nua-humo-CI-clave-2026
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Dependencias de Playwright
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Levantar el stack de producción
+        run: $COMPOSE up -d --build
+      - name: Esperar a nginx y sembrar la corredora de humo
+        run: |
+          for i in $(seq 1 60); do curl -sf "$SMOKE_BASE_URL/api/health/" && break; sleep 5; done
+          curl -sf "$SMOKE_BASE_URL/api/health/"
+          $COMPOSE exec -T backend python seed_core_data.py
+          $COMPOSE exec -T backend python manage.py seed_smoke --allow-prod --password "$SMOKE_PASSWORD"
+      - name: Humo de API e infraestructura
+        env:
+          SMOKE_MANAGE: docker compose -p nua-smoke -f docker-compose.prod.yml exec -T backend python manage.py
+        run: python3 backend/smoke/smoke.py
+      - name: Humo de interfaz
+        working-directory: frontend
+        env:
+          E2E_SETUP: "off"
+          E2E_BASE_URL: ${{ env.SMOKE_BASE_URL }}
+          E2E_EMAIL: ${{ env.SMOKE_EMAIL }}
+          E2E_PASSWORD: ${{ env.SMOKE_PASSWORD }}
+        run: npx playwright test --project smoke
+      - if: failure()
+        run: $COMPOSE logs --tail 200 backend frontend
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-humo
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
+
   # En cada push y PR, los @critical; a mano con "e2e", todos. El globalSetup de Playwright corre
-  # manage.py e2e_setup en el stack: cada corrida tiene su propia corredora con una cuenta por rol.
+  # manage.py e2e_setup en el stack: cada corrida tiene su propia corredora con una cuenta por rol. El proyecto
+  # smoke (e2e/humo.spec.ts) corre primero con cualquier filtro: si falla, los demás no corren.
   e2e:
     name: e2e (Playwright contra Docker Compose)
     if: github.event_name != 'workflow_dispatch' || inputs.e2e

@@ -1,7 +1,6 @@
 services:
   db:
     image: postgres:16-alpine
-    container_name: nua_db_prod
     restart: always
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-nua_prod}
@@ -21,7 +20,6 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: nua_backend_prod
     restart: always
     depends_on:
       db:
@@ -56,7 +54,6 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile.prod
-    container_name: nua_frontend_prod
     restart: always
     depends_on:
       - backend
