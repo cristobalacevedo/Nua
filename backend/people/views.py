@@ -54,7 +54,13 @@ class TypedPersonMixin:
 
 
 class PersonViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.ModelViewSet):
-    queryset = Person.objects.all().select_related('bank', 'bank_account_type').order_by(*PERSON_ORDERING)
+    # Los mismos resúmenes precargados que /api/landlords/ y /api/tenants/: sin ellos, el serializer los
+    # consultaba persona por persona (core/tests_robustness.py, NoNPlusOneTests).
+    queryset = (Person.objects.all().select_related('bank', 'bank_account_type', 'created_by', 'updated_by')
+                .prefetch_related(TENANT_ACTIVE_RENTALS)
+                .annotate(**LANDLORD_SUMMARY,
+                          rentals_total=_count(Rental.objects.filter(tenant=OuterRef('pk')), 'tenant'))
+                .order_by(*PERSON_ORDERING))
     serializer_class = PersonSerializer
     filterset_class = PersonFilter
     protected_error_message = "No se puede eliminar esta persona porque tiene propiedades o contratos asociados."
@@ -75,7 +81,7 @@ class PersonViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.Mod
 
 class LandlordViewSet(OrganizationScopedMixin, TypedPersonMixin, viewsets.ModelViewSet):
     person_type = PersonType.LANDLORD
-    queryset = (Person.objects.filter(type=PersonType.LANDLORD).select_related('bank', 'bank_account_type')
+    queryset = (Person.objects.filter(type=PersonType.LANDLORD).select_related('bank', 'bank_account_type', 'created_by', 'updated_by')
                 .annotate(**LANDLORD_SUMMARY).order_by(*PERSON_ORDERING))
     serializer_class = PersonSerializer
     filterset_class = PersonFilter
@@ -104,7 +110,7 @@ class LandlordViewSet(OrganizationScopedMixin, TypedPersonMixin, viewsets.ModelV
 
 class TenantViewSet(OrganizationScopedMixin, TypedPersonMixin, viewsets.ModelViewSet):
     person_type = PersonType.TENANT
-    queryset = (Person.objects.filter(type=PersonType.TENANT).select_related('bank', 'bank_account_type')
+    queryset = (Person.objects.filter(type=PersonType.TENANT).select_related('bank', 'bank_account_type', 'created_by', 'updated_by')
                 .prefetch_related(TENANT_ACTIVE_RENTALS)
                 .annotate(rentals_total=_count(Rental.objects.filter(tenant=OuterRef('pk')), 'tenant'))
                 .order_by(*PERSON_ORDERING))

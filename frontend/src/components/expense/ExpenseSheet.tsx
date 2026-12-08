@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Alert, Button, LeaderRow, Leaders, LoadingBlock, Money, SidePanel, linkClasses, useToast } from "../ui";
 import { useExpense, useExpenseActions } from "../../hooks/useExpenses";
 import { useCanWrite } from "../../hooks/useMe";
-import { apiErrorMessage } from "../../utils/apiErrors";
+import { apiErrorMessage, sheetLoadError } from "../../utils/apiErrors";
 import { formatLongDate, formatMediumDate } from "../../utils/dates";
 import { categoryLabel } from "../../utils/expenses";
 import { formatAddress } from "../../utils/formatters";
@@ -68,7 +68,7 @@ export function ExpenseSheet({ expenseId, onClose }: { expenseId: PublicId | nul
       {expense.isLoading ? (
         <LoadingBlock />
       ) : expense.isError || !data ? (
-        <Alert severity="error">No se pudo cargar el gasto.</Alert>
+        <Alert severity="error">{sheetLoadError(expense.error, "el gasto")}</Alert>
       ) : (
         <>
           <Leaders className="mt-8">

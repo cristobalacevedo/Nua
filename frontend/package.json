@@ -38,6 +38,7 @@
     "axe-core": "^4.14.0",
     "fast-check": "^4.11.0",
     "jsdom": "^30.0.1",
+    "msw": "^2.15.0",
     "postcss": "^8.5.28",
     "tailwindcss": "^3.4.19",
     "typescript": "^7.0.2",

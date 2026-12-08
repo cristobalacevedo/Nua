@@ -141,7 +141,7 @@ class RiskAssessmentViewSet(OrganizationScopedMixin, mixins.CreateModelMixin, mi
     Evaluaciones de riesgo guardadas (B7): ?person= y ?rental= para las fichas, de la más reciente
     a la más antigua. No se editan: si cambian los datos, se evalúa de nuevo.
     """
-    queryset = RiskAssessment.objects.select_related('person').order_by('-created_at', '-id')
+    queryset = RiskAssessment.objects.select_related('person', 'created_by').order_by('-created_at', '-id')
     serializer_class = RiskAssessmentSerializer
     # Guardar una evaluación exige que el plan incluya Riesgo; leer las guardadas, no.
     permission_classes = [*ORGANIZATION_PERMISSIONS, RiskFeaturePolicy]

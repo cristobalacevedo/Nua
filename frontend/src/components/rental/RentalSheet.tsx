@@ -19,7 +19,7 @@ import { useCanWrite } from "../../hooks/useMe";
 import { useRental, useRentalActions } from "../../hooks/useRental";
 import { RiskSection } from "../risk/RiskSection";
 import { MONTHS_ES_SHORT, dueLabel, formatDayMonth, formatLongDate, formatMediumDate, monthNameFromISO } from "../../utils/dates";
-import { apiErrorMessage } from "../../utils/apiErrors";
+import { apiErrorMessage, sheetLoadError } from "../../utils/apiErrors";
 import { formatAddress } from "../../utils/formatters";
 import { paymentStatus } from "../../utils/installments";
 import { plural } from "../../utils/text";
@@ -153,7 +153,7 @@ export function RentalSheet({ rentalId, onClose, today }: RentalSheetProps) {
       {rental.isLoading ? (
         <LoadingBlock />
       ) : rental.isError || !data ? (
-        <Alert severity="error">No se pudo cargar el contrato. Intenta de nuevo en unos segundos.</Alert>
+        <Alert severity="error">{sheetLoadError(rental.error, "el contrato")}</Alert>
       ) : (
         <RentalDetails rental={data} today={today} />
       )}

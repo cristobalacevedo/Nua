@@ -289,7 +289,7 @@ class PaymentViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.Mo
             pass # TODO: generate_payment_receipt(instance) moved to Celery background task
 
 class PropertyImageViewSet(OrganizationScopedMixin, viewsets.ModelViewSet):
-    queryset = PropertyImage.objects.all().order_by('-is_main', 'id')
+    queryset = PropertyImage.objects.select_related('property').order_by('-is_main', 'id')
     serializer_class = PropertyImageSerializer
 
 class PropertyTypeViewSet(OrganizationScopedMixin, CatalogViewSet):
@@ -314,7 +314,8 @@ class PropertyTypeViewSet(OrganizationScopedMixin, CatalogViewSet):
 class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.ModelViewSet):
     # Los contratos vienen precargados (con su arrendatario) para el contrato vigente de la ficha y
     # la lista, y se anota cuántos tiene: sin ellos se puede eliminar la propiedad (B4).
-    queryset = (Property.objects.all().select_related('town', 'property_type', 'landlord', 'town__region', 'agent')
+    queryset = (Property.objects.all().select_related('town', 'property_type', 'landlord', 'town__region', 'agent',
+                                                   'created_by', 'updated_by')
                 .prefetch_related(Prefetch('rentals', queryset=Rental.objects.select_related('tenant')), 'images')
                 .annotate(rentals_count=Count('rentals', distinct=True))
                 .order_by('-created_at', '-id'))
@@ -501,7 +502,8 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
 class RentalViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.ModelViewSet):
     # Más recientes primero salvo ?ordering= (p. ej. end_date para los que terminan pronto).
     # Las cuotas vienen precargadas y ordenadas: el serializer arma con ellas el resumen y la grilla.
-    queryset = (Rental.objects.all().select_related('property', 'tenant', 'property__town', 'property__landlord')
+    queryset = (Rental.objects.all().select_related('property', 'tenant', 'property__town', 'property__landlord',
+                                                 'created_by', 'updated_by')
                 .prefetch_related(Prefetch('payments', queryset=Payment.objects.order_by('due_date', 'id')))
                 .order_by('-created_at', '-id'))
     serializer_class = RentalSerializer

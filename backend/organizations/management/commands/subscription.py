@@ -24,6 +24,11 @@ from organizations.subscriptions import InvalidTransition, effective_status
 ACTIONS = ('show', 'suspend', 'reactivate', 'mark-past-due', 'mark-paid', 'extend-trial', 'change-plan', 'cancel')
 
 
+def _limit(value):
+    """Un límite nulo es sin límite; uno de 0 es 0 (no se puede crear ninguno)."""
+    return 'sin límite' if value is None else value
+
+
 def _date(value, name):
     try:
         return date.fromisoformat(value)
@@ -89,6 +94,6 @@ class Command(BaseCommand):
             + (f" · motivo: {subscription.status_reason}" if subscription.status_reason else "")
         )
         self.stdout.write(
-            f"Límites: {org.property_limit or 'sin límite'} propiedades, {org.user_limit or 'sin límite'} usuarios, "
-            f"{org.storage_limit_mb or 'sin límite'} MB."
+            f"Límites: {_limit(org.property_limit)} propiedades, {_limit(org.user_limit)} usuarios, "
+            f"{_limit(org.storage_limit_mb)} MB."
         )

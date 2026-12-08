@@ -22,7 +22,7 @@ import { useMe, writeAccess } from "../../hooks/useMe";
 import { useProperty, usePropertyActions, usePropertyHistory } from "../../hooks/useProperties";
 import { useAgents } from "../../hooks/useUsers";
 import { roleLabel } from "../../utils/roles";
-import { apiErrorMessage } from "../../utils/apiErrors";
+import { apiErrorMessage, sheetLoadError } from "../../utils/apiErrors";
 import { daysAgoLabel, formatDayMonth, formatLongDate, formatMediumDate } from "../../utils/dates";
 import { RENTAL_STATUS_LABEL } from "../../utils/installments";
 import { BUILDING_EXTRAS, PROPERTY_EXTRAS, formatUfValue, propertyAddress, propertyValue } from "../../utils/property";
@@ -206,7 +206,7 @@ export function PropertySheet({ propertyId, onClose, onEdit, today }: PropertySh
       {property.isLoading ? (
         <LoadingBlock />
       ) : property.isError || !data ? (
-        <Alert severity="error">No se pudo cargar la propiedad. Intenta de nuevo en unos segundos.</Alert>
+        <Alert severity="error">{sheetLoadError(property.error, "la propiedad")}</Alert>
       ) : (
         <PropertyDetails property={data} today={today} me={me} canWrite={editable} />
       )}
