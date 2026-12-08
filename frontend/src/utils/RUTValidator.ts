@@ -54,8 +54,9 @@ export const formatRUT = (rut: string): string => {
   // Si no hay caracteres válidos, retornar vacío
   if (limpio.length === 0) return "";
 
-  // Separar cuerpo y DV
-  const cuerpo: string = limpio.slice(0, -1);
+  // Separar cuerpo y DV. Los ceros a la izquierda del cuerpo se quitan, como en el formato canónico del
+  // backend (format_rut): "01234567-4" se guarda "1.234.567-4" (tabla compartida backend/testdata/rut.json).
+  const cuerpo: string = limpio.slice(0, -1).replace(/^0+(?=\d)/, "");
   const dv: string = limpio.slice(-1);
 
   // Si solo hay un caracter, retornarlo sin formato

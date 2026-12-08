@@ -1,0 +1,16 @@
+{
+  "_doc": "Reglas de contraseña que el frontend revisa en vivo (utils/passwordRules.ts) frente a los validadores de Django (AUTH_PASSWORD_VALIDATORS). Solo casos sin ambigüedad: la similitud de Django usa SequenceMatcher y el frontend la aproxima. La regla de contraseña común solo la revisa el servidor.",
+  "owner": { "username": "pia.gonzalez@ejemplo.cl", "first_name": "Pía", "last_name": "González Rojas", "email": "pia.gonzalez@ejemplo.cl" },
+  "cases": [
+    { "password": "Ciruela!Verde27", "length": true, "numeric": true, "similar": false, "case": "válida" },
+    { "password": "Abc!1234", "length": true, "numeric": true, "similar": false, "case": "exactamente 8 caracteres" },
+    { "password": "Abc!123", "length": false, "numeric": true, "similar": false, "case": "7 caracteres" },
+    { "password": "12345678", "length": true, "numeric": false, "similar": false, "case": "solo números" },
+    { "password": "1234567", "length": false, "numeric": false, "similar": false, "case": "corta y solo números" },
+    { "password": "98765432109876", "length": true, "numeric": false, "similar": false, "case": "larga y solo números" },
+    { "password": "1234567a", "length": true, "numeric": true, "similar": false, "case": "números con una letra" },
+    { "password": "pia.gonzalez@ejemplo.cl", "length": true, "numeric": true, "similar": true, "case": "igual al correo" },
+    { "password": "gonzalez", "length": true, "numeric": true, "similar": true, "case": "igual al apellido" },
+    { "password": "GonzálezRojas", "length": true, "numeric": true, "similar": true, "case": "apellidos juntos" }
+  ]
+}

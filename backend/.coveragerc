@@ -11,7 +11,6 @@ omit =
     */testing.py
     manage.py
     seed_*.py
-    e2e_test.py
     test_predict.py
     verify_schema.py
     generate_rental_dataset.py
@@ -24,3 +23,6 @@ omit =
 [report]
 skip_empty = True
 precision = 1
+# Piso de la cobertura (2026-12-08, fase P1: 92,0 %; con medio punto de margen): no puede bajar. Se sube con el plan
+# de pruebas (anexos/plan-pruebas-automatizadas.md, sección 9).
+fail_under = 91.5

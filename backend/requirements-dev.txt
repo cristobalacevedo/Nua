@@ -1,0 +1,6 @@
+# Herramientas de pruebas (anexos/plan-pruebas-automatizadas.md). No van en la imagen de producción.
+# En el contenedor de desarrollo: docker compose exec backend pip install -r requirements-dev.txt
+# Cada fase del plan agrega aquí lo que empieza a usar (time-machine, responses, mutmut).
+-r requirements.txt
+coverage==7.17.5
+hypothesis==6.170.33

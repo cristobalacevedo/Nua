@@ -29,6 +29,7 @@ from core.dates import month_bounds, month_name_es, month_short_es
 from core.uf_utils import get_cached_uf_value
 
 from .dashboard import month_movements, month_receivables, pending_items
+from .installments import build_installments
 from .utils import generate_payment_receipt
 
 CASHFLOW_MONTHS = 12
@@ -560,27 +561,13 @@ class RentalViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.Mod
             # ausente como False y el contrato quedaba inactivo con la propiedad bloqueada).
             rental = serializer.save(active=True, organization_id=organization_id_of(self.request),
                                      created_by=self.request.user)
-            start_date = rental.start_date
-
-            payments_to_create = []
-            for i in range(rental.duration_months):
-                due_date = start_date + relativedelta(months=i)
-
-                # Use prorated_amount for the first payment if applicable
-                payment_amount = rental.price_clp
-                if i == 0 and rental.is_prorated and rental.prorated_amount:
-                    payment_amount = rental.prorated_amount
-
-                payments_to_create.append(
-                    # bulk_create no llama a save(): la corredora se fija aquí.
-                    Payment(
-                        organization_id=rental.organization_id,
-                        rental=rental,
-                        due_date=due_date,
-                        amount=payment_amount
-                    )
-                )
-            Payment.objects.bulk_create(payments_to_create)
+            # bulk_create no llama a save(): la corredora se fija aquí.
+            Payment.objects.bulk_create([
+                Payment(organization_id=rental.organization_id, rental=rental, due_date=due_date, amount=amount)
+                for due_date, amount in build_installments(rental.start_date, rental.duration_months,
+                                                           rental.price_clp, rental.is_prorated,
+                                                           rental.prorated_amount)
+            ])
             property_obj.mark_available(False)
             property_obj.save()
 

@@ -58,6 +58,11 @@ anexos/mockup/.vite/
 playwright-report/
 test-results/
 frontend/capturas/
+frontend/coverage/
+frontend/e2e/.auth/
+backend/.coverage
+backend/htmlcov/
+.hypothesis/
 
 # IDEs y Editores
 .vscode/

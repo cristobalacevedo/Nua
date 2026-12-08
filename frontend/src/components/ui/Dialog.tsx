@@ -17,7 +17,8 @@ const DialogContext = createContext<{ titleId: string; onClose?: () => void }>({
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-let openDialogs = 0;
+/** Diálogos abiertos, en orden: solo el de más arriba atiende Escape y Tab (como SidePanel). */
+const openDialogs: symbol[] = [];
 
 export interface DialogProps {
   open: boolean;
@@ -41,7 +42,8 @@ export function Dialog({ open, onClose, size = "sm", children, className, disabl
   useEffect(() => {
     if (!open) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
-    openDialogs += 1;
+    const id = Symbol("dialog");
+    openDialogs.push(id);
     document.body.style.overflow = "hidden";
 
     const panel = panelRef.current;
@@ -49,6 +51,7 @@ export function Dialog({ open, onClose, size = "sm", children, className, disabl
     first?.focus({ preventScroll: true });
 
     const onKey = (e: KeyboardEvent) => {
+      if (openDialogs[openDialogs.length - 1] !== id) return;
       if (e.key === "Escape" && !dismissRef.current) {
         e.stopPropagation();
         onCloseRef.current();
@@ -70,8 +73,8 @@ export function Dialog({ open, onClose, size = "sm", children, className, disabl
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      openDialogs -= 1;
-      if (openDialogs <= 0) document.body.style.overflow = "";
+      openDialogs.splice(openDialogs.indexOf(id), 1);
+      if (openDialogs.length === 0) document.body.style.overflow = "";
       previouslyFocused?.focus?.({ preventScroll: true });
     };
   }, [open]);

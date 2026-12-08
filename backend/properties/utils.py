@@ -8,7 +8,8 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 from django.utils import timezone
 from core.dates import month_name_es
 
-def generate_payment_receipt(payment):
+# Sin uso mientras no exista Celery (PaymentViewSet.perform_update): fuera de la cobertura hasta entonces.
+def generate_payment_receipt(payment):  # pragma: no cover
     """
     Generates a PDF receipt for a specific payment and saves it to the model.
     """

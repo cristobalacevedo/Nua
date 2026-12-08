@@ -1,0 +1,102 @@
+"""
+`manage.py e2e_setup`: la corredora propia de cada corrida de los e2e (anexos/plan-pruebas-automatizadas.md, 8.1).
+"""
+import json
+from io import StringIO
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.core.management import CommandError, call_command
+from django.test import TestCase, override_settings, tag
+from django.utils import timezone
+
+from core.models import Bank, BankAccountType, Region, Town
+from organizations.management.commands.e2e_setup import NAME_A, NAME_B
+from organizations.models import Organization
+from people.models import Person
+from properties.models import Expense, Payment, Property, PropertyType, Rental
+
+from .testing import make_member
+
+
+def run(*args):
+    out = StringIO()
+    call_command('e2e_setup', *args, stdout=out)
+    return out.getvalue()
+
+
+@tag('integration')
+@override_settings(DEBUG=True)
+class E2ESetupTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        region = Region.objects.create(name='Región Metropolitana de Santiago')
+        Town.objects.create(name='Providencia', region=region)
+        Bank.objects.create(name='Banco de prueba')
+        BankAccountType.objects.create(name='Cuenta corriente')
+        PropertyType.objects.create(name='Departamento')
+
+    def setUp(self):
+        uf = mock.patch('core.uf_utils.get_uf_value', return_value=40000.0)
+        uf.start()
+        self.addCleanup(uf.stop)
+
+    def test_refuses_to_run_without_debug(self):
+        with override_settings(DEBUG=False), self.assertRaisesMessage(CommandError, 'solo corre con DEBUG'):
+            run('--json')
+        self.assertFalse(Organization.objects.filter(display_name=NAME_A).exists())
+
+    def test_creates_an_account_per_role_that_can_log_in(self):
+        data = json.loads(run('--json'))
+        self.assertEqual(set(data['users']), {'titular', 'administrador', 'supervisor', 'corredor', 'invitado'})
+        organization = Organization.objects.get(display_name=NAME_A)
+        roles = dict(get_user_model().objects.filter(organization=organization).values_list('email', 'role'))
+        self.assertEqual(roles[data['users']['titular']], 'MASTER')
+        self.assertEqual(roles[data['users']['invitado']], 'GUEST')
+        for email in [*data['users'].values(), data['other']['email']]:
+            response = self.client.post('/api/auth/login/', {'email': email, 'password': data['password']},
+                                        content_type='application/json')
+            self.assertEqual(response.status_code, 200, email)
+        # Sin suscripción: acceso completo y sin límites de plan.
+        self.assertFalse(hasattr(organization, 'subscription'))
+
+    def test_portfolio_is_deterministic_and_relative_to_today(self):
+        data = json.loads(run('--json'))
+        organization = Organization.objects.get(display_name=NAME_A)
+        self.assertEqual(Person.objects.filter(organization=organization).count(), 4)
+        self.assertEqual(Property.objects.filter(organization=organization).count(), 3)
+        rental = Rental.objects.get(public_id=data['portfolio']['rental'])
+        self.assertEqual(rental.start_date.day, 1)
+        payments = Payment.objects.filter(rental=rental).order_by('due_date')
+        self.assertEqual(payments.count(), 12)
+        self.assertEqual([p.payment_date is not None for p in payments[:3]], [True, True, False])
+        self.assertLess(payments[2].due_date, timezone.localdate())  # la tercera cuota está atrasada
+        assigned = Property.objects.get(public_id=data['portfolio']['properties']['assigned'])
+        self.assertEqual(assigned.agent.email, data['users']['corredor'])
+        self.assertFalse(Property.objects.get(public_id=data['portfolio']['properties']['rented']).available)
+        self.assertEqual(Expense.objects.filter(organization=organization).count(), 1)
+        # El registro de la otra corredora existe y no es de esta.
+        other = Property.objects.get(public_id=data['other']['property'])
+        self.assertEqual(other.organization.display_name, NAME_B)
+
+    def test_each_run_replaces_the_previous_one_with_everything_the_tests_added(self):
+        first = json.loads(run('--json'))
+        organization = Organization.objects.get(display_name=NAME_A)
+        make_member(organization, 'agregado-por-un-e2e', role='USER', email='agregado@ejemplo.cl')
+
+        second = json.loads(run('--json'))
+        self.assertNotEqual(first['organization']['id'], second['organization']['id'])
+        self.assertEqual(Organization.objects.filter(display_name__in=(NAME_A, NAME_B)).count(), 2)
+        self.assertFalse(get_user_model().objects.filter(email='agregado@ejemplo.cl').exists())
+        self.assertFalse(Rental.objects.filter(public_id=first['portfolio']['rental']).exists())
+
+    def test_cleanup_only_leaves_nothing(self):
+        run('--json')
+        self.assertIn('borradas: 2', run('--cleanup-only'))
+        self.assertFalse(Organization.objects.filter(display_name__in=(NAME_A, NAME_B)).exists())
+        self.assertFalse(get_user_model().objects.filter(email__iendswith='@e2e.nua.cl').exists())
+
+    def test_without_catalogs_it_asks_for_the_seed(self):
+        Town.objects.all().delete()
+        with self.assertRaisesMessage(CommandError, 'seed_core_data.py'):
+            run('--json')

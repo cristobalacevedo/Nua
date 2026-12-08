@@ -78,7 +78,7 @@ async function signIn(page: Page, email = EMAIL, password = PASSWORD) {
 
 const rowOf = (page: Page, email: string) => page.getByRole("row").filter({ hasText: email });
 
-test("agrega un usuario al equipo, le cambia el rol y lo elimina", async ({ page }) => {
+test("agrega un usuario al equipo, le cambia el rol y lo elimina", { tag: ["@critical"] }, async ({ page }) => {
   await signIn(page);
   await page.goto("/dashboard/configuracion/equipo");
   await page.getByRole("button", { name: "Agregar usuario" }).click();
@@ -151,7 +151,7 @@ test("cambia el tema y la zona horaria en Preferencias", async ({ page }) => {
   await expect(page.locator("html")).not.toHaveClass(/dark/);
 });
 
-test("el invitado solo consulta la cartera", async ({ page }) => {
+test("el invitado solo consulta la cartera", { tag: ["@critical"] }, async ({ page }) => {
   await signIn(page, prefsUser.email, prefsUser.password);
   await page.goto("/dashboard/propiedades");
   await expect(page.getByText("Tu rol es Invitado: solo puedes consultar.")).toBeVisible();
