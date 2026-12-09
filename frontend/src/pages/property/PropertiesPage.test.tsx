@@ -150,7 +150,7 @@ const renderPage = (url = "/dashboard/propiedades") =>
 
 const filas = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
 
-describe("Propiedades", () => {
+describe("RF04 Propiedades", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useProperties).mockReturnValue({
@@ -313,7 +313,7 @@ describe("Propiedades", () => {
   });
 });
 
-describe("Propiedades: corredor a cargo y roles", () => {
+describe("RF04 Propiedades: corredor a cargo y roles", () => {
   const AGENTS = [
     { id: uid(2), full_name: "Ana Pérez", role: "ADMIN" as const },
     { id: uid(5), full_name: "Luis Soto", role: "USER" as const },
@@ -412,7 +412,7 @@ describe("Propiedades: corredor a cargo y roles", () => {
   });
 });
 
-describe("Propiedades: archivar y límites del plan", () => {
+describe("RF04 Propiedades: archivar y límites del plan", () => {
   const archived: Property = {
     ...free,
     id: uid(7),

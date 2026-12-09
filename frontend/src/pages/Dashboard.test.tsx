@@ -190,7 +190,7 @@ const renderDashboard = (url = "/dashboard") =>
 const tabla = () => screen.getByRole("table");
 const filas = () => within(tabla()).getAllByRole("row").slice(1);
 
-describe("Resumen", () => {
+describe("RF13 RF12 Resumen", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     Element.prototype.scrollIntoView = vi.fn(); // jsdom no lo implementa
@@ -315,7 +315,7 @@ describe("Resumen", () => {
   });
 });
 
-describe("Resumen: corredor a cargo y roles", () => {
+describe("RF13 RF12 Resumen: corredor a cargo y roles", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     uiState.showCollectionAlert = true;

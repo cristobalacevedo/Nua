@@ -7,7 +7,7 @@ import uuid
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -61,6 +61,7 @@ class TeamTestCase(TestCase):
                 yield basename, viewset
 
 
+@tag('RF01', 'RF02')
 class VisibilityMatrixTests(TeamTestCase):
     def test_in_assigned_mode_a_broker_does_not_see_another_brokers_records(self):
         client = self.as_user(self.c1)
@@ -127,6 +128,7 @@ class VisibilityMatrixTests(TeamTestCase):
                          status.HTTP_400_BAD_REQUEST)
 
 
+@tag('RF01')
 class RolePolicyTests(TeamTestCase):
     def test_guest_only_reads_the_portfolio(self):
         client = self.as_user(self.guest)
@@ -154,6 +156,7 @@ class RolePolicyTests(TeamTestCase):
         self.assertEqual(permissions(self.guest)['see_all_properties'], True)
 
 
+@tag('RF01')
 class AgentTests(TeamTestCase):
     def property_payload(self, **extra):
         return {'street_name': 'Nueva', 'num1': '1', 'town': default_town().pk, 'landlord': str(self.p1['landlord'].public_id),
@@ -233,6 +236,7 @@ class AgentTests(TeamTestCase):
         self.assertEqual(response.data['property_access'], 'all')
 
 
+@tag('RF01')
 class TitularTests(TeamTestCase):
     def test_database_allows_one_titular_per_organization(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
@@ -264,6 +268,7 @@ class TitularTests(TeamTestCase):
         self.assertEqual(client.delete(url).status_code, status.HTTP_403_FORBIDDEN)
 
 
+@tag('RF01')
 class NaturalPersonTests(TestCase):
     def setUp(self):
         self.org = make_organization('Marcela Tapia Propiedades', kind=OrganizationKind.NATURAL)
@@ -299,6 +304,7 @@ class NaturalPersonTests(TestCase):
         self.assertEqual(ids, {str(portfolio['property'].public_id)})
 
 
+@tag('RF01')
 class AgentsListTests(TeamTestCase):
     def test_every_member_lists_who_can_have_properties(self):
         for user in (self.c1, self.guest, self.titular):

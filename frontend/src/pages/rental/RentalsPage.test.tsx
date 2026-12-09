@@ -142,7 +142,7 @@ const renderPage = (url = "/dashboard/arriendos") =>
 
 const filas = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
 
-describe("Arriendos", () => {
+describe("RF05 Arriendos", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useRentals).mockReturnValue({

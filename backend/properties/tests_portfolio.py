@@ -6,7 +6,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, tag
 from organizations.testing import create_member, create_superuser_member, default_organization
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -58,6 +58,7 @@ class PortfolioBase(TestCase):
                                      start_date=start, **kw)
 
 
+@tag('RF04', 'RF05')
 class PropertyAvailabilityTests(PortfolioBase):
     """B4: available_since se mantiene con el ciclo de vida de los contratos."""
 
@@ -164,6 +165,7 @@ class PropertyAvailabilityTests(PortfolioBase):
         self.assertEqual(searched['all']['count'], 1)
 
 
+@tag('RF03')
 class PeopleSummaryTests(PortfolioBase):
     """B5: resúmenes de propietarios y arrendatarios en las listas, sin una consulta por persona."""
 

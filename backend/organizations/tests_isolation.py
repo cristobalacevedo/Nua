@@ -8,7 +8,7 @@ import uuid
 from datetime import date
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -80,6 +80,7 @@ class IsolationTestCase(TestCase):
         return {basename: str(obj.public_id) for basename, obj in portfolio.items()}
 
 
+@tag('RF02')
 class GuardTests(TestCase):
     def test_every_registered_viewset_is_classified(self):
         """Un ViewSet nuevo hace fallar este test hasta que use OrganizationScopedMixin o se declare global."""
@@ -92,6 +93,7 @@ class GuardTests(TestCase):
                                            'o NOT_ORGANIZATION_DATA con su razón.')
 
 
+@tag('RF02')
 class ViewSetMatrixTests(IsolationTestCase):
     """Para cada ViewSet de la cartera registrado en el router (menos el Resumen, que va aparte)."""
 
@@ -193,6 +195,7 @@ class ViewSetMatrixTests(IsolationTestCase):
         self.assertEqual(set(rental.payments.values_list('organization_id', flat=True)), {self.org_a.pk})
 
 
+@tag('RF02')
 class AggregatesIsolationTests(IsolationTestCase):
     def test_dashboard_counts_only_the_users_organization(self):
         Property.objects.create(street_name='Otra B', num1='2', town=default_town(), landlord=self.b['landlord'],
@@ -220,6 +223,7 @@ class AggregatesIsolationTests(IsolationTestCase):
         self.assertNotIn('Tipo b', types)
 
 
+@tag('RF02')
 class UniquenessPerOrganizationTests(IsolationTestCase):
     def test_same_rut_in_two_organizations_is_allowed(self):
         # B ya tiene a 11.111.111-1 como propietario: en A también se puede (y A ya lo tiene).
@@ -252,6 +256,7 @@ class UniquenessPerOrganizationTests(IsolationTestCase):
                                   duration_months=1, start_date=date(2026, 1, 1))
 
 
+@tag('RF02')
 class MembershipTests(IsolationTestCase):
     def test_user_without_organization_gets_403(self):
         for user in (User.objects.create_superuser('root', email='root@ejemplo.cl', password='R00t!pass'),
@@ -263,6 +268,7 @@ class MembershipTests(IsolationTestCase):
             self.assertEqual(response.data['detail'], 'Tu cuenta no pertenece a ninguna corredora.')
 
 
+@tag('RF02')
 class UserIsolationTests(IsolationTestCase):
     def test_team_lists_and_manages_only_the_organizations_accounts(self):
         usernames = {u['username'] for u in self.client.get(reverse('user-list')).data['results']}
@@ -301,6 +307,7 @@ class UserIsolationTests(IsolationTestCase):
                                         'property_access': 'all', 'access': 'full'})
 
 
+@tag('RF02')
 class OrganizationEndpointTests(IsolationTestCase):
     def test_every_member_reads_their_organization(self):
         guest = make_member(self.org_a, 'invitada', role='GUEST')

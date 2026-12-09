@@ -40,7 +40,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("cliente HTTP", () => {
+describe("RF01 cliente HTTP", () => {
   it("agrega el Bearer solo si hay sesión", async () => {
     await api.get("api/properties/");
     expect(AxiosHeaders.from(lastRequest!.headers).get("Authorization")).toBeUndefined();
@@ -98,7 +98,7 @@ describe("cliente HTTP", () => {
   });
 });
 
-describe("apiStatus (indicador del servidor en el ingreso)", () => {
+describe("RF01 apiStatus (indicador del servidor en el ingreso)", () => {
   it.each([
     [{ status: 200 }, true],
     [{ status: 401 }, true],

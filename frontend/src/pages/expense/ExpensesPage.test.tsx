@@ -82,7 +82,7 @@ const renderPage = (url = "/dashboard/gastos") =>
     </MemoryRouter>,
   );
 
-describe("Gastos", () => {
+describe("RF04 Gastos", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useExpenses).mockReturnValue({ data: expenses, isLoading: false, isError: false } as never);

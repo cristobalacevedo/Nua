@@ -8,7 +8,7 @@ import { sessionOf } from "./support/session";
 test.skip(!hasData(), NEEDS_DATA);
 test.use({ storageState: sessionOf("corredor") });
 
-test("crea un arrendatario, lo edita y lo elimina", async ({ page }) => {
+test("crea un arrendatario, lo edita y lo elimina", { tag: ["@RF03"] }, async ({ page }) => {
   const stamp = uniqueStamp();
   const name = `Elisa${stamp}`;
   await page.goto("/dashboard/personas?tipo=arrendatarios");
@@ -45,7 +45,7 @@ test("crea un arrendatario, lo edita y lo elimina", async ({ page }) => {
   await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
 });
 
-test("no elimina a un propietario con propiedades ni a un arrendatario con un contrato vigente", async ({ page }) => {
+test("no elimina a un propietario con propiedades ni a un arrendatario con un contrato vigente", { tag: ["@RF03"] }, async ({ page }) => {
   const { landlords, tenants } = e2eData().portfolio;
   await page.goto(`/dashboard/personas?tipo=propietarios&persona=${landlords.lorena}`);
   const owner = page.getByRole("dialog", { name: "Lorena Propietaria E2E" });

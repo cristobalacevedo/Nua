@@ -8,7 +8,7 @@ const EMAIL = process.env.E2E_EMAIL ?? 'admin@nua.cl';
 const PASSWORD = process.env.E2E_PASSWORD ?? 'admin123';
 
 test.describe('login y navegación del Libro', () => {
-  test('ingresa, navega con la cabecera y cierra sesión', { tag: ['@smoke', '@critical'] }, async ({ page }) => {
+  test('ingresa, navega con la cabecera y cierra sesión', { tag: ["@smoke", "@critical", "@RF01"] }, async ({ page }) => {
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Ingresar' })).toBeVisible();
     await expect(page.getByText('Servidor en línea')).toBeVisible();
@@ -35,7 +35,7 @@ test.describe('login y navegación del Libro', () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('con datos incorrectos muestra el error en español', { tag: ['@critical'] }, async ({ page }) => {
+  test('con datos incorrectos muestra el error en español', { tag: ["@critical", "@RF01"] }, async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel('Correo', { exact: true }).fill('no-existe@ejemplo.cl');
     await page.getByLabel('Contraseña', { exact: true }).fill('clave-incorrecta');
@@ -44,7 +44,7 @@ test.describe('login y navegación del Libro', () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('avisa cuando la sesión expiró', async ({ page }) => {
+  test('avisa cuando la sesión expiró', { tag: ["@RF01"] }, async ({ page }) => {
     await page.goto('/login?motivo=expirada');
     await expect(page.getByText(/Tu sesión expiró/)).toBeVisible();
   });

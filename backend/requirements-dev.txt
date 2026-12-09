@@ -5,3 +5,4 @@
 coverage==7.17.5
 hypothesis==6.170.33
 responses==0.26.3
+mutmut==2.5.1

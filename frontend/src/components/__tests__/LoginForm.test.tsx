@@ -37,7 +37,7 @@ const renderLogin = (url = "/login") =>
     </AppThemeProvider>,
   );
 
-describe("LoginForm (Libro)", () => {
+describe("RF01 LoginForm (Libro)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();

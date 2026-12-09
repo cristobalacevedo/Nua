@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { useAuthStore } from "./useAuthStore";
 import { uid } from "../test/fixtures";
 
-describe("useAuthStore with hybridStorage (Remember Me)", () => {
+describe("RF01 useAuthStore with hybridStorage (Remember Me)", () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();

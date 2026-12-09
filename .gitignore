@@ -79,3 +79,6 @@ frontend/dist-consola/
 frontend/dist-visual/
 frontend/playwright-report-visual/
 frontend/test-results-visual/
+# Pruebas de mutación (Stryker): informe y copia de trabajo
+frontend/reports/
+frontend/.stryker-tmp/

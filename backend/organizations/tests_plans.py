@@ -10,7 +10,7 @@ from io import StringIO
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from PIL import Image
@@ -59,6 +59,7 @@ class PlanTestCase(TestCase):
         return self.as_user(self.titular).post(reverse('property-list'), self.property_payload(n), format='json')
 
 
+@tag('RF04')
 class PropertyLimitTests(PlanTestCase):
     def test_limit_counts_only_properties_that_are_not_archived(self):
         self.assertEqual(self.create_property(1).status_code, status.HTTP_201_CREATED)  # 2 de 2
@@ -97,6 +98,7 @@ class PropertyLimitTests(PlanTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
 
+@tag('RF04')
 class ArchiveTests(PlanTestCase):
     def setUp(self):
         super().setUp()
@@ -146,6 +148,7 @@ class ArchiveTests(PlanTestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
+@tag('RF01')
 class UserAndStorageLimitTests(PlanTestCase):
     def test_the_user_limit_counts_active_users(self):
         make_member(self.org, 'admin', role='ADMIN')
@@ -174,6 +177,7 @@ class UserAndStorageLimitTests(PlanTestCase):
         self.assertGreater(response.data['file_size'], 0)
 
 
+@tag('RF01')
 class SubscriptionAccessTests(PlanTestCase):
     def assert_read_only(self, code='organization_suspended'):
         client = self.as_user(self.titular)
@@ -251,6 +255,7 @@ class SubscriptionAccessTests(PlanTestCase):
         self.assertEqual((me['access'], me['subscription'], me['limits']['properties']), ('full', None, None))
 
 
+@tag('RF09')
 class RiskFeatureTests(PlanTestCase):
     def test_a_plan_without_risk_blocks_scoring_and_saving_but_not_reading(self):
         subscriptions.change_plan(self.org, make_plan(name='Básico', includes_risk=False))
@@ -313,6 +318,7 @@ class TransitionTests(TestCase):
         self.assertEqual(Subscription.objects.get(organization=self.org).status, SubscriptionStatus.ACTIVE)
 
 
+@tag('RF01')
 class NaturalPersonLimitTests(TestCase):
     def test_a_natural_person_always_has_one_user_whatever_the_plan(self):
         org = make_organization('Marcela Tapia', kind=OrganizationKind.NATURAL)

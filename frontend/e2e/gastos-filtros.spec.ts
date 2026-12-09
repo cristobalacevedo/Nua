@@ -41,7 +41,7 @@ test.afterAll(async () => {
   for (const id of created) await api.delete(`/api/expenses/${id}/`);
 });
 
-test("DEF-27 filtra el registro de gastos por período, categoría y propiedad", { tag: ["@regresion", "@DEF-27"] }, async ({ page }) => {
+test("DEF-27 filtra el registro de gastos por período, categoría y propiedad", { tag: ["@regresion", "@DEF-27", "@RF04", "@RF09"] }, async ({ page }) => {
   const item = (text: string) => page.getByRole("listitem").filter({ hasText: text });
   await page.goto("/dashboard/gastos");
   // Por defecto, los últimos 3 meses.
@@ -67,7 +67,7 @@ test("DEF-27 filtra el registro de gastos por período, categoría y propiedad",
   await expect(item(paint)).toHaveCount(0);
 });
 
-test("DEF-08 la lista de propiedades se ve dentro del panel, y una fecha futura se rechaza", { tag: ["@regresion", "@DEF-08"] }, async ({ page }) => {
+test("DEF-08 la lista de propiedades se ve dentro del panel, y una fecha futura se rechaza", { tag: ["@regresion", "@DEF-08", "@RF04", "@RF09"] }, async ({ page }) => {
   await page.goto("/dashboard/gastos");
   await page.getByRole("button", { name: "Registrar gasto" }).click();
   const form = page.getByRole("dialog", { name: "Registrar gasto" });
@@ -89,7 +89,7 @@ test("DEF-08 la lista de propiedades se ve dentro del panel, y una fecha futura 
   await expect(form).toBeVisible();
 });
 
-test("Riesgo: sin sueldo no evalúa, y una edad fuera de rango la rechaza el servidor", async ({ page }) => {
+test("Riesgo: sin sueldo no evalúa, y una edad fuera de rango la rechaza el servidor", { tag: ["@RF04", "@RF09"] }, async ({ page }) => {
   await page.goto("/dashboard/riesgo");
   // La página parte con el ejemplo «sólido» cuando llegan las opciones del modelo: se espera antes de borrar.
   await expect(page.getByLabel("Sueldo líquido")).not.toHaveValue("");

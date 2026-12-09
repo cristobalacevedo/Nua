@@ -26,7 +26,7 @@ from .uf_utils import get_cached_uf_value, get_uf_quote
 NO_NETWORK = requests.ConnectionError('sin red')
 
 
-@tag('regression', 'DEF-18')
+@tag('regression', 'DEF-18', 'RF06', 'RNF06')
 class StoredUFTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -88,7 +88,7 @@ class StoredUFTests(TestCase):
             self.assertTrue(UFValue.objects.filter(date=self.today).exists())
 
 
-@tag('regression', 'DEF-18')
+@tag('regression', 'DEF-18', 'RF06', 'RNF06')
 class UFEndpointTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -119,6 +119,7 @@ class UFEndpointTests(TestCase):
         self.assertEqual(data['kpis']['uf_value'], 40500.0)
 
 
+@tag('RF06')
 class SyncUFCommandTests(TestCase):
     def setUp(self):
         cache.clear()

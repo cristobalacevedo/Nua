@@ -29,7 +29,7 @@ async function expectReadOnlyEverywhere(page: Page, reason: string) {
   await expect(page.getByRole("link", { name: "Registrar pago" })).toHaveCount(0);
 }
 
-test("suspendida: aviso, solo lectura en toda la cartera; Mi cuenta y calcular el riesgo siguen", async ({ page }) => {
+test("suspendida: aviso, solo lectura en toda la cartera; Mi cuenta y calcular el riesgo siguen", { tag: ["@RF01"] }, async ({ page }) => {
   const scenario = e2eData().scenarios.suspendida;
   const reason = "La cuenta de la corredora está suspendida: solo lectura.";
   await signIn(page, scenario.users.titular);
@@ -58,14 +58,14 @@ test("suspendida: aviso, solo lectura en toda la cartera; Mi cuenta y calcular e
   expect((await response.json()).code).toBe("organization_suspended");
 });
 
-test("suspendida: el corredor ve el aviso dirigido al titular", async ({ page }) => {
+test("suspendida: el corredor ve el aviso dirigido al titular", { tag: ["@RF01"] }, async ({ page }) => {
   await signIn(page, e2eData().scenarios.suspendida.users.corredor);
   await expect(banner(page, "Cuenta suspendida")).toContainText("El titular puede reactivarla con Nua.");
   await page.goto("/dashboard/propiedades");
   await expect(page.getByRole("button", { name: "Nueva propiedad" })).toBeDisabled();
 });
 
-test("prueba vencida: aviso con la fecha y solo lectura", async ({ page }) => {
+test("prueba vencida: aviso con la fecha y solo lectura", { tag: ["@RF01"] }, async ({ page }) => {
   await signIn(page, e2eData().scenarios.vencida.users.titular);
   const notice = banner(page, "Prueba terminada");
   await expect(notice).toContainText(/La prueba terminó el \d{1,2} de [a-z]+: la cuenta está en solo lectura/);
@@ -73,7 +73,7 @@ test("prueba vencida: aviso con la fecha y solo lectura", async ({ page }) => {
   await expectReadOnlyEverywhere(page, "La prueba terminó: la cuenta está en solo lectura hasta que se active.");
 });
 
-test("pago pendiente: el titular ve el aviso y todos trabajan con acceso completo", async ({ browser, page }) => {
+test("pago pendiente: el titular ve el aviso y todos trabajan con acceso completo", { tag: ["@RF01"] }, async ({ browser, page }) => {
   const scenario = e2eData().scenarios.morosa;
   await signIn(page, scenario.users.titular);
   await expect(banner(page, "Pago pendiente")).toContainText("Mantienes el acceso completo");

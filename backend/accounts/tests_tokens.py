@@ -24,7 +24,7 @@ def b64(data: dict) -> str:
     return base64.urlsafe_b64encode(json.dumps(data).encode()).rstrip(b'=').decode()
 
 
-@tag('integration', 'RF01')
+@tag('integration', 'RF01', 'RNF02')
 class BadTokenTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -89,7 +89,7 @@ class BadTokenTests(TestCase):
                 self.assertIn(client.get(URL).status_code, (401, 403))
 
 
-@tag('regression', 'DEF-20')
+@tag('regression', 'DEF-20', 'RF01', 'RNF02')
 class AccessTokenLifetimeTests(TestCase):
     """
     DEF-20: el access token de la app dura 7 días. Uno robado sirve una semana y no hay cómo revocarlo

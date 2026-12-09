@@ -216,7 +216,7 @@ class ModelArtifactTests(SimpleTestCase):
         self.assertEqual(set(regions().values()), known['region'])
 
 
-@tag('regression', 'ml', 'RF09')
+@tag('regression', 'ml', 'RF09', 'RNF05', 'RNF04')
 class ModelMetricTests(SimpleTestCase):
     def test_ranking_metrics_floor(self):
         _, labels, probability = held_out()

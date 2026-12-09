@@ -11,7 +11,7 @@ import unittest
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db import DatabaseError, connection, transaction
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -30,6 +30,7 @@ PORTFOLIO = (Person, Property, Rental, Payment, Expense, PropertyImage, RiskAsse
 
 
 @unittest.skipUnless(connection.vendor == 'postgresql', "La RLS es de PostgreSQL")
+@tag('RF02')
 class RowLevelSecurityTests(TestCase):
     def setUp(self):
         self.org_a = make_organization('Corredora A')
@@ -126,6 +127,7 @@ class RowLevelSecurityTests(TestCase):
 
 
 @unittest.skipUnless(connection.vendor == 'postgresql', "La RLS es de PostgreSQL")
+@tag('RF02')
 class RlsGuardTests(TestCase):
     def _flags(self, table):
         with connection.cursor() as cursor:

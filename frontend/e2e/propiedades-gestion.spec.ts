@@ -50,7 +50,7 @@ async function newProperty(api: APIRequestContext, street: string, extra: Record
 test.describe("como corredor", () => {
   test.use({ storageState: sessionOf("corredor") });
 
-  test("DEF-11 edita el valor en UF y después en pesos, en los cuatro pasos, y la ficha muestra lo ingresado", { tag: ["@regresion", "@DEF-11"] }, async ({ page }) => {
+  test("DEF-11 edita el valor en UF y después en pesos, en los cuatro pasos, y la ficha muestra lo ingresado", { tag: ["@regresion", "@DEF-11", "@RF04"] }, async ({ page }) => {
     const street = `E2E Edicion ${stamp}`;
     const id = await newProperty(await apiAs(emailOf("corredor")), street);
     await page.goto(`/dashboard/propiedades?propiedad=${id}`);
@@ -76,7 +76,7 @@ test.describe("como corredor", () => {
     }
   });
 
-  test("agrega una foto a la propiedad y la quita", async ({ page }) => {
+  test("agrega una foto a la propiedad y la quita", { tag: ["@RF04"] }, async ({ page }) => {
     const street = `E2E Fotos ${stamp}`;
     const id = await newProperty(await apiAs(emailOf("corredor")), street);
     await page.goto(`/dashboard/propiedades?propiedad=${id}`);
@@ -94,7 +94,7 @@ test.describe("como corredor", () => {
 test.describe("como administrador", () => {
   test.use({ storageState: sessionOf("administrador") });
 
-  test("con un contrato vigente no se archiva ni se elimina, y lo explica", async ({ page }) => {
+  test("con un contrato vigente no se archiva ni se elimina, y lo explica", { tag: ["@RF04"] }, async ({ page }) => {
     await page.goto(`/dashboard/propiedades?propiedad=${e2eData().portfolio.properties.rented}`);
     const sheet = page.getByRole("dialog", { name: "Av. Libro 101" });
     await expect(sheet.getByRole("button", { name: "Archivar" })).toBeDisabled();
@@ -103,7 +103,7 @@ test.describe("como administrador", () => {
     await expect(sheet).toContainText("No se puede eliminar: tiene un contrato asociado.");
   });
 
-  test("elimina una propiedad sin contratos", async ({ page }) => {
+  test("elimina una propiedad sin contratos", { tag: ["@RF04"] }, async ({ page }) => {
     const street = `E2E Eliminar ${stamp}`;
     const id = await newProperty(titular, street);
     await page.goto(`/dashboard/propiedades?propiedad=${id}`);
@@ -120,7 +120,7 @@ test.describe("como administrador", () => {
 test.describe("como supervisor", () => {
   test.use({ storageState: sessionOf("supervisor") });
 
-  test("filtra por tipo y «Sin corredor», y reasigna en lote al corredor", async ({ page }) => {
+  test("filtra por tipo y «Sin corredor», y reasigna en lote al corredor", { tag: ["@RF04"] }, async ({ page }) => {
     const street = `E2E Lote ${stamp}`;
     const house = await newProperty(titular, `${street} Casa`, { property_type: types.Casa });
     const flat = await newProperty(titular, `${street} Depto`);

@@ -118,7 +118,7 @@ async function signIn(page: Page, email = EMAIL, password = PASSWORD) {
   await page.getByRole("button", { name: "Ingresar" }).click();
 }
 
-test("CP-01 ingreso con credenciales válidas (correo en mayúsculas)", { tag: "@cp" }, async ({ page }) => {
+test("CP-01 ingreso con credenciales válidas (correo en mayúsculas)", { tag: ["@cp", "@RF01"] }, async ({ page }) => {
   await signIn(page, EMAIL.toUpperCase());
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("navigation", { name: "Principal" })).toBeVisible();
@@ -127,14 +127,14 @@ test("CP-01 ingreso con credenciales válidas (correo en mayúsculas)", { tag: "
   await shot(page, "CP-01_ingreso_valido");
 });
 
-test("CP-02 ingreso con clave incorrecta", { tag: "@cp" }, async ({ page }) => {
+test("CP-02 ingreso con clave incorrecta", { tag: ["@cp", "@RF01"] }, async ({ page }) => {
   await signIn(page, EMAIL, "clave-incorrecta");
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByRole("alert").first()).toBeVisible();
   await shot(page, "CP-02_clave_incorrecta");
 });
 
-test("CP-03 el Invitado no puede crear una propiedad", { tag: "@cp" }, async ({ page }) => {
+test("CP-03 el Invitado no puede crear una propiedad", { tag: ["@cp", "@RF01"] }, async ({ page }) => {
   await signIn(page, guestEmail, guestPassword);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/dashboard/propiedades");
@@ -144,7 +144,7 @@ test("CP-03 el Invitado no puede crear una propiedad", { tag: "@cp" }, async ({ 
   await shot(page, "CP-03_invitado_solo_lectura");
 });
 
-test("CP-04 un Administrador no asigna un rol igual o superior al suyo", { tag: "@cp" }, async ({ page }) => {
+test("CP-04 un Administrador no asigna un rol igual o superior al suyo", { tag: ["@cp", "@RF01"] }, async ({ page }) => {
   await signIn(page, adminEmail, guestPassword);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto(`/dashboard/configuracion/equipo?usuario=${created.guest}`);
@@ -161,7 +161,7 @@ test("CP-04 un Administrador no asigna un rol igual o superior al suyo", { tag: 
   expect(users.find((u) => u.id === created.guest)?.role).toBe("GUEST");
 });
 
-test("CP-05 un registro de otra corredora no se encuentra", { tag: "@cp" }, async ({ page }) => {
+test("CP-05 un registro de otra corredora no se encuentra", { tag: ["@cp", "@RF02"] }, async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto(`/dashboard/personas?persona=${created.otherLandlord}`);
@@ -171,7 +171,7 @@ test("CP-05 un registro de otra corredora no se encuentra", { tag: "@cp" }, asyn
   expect(status).toBe(404);
 });
 
-test("CP-07 RUT duplicado en otro formato", { tag: "@cp" }, async ({ page }) => {
+test("CP-07 RUT duplicado en otro formato", { tag: ["@cp", "@RF03"] }, async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/dashboard/personas?nuevo=arrendatario");
@@ -190,7 +190,7 @@ test("CP-07 RUT duplicado en otro formato", { tag: "@cp" }, async ({ page }) => 
   await shot(page, "CP-07_rut_duplicado");
 });
 
-test("CP-08 contrato de 12 meses con su calendario de cuotas", { tag: "@cp" }, async ({ page }) => {
+test("CP-08 contrato de 12 meses con su calendario de cuotas", { tag: ["@cp", "@RF05"] }, async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/dashboard/arriendos");
@@ -214,7 +214,7 @@ test("CP-08 contrato de 12 meses con su calendario de cuotas", { tag: "@cp" }, a
   await shot(page, "CP-08b_contrato_creado");
 });
 
-test("CP-09 la propiedad arrendada ya no se ofrece para otro contrato", { tag: "@cp" }, async ({ page }) => {
+test("CP-09 la propiedad arrendada ya no se ofrece para otro contrato", { tag: ["@cp", "@RF05"] }, async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/dashboard/arriendos");
@@ -232,7 +232,7 @@ test("CP-09 la propiedad arrendada ya no se ofrece para otro contrato", { tag: "
   expect(response.status()).toBe(400);
 });
 
-test("CP-11 pago con fecha futura y registro válido", { tag: "@cp" }, async ({ page }) => {
+test("CP-11 pago con fecha futura y registro válido", { tag: ["@cp", "@RF07"] }, async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/dashboard/pagos");
@@ -257,7 +257,7 @@ test("CP-11 pago con fecha futura y registro válido", { tag: "@cp" }, async ({ 
   await shot(page, "CP-11b_pago_registrado");
 });
 
-test("CP-12 no se puede eliminar un contrato con un pago registrado", { tag: "@cp" }, async ({ page }) => {
+test("CP-12 no se puede eliminar un contrato con un pago registrado", { tag: ["@cp", "@RF05", "@RF11"] }, async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto(`/dashboard/arriendos?arriendo=${created.rental}`);
@@ -269,7 +269,7 @@ test("CP-12 no se puede eliminar un contrato con un pago registrado", { tag: "@c
   expect(response.status()).toBe(400);
 });
 
-test("CP-10 finalizar un contrato con cuotas pendientes", { tag: "@cp" }, async ({ page }) => {
+test("CP-10 finalizar un contrato con cuotas pendientes", { tag: ["@cp", "@RF05"] }, async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto(`/dashboard/arriendos?arriendo=${created.rental}`);
@@ -282,7 +282,7 @@ test("CP-10 finalizar un contrato con cuotas pendientes", { tag: "@cp" }, async 
   await shot(page, "CP-10b_contrato_finalizado");
 });
 
-test("CP-13 evaluación con una comuna desconocida", { tag: "@cp" }, async () => {
+test("CP-13 evaluación con una comuna desconocida", { tag: ["@cp", "@RF09"] }, async () => {
   const response = await api.post("/api/scoring/predict/", {
     data: { comuna: "Comuna Inventada", region: "Metropolitana", monto_arriendo_clp: 450000, sueldo_liquido_clp: 1500000 },
   });
@@ -290,7 +290,7 @@ test("CP-13 evaluación con una comuna desconocida", { tag: "@cp" }, async () =>
   expect(JSON.stringify(await response.json())).toMatch(/comuna/i);
 });
 
-test("CP-14 evaluar el riesgo y guardarlo en la ficha del arrendatario", { tag: "@cp" }, async ({ page }) => {
+test("CP-14 evaluar el riesgo y guardarlo en la ficha del arrendatario", { tag: ["@cp", "@RF09"] }, async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto(`/dashboard/riesgo?arrendatario=${created.tenant}`);
@@ -306,7 +306,7 @@ test("CP-14 evaluar el riesgo y guardarlo en la ficha del arrendatario", { tag: 
   created.assessment = saved.results[0].id;
 });
 
-test("CP-15 Resumen con la tasa de recaudación del mes", { tag: "@cp" }, async ({ page }) => {
+test("CP-15 Resumen con la tasa de recaudación del mes", { tag: ["@cp", "@RF13"] }, async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.waitForTimeout(1500);

@@ -230,7 +230,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("Configuración: tu cuenta", () => {
+describe("RF01 Configuración: tu cuenta", () => {
   it("presenta a la persona y su rol, y muestra los datos fijos de la cuenta", async () => {
     renderAt("cuenta");
     expect(await screen.findByText(/Entraste como/)).toHaveTextContent(
@@ -343,7 +343,7 @@ describe("Configuración: tu cuenta", () => {
   });
 });
 
-describe("Configuración: equipo", () => {
+describe("RF01 Configuración: equipo", () => {
   it("solo el titular y los administradores ven Equipo: a los demás la dirección los lleva a Mi cuenta", async () => {
     profile = PLAIN;
     renderAt("equipo");
@@ -526,7 +526,7 @@ describe("Configuración: equipo", () => {
   });
 });
 
-describe("Configuración: datos de la corredora", () => {
+describe("RF01 Configuración: datos de la corredora", () => {
   it("muestra la identidad legal fija y guarda el resto en api/organization/", async () => {
     const user = userEvent.setup();
     renderAt("corredora");
@@ -616,7 +616,7 @@ describe("Configuración: datos de la corredora", () => {
   });
 });
 
-describe("Configuración: plan y uso", () => {
+describe("RF01 Configuración: plan y uso", () => {
   it("el titular y los administradores ven el plan, el estado y el uso contra los límites", async () => {
     renderAt("plan");
     expect(await screen.findByRole("heading", { name: "Plan y uso" })).toBeInTheDocument();
@@ -667,7 +667,7 @@ describe("Configuración: plan y uso", () => {
   });
 });
 
-describe("Configuración: catálogos", () => {
+describe("RF01 Configuración: catálogos", () => {
   it("muestra el uso de cada tipo y solo deja quitar los propios que no se usan", async () => {
     const user = userEvent.setup();
     renderAt("catalogos");

@@ -45,6 +45,7 @@ class Base(TestCase):
                                             property_type=PropertyType.objects.create(name='Departamento'), size=52)
 
 
+@tag('RF04')
 class ExpenseFilterTests(Base):
     """B6: gastos por rango de fechas, con los datos de la propiedad."""
 
@@ -93,6 +94,7 @@ class ExpenseFilterTests(Base):
         self.assertIn('futura', str(response.data['date']))
 
 
+@tag('RF09')
 class RiskAssessmentTests(Base):
     """B7: el backend calcula y guarda la evaluación, la asocia al contrato y la muestra en el Resumen."""
 

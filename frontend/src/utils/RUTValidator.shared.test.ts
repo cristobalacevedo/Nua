@@ -17,7 +17,7 @@ const checkDigit = (body: number): string => {
 const dotted = (body: number) => body.toLocaleString("es-CL").replace(/,/g, ".");
 const bodies = fc.integer({ min: 1_000_000, max: 99_999_999 });
 
-describe("RUT con la tabla compartida con el backend (testdata/rut.json)", () => {
+describe("RF03 RUT con la tabla compartida con el backend (testdata/rut.json)", () => {
   it.each(RUT_CASES.valid)("válido: $case", ({ input, canonical }) => {
     expect(validateRUT(input)).toBe(true);
     // El mismo formato canónico que guarda el backend (format_rut).
@@ -30,7 +30,7 @@ describe("RUT con la tabla compartida con el backend (testdata/rut.json)", () =>
   });
 });
 
-describe("RUT con datos generados", () => {
+describe("RF03 RUT con datos generados", () => {
   it("todo cuerpo con su verificador es válido y se formatea igual, se escriba como se escriba", () => {
     fc.assert(
       fc.property(bodies, (body) => {

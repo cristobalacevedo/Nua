@@ -19,11 +19,12 @@ omit =
     nua_backend/wsgi.py
     nua_backend/asgi.py
     smoke/*
+    quality/*
     backoffice/*
 
 [report]
 skip_empty = True
 precision = 1
-# Piso de la cobertura (2026-12-08, fase P2: 94,2 %; con medio punto de margen aprox.): no puede bajar. Se sube con el plan
-# de pruebas (anexos/plan-pruebas-automatizadas.md, sección 9).
-fail_under = 93.5
+# Piso de la cobertura (2026-12-09, fase P6: 95,4 %; con medio punto de margen aprox.): no puede bajar. Además, cada
+# módulo crítico debe tener 95 % (quality/coverage_floors.py; anexos/plan-pruebas-automatizadas.md, sección 9).
+fail_under = 95.0

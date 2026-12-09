@@ -21,7 +21,7 @@ const textOf = (profile: Profile) => {
   return { ...notice, body: document.body.textContent };
 };
 
-describe("aviso de la suscripción", () => {
+describe("RF01 aviso de la suscripción", () => {
   it("al día no hay aviso", () => {
     expect(subscriptionNotice(makeProfile())).toBeNull();
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parsePublicId } from "./publicId";
 
-describe("parsePublicId", () => {
+describe("RF02 parsePublicId", () => {
   it("acepta un UUID y lo deja en minúsculas", () => {
     expect(parsePublicId("3F2A9C1E-0B4D-4E8A-9C77-5A1D2E3F4B60")).toBe("3f2a9c1e-0b4d-4e8a-9c77-5a1d2e3f4b60");
     expect(parsePublicId(" 3f2a9c1e-0b4d-4e8a-9c77-5a1d2e3f4b60 ")).toBe("3f2a9c1e-0b4d-4e8a-9c77-5a1d2e3f4b60");

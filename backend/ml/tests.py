@@ -1,10 +1,11 @@
-from django.test import TestCase
+from django.test import TestCase, tag
 from organizations.testing import create_member, create_superuser_member, default_organization
 from django.urls import reverse
 from rest_framework.test import APIClient
 from rest_framework import status
 from .services import DEFAULT_COMUNA, ScoringService
 
+@tag('RF09')
 class ScoringServiceTestCase(TestCase):
     def setUp(self):
         self.service = ScoringService.get_instance()
@@ -61,6 +62,7 @@ class ScoringServiceTestCase(TestCase):
         known = self.service.get_known_categories()
         self.assertIn(DEFAULT_COMUNA, known["comuna"])
 
+@tag('RF09')
 class ScoringAPITestCase(TestCase):
     def setUp(self):
         from django.contrib.auth import get_user_model

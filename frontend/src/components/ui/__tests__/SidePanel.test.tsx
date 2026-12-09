@@ -26,7 +26,7 @@ function Pantalla({ onClose }: { onClose?: () => void }) {
   );
 }
 
-describe("SidePanel", () => {
+describe("RNF07 SidePanel", () => {
   it("es un diálogo con el título como nombre y recibe el foco al abrirse", async () => {
     render(<Pantalla />);
     await userEvent.click(screen.getByText("Abrir ficha"));

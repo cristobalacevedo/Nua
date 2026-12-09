@@ -17,7 +17,7 @@ async function fillLogin(page: import("@playwright/test").Page, email: string, r
   await page.getByRole("button", { name: "Ingresar" }).click();
 }
 
-test("sin «Recordar», la sesión no pasa a otra pestaña; con «Recordar», sí", async ({ context, page }) => {
+test("sin «Recordar», la sesión no pasa a otra pestaña; con «Recordar», sí", { tag: ["@RF01"] }, async ({ context, page }) => {
   await fillLogin(page, emailOf("corredor"));
   await expect(page).toHaveURL(/\/dashboard$/);
   // Una pestaña nueva no tiene el sessionStorage de la anterior: pide ingresar.
@@ -43,7 +43,7 @@ test("sin «Recordar», la sesión no pasa a otra pestaña; con «Recordar», s�
 test.describe("con la sesión del corredor", () => {
   test.use({ storageState: sessionOf("corredor") });
 
-  test("DEF-25 un 401 en medio del uso lleva al ingreso y, al volver a entrar, a la misma página", { tag: ["@regresion", "@DEF-25"] }, async ({ page }) => {
+  test("DEF-25 un 401 en medio del uso lleva al ingreso y, al volver a entrar, a la misma página", { tag: ["@regresion", "@DEF-25", "@RF01"] }, async ({ page }) => {
     // El servidor deja de aceptar el token (p. ej. venció) cuando la página pide las cuotas del mes.
     await page.route("**/api/payments/**", (route) => route.fulfill({ status: 401, json: { detail: "Token inválido." } }));
     const month = todayInChile().slice(0, 7);
@@ -60,7 +60,7 @@ test.describe("con la sesión del corredor", () => {
   });
 });
 
-test("DEF-25 un enlace a una ficha sin sesión abre la ficha después de ingresar", { tag: ["@regresion", "@DEF-25"] }, async ({ page }) => {
+test("DEF-25 un enlace a una ficha sin sesión abre la ficha después de ingresar", { tag: ["@regresion", "@DEF-25", "@RF01"] }, async ({ page }) => {
   const { portfolio } = e2eData();
   await page.goto(`/dashboard/arriendos?arriendo=${portfolio.rental}`);
   await expect(page).toHaveURL(/\/login\?volver=/);
@@ -71,13 +71,13 @@ test("DEF-25 un enlace a una ficha sin sesión abre la ficha después de ingresa
   await expect(page.getByRole("dialog", { name: "Av. Libro 101" })).toBeVisible();
 });
 
-test("una corredora cancelada no ingresa y el ingreso explica por qué", async ({ page }) => {
+test("una corredora cancelada no ingresa y el ingreso explica por qué", { tag: ["@RF01"] }, async ({ page }) => {
   await fillLogin(page, e2eData().scenarios.cancelada.users.titular);
   await expect(page.getByText(/La suscripción de tu corredora está cancelada: ya no puedes ingresar/)).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("una cuenta del equipo de Nua no ingresa a la app", async ({ page }) => {
+test("una cuenta del equipo de Nua no ingresa a la app", { tag: ["@RF01"] }, async ({ page }) => {
   await fillLogin(page, e2eData().staff);
   await expect(page.getByText("Esta cuenta es del equipo de Nua: ingresa desde la consola.")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);

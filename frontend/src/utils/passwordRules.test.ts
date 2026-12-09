@@ -4,7 +4,7 @@ import { CLAVE_CASES } from "../test/sharedData";
 
 const { owner, cases } = CLAVE_CASES;
 
-describe("reglas de contraseña con la tabla compartida con Django (testdata/claves.json)", () => {
+describe("RF01 reglas de contraseña con la tabla compartida con Django (testdata/claves.json)", () => {
   it.each(cases)("$case", ({ password, length, numeric, similar }) => {
     const [lengthRule, numericRule, similarRule, commonRule, repeatRule] = passwordRules(password, password, owner);
     expect(lengthRule.ok).toBe(length);
@@ -18,7 +18,7 @@ describe("reglas de contraseña con la tabla compartida con Django (testdata/cla
   });
 });
 
-describe("reglas en vivo", () => {
+describe("RF01 reglas en vivo", () => {
   it("sin nada escrito no marca nada como fallido", () => {
     expect(passwordRules("", "", owner).map((r) => r.ok)).toEqual([null, null, null, null, null]);
     expect(passwordReady("", "", owner)).toBe(false);

@@ -120,7 +120,7 @@ const renderPage = (url = "/dashboard/personas") =>
 
 const filas = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
 
-describe("Personas", () => {
+describe("RF03 Personas", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(usePeopleSummary).mockReturnValue({

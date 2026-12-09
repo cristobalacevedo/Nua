@@ -46,9 +46,16 @@ jobs:
         run: |
           for i in $(seq 1 60); do curl -sf http://localhost:8000/api/health/ && break; sleep 5; done
           docker compose exec -T backend python seed_core_data.py
+      # Una prueba que falla y pasa al reintentar hace fallar la noche (sección 9 del plan): se registra un DEF y se
+      # etiqueta @cuarentena hasta arreglarla. Las de cuarentena corren aparte y no bloquean.
       - name: Playwright
         working-directory: frontend
-        run: npx playwright test
+        run: npx playwright test --grep-invert @cuarentena --fail-on-flaky-tests
+      - name: Pruebas en cuarentena (no bloquean)
+        if: success() || failure()
+        continue-on-error: true
+        working-directory: frontend
+        run: npx playwright test --grep @cuarentena --pass-with-no-tests
       # Los casos CP-01..15 con una captura por caso (evidencia para los informes), una vez por noche.
       - name: Casos CP con capturas
         if: matrix.navegador == 'chromium' && (success() || failure())

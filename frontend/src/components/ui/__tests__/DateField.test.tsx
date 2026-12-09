@@ -19,7 +19,7 @@ function ConFecha({ inicial = "", min, max }: { inicial?: string; min?: string; 
 const valor = () => screen.getByTestId("valor");
 const calendario = () => screen.getByRole("dialog", { name: /2026|2027/ });
 
-describe("fechas DD/MM/AAAA", () => {
+describe("RNF07 fechas DD/MM/AAAA", () => {
   it("convierte entre ISO y DD/MM/AAAA", () => {
     expect(formatNumericDate("2026-11-05")).toBe("05/11/2026");
     expect(formatNumericDate("")).toBe("");
@@ -41,7 +41,7 @@ describe("fechas DD/MM/AAAA", () => {
   });
 });
 
-describe("DateField", () => {
+describe("RNF07 DateField", () => {
   it("muestra el valor como DD/MM/AAAA y entrega ISO al escribir", async () => {
     render(<ConFecha inicial="2026-11-08" />);
     const campo = screen.getByLabelText("Fecha de inicio");

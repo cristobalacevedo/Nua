@@ -35,7 +35,7 @@ const Sonda = () => {
 };
 const estado = () => screen.getByTestId("estado").textContent;
 
-describe("resolveMode", () => {
+describe("RNF07 resolveMode", () => {
   it("con 'system' sigue al sistema operativo y con un tema fijo lo respeta", () => {
     expect(resolveMode("system", true)).toBe("dark");
     expect(resolveMode("system", false)).toBe("light");
@@ -44,7 +44,7 @@ describe("resolveMode", () => {
   });
 });
 
-describe("readStoredPreference", () => {
+describe("RNF07 readStoredPreference", () => {
   it("sin valor guardado (o con uno desconocido) la preferencia es 'system'", () => {
     expect(readStoredPreference()).toBe("system");
     localStorage.setItem(THEME_STORAGE_KEY, "sepia");
@@ -54,7 +54,7 @@ describe("readStoredPreference", () => {
   });
 });
 
-describe("AppThemeProvider", () => {
+describe("RNF07 AppThemeProvider", () => {
   it("por defecto sigue al sistema y reacciona cuando el sistema cambia", () => {
     render(<AppThemeProvider><Sonda /></AppThemeProvider>);
     expect(estado()).toBe("system:light");

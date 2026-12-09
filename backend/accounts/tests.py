@@ -11,6 +11,7 @@ from .serializers import UserSerializer
 
 User = get_user_model()
 
+@tag('RF01')
 class AccountsModelTests(TestCase):
     def setUp(self):
         self.user = create_member(
@@ -37,6 +38,7 @@ class AccountsModelTests(TestCase):
         )
         self.assertEqual(admin_user.role, 'ADMIN')
 
+@tag('RF01')
 class AccountsAPITests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -97,6 +99,7 @@ class AccountsAPITests(TestCase):
         wrong = client.post(reverse('token_obtain_pair'), {'email': 'nadie@ejemplo.cl', 'password': 'existingpassword'})
         self.assertEqual(wrong.status_code, status.HTTP_401_UNAUTHORIZED)
 
+@tag('RF01')
 class AccountsSerializerTests(TestCase):
     def setUp(self):
         self.user_data = {
@@ -116,7 +119,7 @@ class AccountsSerializerTests(TestCase):
         self.assertTrue(user.check_password('serpassword'))
 
 
-@tag('regression', 'DEF-01')
+@tag('regression', 'DEF-01', 'RF01')
 class UserAuthorizationTests(TestCase):
     """Regresión del hallazgo C1 de la auditoría QA (2026-11-05): escalada de privilegios en /api/users/."""
 
@@ -313,6 +316,7 @@ class UserAuthorizationTests(TestCase):
         )
 
 
+@tag('RF13')
 class UserTimezoneTests(TestCase):
     """Zona horaria configurable por usuario: define qué día es "hoy" en la API."""
 

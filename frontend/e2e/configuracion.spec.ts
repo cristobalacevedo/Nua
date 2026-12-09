@@ -78,7 +78,7 @@ async function signIn(page: Page, email = EMAIL, password = PASSWORD) {
 
 const rowOf = (page: Page, email: string) => page.getByRole("row").filter({ hasText: email });
 
-test("agrega un usuario al equipo, le cambia el rol y lo elimina", { tag: ["@critical"] }, async ({ page }) => {
+test("agrega un usuario al equipo, le cambia el rol y lo elimina", { tag: ["@critical", "@RF01", "@RF04"] }, async ({ page }) => {
   await signIn(page);
   await page.goto("/dashboard/configuracion/equipo");
   await page.getByRole("button", { name: "Agregar usuario" }).click();
@@ -109,7 +109,7 @@ test("agrega un usuario al equipo, le cambia el rol y lo elimina", { tag: ["@cri
   await expect(rowOf(page, newEmail)).toHaveCount(0);
 });
 
-test("un Administrador administra rangos menores y ve al titular en solo lectura", async ({ page }) => {
+test("un Administrador administra rangos menores y ve al titular en solo lectura", { tag: ["@RF01", "@RF04"] }, async ({ page }) => {
   await signIn(page, adminUser.email, adminUser.password);
   await page.goto("/dashboard/configuracion/equipo");
   await expect(page.getByText(/acceso a Nua/)).toContainText(
@@ -132,7 +132,7 @@ test("un Administrador administra rangos menores y ve al titular en solo lectura
   await expect(editable.getByLabel("Rol").locator("option")).toHaveText(["Supervisor", "Corredor", "Invitado"]);
 });
 
-test("cambia el tema y la zona horaria en Preferencias", async ({ page }) => {
+test("cambia el tema y la zona horaria en Preferencias", { tag: ["@RF01", "@RF04"] }, async ({ page }) => {
   await signIn(page, prefsUser.email, prefsUser.password);
   await page.goto("/dashboard/configuracion/preferencias");
   await page.getByRole("radio", { name: "Oscuro" }).check();
@@ -151,7 +151,7 @@ test("cambia el tema y la zona horaria en Preferencias", async ({ page }) => {
   await expect(page.locator("html")).not.toHaveClass(/dark/);
 });
 
-test("el invitado solo consulta la cartera", { tag: ["@critical"] }, async ({ page }) => {
+test("el invitado solo consulta la cartera", { tag: ["@critical", "@RF01", "@RF04"] }, async ({ page }) => {
   await signIn(page, prefsUser.email, prefsUser.password);
   await page.goto("/dashboard/propiedades");
   await expect(page.getByText("Tu rol es Invitado: solo puedes consultar.")).toBeVisible();
@@ -165,7 +165,7 @@ test("el invitado solo consulta la cartera", { tag: ["@critical"] }, async ({ pa
   expect((await guest.post("/api/landlords/", { data: { name: "No" } })).status()).toBe(403);
 });
 
-test("agrega y quita un tipo de propiedad en Catálogos", async ({ page }) => {
+test("agrega y quita un tipo de propiedad en Catálogos", { tag: ["@RF01", "@RF04"] }, async ({ page }) => {
   await signIn(page);
   await page.goto("/dashboard/configuracion/catalogos");
   await page.getByRole("textbox", { name: "Nuevo tipo de propiedad" }).fill(typeName);
@@ -178,7 +178,7 @@ test("agrega y quita un tipo de propiedad en Catálogos", async ({ page }) => {
   await expect(page.getByRole("listitem").filter({ hasText: typeName })).toHaveCount(0);
 });
 
-test("sin rol de administración no hay Equipo y los catálogos son de solo lectura", async ({ page }) => {
+test("sin rol de administración no hay Equipo y los catálogos son de solo lectura", { tag: ["@RF01", "@RF04"] }, async ({ page }) => {
   await signIn(page, plainUser.email, plainUser.password);
   await page.goto("/dashboard/configuracion/equipo");
   await expect(page).toHaveURL(/\/dashboard\/configuracion\/cuenta$/);

@@ -61,7 +61,7 @@ beforeEach(() => {
   useAuthStore.setState({ token: tokenVigente, user: { id: uid(1), username: "cfuentes", email: "" }, rememberMe: false });
 });
 
-describe("cabecera del Libro", () => {
+describe("RF01 cabecera del Libro", () => {
   it("muestra la navegación principal y marca la página actual", async () => {
     renderEn("/dashboard");
     expect(await screen.findByText("Página Resumen")).toBeInTheDocument();
@@ -120,7 +120,7 @@ describe("cabecera del Libro", () => {
   });
 });
 
-describe("rutas", () => {
+describe("RF01 rutas", () => {
   it.each([
     ["/dashboard/scoring-ia", "/dashboard/riesgo", "Página Riesgo"],
     ["/dashboard/propiedades/lista", "/dashboard/propiedades", "Página Propiedades"],

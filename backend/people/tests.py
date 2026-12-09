@@ -9,6 +9,7 @@ from core.models import Bank, BankAccountType
 
 User = get_user_model()
 
+@tag('RF03')
 class PeopleModelTests(TestCase):
     def setUp(self):
         self.user = create_member(username='peopleuser', password='password')
@@ -58,6 +59,7 @@ class PeopleModelTests(TestCase):
         )
         self.assertEqual(str(tenant), 'Bob Brown')
 
+@tag('RF03')
 class PeopleAPITests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -117,6 +119,7 @@ class PeopleAPITests(TestCase):
         self.assertTrue(len(response.data) >= 1)
 
 
+@tag('RF03')
 class PeopleListingTests(TestCase):
     """Regresión de los hallazgos B12 (paginación sin orden) y B08 (500 al borrar) de la auditoría QA."""
 
@@ -159,7 +162,7 @@ class PeopleListingTests(TestCase):
         self.assertTrue(Person.objects.filter(pk=landlord.pk).exists())
 
 
-@tag('regression', 'DEF-04')
+@tag('regression', 'DEF-04', 'RF03')
 class PersonValidationTests(TestCase):
     """Regresión de B06 (tipo de persona libre) y B07 (RUT duplicado con otro formato) de la auditoría QA."""
 

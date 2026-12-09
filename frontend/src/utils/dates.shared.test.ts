@@ -7,13 +7,13 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const isoDates = fc.date({ min: new Date("1990-01-01T00:00:00Z"), max: new Date("2090-12-31T00:00:00Z"), noInvalidDate: true }).map(iso);
 const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
-describe("addMonths con la tabla compartida con relativedelta (testdata/meses.json)", () => {
+describe("RF05 addMonths con la tabla compartida con relativedelta (testdata/meses.json)", () => {
   it.each(MES_CASES)("$date + $months meses = $expected", ({ date, months, expected }) => {
     expect(addMonths(date, months)).toBe(expected);
   });
 });
 
-describe("addMonths con datos generados", () => {
+describe("RF05 addMonths con datos generados", () => {
   it("cae en el mes pedido, con el mismo día o el último del mes", () => {
     fc.assert(
       fc.property(isoDates, fc.integer({ min: -240, max: 240 }), (date, months) => {
@@ -36,7 +36,7 @@ describe("addMonths con datos generados", () => {
   });
 });
 
-describe("addDays y las etiquetas de plazo", () => {
+describe("RF05 addDays y las etiquetas de plazo", () => {
   it("sumar días y restarlos vuelve a la fecha", () => {
     fc.assert(
       fc.property(isoDates, fc.integer({ min: -2000, max: 2000 }), (date, days) => {
@@ -61,7 +61,7 @@ describe("addDays y las etiquetas de plazo", () => {
   });
 });
 
-describe("toLocalISODate: el día de la zona del usuario, no el de UTC", () => {
+describe("RF05 toLocalISODate: el día de la zona del usuario, no el de UTC", () => {
   it("a medianoche UTC, Santiago todavía está en el día anterior e Isla de Pascua también", () => {
     const midnightUtc = new Date("2026-03-01T02:30:00Z");
     expect(toLocalISODate(midnightUtc, "UTC")).toBe("2026-03-01");

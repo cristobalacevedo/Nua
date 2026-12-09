@@ -16,7 +16,7 @@ beforeEach(() => {
   }));
 });
 
-describe("ThemeToggle", () => {
+describe("RNF07 ThemeToggle", () => {
   it("es un ícono sin texto: la luna lleva al tema oscuro y el sol de vuelta al claro", async () => {
     render(
       <AppThemeProvider>

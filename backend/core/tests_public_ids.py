@@ -51,7 +51,7 @@ def is_uuid(value):
         return False
 
 
-@tag('regression', 'DEF-13')
+@tag('regression', 'DEF-13', 'RF02', 'RNF02')
 class PublicIdResponsesTests(TestCase):
     def setUp(self):
         self.org = make_organization('Corredora A')
@@ -122,7 +122,7 @@ class PublicIdResponsesTests(TestCase):
         self.assertEqual(list_queries(), before)
 
 
-@tag('regression', 'DEF-13')
+@tag('regression', 'DEF-13', 'RF02')
 class PublicIdOutsideTheApiTests(TestCase):
     def setUp(self):
         self.org = make_organization('Corredora A')
