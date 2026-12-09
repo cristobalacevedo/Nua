@@ -12,7 +12,7 @@ import requests
 from django.core.cache import cache
 from django.core.management import CommandError, call_command
 from django.db import DatabaseError, connection
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -26,6 +26,7 @@ from .uf_utils import get_cached_uf_value, get_uf_quote
 NO_NETWORK = requests.ConnectionError('sin red')
 
 
+@tag('regression', 'DEF-18')
 class StoredUFTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -87,6 +88,7 @@ class StoredUFTests(TestCase):
             self.assertTrue(UFValue.objects.filter(date=self.today).exists())
 
 
+@tag('regression', 'DEF-18')
 class UFEndpointTests(TestCase):
     def setUp(self):
         cache.clear()

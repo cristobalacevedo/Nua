@@ -2,8 +2,8 @@
 Prueba de carga y de latencia de la API (RNF03 y RNF04). Solo usa la biblioteca estándar y `requests`
 (ya está en la imagen del backend), así se corre sin instalar nada:
 
-    docker run --rm --network nua-prod_nua_prod_network -v "<carpeta perf>:/perf" nua-prod-backend \
-        python /perf/load_test.py --base http://frontend --host localhost \
+    docker run --rm --network nua-prod_nua_prod_network -v "<carpeta perf>:/perf" --entrypoint python \
+        nua-prod-backend /perf/load_test.py --base http://frontend --host localhost \
         --email admin@nua.cl --password <clave> --users 50 --duration 60
 
 Escenarios:

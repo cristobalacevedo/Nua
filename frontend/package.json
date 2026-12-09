@@ -9,7 +9,11 @@
     "preview": "vite preview",
     "dev:consola": "vite --config vite.consola.config.js",
     "build:consola": "vite build --config vite.consola.config.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "visual:build": "vite build --mode visual --outDir dist-visual --emptyOutDir",
+    "visual": "node e2e-visual/docker.mjs",
+    "visual:update": "node e2e-visual/docker.mjs --update-snapshots",
+    "visual:record": "node e2e-visual/record.mjs"
   },
   "dependencies": {
     "@fontsource-variable/reddit-mono": "^5.3.0",

@@ -82,7 +82,7 @@ test("la navegación se desplaza hasta la página activa", async ({ page }) => {
   }
 });
 
-test("el formulario de propiedad no se aprieta a 320 px", async ({ page }) => {
+test("el formulario de propiedad no se aprieta a 320 px", { tag: ["@regresion", "@DEF-09"] }, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await openDashboard(page);
   await page.goto("/dashboard/propiedades?nueva=1");
@@ -93,7 +93,7 @@ test("el formulario de propiedad no se aprieta a 320 px", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
 
-test("con el dedo, los filtros y los controles de texto miden 44 px de alto", async ({ page }) => {
+test("con el dedo, los filtros y los controles de texto miden 44 px de alto", { tag: ["@regresion", "@DEF-09"] }, async ({ page }) => {
   await openDashboard(page);
   expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
   await page.goto("/dashboard/arriendos");

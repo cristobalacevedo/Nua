@@ -76,3 +76,6 @@ Thumbs.db
 # Graphify (grafo de conocimiento generado localmente)
 graphify-out/
 frontend/dist-consola/
+frontend/dist-visual/
+frontend/playwright-report-visual/
+frontend/test-results-visual/

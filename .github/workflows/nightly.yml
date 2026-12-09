@@ -1,0 +1,98 @@
+# Regresión completa de cada noche sobre main (anexos/plan-pruebas-automatizadas.md, secciones 7.1 y 7.6): todos
+# los e2e y la carga contra el stack de producción. Lo rápido (backend con la regresión del modelo, Vitest, humo,
+# regresión visual y los e2e @critical) corre en cada PR (ci.yml). También se corre a mano: Actions > Noche.
+name: Noche
+
+on:
+  schedule:
+    # 06:00 UTC: las 3 de la mañana en Chile.
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    name: e2e completos (Playwright contra Docker Compose)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # Antes de levantar el stack (ver ci.yml: el volumen anónimo de node_modules).
+      - name: Dependencias de Playwright
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Levantar el stack
+        run: docker compose up -d --build db backend frontend consola
+      - name: Esperar al backend y sembrar los datos
+        run: |
+          for i in $(seq 1 60); do curl -sf http://localhost:8000/api/health/ && break; sleep 5; done
+          docker compose exec -T backend python seed_core_data.py
+      - name: Playwright
+        working-directory: frontend
+        run: npx playwright test
+      - if: failure()
+        run: docker compose logs --tail 200 backend
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-noche
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
+
+  # RNF03 (p95 < 500 ms con 50 usuarios) y RNF04 (riesgo p95 < 250 ms), y no más de un 30 % peor que la última
+  # noche que pasó (perf/check_regression.py). La referencia va en la caché de Actions: se restaura la más
+  # reciente y, si esta noche pasa, se guarda la nueva.
+  carga:
+    name: Carga (stack de producción)
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE: docker compose -p nua-perf -f docker-compose.prod.yml
+      SECRET_KEY: ci-perf-secret-key-solo-para-el-stack-desechable-del-ci-0123456789
+      DB_APP_PASSWORD: ci-perf-nua-app-password
+      PROD_HTTP_PORT: "8089"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Levantar el stack de producción
+        run: $COMPOSE up -d --build
+      - name: Sembrar la cartera de la carga
+        run: |
+          for i in $(seq 1 60); do curl -sf http://localhost:8089/api/health/ && break; sleep 5; done
+          $COMPOSE exec -T backend python seed_core_data.py
+          $COMPOSE exec -T backend python perf/seed_load.py
+      - name: Medición anterior
+        uses: actions/cache/restore@v4
+        with:
+          path: perf-referencia
+          key: carga-${{ github.run_id }}
+          restore-keys: carga-
+      - name: Carga (50 usuarios, 60 s)
+        run: |
+          mkdir -p perf-referencia perf-resultados
+          docker run --rm --network nua-perf_nua_prod_network -v "$PWD/backend/perf:/perf" \
+            -v "$PWD/perf-resultados:/out" nua-perf-backend \
+            python /perf/load_test.py --base http://frontend --host localhost --email admin@nua.cl \
+            --password admin123 --users 50 --duration 60 --ramp-up 10 --json /out/resultados.json
+      - name: Revisar contra los requisitos y la noche anterior
+        run: |
+          python3 backend/perf/check_regression.py perf-resultados/resultados.json \
+            --baseline perf-referencia/base.json --save-baseline perf-referencia/base.json
+      - name: Guardar la medición como referencia
+        uses: actions/cache/save@v4
+        with:
+          path: perf-referencia
+          key: carga-${{ github.run_id }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: carga
+          path: perf-resultados/
+          retention-days: 30
+      - if: failure()
+        run: $COMPOSE logs --tail 200 backend

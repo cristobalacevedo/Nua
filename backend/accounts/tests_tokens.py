@@ -5,6 +5,7 @@ de antes, el refresh usado como access y el de una cuenta del staff. Ninguno ent
 """
 import base64
 import json
+import unittest
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -86,3 +87,28 @@ class BadTokenTests(TestCase):
                 client = APIClient()
                 client.credentials(HTTP_AUTHORIZATION=value)
                 self.assertIn(client.get(URL).status_code, (401, 403))
+
+
+@tag('regression', 'DEF-20')
+class AccessTokenLifetimeTests(TestCase):
+    """
+    DEF-20: el access token de la app dura 7 días. Uno robado sirve una semana y no hay cómo revocarlo
+    (solo el refresh va a la lista negra). Debe durar 30 minutos o menos y renovarse con el refresh.
+    """
+
+    def login_token(self):
+        make_member(make_organization('Corredora tokens'), 'duracion', password='Cl4ve!segura')
+        response = self.client.post('/api/auth/login/', {'email': 'duracion@ejemplo.cl', 'password': 'Cl4ve!segura'},
+                                    content_type='application/json')
+        self.assertEqual(response.status_code, 200)
+        return AccessToken(response.json()['access'])
+
+    @unittest.expectedFailure  # DEF-20: hoy dura 7 días
+    def test_the_access_token_lasts_thirty_minutes_at_most(self):
+        token = self.login_token()
+        self.assertLessEqual(token['exp'] - token['iat'], 30 * 60)
+
+    def test_the_refresh_token_outlives_the_access_token(self):
+        token = self.login_token()
+        refresh = RefreshToken.for_user(get_user_model().objects.get(email='duracion@ejemplo.cl'))
+        self.assertGreater(refresh['exp'] - refresh['iat'], token['exp'] - token['iat'])

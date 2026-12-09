@@ -63,7 +63,20 @@ Plan para llevar las pruebas de Nua a cinco niveles explícitos (unitario, integ
 >   - `docker-compose.prod.yml` ya no fija los nombres de los contenedores, que impedían dos proyectos `-p` a la vez.
 >   - `smoke.py` tiene sus propias pruebas (`core/tests_smoke_script.py`): sus chequeos de la API contra el servidor de pruebas de Django, y las cabeceras, xfail y xpass sin red.
 > - Backend: 457 pruebas (15 nuevas). e2e: 27.
-> - Siguiente: P4 (regresión).
+>
+> **P4 terminada (8 de diciembre de 2026).**
+> - **Una prueba por defecto** (7.2): los DEF tienen sus pruebas etiquetadas y `tools/verificar_defectos.py` vuelve a introducir cada uno. Sin el arreglo, fallan sus pruebas en los 22 casos revisados de 15 defectos (más DEF-09 en los e2e). El único hueco fue la fecha futura de un gasto (DEF-05): la prueba existía, pero sin etiqueta.
+> - **Regresión del modelo** (7.4, `ml/tests_regression.py`): 23 pruebas en unos 5 s.
+>   - El generador reproduce el CSV y el entrenamiento reproduce el `.pkl` byte a byte: el modelo es auditable.
+>   - Pisos de métricas, 20 perfiles de referencia, latencia y equidad (falsas alarmas parejas por edad y región).
+>   - Nueve `expectedFailure` documentan DEF-15 a DEF-17 con sus valores: monotonía, comuna (72 % de los perfiles cambia de nivel con las 345 comunas), edad, calibración y entradas incoherentes.
+>   - DEF-14 (RNF05) se mide sin exigirse: una prueba muestra que ni la fórmula exacta del generador lo alcanza.
+> - **Regresión visual** (7.3): 44 capturas en la imagen de Playwright, con la API grabada y el reloj fijo (sin backend ni máscaras). Corren en cada PR en menos de un minuto.
+> - **Rendimiento** (7.6): `perf/check_regression.py` cada noche (`nightly.yml`, con todos los e2e). La medición local dio p95 de 210 ms con 50 usuarios (en I6, 229) y 31 ms en el riesgo (en I6, 43).
+> - **Pruebas nuevas:** DEF-20 (token de 7 días) como `expectedFailure` y `RiskPanel.test.tsx` (DEF-07).
+> - **Arreglos de paso:** `perf/load_test.py` documentaba un `docker run` que se quedaba esperando la base de datos (el `entrypoint` de la imagen); ahora usa `--entrypoint python`.
+> - Backend: 486 pruebas. Vitest: 434. e2e: 27, más 44 capturas.
+> - Siguiente: P5 (E2E).
 
 > **Alcance académico.** El cuerpo del plan cubre solo la app de las corredoras. La consola de plataforma queda en el [anexo A](#anexo-a-consola-de-plataforma-fuera-del-alcance-académico) y no se cuenta en informes ni cifras del proyecto de título.
 
@@ -315,73 +328,95 @@ Ingresar → el Resumen se ve sin errores en la consola del navegador → visita
 
 | Conjunto | Contenido | Cuándo |
 | :--- | :--- | :--- |
-| Rápido (PR) | Backend completo + Vitest + `tsc` + builds + contrato + humo + e2e `@critical` | Cada PR y push |
-| Completo (noche) | Lo anterior + todos los e2e en tres navegadores + visual + modelo + carga + ZAP | Cron diario sobre `main` |
-| Mutación | `mutmut` y Stryker sobre los módulos críticos | Semanal |
+| Rápido (PR) | Backend completo (con la regresión del modelo) + Vitest + `tsc` + builds + contrato + humo + visual + e2e `@critical` | Cada PR y push |
+| Completo (noche) | Todos los e2e + carga (en P5: tres navegadores, `@cp` y ZAP) | Cron diario sobre `main` (`.github/workflows/nightly.yml`) |
+| Mutación | `mutmut` y Stryker sobre los módulos críticos | Semanal (P6) |
 
-Hoy los e2e no corren en los PR: es el vacío de regresión más importante (V12).
+Desde P0 los e2e `@critical` corren en los PR (cerró V12). La regresión visual pasó al conjunto rápido: es determinista, tarda menos de un minuto y una diferencia intencional se acepta en el mismo PR.
 
 ### 7.2 Una prueba por defecto
 
-Cada DEF tiene al menos una prueba etiquetada `DEF-xx`. Para dar por cubierto un defecto se revierte su arreglo en una rama y se confirma que la prueba falla. Estado según los nombres de las pruebas actuales (a verificar al revertir):
+Cada DEF tiene al menos una prueba etiquetada `DEF-xx`: `@tag('regression', 'DEF-xx')` en el backend (`manage.py test --tag DEF-03`), el id en el nombre de la prueba en Vitest (`-t DEF-07`) y `@DEF-xx` en Playwright.
 
-| Defecto | Prueba que lo protege | Qué falta |
+Para dar por cubierto un defecto, `tools/verificar_defectos.py` vuelve a introducirlo en el código, corre solo sus pruebas (deben fallar) y deja el archivo como estaba. Antes corre las mismas pruebas sin tocar nada (deben pasar).
+
+| Defecto | Prueba que lo protege | Verificado en P4 |
 | :--- | :--- | :--- |
-| DEF-01 Escalada de rol en `/api/users/` | `accounts/tests.py` `UserAuthorizationTests` | Etiquetar; queda incluido en la matriz 4.1 |
-| DEF-02 Catálogos y notificaciones abiertos | `core/tests.py` `CatalogAuthorizationTests`, `NotificationAuthorizationTests` | Etiquetar |
-| DEF-03 Doble arriendo, condiciones mutables, pagos borrables | `properties/tests.py` `RentalIntegrityTests` | Concurrencia real (5.1.3) |
-| DEF-04 RUT repetido en otro formato | `people/tests.py` `PersonValidationTests`, CP-07 | Etiquetar; propiedades (4.1) |
-| DEF-05 Fecha futura, montos ≤ 0, calendario editable | `AmountAndTypeValidationTests`, CP-11 | Etiquetar |
-| DEF-06 Tasa sobre 100 %, meses en inglés, mes en UTC | `DashboardKpiTests`, `UserTimezoneTests` | Propiedad de la tasa (4.1); zonas extremas |
-| DEF-07 "Evaluar con IA" con datos inventados | `RiskPage`, `NewRentalPanel` (por verificar) | Prueba que revise que el cuerpo enviado lleva los datos del formulario |
-| DEF-08 Autocomplete fuera de pantalla | — | Vitest del kit + e2e en el panel de gasto |
-| DEF-09 Controles táctiles a 320 px | `e2e/movil.spec.ts` | Etiquetar |
-| DEF-10 Vulnerabilidades de dependencias | `pip-audit` en CI | — |
-| DEF-11 Valor en pesos recalculado desde la UF | `utils/property.test.ts` | Etiquetar (el backend no convierte: la conversión es solo del frontend) |
-| DEF-12 "Sin conexión" no se recuperaba | `LoginForm.test.tsx` ("vuelve a revisar sola cada 5 s") | Etiquetar |
-| DEF-13 Ids correlativos | `core/tests_public_ids.py` | Etiquetar |
-| DEF-14 a DEF-17 Modelo (F1, comuna y edad, calibración, combinaciones incoherentes) | — | Regresión del modelo (7.4), con `expectedFailure` mientras sigan abiertos |
-| DEF-18 UF sin respaldo | `core/tests_uf.py` | Etiquetar |
-| DEF-19 `/media/` público | `smoke/smoke.py` (xfail) | Humo: `GET /media/…` sin sesión debe dar 403 (defecto conocido hasta arreglarlo; hecho en P3) |
-| DEF-20 Token de 7 días | — | Prueba de que el access dura ≤ 30 min (`expectedFailure` hasta arreglarlo) |
-| DEF-21 `e2e_test.py` roto | — | Se elimina; lo reemplaza el humo (6) |
-| DEF-22 Avisos de react-router 6 | `npm audit` en CI | Cerrado el 2026-12-08: los avisos pasaron a severidad alta y se subió a react-router 7 |
-| DEF-23 e2e dependían de la cuenta titular | — | Datos propios por corrida (8.1) |
-| DEF-24 La ficha 404 decía "intenta de nuevo" | — | Vitest de la ficha con 404 (5.3) |
+| DEF-01 Escalada de rol en `/api/users/` | `accounts/tests.py` `UserAuthorizationTests`; la matriz de acceso | Cualquiera asigna cualquier rol: falla |
+| DEF-02 Catálogos y notificaciones abiertos | `core/tests.py` `CatalogAuthorizationTests`, `NotificationAuthorizationTests` | Catálogos globales escribibles; notificaciones de todos: fallan |
+| DEF-03 Doble arriendo, condiciones mutables, pagos borrables | `RentalIntegrityTests`, `properties/tests_concurrency.py` | Sin revisar la disponibilidad con la fila bloqueada; condiciones editables; pagos cobrados borrables: fallan |
+| DEF-04 RUT repetido en otro formato | `people/tests.py` `PersonValidationTests` | RUT sin formato canónico: falla |
+| DEF-05 Fecha futura, montos ≤ 0, calendario editable | `AmountAndTypeValidationTests`, `tests_risk_expenses.py` (fecha del gasto) | Fecha de pago futura y de gasto futura: fallan. La del gasto no se detectaba hasta etiquetar su prueba |
+| DEF-06 Tasa sobre 100 %, meses en inglés, mes en UTC | Tres de `DashboardKpiTests` y dos de `UserTimezoneTests` | Tasa con lo pagado de otros meses; meses en inglés; mes en UTC: fallan |
+| DEF-07 "Evaluar con IA" con datos inventados | `RiskPage.test.tsx` y `RiskPanel.test.tsx` (nueva) | Evalúa con datos inventados; no parte con los datos del contrato: fallan |
+| DEF-08 Autocomplete fuera de pantalla | `Kit.test.tsx` (la lista va en un portal) | La lista queda dentro del panel animado: falla |
+| DEF-09 Controles táctiles a 320 px | `e2e/movil.spec.ts` (`@DEF-09`) | Etiquetado; se verifica con los e2e (no entra en la herramienta, que corre Vitest y el backend) |
+| DEF-10 Vulnerabilidades de dependencias | `pip-audit` y `npm audit` en el CI | — |
+| DEF-11 Valor en pesos recalculado desde la UF | `utils/property.test.ts` (2) | Pesos recalculados desde la UF guardada: falla |
+| DEF-12 "Sin conexión" no se recuperaba | `LoginForm.test.tsx` | Sin conexión no vuelve a revisar: falla |
+| DEF-13 Ids correlativos | `core/tests_public_ids.py` | Id entero en la API: falla |
+| DEF-14 a DEF-17 Modelo | `ml/tests_regression.py` (7.4) | Nueve `expectedFailure`; sin la marca, cada una falla por su aserción con el valor medido (ninguna por un error) |
+| DEF-18 UF sin respaldo | `core/tests_uf.py`, `DashboardKpiTests` | UF sin el respaldo guardado: falla |
+| DEF-19 `/media/` público | `smoke/smoke.py` (xfail, P3) | — |
+| DEF-20 Token de 7 días | `accounts/tests_tokens.py` `AccessTokenLifetimeTests` (`expectedFailure`, nueva) | Con el access de 15 minutos, la marca avisa ("unexpected success") |
+| DEF-21 `e2e_test.py` roto | — | Se eliminó; lo reemplaza el humo (6) |
+| DEF-22 Avisos de react-router 6 | `npm audit` en el CI | Cerrado el 2026-12-08 (react-router 7) |
+| DEF-23 e2e dependían de la cuenta titular | `organizations/tests_e2e_setup.py` | `e2e_setup` sin la cuenta de invitado: falla |
+| DEF-24 La ficha 404 decía "intenta de nuevo" | `PeoplePage.integration.test.tsx` | La ficha 404 invita a reintentar: falla |
 
 Un `expectedFailure` que empieza a pasar hace fallar la suite ("unexpected success"). Así, cuando se arregla el defecto, la prueba avisa que hay que quitar la marca.
 
-### 7.3 Regresión visual
+### 7.3 Regresión visual (`frontend/e2e-visual/`)
 
-- `toHaveScreenshot` de Playwright para las nueve pantallas, en claro y oscuro, a 1366 px y a 375 px: 36 capturas base. Se agregan una ficha y un formulario abiertos por módulo.
-- Las capturas base se generan y comparan **dentro de la imagen oficial de Playwright** (`mcr.microsoft.com/playwright:v1.62.1-noble`), no en Windows: las fuentes del sistema cambian el renderizado. Las fuentes de Nua ya están autoalojadas.
-- Datos deterministas (8.1) y máscaras para lo que cambia con el día: la UF, "hace N días" y las fechas relativas.
-- Umbral `maxDiffPixelRatio: 0.01`. Una diferencia intencional se acepta con `--update-snapshots` en el mismo PR.
+- 44 capturas: las nueve pantallas (ingreso, Resumen, Arriendos, Pagos, Propiedades, Personas, Gastos, Riesgo y Configuración) en claro y oscuro, a 1366 px y a 375 px con el dedo (36), más una ficha y un formulario abiertos por módulo en escritorio claro (8).
+- **Sin backend y sin depender del día**:
+  - Las respuestas de la API se grabaron una vez contra el stack de desarrollo con la cuenta titular de `e2e_setup` (`npm run visual:record`), una grabación HAR por captura.
+  - Al comparar, se reproducen con el reloj del navegador fijo en el día de la grabación, sobre el build estático `dist-visual/`. Así no hacen falta máscaras para la UF, "hace N días" ni las fechas.
+  - Una petición que no está grabada se corta: la pantalla cambia y la prueba falla.
+  - Las grabaciones van sin firma en los tokens, sin cabeceras de autenticación y sin la clave.
+- Se generan y comparan **dentro de la imagen oficial de Playwright** (`mcr.microsoft.com/playwright:v<versión>-noble`, la misma versión que la instalada) con `npm run visual`, también en Windows. Las fuentes de Nua están autoalojadas.
+- Umbral `maxDiffPixelRatio: 0.01`. Una diferencia intencional se acepta con `npm run visual:update` en el mismo PR. Si la pantalla pide un dato nuevo a la API, primero hay que volver a grabar.
+- Verificado: con el título de las páginas un punto más chico, fallan las 24 capturas de escritorio y pasan las de 375 px (el cambio era solo desde `sm`).
 
 ### 7.4 Regresión del modelo ML (`ml/tests_regression.py`)
 
-El dataset (`ml/data/dataset_arriendos_morosidad_60k.csv`) y el `.pkl` están versionados, así que esto corre en el CI:
+El dataset (`ml/data/dataset_arriendos_morosidad_60k.csv`) y el `.pkl` están versionados, así que esto corre en el CI con el resto del backend: 23 pruebas en unos 5 s. Para variar las entradas en lote, `ScoringService` expone `features()` y `probabilities()`, las mismas que usa `predict`.
 
-| Prueba | Criterio | Hoy |
+| Prueba | Criterio | Medido el 2026-12-08 |
 | :--- | :--- | :--- |
-| Versión fijada | `model_version` igual al hash esperado: reentrenar obliga a actualizar la prueba a propósito | Pasa |
-| Piso de métricas | Con el split 80/20 y `random_state=42`: ROC-AUC ≥ 0,91 y PR-AUC ≥ 0,70 | Pasa (0,919 y 0,711) |
-| Predicciones de referencia | 20 perfiles fijos (los presets y los bordes): el nivel no cambia y el puntaje varía ≤ 0,01 | Pasa |
-| Monotonía | Más atrasos, más días de atraso o DICOM no bajan el riesgo; más sueldo o más antigüedad no lo suben | `expectedFailure` (DEF-15) |
-| Invariancia a la comuna | El mismo perfil no cambia de nivel al cambiar de comuna | `expectedFailure` (DEF-15) |
-| Sensibilidad a la edad | La edad no cambia el nivel (Ley 21.719) | `expectedFailure` (DEF-15) |
-| Calibración | ECE ≤ 0,05; probabilidad media ≈ tasa base ± 2 puntos | `expectedFailure` (DEF-16) |
-| Validación cruzada de entradas | Sueldo de $1, o 0 atrasos con días de atraso: 400 | `expectedFailure` (DEF-17) |
-| Generador determinista | `generate_rental_dataset.py` con la semilla da el mismo hash del CSV | Por medir |
-| Latencia | Inferencia de una fila < 50 ms (RNF04 pide < 250 ms el endpoint) | Pasa (~2 ms) |
+| Versión fijada | `model_version` y el hash del CSV iguales a los esperados: reentrenar obliga a actualizar la prueba a propósito | Pasa |
+| Generador determinista | `generate_rental_dataset.py` con la semilla reproduce el CSV | Pasa: el mismo hash, en 1,2 s |
+| Entrenamiento reproducible | `train_delinquency_model.py` reproduce el `.pkl` versionado byte a byte, con las mismas métricas | Pasa, en 2,1 s: el modelo es auditable |
+| Comunas | Las del catálogo (`chile_regions_towns.json`) son las que conoce el modelo | Pasa: 345 y 16 regiones |
+| Piso de métricas | Split 80/20, `random_state=42`: ROC-AUC ≥ 0,91 y PR-AUC ≥ 0,70 | Pasa (0,919 y 0,711) |
+| Métricas de clasificación (DEF-14) | No bajan: con el umbral 0,5, precisión ≥ 0,47, sensibilidad ≥ 0,79 y F1 ≥ 0,59; mejor F1 ≥ 0,66 | Pasa (0,488; 0,809; 0,609; 0,679) |
+| RNF05 fuera de alcance | La fórmula exacta del generador, sin su ruido, no llega a F1 0,75 ni a precisión 0,80 con sensibilidad ≥ 0,5 | Pasa: el requisito no se cumple cambiando el modelo, sino los datos o el requisito |
+| Predicciones de referencia | 20 perfiles fijos (presets y bordes): mismo nivel y probabilidad ± 0,01 | Pasa |
+| Latencia | Inferencia de una fila < 50 ms (mediana de 20) | Pasa (~5 ms con `predict`) |
+| DICOM monótono | Tener DICOM nunca baja el riesgo | Pasa |
+| Monotonía (DEF-15) | Más atrasos o días de atraso no bajan el riesgo; más sueldo o antigüedad no lo suben (300 perfiles reales; tolerancia 0,01) | `expectedFailure`: fallan el 10 %, 11 %, 68 % y 39 % de los perfiles |
+| Invariancia a la comuna (DEF-15) | El mismo perfil no cambia de nivel en ninguna de las 345 comunas | `expectedFailure`: cambia el 72 %. El preset "medio" va de 2 % (Cobquecura) a 87 % (Ovalle) |
+| Edad (DEF-15, Ley 21.719) | 20, 30, 45 y 60 años dan el mismo nivel | `expectedFailure`: cambia el 9 % |
+| Calibración (DEF-16) | ECE ≤ 0,05 y probabilidad media ≈ tasa real ± 2 puntos | `expectedFailure`: ECE 0,130; media 22,6 % con tasa real 9,5 % |
+| Entradas incoherentes (DEF-17) | Sueldo de $1, o días de atraso sin atrasos: 400 | `expectedFailure`: hoy se evalúan |
+| Equidad (agregada en P4) | Falsas alarmas ("Alto" a quien paga) parejas entre tramos de edad y entre regiones: diferencia ≤ 5 puntos | Pasa: 6,4 % a 7,7 % por edad; 6,1 % a 9,0 % por región |
+
+La auditoría del 15 de noviembre midió el cambio de comuna con dos comunas al azar (14 %); con las 345 comunas es mucho mayor. La equidad por grupo pasa aunque la edad cambie el nivel de algunos perfiles: los errores que perjudican al postulante se reparten parejo, pero el puntaje de una persona concreta sí depende de su edad.
 
 ### 7.5 Regresión de la API
 
-El `schema.yml` versionado (5.2) es la línea base: un campo que desaparece o cambia de tipo se ve en el diff del PR.
+`backend/openapi.json` versionado (P2) es la línea base: un campo que desaparece o cambia de tipo se ve en el diff del PR, y `core/tests_schema.py` falla si el archivo queda desactualizado.
 
 ### 7.6 Regresión de rendimiento (noche)
 
-`perf/load_test.py` contra el stack de producción, con 50 usuarios: p95 < 500 ms (RNF03; en I6 fue 229 ms) y scoring p95 < 250 ms (RNF04; en I6 fue 43 ms). Falla si se pasa un 30 % de la última medición guardada.
+`perf/load_test.py` contra el stack de producción, con 50 usuarios durante 60 s y la cartera de `perf/seed_load.py`; `perf/check_regression.py` revisa el resultado (con sus pruebas en `core/tests_perf_check.py`):
+
+- RNF03: p95 de la carga < 500 ms (en I6 fue 229 ms).
+- RNF04: p95 de la estimación de riesgo sin carga < 250 ms (en I6 fue 43 ms).
+- Errores en la carga ≤ 1 %.
+- No más de un 30 % peor que la última noche que pasó (con 20 ms de holgura).
+
+La medición de referencia vive en la caché de Actions: cada noche restaura la más reciente y, si pasa, guarda la nueva. Una referencia de un equipo de desarrollo no sirve para el runner del CI.
 
 ---
 
@@ -472,9 +507,8 @@ RNF08 del informe ("cobertura ≥ 80 % en la lógica financiera") queda cubierto
 
 | Disparador | Trabajos |
 | :--- | :--- |
-| PR y push | `backend` (tests con cobertura y umbral, `makemigrations --check`, `schema.yml` al día, `pip-audit`) · `frontend` (`tsc` con el contrato, Vitest con cobertura y umbral, builds, `npm audit`) · `smoke` (stack de producción) · `e2e-pr` (stack de desarrollo, `e2e_setup`, el proyecto `smoke` + `@critical` en Chromium) |
-| Push a `main` | Lo anterior + todos los e2e en Chromium |
-| Noche (cron) | E2E en Chromium, Firefox, WebKit y móvil · `@cp` · visual · modelo ML · carga · ZAP baseline de la app |
+| PR y push | `backend` (tests con cobertura y umbral, incluida la regresión del modelo, `makemigrations --check`, `openapi.json` al día, `pip-audit`) · `frontend` (`tsc` con el contrato, Vitest con cobertura y umbral, builds, `npm audit`) · `smoke` (stack de producción) · `visual` (44 capturas en la imagen de Playwright) · `e2e` (stack de desarrollo, `e2e_setup`, el proyecto `smoke` + `@critical` en Chromium) |
+| Noche (cron, `nightly.yml`) | Todos los e2e en Chromium · carga contra el stack de producción. En P5: Firefox, WebKit, `@cp` y ZAP |
 | Semanal | Mutación (backend y frontend) |
 | Despliegue | Humo 6.1 y 6.2 contra el entorno destino; si falla, se vuelve a la versión anterior |
 

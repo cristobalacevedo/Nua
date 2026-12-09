@@ -4,7 +4,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, tag
 from organizations.testing import create_member, create_superuser_member, default_organization
 from django.urls import reverse
 from rest_framework import status
@@ -82,6 +82,7 @@ class ExpenseFilterTests(Base):
             self.client.delete(reverse('expense-detail', args=[response.data['id']]))
             self.assertFalse(os.path.exists(path))  # sin archivos huérfanos en media/
 
+    @tag('regression', 'DEF-05')
     def test_future_date_is_rejected(self):
         with frozen(2026, 11, 9, 15, 0):
             response = self.client.post(reverse('expense-list'), {
