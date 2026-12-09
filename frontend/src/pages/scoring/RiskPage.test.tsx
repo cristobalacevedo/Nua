@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import RiskPage from "./RiskPage";
 import { RiskSection } from "../../components/risk/RiskSection";
 import { usePredict, useRiskAssessments, useSaveAssessment, useScoringOptions } from "../../hooks/useRisk";
-import { useHasRisk, useMe } from "../../hooks/useMe";
+import { useCanWrite, useHasRisk, useMe } from "../../hooks/useMe";
 import { usePersonActions } from "../../hooks/usePeople";
 import { makeOrganizationSummary, makeProfile, uid } from "../../test/fixtures";
 import type { RiskAssessment, ScoringOptions, ScoringResult } from "../../types/api";
@@ -20,6 +20,7 @@ vi.mock("../../hooks/useRisk", () => ({
 vi.mock("../../hooks/useMe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks/useMe")>()),
   useMe: vi.fn(() => ({ data: undefined })),
+  useCanWrite: vi.fn(() => ({ canWrite: true, reason: null })),
   useHasRisk: vi.fn(() => true),
 }));
 vi.mock("../../hooks/usePeople", async (importOriginal) => ({
@@ -166,6 +167,17 @@ describe("Riesgo", () => {
       person: uid(1),
       rental: uid(31),
     });
+  });
+
+  it("DEF-26 en solo lectura evalúa, pero no ofrece guardar en una ficha", async () => {
+    vi.mocked(useCanWrite).mockReturnValue({ canWrite: false, reason: "Tu rol es Invitado: solo puedes consultar." });
+    renderPage(`/dashboard/riesgo?arrendatario=${uid(1)}`);
+    await userEvent.click(screen.getByRole("button", { name: "Evaluar" }));
+    const resultado = screen.getByRole("region", { name: "Resultado" });
+    expect(resultado).toHaveTextContent("Altopuntaje 5 de 100");
+    expect(resultado).toHaveTextContent("La evaluación se puede calcular, pero no guardar en una ficha.");
+    expect(within(resultado).queryByRole("button", { name: "Guardar evaluación" })).not.toBeInTheDocument();
+    vi.mocked(useCanWrite).mockReturnValue({ canWrite: true, reason: null });
   });
 
   it("crea el arrendatario sin salir de la página y lo deja elegido para guardar", async () => {

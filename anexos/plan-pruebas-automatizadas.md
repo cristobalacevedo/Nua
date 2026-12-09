@@ -76,7 +76,29 @@ Plan para llevar las pruebas de Nua a cinco niveles explícitos (unitario, integ
 > - **Pruebas nuevas:** DEF-20 (token de 7 días) como `expectedFailure` y `RiskPanel.test.tsx` (DEF-07).
 > - **Arreglos de paso:** `perf/load_test.py` documentaba un `docker run` que se quedaba esperando la base de datos (el `entrypoint` de la imagen); ahora usa `--entrypoint python`.
 > - Backend: 486 pruebas. Vitest: 434. e2e: 27, más 44 capturas.
-> - Siguiente: P5 (E2E).
+>
+> **P5 terminada (9 de diciembre de 2026).**
+> - **44 e2e nuevos** (71 en total, 67 sin la consola) en diez archivos: ingreso y sesión, activación, Resumen, suscripción, roles, propiedades, personas, contratos y pagos, gastos y riesgo, Configuración y navegación. Más los paneles con errores de validación en axe (claro y oscuro). Cubren el catálogo de 8.2, salvo "anular el registro" de un pago, que no tiene interfaz (solo la API).
+> - **`e2e_setup` crea una corredora por situación**, para que las pruebas que cambian algo no se pisen:
+>   - Resumen con cifras conocidas.
+>   - Suscripción suspendida, prueba vencida, morosa y cancelada.
+>   - Persona natural con un plan sin Riesgo y el cupo lleno.
+>   - Modo "solo las propias" con dos corredores.
+>   - Una corredora para transferir la titularidad.
+>   - Cuentas para cambiar la clave y el correo, una por activar con su enlace, y una del staff.
+>   - Usa planes propios (`e2e-corredora`, `e2e-independiente`): en desarrollo, los de Nua se editan desde la consola, y el Independiente local tenía Riesgo.
+> - **Lo comparten los specs** por `E2E_DATA` (`e2e/support/data.ts`). `E2E_SETUP=reuse` repite un spec sin volver a crear todo.
+> - **Navegadores:** `E2E_NAVEGADOR=firefox|webkit|movil`, un navegador por corrida y con su propia corredora. En el teléfono (Pixel 7) corren los `@movil` y `@critical`; los 12 pasan. Se agregaron video y traza al fallar.
+> - **Casos CP:** usan `e2e_setup` y la etiqueta `@cp`, y corren de noche con sus capturas como artefacto.
+>   - Nuevos: CP-04 (la API responde 400 en el campo, no 403 como dice el informe) y CP-13 (por la API: el formulario solo ofrece las comunas del modelo).
+>   - CP-06 sale de `organizations/tests_rls.py`.
+> - **Noche** (`nightly.yml`): una matriz de cuatro navegadores, los casos CP y ZAP baseline contra el stack de producción. La medición local de ZAP: ningún FAIL, 66 chequeos bien y 2 avisos informativos.
+> - **Defectos que encontraron las pruebas (corregidos):**
+>   - **DEF-25:** el aviso de sesión expirada decía "Vuelve a ingresar para seguir donde estabas", pero el ingreso llevaba al Resumen. Ahora `?volver=` lleva a la página, también desde un enlace sin sesión. Solo acepta rutas de `/dashboard`, así que no sirve de redirección abierta. "Cerrar sesión" no recuerda la página.
+>   - **DEF-26:** Riesgo ofrecía "Guardar evaluación" en solo lectura (Invitado o cuenta suspendida), y la API respondía 403. Ahora explica la razón, como las demás páginas.
+>   - **DEF-27:** dos filtros cambiados seguidos (la categoría y enseguida la propiedad en Gastos) se pisaban: `setSearchParams` parte de los parámetros del último render, y react-router 7 navega dentro de una transición. Lo destapó un e2e que fallaba a ratos con un worker. `useUrlState` parte ahora del cambio que aún no llega al render.
+> - Backend: 489 pruebas. Vitest: 452 (cobertura: 89 % de líneas y 76,5 % de ramas). e2e: 71 y 14 casos CP; las 44 capturas no cambiaron.
+> - Siguiente: P6 (calidad).
 
 > **Alcance académico.** El cuerpo del plan cubre solo la app de las corredoras. La consola de plataforma queda en el [anexo A](#anexo-a-consola-de-plataforma-fuera-del-alcance-académico) y no se cuenta en informes ni cifras del proyecto de título.
 
@@ -362,7 +384,10 @@ Para dar por cubierto un defecto, `tools/verificar_defectos.py` vuelve a introdu
 | DEF-21 `e2e_test.py` roto | — | Se eliminó; lo reemplaza el humo (6) |
 | DEF-22 Avisos de react-router 6 | `npm audit` en el CI | Cerrado el 2026-12-08 (react-router 7) |
 | DEF-23 e2e dependían de la cuenta titular | `organizations/tests_e2e_setup.py` | `e2e_setup` sin la cuenta de invitado: falla |
-| DEF-24 La ficha 404 decía "intenta de nuevo" | `PeoplePage.integration.test.tsx` | La ficha 404 invita a reintentar: falla |
+| DEF-24 La ficha 404 decía "intenta de nuevo" | `PeoplePage.integration.test.tsx`; `e2e/navegacion.spec.ts` (`@DEF-24`) | La ficha 404 invita a reintentar: falla |
+| DEF-25 El ingreso no volvía a la página tras una sesión expirada (P5) | `returnTo.test.ts`, `LoginForm.test.tsx`, `api.test.ts`, `AppLayout.test.tsx`; `e2e/ingreso.spec.ts` (`@DEF-25`) | Ingreso siempre al Resumen; el 401 sin la página: fallan |
+| DEF-26 Riesgo ofrecía guardar en solo lectura (P5) | `RiskPage.test.tsx`; `e2e/suscripcion.spec.ts` y `e2e/roles.spec.ts` | Guardar habilitado en solo lectura: falla |
+| DEF-27 Dos filtros seguidos se pisaban en la URL (P5) | `useUrlState.test.tsx`; `e2e/gastos-filtros.spec.ts` (`@DEF-27`) | El segundo cambio parte del render anterior: falla |
 
 Un `expectedFailure` que empieza a pasar hace fallar la suite ("unexpected success"). Así, cuando se arregla el defecto, la prueba avisa que hay que quitar la marca.
 
@@ -427,9 +452,9 @@ La medición de referencia vive en la caché de Actions: cada noche restaura la 
 - **Datos propios por corrida.** Un comando `e2e_setup` (solo con `DEBUG`) crea una corredora nueva con una cuenta por rol (titular, administrador, supervisor, corredor e invitado), una segunda corredora para el aislamiento y una cartera determinista: propiedades, personas, contratos con cuotas pagadas, atrasadas y por vencer, y gastos. Las fechas son relativas a hoy. Devuelve las credenciales en JSON al `globalSetup` de Playwright, y el `globalTeardown` la purga. Esto cierra DEF-23 y elimina el choque con el cupo del plan que obligó a correr `configuracion.spec.ts` en serie.
 - **Una sesión por rol.** `storageState` por rol: se ingresa una vez por corrida y no en cada prueba.
 - **Etiquetas:** `@smoke`, `@critical`, `@regresion`, `@a11y`, `@movil`, `@cp` y `@RFxx`.
-- **Navegadores:** Chromium en los PR; Chromium, Firefox, WebKit y un móvil emulado (Pixel 7) de noche.
+- **Navegadores:** Chromium en los PR; Chromium, Firefox, WebKit y un móvil emulado (Pixel 7) de noche. Se elige con `E2E_NAVEGADOR`, un navegador por corrida (P5). En el móvil corren los `@movil` y `@critical`.
 - **Diagnóstico:** `trace: "retain-on-failure"`, video y captura al fallar, subidos como artefactos del CI.
-- **Estado de la suscripción:** un endpoint solo con `DEBUG` (`api/e2e/subscription/`), o `docker compose exec backend python manage.py subscription …` desde el `globalSetup`, para poner la corredora de prueba en cada estado.
+- **Estado de la suscripción (P5):** en vez de cambiar el estado durante la corrida, `e2e_setup` crea una corredora por estado (suspendida, prueba vencida, morosa y cancelada), con un plan propio de los e2e. Así las pruebas corren en paralelo sin pisarse.
 
 ### 8.2 Catálogo de flujos
 
@@ -459,7 +484,7 @@ La medición de referencia vive en la caché de Actions: cada noche restaura la 
 | Arriendos | Eliminar sin pagos; con un pago lo impide | Administrador | Existe (CP-12) |
 | Pagos | Registrar | Corredor | Existe |
 | Pagos | Fecha futura rechazada | Corredor | Existe (CP-11) |
-| Pagos | Anular el registro; filtros por mes y estado; cuotas de un contrato | Corredor | Nuevo |
+| Pagos | Anular el registro; filtros por mes y estado; cuotas de un contrato | Corredor | P5, salvo anular: no tiene interfaz (solo `PATCH payment_date: null`) |
 | Gastos | Registrar con boleta y eliminar | Corredor | Existe |
 | Gastos | Filtros por período, categoría y propiedad; fecha futura rechazada; Autocomplete en el panel (DEF-08) | Corredor | Nuevo |
 | Riesgo | Evaluar y guardar en la ficha | Corredor | Existe (CP-14) |
@@ -478,11 +503,17 @@ La medición de referencia vive en la caché de Actions: cada noche restaura la 
 | Accesibilidad | axe AA en claro y oscuro en todas las páginas, **con cada panel abierto y con errores de validación a la vista**; teclado; movimiento reducido | — | Parcial (falta paneles con errores) |
 | Móvil | 375 px y 320 px, controles de 44 px | — | Existe |
 
-Unas 45 pruebas nuevas, que se suman a las 22 actuales.
+Unas 45 pruebas nuevas, que se suman a las 22 actuales. En P5 se escribieron 44, en `ingreso`, `activacion`, `resumen`, `suscripcion`, `roles`, `propiedades-gestion`, `personas-gestion`, `arriendos-ciclo`, `gastos-filtros`, `cuenta` y `navegacion`, más dos pruebas de axe con errores en `accesibilidad`. Las filas "Nuevo" y "Parcial" quedaron cubiertas, salvo la indicada en Pagos.
 
 ### 8.3 Casos CP
 
 `e2e-cp/casos.spec.ts` sigue siendo la suite de evidencia con capturas para los informes. CP-04, CP-06 y CP-13 no tienen prueba propia en el archivo (sus capturas salen de otros casos); se agregan o se documenta de cuál salen. La suite se etiqueta `@cp` y pasa a correr en el CI de noche, con el mismo `e2e_setup`.
+
+En P5:
+- CP-04: un Administrador ve solo los rangos menores y la API rechaza el suyo. La API responde 400 con el error en `role`, no 403 como dice el informe: hay que corregir el caso en el informe.
+- CP-13: la comuna desconocida da 400. Se prueba por la API, sin captura: el formulario solo ofrece las comunas del modelo.
+- CP-06: queda en `organizations/tests_rls.py`, `test_without_variable_no_row_is_visible`.
+- La suite usa el `globalSetup` de los e2e y corre de noche; las capturas quedan como artefacto `capturas-cp`.
 
 ---
 
@@ -508,7 +539,7 @@ RNF08 del informe ("cobertura ≥ 80 % en la lógica financiera") queda cubierto
 | Disparador | Trabajos |
 | :--- | :--- |
 | PR y push | `backend` (tests con cobertura y umbral, incluida la regresión del modelo, `makemigrations --check`, `openapi.json` al día, `pip-audit`) · `frontend` (`tsc` con el contrato, Vitest con cobertura y umbral, builds, `npm audit`) · `smoke` (stack de producción) · `visual` (44 capturas en la imagen de Playwright) · `e2e` (stack de desarrollo, `e2e_setup`, el proyecto `smoke` + `@critical` en Chromium) |
-| Noche (cron, `nightly.yml`) | Todos los e2e en Chromium · carga contra el stack de producción. En P5: Firefox, WebKit, `@cp` y ZAP |
+| Noche (cron, `nightly.yml`) | Todos los e2e en Chromium, Firefox, WebKit y Pixel 7 (`@movil` y `@critical`), cada uno con su stack · casos `@cp` con capturas · ZAP baseline · carga contra el stack de producción |
 | Semanal | Mutación (backend y frontend) |
 | Despliegue | Humo 6.1 y 6.2 contra el entorno destino; si falla, se vuelve a la versión anterior |
 

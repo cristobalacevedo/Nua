@@ -16,6 +16,26 @@ function Sonda() {
   );
 }
 
+// Dos filtros de la misma página que se cambian seguidos, antes de que la página se vuelva a dibujar.
+function DosFiltros() {
+  const [, setCategoria] = useUrlState("categoria", "todas");
+  const [, setPropiedad] = useUrlState("propiedad", "");
+  const location = useLocation();
+  return (
+    <div>
+      <span data-testid="url">{location.search}</span>
+      <button
+        onClick={() => {
+          setCategoria("todas");
+          setPropiedad("p-7");
+        }}
+      >
+        ambos
+      </button>
+    </div>
+  );
+}
+
 const renderCon = (url: string) =>
   render(
     <MemoryRouter initialEntries={[url]}>
@@ -38,5 +58,16 @@ describe("useUrlState", () => {
     // Conserva los demás parámetros.
     expect(screen.getByTestId("url")).toHaveTextContent("?mes=2026-10");
     expect(screen.getByTestId("url")).not.toHaveTextContent("filtro");
+  });
+
+  it("DEF-27 dos cambios seguidos de filtros distintos no se pisan", () => {
+    render(
+      <MemoryRouter initialEntries={["/gastos?periodo=12m&categoria=Seguros"]}>
+        <DosFiltros />
+      </MemoryRouter>,
+    );
+    act(() => screen.getByText("ambos").click());
+    // La categoría vuelve a "todas" (se quita) y queda la propiedad; el período se conserva.
+    expect(screen.getByTestId("url")).toHaveTextContent("?periodo=12m&propiedad=p-7");
   });
 });

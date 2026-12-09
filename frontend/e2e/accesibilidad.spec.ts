@@ -64,6 +64,35 @@ for (const colorScheme of ["light", "dark"] as const) {
       }
       expect(found).toEqual([]);
     });
+
+    // Los errores de validación a la vista (texto en ladrillo, aria-invalid, mensajes de ayuda) también pasan.
+    test("los paneles y formularios con errores de validación no tienen fallas WCAG 2.1 A/AA", async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.goto("/login");
+      await page.getByRole("button", { name: "Ingresar" }).click();
+      await expect(page.getByText("Escribe tu correo.")).toBeVisible();
+      const found = await violations(page, "/login con errores");
+      await signIn(page);
+      const forms: [string, string, string][] = [
+        ["/dashboard/personas?nuevo=propietario", "Crear", "Nuevo propietario"],
+        ["/dashboard/propiedades?nueva=1", "Siguiente", "Nueva propiedad"],
+        ["/dashboard/arriendos?nuevo=1", "Crear contrato", "Nuevo contrato"],
+        ["/dashboard/gastos?nuevo=1", "Guardar gasto", "Registrar gasto"],
+        ["/dashboard/configuracion/equipo?usuario=nuevo", "Agregar", "Agregar usuario"],
+      ];
+      for (const [url, submit, panel] of forms) {
+        await page.goto(url);
+        const dialog = page.getByRole("dialog", { name: panel });
+        await dialog.getByRole("button", { name: submit, exact: true }).click();
+        await expect(dialog.locator('[aria-invalid="true"]').first()).toBeVisible();
+        found.push(...(await violations(page, `${url} con errores`)));
+      }
+      await page.goto("/dashboard/configuracion/seguridad");
+      await page.getByRole("button", { name: "Cambiar contraseña" }).click();
+      await expect(page.locator('[aria-invalid="true"]').first()).toBeVisible();
+      found.push(...(await violations(page, "seguridad con errores")));
+      expect(found).toEqual([]);
+    });
   });
 }
 

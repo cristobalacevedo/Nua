@@ -7,6 +7,7 @@ import { Alert, Button, Checkbox, LeaderRow, Leaders, TextField, ThemeToggle, Wo
 import { api, apiStatus } from "../utils/api";
 import { useAuthStore, User } from "../store/useAuthStore";
 import { decodeJwt } from "../utils/jwt";
+import { RETURN_PARAM, safeReturnPath } from "../utils/returnTo";
 
 /*
  * Inicio de sesión con el diseño "Libro" (anexos/mockup/libro/login.html).
@@ -50,6 +51,8 @@ const LoginForm: React.FC = () => {
   const [loginError, setLoginError] = useState<string | null>(null);
   const sessionExpired = params.get("motivo") === "expirada";
   const subscriptionCancelled = params.get("motivo") === "cancelada";
+  // Adónde ir al ingresar: la página donde estaba (DEF-25) o el Resumen.
+  const destination = safeReturnPath(params.get(RETURN_PARAM)) ?? "/dashboard";
 
   // Con una sesión vigente no tiene sentido ver el login: ir al resumen (o limpiar si expiró).
   useEffect(() => {
@@ -59,8 +62,8 @@ const LoginForm: React.FC = () => {
       useAuthStore.getState().logout();
       return;
     }
-    navigate("/dashboard", { replace: true });
-  }, [token, navigate]);
+    navigate(destination, { replace: true });
+  }, [token, navigate, destination]);
 
   const savedEmail = localStorage.getItem(STORAGE_REMEMBER_KEY) || "";
   const {
@@ -123,7 +126,7 @@ const LoginForm: React.FC = () => {
       };
       setSession(access, userProfile, data.rememberMe);
       api.defaults.headers.common["Authorization"] = `Bearer ${access}`;
-      navigate("/dashboard", { replace: true });
+      navigate(destination, { replace: true });
     } catch (err: unknown) {
       const error = err as { response?: { status?: number; data?: { detail?: string } } };
       // El 401 de simplejwt ("No se encontró una cuenta de usuario activa…") se cambia por uno más claro.

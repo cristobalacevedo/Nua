@@ -1,5 +1,6 @@
 import axios, { AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } from "axios";
 import { useAuthStore } from "../store/useAuthStore";
+import { loginPath } from "./returnTo";
 
 // Interfaces
 export interface ApiStatusResponse {
@@ -33,19 +34,22 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     // Corredora cancelada (plan de la consola, 4.6): la sesión ya no sirve; el login explica por qué.
+    // Adónde ir se decide antes de cerrar la sesión: al cerrarla, la ruta privada se vuelve a dibujar (a veces en
+    // el mismo instante) y navega a /login, y después ya no se sabría en qué página se estaba (DEF-25).
+    const onLogin = window.location.pathname === "/login";
     if (error.response?.status === 403 && error.response.data?.code === "organization_cancelled") {
       useAuthStore.getState().logout();
-      if (window.location.pathname !== "/login") window.location.href = "/login?motivo=cancelada";
+      if (!onLogin) window.location.href = "/login?motivo=cancelada";
       return Promise.reject(error);
     }
     if (error.response && error.response.status === 401) {
       const isAuthUrl = error.config?.url?.includes("api/auth/");
       if (!isAuthUrl) {
         const hadSession = Boolean(useAuthStore.getState().token);
+        // Con ?volver= el ingreso lleva de vuelta a la página (DEF-25).
+        const destination = loginPath(hadSession ? "expirada" : null, window.location);
         useAuthStore.getState().logout();
-        if (window.location.pathname !== "/login") {
-          window.location.href = hadSession ? "/login?motivo=expirada" : "/login";
-        }
+        if (!onLogin) window.location.href = destination;
       }
     }
     return Promise.reject(error);

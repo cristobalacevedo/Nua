@@ -135,10 +135,10 @@ describe("rutas", () => {
     await waitFor(() => expect(ubicacion()).toBe(despues));
   });
 
-  it("con el token vencido manda al login avisando que la sesión expiró", async () => {
+  it("DEF-25 con el token vencido manda al login avisando que la sesión expiró, y recuerda la página", async () => {
     useAuthStore.setState({ token: tokenVencido });
     renderEn("/dashboard/arriendos");
-    await waitFor(() => expect(ubicacion()).toBe("/login?motivo=expirada"));
+    await waitFor(() => expect(ubicacion()).toBe("/login?motivo=expirada&volver=%2Fdashboard%2Farriendos"));
     expect(await screen.findByText(/Tu sesión expiró/)).toBeInTheDocument();
   });
 });

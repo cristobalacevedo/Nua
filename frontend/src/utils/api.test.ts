@@ -20,13 +20,13 @@ const adapter: AxiosAdapter = async (config) => {
 
 const originalAdapter = api.defaults.adapter;
 const originalLocation = window.location;
-let location: { pathname: string; href: string };
+let location: { pathname: string; search: string; href: string };
 
 const user = { id: "u1", username: "u", email: "u@ejemplo.cl" };
 
 beforeEach(() => {
   api.defaults.adapter = adapter;
-  location = { pathname: "/dashboard/arriendos", href: "" };
+  location = { pathname: "/dashboard/arriendos", search: "?filtro=atrasados", href: "" };
   Object.defineProperty(window, "location", { value: location, configurable: true, writable: true });
   useAuthStore.getState().logout();
   reply = { status: 200, data: {} };
@@ -49,18 +49,18 @@ describe("cliente HTTP", () => {
     expect(AxiosHeaders.from(lastRequest!.headers).get("Authorization")).toBe("Bearer tok-123");
   });
 
-  it("un 401 con sesión la cierra y lleva al ingreso avisando que expiró", async () => {
+  it("DEF-25 un 401 con sesión la cierra y lleva al ingreso avisando que expiró, con la página para volver", async () => {
     useAuthStore.getState().setSession("tok-123", user, false);
     reply = { status: 401, data: { detail: "Token inválido." } };
     await expect(api.get("api/properties/")).rejects.toBeInstanceOf(AxiosError);
     expect(useAuthStore.getState().token).toBeNull();
-    expect(location.href).toBe("/login?motivo=expirada");
+    expect(location.href).toBe("/login?motivo=expirada&volver=%2Fdashboard%2Farriendos%3Ffiltro%3Datrasados");
   });
 
   it("un 401 sin sesión lleva al ingreso sin aviso, y en el ingreso no redirige", async () => {
     reply = { status: 401 };
     await expect(api.get("api/properties/")).rejects.toBeTruthy();
-    expect(location.href).toBe("/login");
+    expect(location.href).toBe("/login?volver=%2Fdashboard%2Farriendos%3Ffiltro%3Datrasados");
     location.pathname = "/login";
     location.href = "";
     await expect(api.get("api/properties/")).rejects.toBeTruthy();

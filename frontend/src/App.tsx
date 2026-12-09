@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from "react";
+import React, { lazy, Suspense, useRef } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Spinner } from "./components/ui";
 import LoginForm from "./components/LoginForm.tsx";
@@ -6,6 +6,7 @@ import MainLayout from "./components/MainLayout.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import ErrorBoundary from "./components/ErrorBoundary.tsx";
 import { useAuthStore } from "./store/useAuthStore.ts";
+import { loginPath } from "./utils/returnTo.ts";
 
 // Páginas con carga diferida
 const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
@@ -35,11 +36,16 @@ export function isTokenExpired(token: string | null): boolean {
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((state) => state.token);
+  const location = useLocation();
+  // Si tuvo sesión y ya no, la cerró quien la usaba ("Cerrar sesión"): el ingreso no recuerda la página.
+  const hadSession = useRef(Boolean(token));
+  if (token) hadSession.current = true;
 
-  if (!token) return <Navigate to="/login" replace />;
+  // Sin sesión desde el principio (p. ej. un enlace a una ficha), ?volver= lleva a la página tras ingresar (DEF-25).
+  if (!token) return <Navigate to={hadSession.current ? "/login" : loginPath(null, location)} replace />;
   // Con el token vencido se va al login avisando; el login es quien limpia la sesión vencida.
   // (Si se cerrara aquí, el token pasaría a null antes de navegar y se perdería el aviso.)
-  if (isTokenExpired(token)) return <Navigate to="/login?motivo=expirada" replace />;
+  if (isTokenExpired(token)) return <Navigate to={loginPath("expirada", location)} replace />;
   return <>{children}</>;
 }
 

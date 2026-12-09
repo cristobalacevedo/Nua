@@ -31,6 +31,7 @@ const renderLogin = (url = "/login") =>
         <Routes>
           <Route path="/login" element={<LoginForm />} />
           <Route path="/dashboard" element={<p>Resumen</p>} />
+          <Route path="/dashboard/pagos" element={<p>Pagos</p>} />
         </Routes>
       </MemoryRouter>
     </AppThemeProvider>,
@@ -104,6 +105,27 @@ describe("LoginForm (Libro)", () => {
       true,
     );
     expect(localStorage.getItem("nua_remembered_email")).toBe("carla@fuentes.cl");
+  });
+
+  it("DEF-25 tras una sesión expirada vuelve a la página donde estaba, y nunca a otro sitio", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.post).mockResolvedValue({ data: { access: fakeJwt, refresh: "r" } });
+    renderLogin("/login?motivo=expirada&volver=%2Fdashboard%2Fpagos");
+    expect(screen.getByText(/seguir donde estabas/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Correo"), "carla@fuentes.cl");
+    await user.type(screen.getByLabelText("Contraseña"), "una-clave");
+    await user.click(screen.getByRole("button", { name: "Ingresar" }));
+    expect(await screen.findByText("Pagos")).toBeInTheDocument();
+  });
+
+  it("DEF-25 un ?volver= a otro sitio se ignora y va al resumen", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.post).mockResolvedValue({ data: { access: fakeJwt, refresh: "r" } });
+    renderLogin("/login?volver=https%3A%2F%2Fotro.cl%2Fdashboard");
+    await user.type(screen.getByLabelText("Correo"), "carla@fuentes.cl");
+    await user.type(screen.getByLabelText("Contraseña"), "una-clave");
+    await user.click(screen.getByRole("button", { name: "Ingresar" }));
+    expect(await screen.findByText("Resumen")).toBeInTheDocument();
   });
 
   it("con un 401 muestra el mensaje en español, no el detalle en inglés de simplejwt", async () => {
