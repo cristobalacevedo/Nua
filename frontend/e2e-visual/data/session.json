@@ -1,0 +1,22 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://localhost:5173",
+      "localStorage": [
+        {
+          "name": "nua_remembered_email",
+          "value": "titular@e2e.nua.cl"
+        },
+        {
+          "name": "token",
+          "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzk3Mzc4MTQ3LCJpYXQiOjE3OTY3NzMzNDcsImp0aSI6ImU1ZmQ1ZTk2NjI1MTRmZGU5NGEzMmU3MjVhNjUzZmYwIiwidXNlcl9pZCI6Ijg0MmNjM2FkLWFlNTEtNDUzMy05ZDQwLTA5NTAxYWUwODEwOSIsInJvbGUiOiJNQVNURVIiLCJ1c2VybmFtZSI6InRpdHVsYXJAZTJlLm51YS5jbCIsInRpbWV6b25lIjoiQW1lcmljYS9TYW50aWFnbyJ9.firma-de-prueba"
+        },
+        {
+          "name": "auth-storage",
+          "value": "{\"state\":{\"token\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzk3Mzc4MTQ3LCJpYXQiOjE3OTY3NzMzNDcsImp0aSI6ImU1ZmQ1ZTk2NjI1MTRmZGU5NGEzMmU3MjVhNjUzZmYwIiwidXNlcl9pZCI6Ijg0MmNjM2FkLWFlNTEtNDUzMy05ZDQwLTA5NTAxYWUwODEwOSIsInJvbGUiOiJNQVNURVIiLCJ1c2VybmFtZSI6InRpdHVsYXJAZTJlLm51YS5jbCIsInRpbWV6b25lIjoiQW1lcmljYS9TYW50aWFnbyJ9.firma-de-prueba\",\"user\":{\"id\":\"842cc3ad-ae51-4533-9d40-09501ae08109\",\"username\":\"titular@e2e.nua.cl\",\"email\":\"titular@e2e.nua.cl\",\"role\":\"MASTER\",\"timezone\":\"America/Santiago\"},\"rememberMe\":true},\"version\":0}"
+        }
+      ]
+    }
+  ]
+}

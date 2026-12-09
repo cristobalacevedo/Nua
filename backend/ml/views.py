@@ -38,6 +38,53 @@ class ScoringPredictView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
+# Perfiles de ejemplo del formulario de Riesgo (también los usa la regresión del modelo, ml/tests_regression.py).
+PRESETS = {
+    "solvente": {
+        "nombre": "Perfil Solvente (Bajo Riesgo)",
+        "region": "Región Metropolitana de Santiago",
+        "comuna": "Providencia",
+        "tipo_propiedad": "Departamento",
+        "monto_arriendo_clp": 650000,
+        "sueldo_liquido_clp": 2600000,
+        "duracion_meses": 12,
+        "edad_arrendatario": 34,
+        "antiguedad_laboral_meses": 36,
+        "morosidad_previa_dicom": 0,
+        "atrasos_ultimos_6m": 0,
+        "dias_atraso_promedio": 0.0
+    },
+    "medio": {
+        "nombre": "Perfil Límite (Riesgo Moderado)",
+        "region": "Región Metropolitana de Santiago",
+        "comuna": "San Miguel",
+        "tipo_propiedad": "Departamento",
+        "monto_arriendo_clp": 430000,
+        "sueldo_liquido_clp": 1200000,
+        "duracion_meses": 12,
+        "edad_arrendatario": 28,
+        "antiguedad_laboral_meses": 14,
+        "morosidad_previa_dicom": 0,
+        "atrasos_ultimos_6m": 1,
+        "dias_atraso_promedio": 4.5
+    },
+    "riesgoso": {
+        "nombre": "Perfil Crítico (Alto Riesgo / DICOM)",
+        "region": "Región Metropolitana de Santiago",
+        "comuna": "Estación Central",
+        "tipo_propiedad": "Departamento",
+        "monto_arriendo_clp": 380000,
+        "sueldo_liquido_clp": 780000,
+        "duracion_meses": 12,
+        "edad_arrendatario": 25,
+        "antiguedad_laboral_meses": 4,
+        "morosidad_previa_dicom": 1,
+        "atrasos_ultimos_6m": 3,
+        "dias_atraso_promedio": 18.0
+    }
+}
+
+
 class ScoringOptionsView(APIView):
     """
     Retorna opciones de configuración, regiones y comunas completas de Chile y perfiles de prueba.
@@ -80,57 +127,12 @@ class ScoringOptionsView(APIView):
 
         all_comunas = sorted(list(set(all_comunas)))
 
-        presets = {
-            "solvente": {
-                "nombre": "Perfil Solvente (Bajo Riesgo)",
-                "region": "Región Metropolitana de Santiago",
-                "comuna": "Providencia",
-                "tipo_propiedad": "Departamento",
-                "monto_arriendo_clp": 650000,
-                "sueldo_liquido_clp": 2600000,
-                "duracion_meses": 12,
-                "edad_arrendatario": 34,
-                "antiguedad_laboral_meses": 36,
-                "morosidad_previa_dicom": 0,
-                "atrasos_ultimos_6m": 0,
-                "dias_atraso_promedio": 0.0
-            },
-            "medio": {
-                "nombre": "Perfil Límite (Riesgo Moderado)",
-                "region": "Región Metropolitana de Santiago",
-                "comuna": "San Miguel",
-                "tipo_propiedad": "Departamento",
-                "monto_arriendo_clp": 430000,
-                "sueldo_liquido_clp": 1200000,
-                "duracion_meses": 12,
-                "edad_arrendatario": 28,
-                "antiguedad_laboral_meses": 14,
-                "morosidad_previa_dicom": 0,
-                "atrasos_ultimos_6m": 1,
-                "dias_atraso_promedio": 4.5
-            },
-            "riesgoso": {
-                "nombre": "Perfil Crítico (Alto Riesgo / DICOM)",
-                "region": "Región Metropolitana de Santiago",
-                "comuna": "Estación Central",
-                "tipo_propiedad": "Departamento",
-                "monto_arriendo_clp": 380000,
-                "sueldo_liquido_clp": 780000,
-                "duracion_meses": 12,
-                "edad_arrendatario": 25,
-                "antiguedad_laboral_meses": 4,
-                "morosidad_previa_dicom": 1,
-                "atrasos_ultimos_6m": 3,
-                "dias_atraso_promedio": 18.0
-            }
-        }
-
         return Response({
             "regiones": regiones_list,
             "comunas": all_comunas,
             "tipos_propiedad": ["Departamento", "Casa"],
             "comuna_region_map": comuna_region_map,
-            "presets": presets
+            "presets": PRESETS
         })
 
 

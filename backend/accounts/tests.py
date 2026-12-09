@@ -1,6 +1,6 @@
 from unittest import mock
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from organizations.testing import create_member, create_superuser_member, default_organization, email_for
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
@@ -116,6 +116,7 @@ class AccountsSerializerTests(TestCase):
         self.assertTrue(user.check_password('serpassword'))
 
 
+@tag('regression', 'DEF-01')
 class UserAuthorizationTests(TestCase):
     """Regresión del hallazgo C1 de la auditoría QA (2026-11-05): escalada de privilegios en /api/users/."""
 
@@ -369,6 +370,7 @@ class UserTimezoneTests(TestCase):
         self.assertEqual(claims['timezone'], 'UTC')
 
     # El resumen incluye la UF de mindicador.cl: se simula para no depender de la red.
+    @tag('regression', 'DEF-06')
     @mock.patch('core.uf_utils.get_uf_value', return_value=None)
     def test_dashboard_month_follows_user_timezone(self, _get_uf_value):
         santiago = self.jwt_client('cl', 'Cl1ente!pass')
@@ -388,6 +390,7 @@ class UserTimezoneTests(TestCase):
         self.assertEqual(second['kpis']['total_expected'], 0)
         self.assertEqual(third['timezone'], 'America/Santiago')
 
+    @tag('regression', 'DEF-06')
     def test_future_payment_date_uses_user_timezone(self):
         url = reverse('payment-detail', args=[self.payment.public_id])
         # 02:00 UTC del 6 de noviembre: en Santiago aún es el 5, así que el 6 es "futuro".

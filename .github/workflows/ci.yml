@@ -152,6 +152,34 @@ jobs:
             frontend/test-results/
           retention-days: 7
 
+  # Regresión visual (plan de pruebas, sección 7.3): 44 capturas contra las grabaciones de la API
+  # (frontend/e2e-visual/har/), dentro de la imagen oficial de Playwright. No necesita el stack. Un cambio
+  # visual intencional se acepta con `npm run visual:update` en el mismo PR.
+  visual:
+    name: Regresión visual
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run visual:build
+      - run: npm run visual
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regresion-visual
+          path: |
+            frontend/playwright-report-visual/
+            frontend/test-results-visual/
+          retention-days: 7
+
   # En cada push y PR, los @critical; a mano con "e2e", todos. El globalSetup de Playwright corre
   # manage.py e2e_setup en el stack: cada corrida tiene su propia corredora con una cuenta por rol. El proyecto
   # smoke (e2e/humo.spec.ts) corre primero con cualquier filtro: si falla, los demás no corren.

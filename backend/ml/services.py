@@ -10,6 +10,21 @@ logger = logging.getLogger(__name__)
 # Comuna usada cuando el request no la envía. Debe existir en los datos de entrenamiento.
 DEFAULT_COMUNA = "Santiago"
 
+
+def score_of(probability: float) -> float:
+    """Puntaje de 0 a 100 (100 = menor riesgo / mayor solvencia)."""
+    return round(max(0.0, min(100.0, (1.0 - probability) * 100)), 1)
+
+
+def level_of(risk_score: float) -> str:
+    """Nivel de riesgo del puntaje: Bajo desde 70, Medio desde 40 y Alto bajo 40."""
+    if risk_score >= 70.0:
+        return "Bajo"
+    if risk_score >= 40.0:
+        return "Medio"
+    return "Alto"
+
+
 class ScoringService:
     _instance = None
     _model = None
@@ -84,68 +99,71 @@ class ScoringService:
             "tipo_propiedad": set(meta.get("tipos_propiedad", [])),
         }
 
-    def predict(self, data: dict) -> dict:
+    def features(self, data: dict) -> dict:
         """
-        Ejecuta la inferencia sobre un diccionario de datos del contrato y postulante.
+        Las variables del modelo para una evaluación, en el orden del entrenamiento: completa los valores
+        por defecto, la región de la comuna y la razón arriendo/sueldo.
         """
-        if self._model is None:
-            self._load_model()
-
         comuna = data.get("comuna", DEFAULT_COMUNA)
         region = data.get("region")
         if not region:
             comuna_map = self.get_comuna_region_map()
             region = comuna_map.get(comuna, "Región Metropolitana de Santiago")
 
-        tipo_propiedad = data.get("tipo_propiedad", "Departamento")
         monto_arriendo = int(data.get("monto_arriendo_clp", 450000))
         sueldo_liquido = int(data.get("sueldo_liquido_clp", 1500000))
-
         # Evitar división por cero
         if sueldo_liquido <= 0:
             sueldo_liquido = 1
 
-        ratio_arriendo_sueldo = round(monto_arriendo / sueldo_liquido, 4)
-        duracion_meses = int(data.get("duracion_meses", 12))
-        edad = int(data.get("edad_arrendatario", 35))
-        antiguedad = int(data.get("antiguedad_laboral_meses", 24))
-        morosidad_previa = int(data.get("morosidad_previa_dicom", 0))
-        atrasos_6m = int(data.get("atrasos_ultimos_6m", 0))
-        dias_atraso = float(data.get("dias_atraso_promedio", 0.0))
-
-        row_df = pd.DataFrame([{
+        return {
             "comuna": comuna,
             "region": region,
-            "tipo_propiedad": tipo_propiedad,
+            "tipo_propiedad": data.get("tipo_propiedad", "Departamento"),
             "monto_arriendo_clp": monto_arriendo,
             "sueldo_liquido_clp": sueldo_liquido,
-            "ratio_arriendo_sueldo": ratio_arriendo_sueldo,
-            "duracion_meses": duracion_meses,
-            "edad_arrendatario": edad,
-            "antiguedad_laboral_meses": antiguedad,
-            "morosidad_previa_dicom": morosidad_previa,
-            "atrasos_ultimos_6m": atrasos_6m,
-            "dias_atraso_promedio": dias_atraso
-        }])
+            "ratio_arriendo_sueldo": round(monto_arriendo / sueldo_liquido, 4),
+            "duracion_meses": int(data.get("duracion_meses", 12)),
+            "edad_arrendatario": int(data.get("edad_arrendatario", 35)),
+            "antiguedad_laboral_meses": int(data.get("antiguedad_laboral_meses", 24)),
+            "morosidad_previa_dicom": int(data.get("morosidad_previa_dicom", 0)),
+            "atrasos_ultimos_6m": int(data.get("atrasos_ultimos_6m", 0)),
+            "dias_atraso_promedio": float(data.get("dias_atraso_promedio", 0.0)),
+        }
 
+    def probabilities(self, rows: list) -> list:
+        """Probabilidad de morosidad de varias evaluaciones de una vez (cada una como en `predict`)."""
+        if self._model is None:
+            self._load_model()
+        frame = pd.DataFrame([self.features(row) for row in rows])
         for col in ["comuna", "region", "tipo_propiedad"]:
-            row_df[col] = row_df[col].astype("category")
+            frame[col] = frame[col].astype("category")
+        return [float(row[1]) for row in self._model.predict_proba(frame)]
+
+    def predict(self, data: dict) -> dict:
+        """
+        Ejecuta la inferencia sobre un diccionario de datos del contrato y postulante.
+        """
+        features = self.features(data)
+        comuna = features["comuna"]
+        region = features["region"]
+        tipo_propiedad = features["tipo_propiedad"]
+        monto_arriendo = features["monto_arriendo_clp"]
+        sueldo_liquido = features["sueldo_liquido_clp"]
+        ratio_arriendo_sueldo = features["ratio_arriendo_sueldo"]
+        duracion_meses = features["duracion_meses"]
+        edad = features["edad_arrendatario"]
+        antiguedad = features["antiguedad_laboral_meses"]
+        morosidad_previa = features["morosidad_previa_dicom"]
+        atrasos_6m = features["atrasos_ultimos_6m"]
+        dias_atraso = features["dias_atraso_promedio"]
 
         # Inferencia
-        delinquency_prob = float(self._model.predict_proba(row_df)[0][1])
+        delinquency_prob = self.probabilities([data])[0]
         # Score de 0 a 100 (100 = menor riesgo / mayor solvencia)
-        risk_score = round(max(0.0, min(100.0, (1.0 - delinquency_prob) * 100)), 1)
-
-        # Determinar nivel de riesgo
-        if risk_score >= 70.0:
-            risk_level = "Bajo"
-            risk_color = "success"
-        elif risk_score >= 40.0:
-            risk_level = "Medio"
-            risk_color = "warning"
-        else:
-            risk_level = "Alto"
-            risk_color = "error"
+        risk_score = score_of(delinquency_prob)
+        risk_level = level_of(risk_score)
+        risk_color = {"Bajo": "success", "Medio": "warning", "Alto": "error"}[risk_level]
 
         # Factores de riesgo detectados
         risk_factors = []

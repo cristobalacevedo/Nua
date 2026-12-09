@@ -127,7 +127,7 @@ describe("LoginForm (Libro)", () => {
     await waitFor(() => expect(screen.queryByText(/No se pudo conectar con el servidor/)).not.toBeInTheDocument());
   });
 
-  it("sin conexión vuelve a revisar sola cada 5 s, sin tener que apretar Reintentar", async () => {
+  it("sin conexión vuelve a revisar sola cada 5 s, sin tener que apretar Reintentar (DEF-12)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       // Un backend que recién arranca: Docker lo da por "Up", pero aún no atiende.

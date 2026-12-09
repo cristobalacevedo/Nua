@@ -23,6 +23,7 @@ from properties.models import Property, PropertyType, Rental
 ATTEMPTS = 5
 
 
+@tag('regression', 'DEF-03')
 @tag('integration', 'RF05')
 class ConcurrencyTests(TransactionTestCase):
     def setUp(self):

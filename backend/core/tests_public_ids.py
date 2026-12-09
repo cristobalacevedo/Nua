@@ -8,7 +8,7 @@ import uuid
 from datetime import date
 
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -51,6 +51,7 @@ def is_uuid(value):
         return False
 
 
+@tag('regression', 'DEF-13')
 class PublicIdResponsesTests(TestCase):
     def setUp(self):
         self.org = make_organization('Corredora A')
@@ -121,6 +122,7 @@ class PublicIdResponsesTests(TestCase):
         self.assertEqual(list_queries(), before)
 
 
+@tag('regression', 'DEF-13')
 class PublicIdOutsideTheApiTests(TestCase):
     def setUp(self):
         self.org = make_organization('Corredora A')

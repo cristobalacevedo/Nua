@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, tag
 from organizations.testing import create_member, create_superuser_member, default_organization
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
@@ -159,6 +159,7 @@ class PeopleListingTests(TestCase):
         self.assertTrue(Person.objects.filter(pk=landlord.pk).exists())
 
 
+@tag('regression', 'DEF-04')
 class PersonValidationTests(TestCase):
     """Regresión de B06 (tipo de persona libre) y B07 (RUT duplicado con otro formato) de la auditoría QA."""
 

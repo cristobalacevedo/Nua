@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, tag
 from organizations.testing import create_member, create_superuser_member, default_organization
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
@@ -224,6 +224,7 @@ class ListingConsistencyTests(TestCase):
         self.assertTrue(Property.objects.filter(pk=prop.pk).exists())
 
 
+@tag('regression', 'DEF-05')
 class AmountAndTypeValidationTests(TestCase):
     """Regresión de B05 (pagos con monto negativo o reasignados) y validaciones de montos y tipo de persona."""
 
@@ -410,6 +411,7 @@ class DashboardKpiTests(TestCase):
             [('Pagados', 1, 100000), ('Pendientes', 1, 300000), ('Vencidos', 1, 200000)],
         )
 
+    @tag('regression', 'DEF-06')
     def test_late_payments_no_longer_push_the_rate_above_100(self):
         self.pay(date(2026, 11, 20), 100000)                              # vence este mes, sin pagar
         self.pay(date(2026, 9, 5), 500000, paid_on=date(2026, 11, 2))    # atrasada, cobrada este mes
@@ -417,6 +419,7 @@ class DashboardKpiTests(TestCase):
         self.assertEqual(kpis['monthly_collection_rate'], 0)  # antes: 500 %
         self.assertEqual(kpis['cash_received'], 500000)
 
+    @tag('regression', 'DEF-06')
     def test_cashflow_months_are_in_latin_american_spanish(self):
         self.pay(date(2026, 8, 5), 100000, paid_on=date(2026, 8, 6))
         chart = self.stats_at(2026, 8, 15, 15, 0)['cashflow_chart']
@@ -435,6 +438,7 @@ class DashboardKpiTests(TestCase):
         self.assertEqual(by_period['2026-01'], (0, 100000))
         self.assertNotIn('2025-11', by_period)
 
+    @tag('regression', 'DEF-18')
     def test_uf_value_is_cached_per_day_and_falls_back_to_the_last_stored_value(self):
         first = self.stats_at(2026, 11, 15, 15, 0)['kpis']['uf_value']
         self.stats_at(2026, 11, 15, 18, 0)
@@ -531,6 +535,7 @@ class DashboardKpiTests(TestCase):
         self.assertEqual((payment['amount'], payment['payment_method'], payment['tenant']['full_name']),
                          (100000, 'Efectivo', 'TT B'))
 
+    @tag('regression', 'DEF-06')
     def test_month_boundary_uses_chile_time_by_default(self):
         self.pay(date(2026, 11, 30), 100000)
         # 01:30 UTC del 1 de diciembre = 22:30 del 30 de noviembre en Santiago (zona por defecto).
@@ -544,6 +549,7 @@ class DashboardKpiTests(TestCase):
         self.assertIn('próximos 30 días', alert['message'])
 
 
+@tag('regression', 'DEF-03')
 class RentalIntegrityTests(TestCase):
     """Regresión del hallazgo A1 (auditoría QA 2026-11-05): ciclo de vida del contrato y sus pagos."""
 

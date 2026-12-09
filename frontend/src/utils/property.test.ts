@@ -12,7 +12,7 @@ describe("valor de una propiedad", () => {
     expect(formatUfValue(null)).toBe("—");
   });
 
-  it("usa el valor ingresado y calcula el otro con la UF de hoy", () => {
+  it("usa el valor ingresado y calcula el otro con la UF de hoy (DEF-11)", () => {
     expect(propertyValue({ is_uf: true, price_uf: "2000.00", price_clp: 1 }, 40000)).toEqual({ main: "uf", uf: 2000, clp: 80000000 });
     expect(propertyValue({ is_uf: false, price_uf: null, price_clp: 80000000 }, 40000)).toEqual({ main: "clp", uf: 2000, clp: 80000000 });
     // Sin UF del día: solo lo ingresado.
@@ -21,7 +21,7 @@ describe("valor de una propiedad", () => {
     expect(formatPropertyValue({ is_uf: false, price_uf: null, price_clp: 80000000 }, null)).toBe("$80.000.000");
   });
 
-  it("en pesos no usa la UF guardada, que quedó con la UF del día en que se guardó", () => {
+  it("en pesos no usa la UF guardada, que quedó con la UF del día en que se guardó (DEF-11)", () => {
     // $195.000.000 guardados con una UF de 41.330 (UF 4.718,15); hoy la UF es 41.336,68.
     const p = { is_uf: false, price_uf: "4718.15", price_clp: 195000000 };
     expect(propertyValue(p, 41336.68)).toMatchObject({ main: "clp", clp: 195000000 });

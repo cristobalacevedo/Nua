@@ -25,6 +25,7 @@ def run(*args):
     return out.getvalue()
 
 
+@tag('regression', 'DEF-23')
 @tag('integration')
 @override_settings(DEBUG=True)
 class E2ESetupTests(TestCase):
