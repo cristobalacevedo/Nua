@@ -38,7 +38,7 @@ const renderAt = (url: string) =>
     </AppThemeProvider>,
   );
 
-describe("enlace de activación", () => {
+describe("RF01 enlace de activación", () => {
   it("lee el uid y el token del fragmento, y rechaza lo que no tiene esa forma", () => {
     expect(parseActivationFragment("#MQ.cxyz12-abc123def")).toEqual({ uid: "MQ", token: "cxyz12-abc123def" });
     expect(parseActivationFragment("MTA.c9-zz")).toEqual({ uid: "MTA", token: "c9-zz" });
@@ -48,7 +48,7 @@ describe("enlace de activación", () => {
   });
 });
 
-describe("/activar", () => {
+describe("RF01 /activar", () => {
   beforeEach(() => {
     post.mockReset();
   });

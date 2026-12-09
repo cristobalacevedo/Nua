@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loginPath, safeReturnPath } from "./returnTo";
 
-describe("volver a la página tras ingresar (DEF-25)", () => {
+describe("RF01 volver a la página tras ingresar (DEF-25)", () => {
   it.each([
     ["/dashboard", "/dashboard"],
     ["/dashboard/pagos?mes=2026-12", "/dashboard/pagos?mes=2026-12"],

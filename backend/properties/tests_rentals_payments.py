@@ -4,7 +4,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, tag
 from organizations.testing import create_member, create_superuser_member, default_organization
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -23,6 +23,7 @@ def frozen(*utc_args):
     return mock.patch('django.utils.timezone.now', return_value=datetime(*utc_args, tzinfo=dt_timezone.utc))
 
 
+@tag('RF05')
 class RentalStatusAndInstallmentsTests(TestCase):
     """B3: término del plazo, finalización, estado del contrato y resumen de sus cuotas."""
 
@@ -169,6 +170,7 @@ class RentalStatusAndInstallmentsTests(TestCase):
         self.assertEqual(list_queries(), one)
 
 
+@tag('RF07')
 class PaymentFilterTests(TestCase):
     """B1: pagos del mes con estado, número de cuota y datos del contrato."""
 

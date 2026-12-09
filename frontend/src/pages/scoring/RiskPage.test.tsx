@@ -116,7 +116,7 @@ const renderPage = (url = "/dashboard/riesgo") =>
     </QueryClientProvider>,
   );
 
-describe("Riesgo", () => {
+describe("RF09 Riesgo", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useScoringOptions).mockReturnValue({ data: options, isLoading: false, isError: false } as never);
@@ -207,7 +207,7 @@ describe("Riesgo", () => {
   });
 });
 
-describe("Riesgo en las fichas", () => {
+describe("RF09 Riesgo en las fichas", () => {
   const assessment = (overrides: Partial<RiskAssessment>): RiskAssessment => ({
     id: uid(1),
     person: uid(1),
@@ -269,7 +269,7 @@ describe("Riesgo en las fichas", () => {
   });
 });
 
-describe("Riesgo según el plan", () => {
+describe("RF09 Riesgo según el plan", () => {
   it("sin Riesgo en el plan, la página lo explica y la ficha no muestra la sección", () => {
     vi.clearAllMocks();
     const organization = makeOrganizationSummary({

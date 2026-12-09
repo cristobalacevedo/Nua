@@ -84,7 +84,7 @@ const renderAt = (url: string) =>
 
 const filas = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
 
-describe("Pagos del mes", () => {
+describe("RF07 Pagos del mes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     Element.prototype.scrollIntoView = vi.fn();
@@ -148,7 +148,7 @@ describe("Pagos del mes", () => {
   });
 });
 
-describe("Pagos de un contrato", () => {
+describe("RF07 Pagos de un contrato", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useRegisterPayment).mockReturnValue(register as never);

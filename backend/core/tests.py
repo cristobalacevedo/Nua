@@ -44,6 +44,7 @@ class CoreModelTests(TestCase):
         self.assertEqual(str(self.notification), f"Test Notif - {self.user.email}")
         self.assertFalse(self.notification.is_read)
 
+@tag('RF04')
 class CoreAPITests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -165,7 +166,7 @@ class CoreAPITests(TestCase):
         self.assertEqual(unread, 0)
 
 
-@tag('regression', 'DEF-02')
+@tag('regression', 'DEF-02', 'RF01')
 class CatalogAuthorizationTests(TestCase):
     """
     Regresión del hallazgo A2 (auditoría QA 2026-11-05): catálogos editables por cualquiera y borrado en
@@ -263,7 +264,7 @@ class CatalogAuthorizationTests(TestCase):
         self.assertTrue(PropertyType.objects.filter(pk=own_type.pk).exists())
 
 
-@tag('regression', 'DEF-02')
+@tag('regression', 'DEF-02', 'RF01', 'RF12')
 class NotificationAuthorizationTests(TestCase):
     """Regresión del hallazgo A2: notificaciones creadas en la bandeja de otro usuario con links externos."""
 
@@ -308,6 +309,7 @@ class NotificationAuthorizationTests(TestCase):
             self.assertEqual(response.status_code, status.HTTP_201_CREATED, link)
 
 
+@tag('RF13')
 class SpanishDatesTests(TestCase):
     """Meses en español latinoamericano, iguales en Dashboard, comprobantes y frontend."""
 

@@ -130,7 +130,7 @@ class SmokeScriptLogicTests(SimpleTestCase):
             self.assertEqual(manage.check_deploy(), 'advertencias: security.W004, security.W008')
 
 
-@tag('integration')
+@tag('integration', 'smoke', 'RF01', 'RF04', 'RF05', 'RF06', 'RF07', 'RF09', 'RF13', 'RNF02', 'RNF03')
 class SmokeScriptAgainstTheApiTests(LiveServerTestCase):
     """Los chequeos "API:" del humo, contra la API real con la corredora de `seed_smoke`."""
 

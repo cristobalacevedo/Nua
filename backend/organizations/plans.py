@@ -22,14 +22,6 @@ class PlanLimitExceeded(APIException):
         super().__init__({'detail': message, 'code': self.default_code})
 
 
-class PlanFeatureMissing(APIException):
-    status_code = status.HTTP_403_FORBIDDEN
-    default_code = 'plan_feature'
-
-    def __init__(self, message):
-        super().__init__({'detail': message, 'code': self.default_code})
-
-
 def _source(organization, adjusted_field, start="Tu"):
     """'Tu plan Corredora' si el límite viene del plan; 'Tu cuenta' si es un ajuste de Nua."""
     plan = organization.plan
@@ -127,10 +119,3 @@ def includes_risk(organization):
     plan = organization.plan
     return plan is None or plan.includes_risk
 
-
-def check_risk_feature(organization):
-    if not includes_risk(organization):
-        raise PlanFeatureMissing(
-            f"Tu plan {organization.plan.name} no incluye la estimación de riesgo de atraso. "
-            "Escribe a Nua para cambiar de plan."
-        )

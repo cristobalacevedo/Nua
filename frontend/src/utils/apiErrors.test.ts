@@ -3,7 +3,7 @@ import { apiErrorCode, apiErrorMessage, apiFieldErrors } from "./apiErrors";
 
 const err = (data: unknown) => ({ response: { data } });
 
-describe("apiErrorMessage", () => {
+describe("RF02 apiErrorMessage", () => {
   it.each([
     ["detail de DRF", err({ detail: "No encontrado." }), "No encontrado."],
     ["primer error de campo", err({ rut: ["RUT inválido."], email: ["Correo inválido."] }), "RUT inválido."],
@@ -23,7 +23,7 @@ describe("apiErrorMessage", () => {
   });
 });
 
-describe("apiFieldErrors", () => {
+describe("RF02 apiFieldErrors", () => {
   it("el primer mensaje de cada campo, sin detail, non_field_errors ni code", () => {
     expect(
       apiFieldErrors(
@@ -48,7 +48,7 @@ describe("apiFieldErrors", () => {
   );
 });
 
-describe("apiErrorCode", () => {
+describe("RF02 apiErrorCode", () => {
   it.each([
     [err({ detail: "Límite.", code: "plan_limit" }), "plan_limit"],
     [err({ detail: "Solo lectura.", code: "organization_suspended" }), "organization_suspended"],

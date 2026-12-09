@@ -5,7 +5,7 @@ import {
 } from "./dates";
 import { formatAddress, formatMoney } from "./formatters";
 
-describe("formatos de fecha del Libro", () => {
+describe("RF13 formatos de fecha del Libro", () => {
   it("formatea fechas ISO sin pasar por UTC", () => {
     expect(formatShortDate("2026-11-03")).toBe("03 nov");
     expect(formatMediumDate("2026-04-03")).toBe("3 abr 2026");
@@ -19,7 +19,7 @@ describe("formatos de fecha del Libro", () => {
   });
 });
 
-describe("addMonths, igual que relativedelta del backend", () => {
+describe("RF13 addMonths, igual que relativedelta del backend", () => {
   it("mantiene el día cuando existe", () => {
     expect(addMonths("2026-04-03", 0)).toBe("2026-04-03");
     expect(addMonths("2026-04-03", 11)).toBe("2027-03-03");
@@ -39,7 +39,7 @@ describe("addMonths, igual que relativedelta del backend", () => {
   });
 });
 
-describe("días entre fechas", () => {
+describe("RF13 días entre fechas", () => {
   it("suma días y cuenta la diferencia", () => {
     expect(addDays("2027-04-03", -1)).toBe("2027-04-02");
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
@@ -48,7 +48,7 @@ describe("días entre fechas", () => {
   });
 });
 
-describe("dueLabel", () => {
+describe("RF13 dueLabel", () => {
   const hoy = "2026-11-09";
   it("describe el plazo de una cuota respecto de hoy", () => {
     expect(dueLabel("2026-11-03", hoy)).toBe("6 días de atraso");
@@ -59,7 +59,7 @@ describe("dueLabel", () => {
   });
 });
 
-describe("daysAgoLabel", () => {
+describe("RF13 daysAgoLabel", () => {
   it("describe cuánto tiempo pasó", () => {
     expect(daysAgoLabel("2026-11-09", "2026-11-09")).toBe("hoy");
     expect(daysAgoLabel("2026-11-08", "2026-11-09")).toBe("hace 1 día");
@@ -67,7 +67,7 @@ describe("daysAgoLabel", () => {
   });
 });
 
-describe("formatMoney", () => {
+describe("RF13 formatMoney", () => {
   it("siempre muestra el signo peso, también para cero y negativos", () => {
     expect(formatMoney(8420000)).toBe("$8.420.000");
     expect(formatMoney(0)).toBe("$0");
@@ -77,7 +77,7 @@ describe("formatMoney", () => {
   });
 });
 
-describe("fechas y direcciones del Resumen", () => {
+describe("RF13 fechas y direcciones del Resumen", () => {
   it("antetítulo con el día de la semana", () => {
     expect(formatWeekdayDate("2026-11-09")).toBe("Lunes 9 de noviembre de 2026");
     expect(formatWeekdayDate("2026-11-08")).toBe("Domingo 8 de noviembre de 2026");

@@ -27,7 +27,7 @@ async function openSummary(page: Page) {
   await expect(page.getByRole("heading", { name: new RegExp(MONTHS[monthIndex], "i") })).toBeVisible();
 }
 
-test("las cifras del mes, la cartera, lo por cobrar, los movimientos y los 12 meses coinciden con la cartera", async ({ page }) => {
+test("las cifras del mes, la cartera, lo por cobrar, los movimientos y los 12 meses coinciden con la cartera", { tag: ["@RF13", "@RF12"] }, async ({ page }) => {
   await openSummary(page);
 
   const intro = page.getByText(/Llevas recaudado/);
@@ -63,7 +63,7 @@ test("las cifras del mes, la cartera, lo por cobrar, los movimientos y los 12 me
   );
 });
 
-test("«Ver el resumen de» un corredor muestra solo su cartera, y un pendiente abre la ficha", async ({ page }) => {
+test("«Ver el resumen de» un corredor muestra solo su cartera, y un pendiente abre la ficha", { tag: ["@RF13", "@RF12"] }, async ({ page }) => {
   const data = e2eData().scenarios.resumen;
   await openSummary(page);
 

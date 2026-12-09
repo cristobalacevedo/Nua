@@ -29,7 +29,7 @@ const options = {
 const property = { town_name: "viña del mar", property_type_name: "Casa con patio" } as Property;
 const predict = { mutateAsync: vi.fn(() => new Promise(() => {})), isPending: false };
 
-describe("Riesgo desde el contrato nuevo (DEF-07)", () => {
+describe("RF09 Riesgo desde el contrato nuevo (DEF-07)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useScoringOptions).mockReturnValue({ data: options, isLoading: false, isError: false } as never);

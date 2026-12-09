@@ -43,7 +43,7 @@ test.afterAll(async () => {
   if (created.landlord) await api.delete(`/api/landlords/${created.landlord}/`);
 });
 
-test("crea un propietario y una propiedad suya desde los paneles", { tag: ["@critical"] }, async ({ page }) => {
+test("crea un propietario y una propiedad suya desde los paneles", { tag: ["@critical", "@RF03", "@RF04"] }, async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Correo", { exact: true }).fill(EMAIL);
   await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);

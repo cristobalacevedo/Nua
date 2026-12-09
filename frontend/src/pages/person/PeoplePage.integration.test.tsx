@@ -52,7 +52,7 @@ async function fillLandlord(panel: HTMLElement, rut: string) {
   return user;
 }
 
-describe("Personas contra la API simulada", () => {
+describe("RF03 Personas contra la API simulada", () => {
   it("el RUT repetido que rechaza el backend aparece bajo el campo; al corregirlo se crea y se vuelve a pedir la lista", async () => {
     let attempts = 0;
     api.use({

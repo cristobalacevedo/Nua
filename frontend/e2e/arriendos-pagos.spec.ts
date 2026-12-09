@@ -85,7 +85,7 @@ async function signIn(page: Page) {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
-test('crea un contrato, registra un pago y lo ve en Pagos y en el Resumen', { tag: ['@critical'] }, async ({ page }) => {
+test('crea un contrato, registra un pago y lo ve en Pagos y en el Resumen', { tag: ["@critical", "@RF05", "@RF07", "@RF13"] }, async ({ page }) => {
   await signIn(page);
 
   // 1. Nuevo contrato desde Arriendos, con la vista previa de las cuotas.

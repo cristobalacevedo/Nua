@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SUBSCRIPTION_STATUS, bytesToMegabytes, formatMegabytes, formatPlanPrice, usageLevel, usagePercent } from "./plan";
 
-describe("plan y uso", () => {
+describe("RF01 plan y uso", () => {
   it("etiqueta y tono de cada estado de la suscripción", () => {
     expect(SUBSCRIPTION_STATUS.active).toEqual({ label: "Al día", signal: false });
     expect(SUBSCRIPTION_STATUS.trial).toEqual({ label: "En prueba", signal: false });

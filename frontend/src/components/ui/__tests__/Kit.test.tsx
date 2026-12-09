@@ -45,7 +45,7 @@ function Comuna({ initial = null as string | null, onChange = (_: string | null)
   );
 }
 
-describe("Autocomplete", () => {
+describe("RNF07 Autocomplete", () => {
   it("busca sin distinguir tildes ni mayúsculas y elige con el teclado", async () => {
     const onChange = vi.fn();
     render(<Comuna onChange={onChange} />);
@@ -145,7 +145,7 @@ function MenuDemo() {
   );
 }
 
-describe("Menu", () => {
+describe("RNF07 Menu", () => {
   it("las flechas recorren los ítems habilitados en círculo", async () => {
     render(<MenuDemo />);
     await userEvent.click(screen.getByRole("button", { name: "Acciones" }));
@@ -210,7 +210,7 @@ function DialogDemo({ nested = false, onCloseOuter = () => {}, onCloseInner = ()
   );
 }
 
-describe("Dialog", () => {
+describe("RNF07 Dialog", () => {
   it("es un diálogo con nombre, atrapa el foco y al cerrar lo devuelve al botón", async () => {
     render(<DialogDemo />);
     const trigger = screen.getByRole("button", { name: "Eliminar contrato" });
@@ -247,7 +247,7 @@ describe("Dialog", () => {
   });
 });
 
-describe("Tabs", () => {
+describe("RNF07 Tabs", () => {
   function TabsDemo({ orientation = "horizontal" as "horizontal" | "vertical" }) {
     const [value, setValue] = useState("cuenta");
     return (
@@ -291,7 +291,7 @@ describe("Tabs", () => {
   });
 });
 
-describe("Pagination", () => {
+describe("RNF07 Pagination", () => {
   it.each([
     [0, 0, "0–0 de 0", [true, true]],
     [0, 7, "1–7 de 7", [true, true]],
@@ -316,7 +316,7 @@ describe("Pagination", () => {
   });
 });
 
-describe("Toast", () => {
+describe("RNF07 Toast", () => {
   afterEach(() => vi.useRealTimers());
 
   function Avisar({ tone }: { tone?: "ink" | "signal" }) {
@@ -341,7 +341,7 @@ describe("Toast", () => {
   });
 });
 
-describe("piezas simples", () => {
+describe("RNF07 piezas simples", () => {
   it("GuardedActions muestra la razón bajo los botones solo si la hay", () => {
     const { rerender } = render(
       <GuardedActions reason={null}>

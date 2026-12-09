@@ -9,7 +9,7 @@ const opciones = [
   { value: "todos", label: "Todos" },
 ] as const;
 
-describe("FilterTabs", () => {
+describe("RNF07 FilterTabs", () => {
   it("es un grupo con nombre y marca el filtro activo con aria-pressed", () => {
     render(<FilterTabs aria-label="Filtrar contratos" options={[...opciones]} value="vigentes" onChange={() => {}} />);
     expect(screen.getByRole("group", { name: "Filtrar contratos" })).toBeInTheDocument();

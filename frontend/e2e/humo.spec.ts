@@ -18,7 +18,7 @@ const PAGES = [
   { link: "Riesgo", url: /\/dashboard\/riesgo$/ },
 ];
 
-test("ingresa, recorre la cabecera, abre una ficha y cierra la sesión", { tag: "@smoke" }, async ({ page }) => {
+test("ingresa, recorre la cabecera, abre una ficha y cierra la sesión", { tag: ["@smoke", "@RF01", "@RF05", "@RF13"] }, async ({ page }) => {
   // Menos de un minuto, también contra un despliegue lento.
   test.setTimeout(60_000);
   const errors: string[] = [];

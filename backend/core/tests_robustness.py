@@ -68,7 +68,7 @@ class ApiClientCase:
         self.addCleanup(uf.stop)
 
 
-@tag('integration')
+@tag('integration', 'RNF02')
 class GeneratedBodiesTests(ApiClientCase, HypothesisTestCase):
     def assert_no_server_error(self, method, url, body):
         response = getattr(self.client, method)(url, body, format='json')
@@ -101,7 +101,7 @@ class GeneratedBodiesTests(ApiClientCase, HypothesisTestCase):
         self.assert_no_server_error('patch', '/api/organization/', body)
 
 
-@tag('integration')
+@tag('integration', 'RNF02')
 class MalformedRequestTests(ApiClientCase, TestCase):
     def test_broken_json_and_other_content_types(self):
         url = reverse('landlord-list')
@@ -119,7 +119,7 @@ class MalformedRequestTests(ApiClientCase, TestCase):
         self.assertIn('Este campo es requerido.', str(response.data))
 
 
-@tag('integration')
+@tag('integration', 'RNF03')
 class NoNPlusOneTests(TestCase):
     """Cada lista hace las mismas consultas con un registro que con cuatro (sección 5.1, punto 9)."""
 

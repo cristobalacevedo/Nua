@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { parsePropertyValue, personSchema, propertySchema, rentalSchema } from "./schemas";
 import { uid } from "../test/fixtures";
 
-describe("personSchema Validation", () => {
+describe("RF03 RF04 RF05 personSchema Validation", () => {
   const validBase = {
     rut: "11.111.111-1",
     name: "Juan",
@@ -39,7 +39,7 @@ describe("personSchema Validation", () => {
   });
 });
 
-describe("propertySchema", () => {
+describe("RF03 RF04 RF05 propertySchema", () => {
   const valid = {
     regionId: 13,
     townId: 101,
@@ -93,7 +93,7 @@ describe("propertySchema", () => {
   });
 });
 
-describe("rentalSchema Validation", () => {
+describe("RF03 RF04 RF05 rentalSchema Validation", () => {
   const validRental = {
     propertyId: uid(1),
     tenantId: uid(2),

@@ -6,7 +6,7 @@ const periods = ["2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05
 const months = (expected: number[], collected: number[]) =>
   periods.map((period, i) => ({ period, month: "x", expected: expected[i], collected: collected[i] }));
 
-describe("Últimos 12 meses", () => {
+describe("RF13 Últimos 12 meses", () => {
   it("resume la tasa de los meses cerrados y el crecimiento de la cartera", () => {
     const expected = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 200].map((n) => n * 10_000);
     const collected = [100, 90, 100, 100, 100, 100, 100, 100, 100, 100, 100, 50].map((n) => n * 10_000);

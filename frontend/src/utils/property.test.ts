@@ -4,7 +4,7 @@ import { formToPayload, propertyToForm } from "../components/property/PropertyFo
 import type { Property } from "../types/api";
 import { uid } from "../test/fixtures";
 
-describe("valor de una propiedad", () => {
+describe("RF04 RF06 valor de una propiedad", () => {
   it("formatea UF con miles y dos decimales solo si los hay", () => {
     expect(formatUfValue(3150)).toBe("UF 3.150");
     expect(formatUfValue("2924.50")).toBe("UF 2.924,50");
@@ -43,7 +43,7 @@ describe("valor de una propiedad", () => {
   });
 });
 
-describe("formulario de propiedad y API", () => {
+describe("RF04 RF06 formulario de propiedad y API", () => {
   const property = {
     id: uid(3),
     street_name: "Av. Matta",

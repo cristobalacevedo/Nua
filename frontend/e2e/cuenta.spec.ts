@@ -29,7 +29,7 @@ async function tryLogin(page: Page, email: string, pass: string) {
   await page.getByRole("button", { name: "Ingresar" }).click();
 }
 
-test("Mi cuenta: cambia el nombre y el correo, y se ingresa con el correo nuevo", async ({ page }) => {
+test("Mi cuenta: cambia el nombre y el correo, y se ingresa con el correo nuevo", { tag: ["@RF01"] }, async ({ page }) => {
   const email = e2eData().accounts.correo;
   const newEmail = email.replace("correo@", "correo.nuevo@");
   await signIn(page, email);
@@ -46,7 +46,7 @@ test("Mi cuenta: cambia el nombre y el correo, y se ingresa con el correo nuevo"
   await signIn(page, newEmail);
 });
 
-test("Seguridad: cambia la clave, cierra la sesión e ingresa con la nueva; la anterior ya no sirve", async ({ page }) => {
+test("Seguridad: cambia la clave, cierra la sesión e ingresa con la nueva; la anterior ya no sirve", { tag: ["@RF01"] }, async ({ page }) => {
   const email = e2eData().accounts.clave;
   const newPassword = "Arrayan!Sur2026";
   await signIn(page, email);
@@ -67,7 +67,7 @@ test("Seguridad: cambia la clave, cierra la sesión e ingresa con la nueva; la a
 test.describe("como titular de la Corredora E2E", () => {
   test.use({ storageState: sessionOf("titular") });
 
-  test("Datos de la corredora: sube el logo; tipo, RUT y razón social son de solo lectura", async ({ page }) => {
+  test("Datos de la corredora: sube el logo; tipo, RUT y razón social son de solo lectura", { tag: ["@RF01"] }, async ({ page }) => {
     const { organization } = e2eData();
     await page.goto("/dashboard/configuracion/corredora");
     const identity = page.locator("dl").filter({ hasText: "Razón social" });
@@ -84,7 +84,7 @@ test.describe("como titular de la Corredora E2E", () => {
   });
 });
 
-test("transfiere la titularidad a un administrador (con su clave) y queda como Administrador", async ({ page }) => {
+test("transfiere la titularidad a un administrador (con su clave) y queda como Administrador", { tag: ["@RF01"] }, async ({ page }) => {
   const scenario = e2eData().scenarios.traspaso;
   // Solo se ofrece a quien ya ingresó alguna vez.
   const heir = await apiAs(scenario.users.admin);
@@ -107,7 +107,7 @@ test("transfiere la titularidad a un administrador (con su clave) y queda como A
   expect((await (await heir.get("/api/users/me/")).json()).role).toBe("MASTER");
 });
 
-test("Plan y uso: el plan, el estado y las barras coinciden con la cartera", async ({ page }) => {
+test("Plan y uso: el plan, el estado y las barras coinciden con la cartera", { tag: ["@RF01"] }, async ({ page }) => {
   await signIn(page, e2eData().scenarios.morosa.users.titular);
   await page.goto("/dashboard/configuracion/plan");
   await expect(page.locator("dt", { hasText: /^Plan$/ }).locator("xpath=following-sibling::dd[1]")).toContainText("Corredora E2E");

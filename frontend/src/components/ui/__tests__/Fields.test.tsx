@@ -27,7 +27,7 @@ function ConMonto() {
   );
 }
 
-describe("RutField", () => {
+describe("RNF07 RutField", () => {
   it("con un RUT válido lo formatea al salir del campo y lo confirma", async () => {
     render(<ConRut />);
     const campo = screen.getByLabelText("RUT");
@@ -56,7 +56,7 @@ describe("RutField", () => {
   });
 });
 
-describe("MoneyField", () => {
+describe("RNF07 MoneyField", () => {
   it("entrega un número entero y muestra el monto con formato al salir", async () => {
     render(<ConMonto />);
     const campo = screen.getByLabelText("Arriendo mensual");

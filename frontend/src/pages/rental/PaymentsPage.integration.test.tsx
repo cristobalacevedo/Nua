@@ -20,7 +20,7 @@ const api = useApiServer({
   "GET api/payments/": () => paginated(current),
 });
 
-describe("Pagos contra la API simulada", () => {
+describe("RF07 Pagos contra la API simulada", () => {
   beforeEach(() => {
     current = [due];
     vi.useFakeTimers({ toFake: ["Date"] });

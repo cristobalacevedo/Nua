@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { formatCLP, parseCLP, formatUF, parseUF } from "./formatters";
 
-describe("Currency Formatters (CLP and UF)", () => {
+describe("RF03 RF06 Currency Formatters (CLP and UF)", () => {
   describe("formatCLP", () => {
     it("formats large numbers with Chilean thousand separator dots", () => {
       expect(formatCLP(188750144)).toBe("188.750.144");

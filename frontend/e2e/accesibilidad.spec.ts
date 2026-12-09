@@ -48,7 +48,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     // Sin animaciones: axe mide el contraste con los paneles ya abiertos.
     test.use({ colorScheme, contextOptions: { reducedMotion: "reduce" } });
 
-    test("ninguna página ni panel tiene fallas WCAG 2.1 A/AA", async ({ page }) => {
+    test("ninguna página ni panel tiene fallas WCAG 2.1 A/AA", { tag: ["@RNF07"] }, async ({ page }) => {
       test.setTimeout(120_000);
       await page.goto("/login");
       const found = await violations(page, "/login");
@@ -66,7 +66,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     });
 
     // Los errores de validación a la vista (texto en ladrillo, aria-invalid, mensajes de ayuda) también pasan.
-    test("los paneles y formularios con errores de validación no tienen fallas WCAG 2.1 A/AA", async ({ page }) => {
+    test("los paneles y formularios con errores de validación no tienen fallas WCAG 2.1 A/AA", { tag: ["@RNF07"] }, async ({ page }) => {
       test.setTimeout(120_000);
       await page.goto("/login");
       await page.getByRole("button", { name: "Ingresar" }).click();
@@ -96,7 +96,7 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
-test("con teclado: saltar al contenido, el panel atrapa el foco y Escape lo cierra", async ({ page }) => {
+test("con teclado: saltar al contenido, el panel atrapa el foco y Escape lo cierra", { tag: ["@RNF07"] }, async ({ page }) => {
   await signIn(page);
   await page.goto("/dashboard/gastos");
   await page.waitForLoadState("networkidle");
@@ -126,7 +126,7 @@ test("con teclado: saltar al contenido, el panel atrapa el foco y Escape lo cier
 test.describe("movimiento reducido", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-  test("el panel lateral aparece sin animación", async ({ page }) => {
+  test("el panel lateral aparece sin animación", { tag: ["@RNF07"] }, async ({ page }) => {
     await signIn(page);
     await page.goto("/dashboard/gastos?nuevo=1");
     await expect(page.getByRole("dialog")).toBeVisible();

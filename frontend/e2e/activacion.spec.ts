@@ -10,7 +10,7 @@ test.describe.configure({ mode: "serial" });
 
 const NEW_PASSWORD = "Pradera!Norte58";
 
-test("activa la cuenta con el enlace: saludo, reglas en vivo, ingreso con la clave nueva y el enlace ya no sirve", async ({ page }) => {
+test("activa la cuenta con el enlace: saludo, reglas en vivo, ingreso con la clave nueva y el enlace ya no sirve", { tag: ["@RF01"] }, async ({ page }) => {
   const data = e2eData();
   await page.goto(`/activar#${data.activation}`);
   await expect(page.getByRole("heading", { name: "Activa tu cuenta" })).toBeVisible();
@@ -42,7 +42,7 @@ test("activa la cuenta con el enlace: saludo, reglas en vivo, ingreso con la cla
   await again.close();
 });
 
-test("un enlace alterado no sirve", async ({ page }) => {
+test("un enlace alterado no sirve", { tag: ["@RF01"] }, async ({ page }) => {
   const [uid, token] = e2eData().activation.split(".");
   const altered = `${uid}.${token.slice(0, -1)}${token.endsWith("a") ? "b" : "a"}`;
   await page.goto(`/activar#${altered}`);

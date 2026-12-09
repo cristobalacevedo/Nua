@@ -4,7 +4,7 @@ sola vez, vencido, de otro usuario, contraseña débil y cuentas del staff.
 """
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import TestCase, override_settings, tag
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -22,6 +22,7 @@ def parts(user):
     return {'uid': uid, 'token': token}
 
 
+@tag('RF01')
 class ActivationTests(TestCase):
     def setUp(self):
         cache.clear()

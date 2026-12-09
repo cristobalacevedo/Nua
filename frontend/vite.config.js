@@ -1,9 +1,15 @@
 /// <reference types="vitest" />
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+// @backend: la carpeta backend/ (tablas compartidas y openapi.json para las pruebas). NUA_BACKEND la cambia: Stryker
+// corre en una copia de frontend/ (.stryker-tmp) desde donde la ruta relativa ya no llega (stryker.config.mjs).
+const backendDir = process.env.NUA_BACKEND ?? fileURLToPath(new URL("../backend", import.meta.url));
+
 export default defineConfig({
   plugins: [react()],
+  resolve: { alias: { "@backend": backendDir } },
   server: {
     host: '0.0.0.0',
     port: 5173,
@@ -38,7 +44,15 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       reporter: ['text-summary', 'html', 'json-summary'],
-      thresholds: { lines: 88, statements: 87, functions: 82, branches: 76 },
+      // Global (piso al cerrar P2) y, desde P6 (sección 9 del plan), utils/ por su cuenta: la lógica de RUT, fechas,
+      // cuotas, montos y reglas (medida al cerrar P6: 99,2 % de líneas, 98,6 % de sentencias y 95,4 % de ramas).
+      thresholds: {
+        lines: 88,
+        statements: 87,
+        functions: 82,
+        branches: 76,
+        "src/utils/**": { lines: 98, statements: 98, functions: 100, branches: 95 },
+      },
     },
   },
   build: {

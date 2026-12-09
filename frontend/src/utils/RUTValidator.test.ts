@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { validateRUT, formatRUT, cleanRUT, getRUTBody, getRUTDigit } from './RUTValidator';
 
-describe('RUTValidator', () => {
+describe('RF03 RUTValidator', () => {
   describe('validateRUT', () => {
     it('should return true for valid RUTs', () => {
       expect(validateRUT('12.345.678-5')).toBe(true);

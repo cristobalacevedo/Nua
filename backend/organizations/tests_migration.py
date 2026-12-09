@@ -6,7 +6,7 @@ from datetime import date
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, tag
 
 BEFORE = [
     ('organizations', '0001_initial'),
@@ -21,6 +21,7 @@ AFTER = [
 ]
 
 
+@tag('RF02')
 class InitialOrganizationMigrationTests(TransactionTestCase):
 
     def migrate(self, targets):
@@ -91,6 +92,7 @@ class InitialOrganizationMigrationTests(TransactionTestCase):
         self.assertFalse(apps.get_model('organizations', 'Organization').objects.exists())
 
 
+@tag('RF01')
 class EmailAndTitularMigrationTests(TransactionTestCase):
     """accounts 0004: antes de exigir correo único y un titular por corredora (plan, sección 4.2)."""
 

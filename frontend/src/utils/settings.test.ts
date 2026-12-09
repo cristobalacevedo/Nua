@@ -8,7 +8,7 @@ import { roleRank } from "./roles";
 
 const ana = { username: "aperez", first_name: "Ana", last_name: "Pérez", email: "ana.perez@nua.cl" };
 
-describe("reglas de la contraseña (Seguridad)", () => {
+describe("RF01 reglas de la contraseña (Seguridad)", () => {
   it("sin nada escrito, ninguna regla falla ni se cumple", () => {
     expect(passwordRules("", "", ana).map((r) => r.ok)).toEqual([null, null, null, null, null]);
   });
@@ -34,7 +34,7 @@ describe("reglas de la contraseña (Seguridad)", () => {
   });
 });
 
-describe("sesión y último acceso", () => {
+describe("RF01 sesión y último acceso", () => {
   const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
   const token = (payload: object) => `${b64({ alg: "HS256" })}.${b64(payload)}.firma`;
 
@@ -54,7 +54,7 @@ describe("sesión y último acceso", () => {
   });
 });
 
-describe("errores por campo de la API", () => {
+describe("RF01 errores por campo de la API", () => {
   it("toma el primer mensaje de cada campo y deja fuera detail y non_field_errors", () => {
     const error = {
       response: {
@@ -71,7 +71,7 @@ describe("errores por campo de la API", () => {
   });
 });
 
-describe("usuario de Equipo", () => {
+describe("RF01 usuario de Equipo", () => {
   const valid = {
     first_name: "Rosa",
     last_name: "Díaz",

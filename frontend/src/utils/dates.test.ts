@@ -3,7 +3,7 @@ import {
   MONTHS_ES_SHORT, monthShortFromPeriod, toLocalISODate, timeZoneOffsetLabel, TIMEZONE_OPTIONS,
 } from "./dates";
 
-describe("meses en español latinoamericano", () => {
+describe("RF13 meses en español latinoamericano", () => {
   it("usa abreviaturas fijas de tres letras", () => {
     expect(MONTHS_ES_SHORT).toEqual(["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]);
   });
@@ -15,7 +15,7 @@ describe("meses en español latinoamericano", () => {
   });
 });
 
-describe("toLocalISODate", () => {
+describe("RF13 toLocalISODate", () => {
   it("sin zona usa el día local del navegador, no el UTC", () => {
     expect(toLocalISODate(new Date(2026, 10, 5, 23, 30))).toBe("2026-11-05");
     expect(toLocalISODate(new Date(2026, 0, 1, 0, 5))).toBe("2026-01-01");
@@ -35,7 +35,7 @@ describe("toLocalISODate", () => {
   });
 });
 
-describe("zonas horarias ofrecidas", () => {
+describe("RF13 zonas horarias ofrecidas", () => {
   it("incluye las tres zonas de Chile y todas son válidas para Intl", () => {
     const values = TIMEZONE_OPTIONS.map((o) => o.value);
     expect(values).toEqual(expect.arrayContaining(["America/Santiago", "America/Punta_Arenas", "Pacific/Easter"]));

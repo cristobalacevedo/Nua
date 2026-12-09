@@ -10,7 +10,7 @@ test.skip(!hasData(), NEEDS_DATA);
 
 const NOT_FOUND = /No encontramos .+: puede que se haya eliminado o que no esté a tu cargo\./;
 
-test("modo «solo las propias»: cada corredor ve su cartera y no la del otro, ni por la lista ni por la URL", async ({ browser }) => {
+test("modo «solo las propias»: cada corredor ve su cartera y no la del otro, ni por la lista ni por la URL", { tag: ["@RF01", "@RF02"] }, async ({ browser }) => {
   // Tres ingresos (con el hash de contraseñas de Django) y una docena de páginas: más que los 30 s por defecto.
   test.setTimeout(90_000);
   const scenario = e2eData().scenarios.asignada;
@@ -66,7 +66,7 @@ for (const role of Object.keys(CAN_WRITE) as Role[]) {
   test.describe(`como ${role}`, () => {
     test.use({ storageState: sessionOf(role) });
 
-    test(`los botones de cada página y las secciones de Configuración corresponden al rol (${role})`, async ({ page }) => {
+    test(`los botones de cada página y las secciones de Configuración corresponden al rol (${role})`, { tag: ["@RF01", "@RF02"] }, async ({ page }) => {
       const write = CAN_WRITE[role];
       await expectButton(page, "/dashboard/propiedades", "Nueva propiedad", write);
       await expectButton(page, "/dashboard/personas", "Nuevo propietario", write);
@@ -94,7 +94,7 @@ for (const role of Object.keys(CAN_WRITE) as Role[]) {
   });
 }
 
-test("persona natural: sin Equipo ni corredor a cargo, sin Riesgo en su plan y con el cupo lleno", async ({ page }) => {
+test("persona natural: sin Equipo ni corredor a cargo, sin Riesgo en su plan y con el cupo lleno", { tag: ["@RF01", "@RF02"] }, async ({ page }) => {
   await signIn(page, e2eData().scenarios.independiente.users.titular);
   const nav = page.getByRole("navigation", { name: "Principal" });
   await expect(nav.getByRole("link", { name: "Propiedades" })).toBeVisible();

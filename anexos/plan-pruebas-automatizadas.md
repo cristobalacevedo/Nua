@@ -98,7 +98,28 @@ Plan para llevar las pruebas de Nua a cinco niveles explícitos (unitario, integ
 >   - **DEF-26:** Riesgo ofrecía "Guardar evaluación" en solo lectura (Invitado o cuenta suspendida), y la API respondía 403. Ahora explica la razón, como las demás páginas.
 >   - **DEF-27:** dos filtros cambiados seguidos (la categoría y enseguida la propiedad en Gastos) se pisaban: `setSearchParams` parte de los parámetros del último render, y react-router 7 navega dentro de una transición. Lo destapó un e2e que fallaba a ratos con un worker. `useUrlState` parte ahora del cambio que aún no llega al render.
 > - Backend: 489 pruebas. Vitest: 452 (cobertura: 89 % de líneas y 76,5 % de ramas). e2e: 71 y 14 casos CP; las 44 capturas no cambiaron.
-> - Siguiente: P6 (calidad).
+>
+> **P6 terminada (9 de diciembre de 2026).** El plan está completo.
+> - **Cobertura por módulo crítico** (`backend/quality/coverage_floors.py`, en el CI): cada uno de los nueve módulos de la sección 9 con al menos 95 % de líneas y ramas.
+>   - Faltaban `properties/views.py` (89,7 %), `organizations/rls.py` (90,5 %) y `organizations/plans.py` (94,0 %).
+>   - Se agregaron pruebas de lo que no se recorría: el aviso de cobranza informativo, archivar dos veces, reasignar una archivada, el filtro de tipo inválido, `scan_for_notifications` (desactivado hasta tener Celery) y la RLS fuera de PostgreSQL.
+>   - En `plans.py` se quitó código muerto (`check_risk_feature` y `PlanFeatureMissing`, que repetían `RiskFeaturePolicy`).
+>   - En el frontend, `utils/` tiene su propio piso en `vite.config.js` (98 % de líneas, 100 % de funciones y 95 % de ramas; medido: 99,2, 100 y 95,4 %).
+> - **Mutación:**
+>   - Backend, con mutmut (`backend/quality/mutation.py`, en una copia desechable): `core/utils.py` 92,6 %, `properties/installments.py` 100 %, `accounts/permissions.py` 82,7 %, `organizations/subscriptions.py` 86,2 % y `organizations/plans.py` 91,6 %.
+>   - Frontend, con Stryker (`npm run mutation` y `quality/mutation-floors.mjs`): los siete archivos de `utils/` entre 83,6 % (`RUTValidator.ts`) y 100 % (`installments.ts`), 88 % en conjunto.
+>   - La primera medición dejó tres archivos del frontend y dos módulos del backend bajo el 80 %. Los sobrevivientes eran casos sin probar: el 90 % de uso exacto, el límite cero, 1024 MB, los textos de los estados, los motivos por defecto, la fecha de término de la prueba y los mensajes de los límites. Las pruebas nuevas están en `utils/bordes.test.ts` y en `SubscriptionRuleTests` y `PlanQuotaRuleTests`.
+> - **Trazabilidad** (`backend/quality/traceability.py`, en el CI): lee las etiquetas RF de las pruebas y escribe `anexos/matriz-trazabilidad.md`. Todos los RF implementados tienen pruebas en al menos dos niveles: nueve en cuatro o cinco, y RF11 en tres.
+>   - Backend: `@tag('RFxx')` por clase.
+>   - Vitest: el RF en el título de los `describe`.
+>   - Playwright: `@RFxx` por prueba.
+> - **Semanal** (`semanal.yml`): la mutación de los dos lados, con los informes como artefactos.
+> - **Inestabilidad:** de noche, una prueba que pasa al reintentar hace fallar la corrida (`--fail-on-flaky-tests`). Se registra su DEF y se etiqueta `@cuarentena`: sale de los PR y de la corrida principal, y corre aparte sin bloquear.
+> - **Ajustes al plan:**
+>   - La mutación del backend se mide en los módulos de reglas (RUT, cuotas, rangos de rol, suscripciones y límites). En las vistas, el aislamiento y la RLS, cada mutante pediría correr la matriz de acceso o la de la RLS, de minutos cada una: días por semana. Esos módulos quedan cubiertos por su cobertura de 95 % y por las matrices.
+>   - mutmut 2 se eligió en vez de mutmut 3, que solo corre con pytest.
+>   - Stryker 10 no reescribe el tsconfig con TypeScript 6 (se le apaga). Las pruebas leen `backend/` con el alias `@backend`, para que también funcionen desde la copia de Stryker.
+> - Backend: 515 pruebas, cobertura 95,4 % (el piso global sube de 93,5 a 95 %; los módulos críticos quedan entre 99,2 y 100 %). Vitest: 460. e2e: 71.
 
 > **Alcance académico.** El cuerpo del plan cubre solo la app de las corredoras. La consola de plataforma queda en el [anexo A](#anexo-a-consola-de-plataforma-fuera-del-alcance-académico) y no se cuenta en informes ni cifras del proyecto de título.
 
@@ -521,13 +542,13 @@ En P5:
 
 | Métrica | Umbral | Dónde se hace cumplir |
 | :--- | :--- | :--- |
-| Cobertura del backend (líneas y ramas) | ≥ 92 % global; ≥ 95 % de ramas en `organizations/{scoping,rls,plans,subscriptions}.py`, `accounts/permissions.py`, `core/utils.py`, `properties/{views,dashboard,installments}.py` | `coverage report --fail-under` en el CI |
-| Cobertura del frontend | ≥ 80 % de líneas global; ≥ 95 % en `utils/` | `coverage.thresholds` en `vite.config.js` |
-| Mutación (backend) | ≥ 80 % de mutantes muertos en los módulos críticos de arriba | `mutmut`, semanal, en un contenedor (no corre bien en Windows) |
-| Mutación (frontend) | ≥ 80 % en `utils/RUTValidator.ts`, `dates.ts`, `formatters.ts`, `installments.ts`, `passwordRules.ts`, `roles.ts` y `plan.ts` | Stryker, semanal |
-| Trazabilidad | Cada RF implementado tiene pruebas en ≥ 2 niveles (anexo B) | Script que lee las etiquetas `RFxx` y arma la matriz |
-| Defectos | Cada DEF con prueba verificada al revertir su arreglo (7.2) | Revisión al cerrar el DEF |
-| Inestabilidad | Ninguna prueba falla y pasa al reintentar más de una vez en 14 noches; la que lo hace va a cuarentena con un DEF | Reporte de Playwright |
+| Cobertura del backend (líneas y ramas) | ≥ 92 % global; ≥ 95 % en `organizations/{scoping,rls,plans,subscriptions}.py`, `accounts/permissions.py`, `core/utils.py`, `properties/{views,dashboard,installments}.py` | `coverage report` (`fail_under` de `.coveragerc`) y `backend/quality/coverage_floors.py` por módulo, en el CI |
+| Cobertura del frontend | ≥ 80 % de líneas global; ≥ 95 % en `utils/` | `coverage.thresholds` en `vite.config.js` (global y `src/utils/**`) |
+| Mutación (backend) | ≥ 80 % de mutantes muertos en los módulos de reglas: `core/utils.py`, `properties/installments.py`, `accounts/permissions.py`, `organizations/{subscriptions,plans}.py` (P6) | `backend/quality/mutation.py` (mutmut 2), semanal (`semanal.yml`); en local, en un contenedor con una copia |
+| Mutación (frontend) | ≥ 80 % en `utils/RUTValidator.ts`, `dates.ts`, `formatters.ts`, `installments.ts`, `passwordRules.ts`, `roles.ts` y `plan.ts` | Stryker (`npm run mutation`, con el piso por archivo de `quality/mutation-floors.mjs`), semanal |
+| Trazabilidad | Cada RF implementado tiene pruebas en ≥ 2 niveles (anexo B) | `backend/quality/traceability.py` en el CI; la matriz generada está en `anexos/matriz-trazabilidad.md` |
+| Defectos | Cada DEF con prueba verificada al revertir su arreglo (7.2) | `tools/verificar_defectos.py` al cerrar el DEF |
+| Inestabilidad | Ninguna prueba falla y pasa al reintentar; la que lo hace va a cuarentena (`@cuarentena`) con un DEF | `--fail-on-flaky-tests` de noche; la cuarentena corre aparte y no bloquea |
 | Duración | PR < 12 min de reloj; noche < 45 min | Tiempos del CI |
 
 RNF08 del informe ("cobertura ≥ 80 % en la lógica financiera") queda cubierto y medido por el primer umbral.
@@ -538,9 +559,9 @@ RNF08 del informe ("cobertura ≥ 80 % en la lógica financiera") queda cubierto
 
 | Disparador | Trabajos |
 | :--- | :--- |
-| PR y push | `backend` (tests con cobertura y umbral, incluida la regresión del modelo, `makemigrations --check`, `openapi.json` al día, `pip-audit`) · `frontend` (`tsc` con el contrato, Vitest con cobertura y umbral, builds, `npm audit`) · `smoke` (stack de producción) · `visual` (44 capturas en la imagen de Playwright) · `e2e` (stack de desarrollo, `e2e_setup`, el proyecto `smoke` + `@critical` en Chromium) |
+| PR y push | `backend` (tests con cobertura y umbral global y por módulo crítico, incluida la regresión del modelo, `makemigrations --check`, `openapi.json` al día, la matriz de trazabilidad y `pip-audit`) · `frontend` (`tsc` con el contrato, Vitest con cobertura y umbral, builds, `npm audit`) · `smoke` (stack de producción) · `visual` (44 capturas en la imagen de Playwright) · `e2e` (stack de desarrollo, `e2e_setup`, el proyecto `smoke` + `@critical` en Chromium) |
 | Noche (cron, `nightly.yml`) | Todos los e2e en Chromium, Firefox, WebKit y Pixel 7 (`@movil` y `@critical`), cada uno con su stack · casos `@cp` con capturas · ZAP baseline · carga contra el stack de producción |
-| Semanal | Mutación (backend y frontend) |
+| Semanal (`semanal.yml`, domingo) | Mutación del backend (mutmut, módulos de reglas) y del frontend (Stryker, `utils/`), con los informes como artefactos |
 | Despliegue | Humo 6.1 y 6.2 contra el entorno destino; si falla, se vuelve a la versión anterior |
 
 El backend se puede partir en dos trabajos paralelos (unitarias y matrices) si pasa de 8 minutos. `manage.py test --parallel` queda por probar con la RLS, porque cada clon de la BD debe tener el rol `nua_app` y sus políticas.
@@ -606,7 +627,7 @@ Ya tiene 46 pruebas de backend, 18 de Vitest y 4 e2e. Se completa con lo mismo d
 
 ## Anexo B: Matriz de trazabilidad (requerimiento → niveles)
 
-U = unitario, I = integración, H = humo, R = regresión etiquetada, E = E2E. ✓ existe, + se agrega en este plan.
+U = unitario, I = integración, H = humo, R = regresión etiquetada, E = E2E. ✓ existe, + se agrega en este plan. La matriz medida, con la cantidad de pruebas por celda, la genera `backend/quality/traceability.py` en `anexos/matriz-trazabilidad.md` (P6).
 
 | Requerimiento | U | I | H | R | E |
 | :--- | :---: | :---: | :---: | :---: | :---: |

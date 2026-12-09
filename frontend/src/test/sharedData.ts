@@ -3,10 +3,10 @@
  * Las mismas reglas se prueban con los mismos casos en Python y en TypeScript: si alguien cambia la regla en
  * un solo lado, falla la prueba del otro.
  */
-import rutData from "../../../backend/testdata/rut.json";
-import cuotasData from "../../../backend/testdata/cuotas.json";
-import mesesData from "../../../backend/testdata/meses.json";
-import clavesData from "../../../backend/testdata/claves.json";
+import rutData from "@backend/testdata/rut.json";
+import cuotasData from "@backend/testdata/cuotas.json";
+import mesesData from "@backend/testdata/meses.json";
+import clavesData from "@backend/testdata/claves.json";
 
 export interface RutCases {
   valid: { input: string; canonical: string; case: string }[];

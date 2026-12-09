@@ -63,7 +63,7 @@ const monthsAgo = (n: number) => {
 test.describe("como corredor", () => {
   test.use({ storageState: sessionOf("corredor") });
 
-  test("crea el arrendatario y evalúa su riesgo desde el contrato sin perder lo escrito; la evaluación queda en el contrato", async ({ page }) => {
+  test("crea el arrendatario y evalúa su riesgo desde el contrato sin perder lo escrito; la evaluación queda en el contrato", { tag: ["@RF05", "@RF07", "@RF09"] }, async ({ page }) => {
     const ctx = await context(emailOf("corredor"));
     const street = `E2E Riesgo ${stamp}`;
     await newProperty(ctx, street);
@@ -114,7 +114,7 @@ test.describe("como corredor", () => {
     await expect(section).toContainText(/Bajo|Medio|Alto/);
   });
 
-  test("Pagos: cambia de mes, filtra por estado y muestra las cuotas de un contrato", async ({ page }) => {
+  test("Pagos: cambia de mes, filtra por estado y muestra las cuotas de un contrato", { tag: ["@RF05", "@RF07", "@RF09"] }, async ({ page }) => {
     const { rental } = e2eData().portfolio;
     const row = page.getByRole("row", { name: /Av\. Libro 101/ });
     // Hace dos meses: la segunda cuota, pagada.
@@ -144,7 +144,7 @@ test.describe("como corredor", () => {
 test.describe("como administrador", () => {
   test.use({ storageState: sessionOf("administrador") });
 
-  test("finaliza un contrato (las cuotas que quedan, sin efecto), lo reactiva y no lo reactiva si la propiedad se volvió a arrendar", async ({ page }) => {
+  test("finaliza un contrato (las cuotas que quedan, sin efecto), lo reactiva y no lo reactiva si la propiedad se volvió a arrendar", { tag: ["@RF05", "@RF07", "@RF09"] }, async ({ page }) => {
     const ctx = await context(emailOf("titular"));
     const street = `E2E Ciclo ${stamp}`;
     const property = await newProperty(ctx, street);

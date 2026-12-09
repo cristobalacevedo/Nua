@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { InstallmentGrid } from "../Installments";
 import { paymentStatus } from "../../../utils/installments";
 
-describe("paymentStatus", () => {
+describe("RF05 RF07 paymentStatus", () => {
   const hoy = "2026-11-09";
   it("distingue pagada a tiempo, con atraso, impaga y por vencer", () => {
     expect(paymentStatus({ due_date: "2026-10-03", payment_date: "2026-10-03" }, hoy)).toBe("ok");
@@ -16,7 +16,7 @@ describe("paymentStatus", () => {
   });
 });
 
-describe("InstallmentGrid", () => {
+describe("RF05 RF07 InstallmentGrid", () => {
   it("describe cada cuota para lectores de pantalla y muestra sus etiquetas", () => {
     render(
       <InstallmentGrid

@@ -34,6 +34,10 @@ class InstallmentTableTests(SimpleTestCase):
                                           case['prorated'], case['proratedAmount'])
                 self.assertEqual([[d.isoformat(), a] for d, a in rows], case['expected'])
 
+    def test_without_saying_otherwise_the_first_installment_is_not_prorated(self):
+        rows = build_installments(date(2026, 3, 15), 3, 500000, prorated_amount=123000)
+        self.assertEqual([amount for _, amount in rows], [500000, 500000, 500000])
+
 
 @tag('unit', 'RF05')
 class InstallmentPropertyTests(SimpleTestCase):

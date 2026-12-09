@@ -3,7 +3,7 @@ Fase 7 (Configuración): B8 (último acceso y permisos del perfil para Equipo) y
 mensajes en español).
 """
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, tag
 from organizations.testing import create_member, create_superuser_member, default_organization
 from django.urls import reverse
 from rest_framework import status
@@ -17,6 +17,7 @@ from properties.models import Property, PropertyType
 User = get_user_model()
 
 
+@tag('RF01')
 class TeamTests(TestCase):
     def setUp(self):
         self.master = create_member(username='master', password='M4ster!pass', role=RoleChoices.MASTER)
@@ -110,6 +111,7 @@ class TeamTests(TestCase):
         self.assertTrue(str(wrong.data['detail']).startswith('No se encontró una cuenta'))
 
 
+@tag('RF04')
 class CatalogTests(TestCase):
     def setUp(self):
         # Las comunas van antes que los usuarios: la corredora de prueba usa una que ya existe.

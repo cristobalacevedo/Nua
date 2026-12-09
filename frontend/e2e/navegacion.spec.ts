@@ -23,7 +23,7 @@ const REDIRECTS: [string, string][] = [
   ["/dashboard/configuracion/empresa", "/dashboard/configuracion/corredora"],
 ];
 
-test("las rutas antiguas llevan a las nuevas", async ({ page, baseURL }) => {
+test("las rutas antiguas llevan a las nuevas", { tag: ["@RF02"] }, async ({ page, baseURL }) => {
   // Doce páginas, cada una con la app cargando sus datos: con todos los workers a la vez pasa de los 30 s.
   test.setTimeout(90_000);
   for (const [from, to] of REDIRECTS) {
@@ -35,7 +35,7 @@ test("las rutas antiguas llevan a las nuevas", async ({ page, baseURL }) => {
   await expect(page.getByRole("dialog", { name: "Nuevo arrendatario" })).toBeVisible();
 });
 
-test("«atrás» cierra la ficha y deja la lista donde estaba", async ({ page }) => {
+test("«atrás» cierra la ficha y deja la lista donde estaba", { tag: ["@RF02"] }, async ({ page }) => {
   await page.goto("/dashboard/arriendos");
   await page.getByRole("searchbox", { name: "Buscar contratos" }).fill("Av. Libro");
   await expect(page).toHaveURL(/q=/);
@@ -48,14 +48,14 @@ test("«atrás» cierra la ficha y deja la lista donde estaba", async ({ page })
   await expect(page.getByRole("searchbox", { name: "Buscar contratos" })).toHaveValue("Av. Libro");
 });
 
-test("una dirección que no existe muestra «Página no encontrada»", async ({ page }) => {
+test("una dirección que no existe muestra «Página no encontrada»", { tag: ["@RF02"] }, async ({ page }) => {
   await page.goto("/dashboard/no-existe");
   await expect(page.getByRole("heading", { name: "Página no encontrada" })).toBeVisible();
   await page.goto("/no-existe");
   await expect(page.getByRole("heading", { name: "Página no encontrada" })).toBeVisible();
 });
 
-test("DEF-24 una ficha inexistente o de otra corredora dice que no está a tu cargo y no invita a reintentar", { tag: ["@regresion", "@DEF-24"] }, async ({ page }) => {
+test("DEF-24 una ficha inexistente o de otra corredora dice que no está a tu cargo y no invita a reintentar", { tag: ["@regresion", "@DEF-24", "@RF02"] }, async ({ page }) => {
   const missing = "00000000-0000-4000-8000-000000000000";
   const cases = [
     `/dashboard/propiedades?propiedad=${missing}`,

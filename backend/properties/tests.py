@@ -11,6 +11,7 @@ from .models import PropertyType, Property, Rental, Payment, Expense, PropertyIm
 
 User = get_user_model()
 
+@tag('RF04')
 class PropertiesModelTests(TestCase):
     def setUp(self):
         self.user = create_member(username='propuser', password='password')
@@ -58,6 +59,7 @@ class PropertiesModelTests(TestCase):
         )
         self.assertTrue('Payment' in str(payment))
 
+@tag('RF04')
 class PropertiesAPITests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -150,6 +152,7 @@ class PropertiesAPITests(TestCase):
         self.assertIn('prorated_amount', res.data)
 
 
+@tag('RF04')
 class ListingConsistencyTests(TestCase):
     """Regresión de los hallazgos B12 (paginación sin orden), B14 (filtro ignorado) y 500 al borrar propiedades."""
 
@@ -224,7 +227,7 @@ class ListingConsistencyTests(TestCase):
         self.assertTrue(Property.objects.filter(pk=prop.pk).exists())
 
 
-@tag('regression', 'DEF-05')
+@tag('regression', 'DEF-05', 'RF05', 'RF07')
 class AmountAndTypeValidationTests(TestCase):
     """Regresión de B05 (pagos con monto negativo o reasignados) y validaciones de montos y tipo de persona."""
 
@@ -340,8 +343,8 @@ class AmountAndTypeValidationTests(TestCase):
                          status.HTTP_201_CREATED)
 
 
-class DashboardKpiTests(TestCase):
-    """Regresión de B10/B11: tasa de cobranza > 100 %, meses en inglés, montos por estado y "hoy" en UTC."""
+class DashboardFixture:
+    """Cartera mínima del Resumen (un contrato desde mayo de 2026) y ayudantes; sin pruebas propias."""
 
     def setUp(self):
         from unittest import mock
@@ -392,6 +395,11 @@ class DashboardKpiTests(TestCase):
             response = self.client.get(reverse('dashboard-stats-list'))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         return response.data
+
+
+@tag('RF13', 'RF12')
+class DashboardKpiTests(DashboardFixture, TestCase):
+    """Regresión de B10/B11: tasa de cobranza > 100 %, meses en inglés, montos por estado y "hoy" en UTC."""
 
     def test_kpis_are_computed_over_installments_due_this_month(self):
         self.pay(date(2026, 11, 5), 100000, paid_on=date(2026, 11, 5))   # pagada
@@ -549,7 +557,7 @@ class DashboardKpiTests(TestCase):
         self.assertIn('próximos 30 días', alert['message'])
 
 
-@tag('regression', 'DEF-03')
+@tag('regression', 'DEF-03', 'RF05', 'RF11')
 class RentalIntegrityTests(TestCase):
     """Regresión del hallazgo A1 (auditoría QA 2026-11-05): ciclo de vida del contrato y sus pagos."""
 
@@ -712,3 +720,68 @@ class RentalIntegrityTests(TestCase):
         self.assertIn('property', response.data)
         self.assertEqual(Rental.objects.filter(property=self.property).count(), 1)
         self.assertEqual(Payment.objects.count(), 3)
+
+
+@tag('RF12', 'RF04')
+class CollectionAlertAndValidationTests(DashboardFixture, TestCase):
+    """Lo que la suite no recorría en properties/views.py (fase P6, umbral de cobertura por módulo)."""
+
+    def test_collection_alert_is_informative_when_nothing_is_due_within_30_days(self):
+        self.pay(date(2027, 1, 10), 100000)  # la próxima cuota vence en casi dos meses
+        alert = self.stats_at(2026, 11, 15, 15, 0)['collection_alert']
+        self.assertEqual((alert['type'], alert['count'], alert['amount']), ('info', 1, 100000))
+        self.assertEqual(alert['next_due_date'], '10/01/2027')
+
+    def test_archiving_twice_and_reassigning_an_archived_property_are_rejected(self):
+        admin = create_member(username='jefa', password='Jef4!pass', role='ADMIN')
+        self.client.force_authenticate(user=admin)
+        spare = self.make_property('Libre', '2')
+        url = f'/api/properties/{spare.public_id}/archive/'
+        self.assertEqual(self.client.post(url, {}, format='json').status_code, status.HTTP_200_OK)
+        second = self.client.post(url, {}, format='json')
+        self.assertEqual(second.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('ya está archivada', str(second.data))
+        reassign = self.client.post('/api/properties/assign-agent/',
+                                    {'properties': [str(spare.public_id)], 'agent': str(admin.public_id)}, format='json')
+        self.assertEqual(reassign.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('archivada', str(reassign.data['properties']))
+
+    def test_summary_rejects_a_property_type_that_is_not_an_id(self):
+        response = self.client.get('/api/properties/summary/?property_type=12')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('property_type', response.data)
+
+
+@tag('RF12')
+class NotificationScanTests(DashboardFixture, TestCase):
+    """
+    scan_for_notifications: desactivado hasta tener Celery (brechas conocidas), pero su regla se prueba para
+    cuando vuelva: una vez por cuota que vence en 3 días y una vez por contrato que termina en 30.
+    """
+
+    def scan(self, user):
+        from types import SimpleNamespace
+        from .views import DashboardViewSet
+
+        view = DashboardViewSet()
+        view.request, view.agent = SimpleNamespace(user=user), None
+        view.scan_for_notifications(user)
+
+    def test_notifies_due_installments_and_ending_rentals_once(self):
+        from datetime import timedelta
+        from dateutil.relativedelta import relativedelta
+        from django.utils import timezone
+        from core.models import Notification
+
+        today = timezone.localdate()
+        user = get_user_model().objects.get(username='broker')
+        prop = self.make_property('Final', '9', available=False)
+        ending = self.make_rental(prop, today - relativedelta(months=12) + timedelta(days=10), 12)
+        Payment.objects.create(rental=ending, due_date=today + timedelta(days=2), amount=200000)
+
+        self.scan(user)
+        self.scan(user)  # la segunda vez no repite avisos
+        kinds = sorted(Notification.objects.filter(user=user).values_list('type', flat=True))
+        self.assertEqual(kinds, ['payment_due', 'rental_expiring'])
+        ending.refresh_from_db()
+        self.assertTrue(ending.expiration_notified)

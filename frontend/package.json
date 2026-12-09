@@ -13,7 +13,8 @@
     "visual:build": "vite build --mode visual --outDir dist-visual --emptyOutDir",
     "visual": "node e2e-visual/docker.mjs",
     "visual:update": "node e2e-visual/docker.mjs --update-snapshots",
-    "visual:record": "node e2e-visual/record.mjs"
+    "visual:record": "node e2e-visual/record.mjs",
+    "mutation": "stryker run && node quality/mutation-floors.mjs"
   },
   "dependencies": {
     "@fontsource-variable/reddit-mono": "^5.3.0",
@@ -31,6 +32,8 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.62.1",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",

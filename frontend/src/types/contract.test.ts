@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import schema from "../../../backend/openapi.json";
+import schema from "@backend/openapi.json";
 import type { ScoringInput, ScoringResult } from "../services/scoringService";
 import { makePayment, makeRental } from "../test/fixtures";
 
@@ -41,7 +41,7 @@ const scoringResult = {
   evaluated_features: { ...scoringInput, region: "RM", morosidad_previa_dicom: false },
 } satisfies Required<ScoringResult>;
 
-describe("contrato con el esquema de la API", () => {
+describe("RF05 RF07 RF09 contrato con el esquema de la API", () => {
   it("el esquema trae los recursos que usa la app", () => {
     for (const name of ["Rental", "Payment", "Property", "Person", "Expense", "RiskAssessment", "User", "ScoringInput", "ScoringOutput"]) {
       expect(fieldsOf(name), name).not.toHaveLength(0);
