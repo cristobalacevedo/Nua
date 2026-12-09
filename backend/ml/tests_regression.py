@@ -44,7 +44,8 @@ TOWNS = BASE_DIR / 'ml' / 'data' / 'chile_regions_towns.json'
 
 # Reentrenar cambia estos valores: actualizarlos es una decisión a propósito, junto con las referencias.
 MODEL_VERSION = 'LightGBM Classifier 3d1bb9b61f74'
-DATASET_SHA256 = '2ec195d2dadff467'
+# Del contenido con fin de línea LF (como lo guarda git): Windows con core.autocrlf lo deja con CRLF.
+DATASET_SHA256 = '9b92cd101f219ae1'
 
 INPUTS = ['comuna', 'tipo_propiedad', 'monto_arriendo_clp', 'sueldo_liquido_clp', 'duracion_meses',
           'edad_arrendatario', 'antiguedad_laboral_meses', 'morosidad_previa_dicom', 'atrasos_ultimos_6m',
@@ -94,6 +95,12 @@ REFERENCE = [
 
 def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def text_sha256(path):
+    """Hash de un archivo de texto sin importar el fin de línea: el generador escribe CRLF (el del módulo csv) y
+    git guarda LF; según la configuración de quien lo saca del repo, queda con uno u otro."""
+    return hashlib.sha256(Path(path).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
 
 
 @lru_cache(maxsize=None)
@@ -176,7 +183,7 @@ class ModelArtifactTests(SimpleTestCase):
                          'El .pkl cambió: si se reentrenó a propósito, actualiza MODEL_VERSION y REFERENCE.')
 
     def test_the_dataset_is_pinned(self):
-        self.assertEqual(sha256(DATASET)[:16], DATASET_SHA256)
+        self.assertEqual(text_sha256(DATASET)[:16], DATASET_SHA256)
 
     def test_the_generator_reproduces_the_dataset(self):
         import generate_rental_dataset
@@ -184,7 +191,7 @@ class ModelArtifactTests(SimpleTestCase):
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
             path = Path(folder) / 'dataset.csv'
             generate_rental_dataset.generate_rental_dataset(output_path=str(path))
-            self.assertEqual(sha256(path), sha256(DATASET))
+            self.assertEqual(text_sha256(path), text_sha256(DATASET))
 
     def test_training_reproduces_the_model(self):
         """El .pkl que usa la app sale del script y el dataset del repo, byte a byte."""
