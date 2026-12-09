@@ -9,8 +9,11 @@
 // Va en JavaScript porque el tsconfig del frontend incluye e2e/ sin los tipos de Node.
 //   E2E_SETUP=off       no crea nada: para otro entorno, con E2E_EMAIL y E2E_PASSWORD (como antes).
 //   E2E_SETUP_CMD=...   otro comando que imprima el mismo JSON (por defecto, docker compose exec).
+//   E2E_SETUP=reuse     usa los datos y las sesiones de la corrida anterior (e2e/.auth/): para repetir un spec
+//                       mientras se escribe. Lo que la corrida anterior gastó (el enlace de activación, una clave
+//                       cambiada, la titularidad transferida) ya no está.
 import { execSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
@@ -43,9 +46,11 @@ function runSetup(command) {
 export default async function globalSetup(config) {
   if (process.env.E2E_SETUP === "off") return;
 
-  const data = runSetup(process.env.E2E_SETUP_CMD ?? DEFAULT_COMMAND);
+  const saved = resolve(authDir, "datos.json");
+  const reuse = process.env.E2E_SETUP === "reuse" && existsSync(saved);
+  const data = reuse ? JSON.parse(readFileSync(saved, "utf8")) : runSetup(process.env.E2E_SETUP_CMD ?? DEFAULT_COMMAND);
   mkdirSync(authDir, { recursive: true });
-  writeFileSync(resolve(authDir, "datos.json"), JSON.stringify(data, null, 2));
+  writeFileSync(saved, JSON.stringify(data, null, 2));
 
   // Los workers heredan el entorno del proceso principal.
   process.env.E2E_EMAIL = data.users.titular;
@@ -53,6 +58,9 @@ export default async function globalSetup(config) {
   process.env.E2E_OTHER_EMAIL = data.other.email;
   for (const role of ROLES) process.env[`E2E_${role.toUpperCase()}_EMAIL`] = data.users[role];
   process.env.E2E_AUTH_DIR = authDir;
+  // Todo lo demás (corredoras de cada situación, ids de la cartera, enlace de activación): e2e/support/data.ts.
+  process.env.E2E_DATA = JSON.stringify(data);
+  if (reuse) return;
 
   // Una sesión guardada por rol: los specs que la usan no pasan por el formulario de ingreso.
   // Con «Recordar» la sesión va a localStorage, que es lo que guarda storageState.

@@ -71,6 +71,17 @@ MUTATIONS = [
      "    'invitado': ('GUEST', 'Inés', 'Invitada E2E', 15000005),\n", '', None),
     ('DEF-24', 'la ficha 404 invita a reintentar', 'frontend', 'src/utils/apiErrors.ts',
      'return isNotFound(error)', 'return false', 'src/pages/person/PeoplePage.integration.test.tsx'),
+    ('DEF-25', 'el ingreso lleva siempre al Resumen', 'frontend', 'src/components/LoginForm.tsx',
+     'const destination = safeReturnPath(params.get(RETURN_PARAM)) ?? "/dashboard";', 'const destination = "/dashboard";',
+     'src/components/__tests__/LoginForm.test.tsx'),
+    ('DEF-25', 'el 401 no recuerda la página', 'frontend', 'src/utils/api.ts',
+     'const destination = loginPath(hadSession ? "expirada" : null, window.location);',
+     'const destination = hadSession ? "/login?motivo=expirada" : "/login";', 'src/utils/api.test.ts'),
+    ('DEF-26', 'Riesgo ofrece guardar en solo lectura', 'frontend', 'src/pages/scoring/RiskPage.tsx',
+     '  if (!canWrite)\n    return (', '  if (false)\n    return (', 'src/pages/scoring/RiskPage.test.tsx'),
+    ('DEF-27', 'dos filtros seguidos se pisan', 'frontend', 'src/hooks/useUrlState.ts',
+     'new URLSearchParams(pendingWrite?.before === now ? pendingWrite.after : now)', 'new URLSearchParams(now)',
+     'src/hooks/useUrlState.test.tsx'),
 ]
 
 

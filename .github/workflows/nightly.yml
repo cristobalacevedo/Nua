@@ -1,6 +1,7 @@
-# Regresión completa de cada noche sobre main (anexos/plan-pruebas-automatizadas.md, secciones 7.1 y 7.6): todos
-# los e2e y la carga contra el stack de producción. Lo rápido (backend con la regresión del modelo, Vitest, humo,
-# regresión visual y los e2e @critical) corre en cada PR (ci.yml). También se corre a mano: Actions > Noche.
+# Regresión completa de cada noche sobre main (anexos/plan-pruebas-automatizadas.md, secciones 7.1, 7.6 y 8): todos
+# los e2e en Chromium, Firefox, WebKit y un teléfono emulado, los casos CP con sus capturas, ZAP y la carga contra el
+# stack de producción. Lo rápido (backend con la regresión del modelo, Vitest, humo, regresión visual y los e2e
+# @critical) corre en cada PR (ci.yml). También se corre a mano, en cualquier rama: Actions > Noche > Run workflow.
 name: Noche
 
 on:
@@ -10,9 +11,18 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Un navegador por trabajo, cada uno con su stack y su corredora de e2e_setup: las pruebas que gastan algo (el
+  # enlace de activación, una clave cambiada, la titularidad) no se pisan entre navegadores. En el teléfono corren
+  # los e2e @movil y @critical (playwright.config.ts).
   e2e:
-    name: e2e completos (Playwright contra Docker Compose)
+    name: e2e completos (${{ matrix.navegador }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        navegador: [chromium, firefox, webkit, movil]
+    env:
+      E2E_NAVEGADOR: ${{ matrix.navegador }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,12 +30,16 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      # Antes de levantar el stack (ver ci.yml: el volumen anónimo de node_modules).
+      # Antes de levantar el stack (ver ci.yml: el volumen anónimo de node_modules). Chromium siempre: lo usan el
+      # humo y el ingreso de cada rol del globalSetup.
       - name: Dependencias de Playwright
         working-directory: frontend
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          case "$E2E_NAVEGADOR" in
+            firefox|webkit) npx playwright install --with-deps chromium "$E2E_NAVEGADOR" ;;
+            *) npx playwright install --with-deps chromium ;;
+          esac
       - name: Levantar el stack
         run: docker compose up -d --build db backend frontend consola
       - name: Esperar al backend y sembrar los datos
@@ -35,16 +49,59 @@ jobs:
       - name: Playwright
         working-directory: frontend
         run: npx playwright test
+      # Los casos CP-01..15 con una captura por caso (evidencia para los informes), una vez por noche.
+      - name: Casos CP con capturas
+        if: matrix.navegador == 'chromium' && (success() || failure())
+        working-directory: frontend
+        env:
+          CP_SHOTS: capturas
+        run: npx playwright test -c playwright.cp.config.ts
+      - if: matrix.navegador == 'chromium' && (success() || failure())
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-cp
+          path: frontend/capturas/
+          retention-days: 30
       - if: failure()
         run: docker compose logs --tail 200 backend
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-noche
+          name: playwright-report-noche-${{ matrix.navegador }}
           path: |
             frontend/playwright-report/
             frontend/test-results/
           retention-days: 7
+
+  # ZAP baseline (pasivo) contra la app en el stack de producción: cabeceras, cookies y lo que se ve sin sesión.
+  # Falla con un FAIL de ZAP; los avisos (WARN) quedan en el reporte.
+  zap:
+    name: ZAP (stack de producción)
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE: docker compose -p nua-zap -f docker-compose.prod.yml
+      SECRET_KEY: ci-zap-secret-key-solo-para-el-stack-desechable-del-ci-0123456789
+      DB_APP_PASSWORD: ci-zap-nua-app-password
+      PROD_HTTP_PORT: "8090"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Levantar el stack de producción
+        run: |
+          $COMPOSE up -d --build
+          for i in $(seq 1 60); do curl -sf http://localhost:8090/api/health/ && break; sleep 5; done
+      - name: ZAP baseline de la app
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm --network nua-zap_nua_prod_network -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://frontend/ -I -r zap-app.html -J zap-app.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap
+          path: zap/
+          retention-days: 30
+      - if: failure()
+        run: $COMPOSE logs --tail 200
 
   # RNF03 (p95 < 500 ms con 50 usuarios) y RNF04 (riesgo p95 < 250 ms), y no más de un 30 % peor que la última
   # noche que pasó (perf/check_regression.py). La referencia va en la caché de Actions: se restaura la más

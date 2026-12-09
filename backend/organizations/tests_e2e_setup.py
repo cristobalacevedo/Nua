@@ -5,14 +5,16 @@ import json
 from io import StringIO
 from unittest import mock
 
+from dateutil.relativedelta import relativedelta
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings, tag
 from django.utils import timezone
 
 from core.models import Bank, BankAccountType, Region, Town
-from organizations.management.commands.e2e_setup import NAME_A, NAME_B
-from organizations.models import Organization
+from organizations.management.commands.e2e_setup import ALL_NAMES, NAME_A, NAME_B, PLANS
+from organizations.models import Organization, Plan, SubscriptionStatus
+from organizations.subscriptions import TRIAL_EXPIRED
 from people.models import Person
 from properties.models import Expense, Payment, Property, PropertyType, Rental
 
@@ -93,9 +95,57 @@ class E2ESetupTests(TestCase):
 
     def test_cleanup_only_leaves_nothing(self):
         run('--json')
-        self.assertIn('borradas: 2', run('--cleanup-only'))
-        self.assertFalse(Organization.objects.filter(display_name__in=(NAME_A, NAME_B)).exists())
+        self.assertIn(f'borradas: {len(ALL_NAMES)}', run('--cleanup-only'))
+        self.assertFalse(Organization.objects.filter(display_name__in=ALL_NAMES).exists())
         self.assertFalse(get_user_model().objects.filter(email__iendswith='@e2e.nua.cl').exists())
+        self.assertFalse(Plan.objects.filter(code__in=PLANS).exists())
+
+    def test_scenarios_have_the_subscription_plan_and_access_each_test_needs(self):
+        data = json.loads(run('--json'))
+        today = timezone.localdate()
+        by_key = {key: Organization.objects.get(public_id=scenario['id']) for key, scenario in data['scenarios'].items()}
+        self.assertEqual(by_key['suspendida'].subscription.status, SubscriptionStatus.SUSPENDED)
+        self.assertEqual(by_key['vencida'].subscription.effective_status(today), TRIAL_EXPIRED)
+        self.assertEqual(by_key['morosa'].subscription.status, SubscriptionStatus.PAST_DUE)
+        self.assertEqual(by_key['cancelada'].subscription.status, SubscriptionStatus.CANCELLED)
+        # Persona natural sin Riesgo y con el cupo de propiedades lleno.
+        natural = by_key['independiente']
+        self.assertTrue(natural.is_natural)
+        self.assertFalse(natural.plan.includes_risk)
+        self.assertEqual(Property.objects.filter(organization=natural).count(), natural.property_limit)
+        self.assertEqual(by_key['asignada'].property_access, 'assigned')
+        self.assertFalse(hasattr(by_key['resumen'], 'subscription'))
+
+        # La cancelada no entra; la suspendida sí (en solo lectura).
+        def login(email):
+            return self.client.post('/api/auth/login/', {'email': email, 'password': data['password']},
+                                    content_type='application/json')
+        self.assertEqual(login(data['scenarios']['cancelada']['users']['titular']).status_code, 403)
+        self.assertEqual(login(data['scenarios']['suspendida']['users']['titular']).status_code, 200)
+        # La cuenta del staff no entra a la app.
+        self.assertEqual(login(data['staff']).json()['code'], 'staff_account')
+
+    def test_summary_scenario_has_known_figures(self):
+        data = json.loads(run('--json'))
+        organization = Organization.objects.get(public_id=data['scenarios']['resumen']['id'])
+        month_start = timezone.localdate().replace(day=1)
+        due = Payment.objects.filter(organization=organization, due_date__gte=month_start,
+                                     due_date__lt=month_start + relativedelta(months=1))
+        self.assertEqual(sum(p.amount for p in due), 800_000)
+        self.assertEqual(sum(p.amount for p in due if p.payment_date), 500_000)
+        # Solo la cuota del mes del contrato pagado lleva fecha del día 1; las anteriores, la de su vencimiento.
+        paid = Payment.objects.filter(rental__public_id=data['scenarios']['resumen']['rentals']['paid'],
+                                      payment_date__isnull=False).order_by('due_date')
+        self.assertEqual([p.payment_date == month_start for p in paid], [False, False, True])
+
+    def test_the_activation_link_works_once(self):
+        data = json.loads(run('--json'))
+        uid, token = data['activation'].split('.', 1)
+        check = self.client.post('/api/auth/activate/check/', {'uid': uid, 'token': token},
+                                 content_type='application/json')
+        self.assertEqual(check.status_code, 200)
+        self.assertEqual(check.json()['email'], data['accounts']['pendiente'])
+        self.assertFalse(get_user_model().objects.get(email=data['accounts']['pendiente']).has_usable_password())
 
     def test_without_catalogs_it_asks_for_the_seed(self):
         Town.objects.all().delete()

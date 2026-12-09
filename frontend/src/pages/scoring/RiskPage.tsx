@@ -15,7 +15,7 @@ import {
 import { EMPTY_SCORING_INPUT as EMPTY, RiskResult, ScoringFields } from "../../components/risk/ScoringForm";
 import { PersonFormPanel } from "../../components/person/PersonFormPanel";
 import { usePredict, useSaveAssessment, useScoringOptions } from "../../hooks/useRisk";
-import { useMe } from "../../hooks/useMe";
+import { useCanWrite, useMe } from "../../hooks/useMe";
 import { useUrlState } from "../../hooks/useUrlState";
 import { api } from "../../utils/api";
 import { apiErrorMessage } from "../../utils/apiErrors";
@@ -173,6 +173,8 @@ function SaveAssessment({ input }: { input: ScoringInput }) {
     created && !tenants.data?.some((t) => t.id === created.id) ? [created, ...(tenants.data ?? [])] : (tenants.data ?? []);
   const tenant = list.find((t) => t.id === tenantId) ?? null;
   const activeRental = (tenant?.summary as TenantSummary | null)?.active_rental ?? null;
+  // En solo lectura (Invitado o cuenta suspendida) se calcula, pero no se guarda (DEF-26).
+  const { canWrite, reason } = useCanWrite();
 
   const submit = async () => {
     if (!tenant) return;
@@ -183,6 +185,14 @@ function SaveAssessment({ input }: { input: ScoringInput }) {
       toast.show(apiErrorMessage(error, "No se pudo guardar la evaluación."), { tone: "signal" });
     }
   };
+
+  if (!canWrite)
+    return (
+      <div className="mt-10 border-t border-acento-vivo pt-3">
+        <h3 className="text-lg font-medium">Guardar en una ficha</h3>
+        <p className="mt-1 text-sm text-tinta-3">{reason} La evaluación se puede calcular, pero no guardar en una ficha.</p>
+      </div>
+    );
 
   return (
     <div className="mt-10 border-t border-acento-vivo pt-3">
