@@ -151,6 +151,7 @@ test("CP-04 un Administrador no asigna un rol igual o superior al suyo", { tag: 
   const sheet = page.getByRole("dialog", { name: "Invitado CP" });
   // La interfaz solo ofrece los rangos menores...
   await expect(sheet.getByLabel("Rol").locator("option")).toHaveText(["Supervisor", "Corredor", "Invitado"]);
+  await page.waitForTimeout(800); // el panel termina de entrar: sin esto la captura lo mostraba cortado
   await shot(page, "CP-04_administrador_rangos_menores");
   // ...y la API rechaza el mismo rango con un error en el campo (400, no 403 como dice el informe): el rol no cambia.
   const adminApi = await apiFor(adminEmail, guestPassword);

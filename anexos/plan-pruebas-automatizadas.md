@@ -109,7 +109,7 @@ Plan para llevar las pruebas de Nua a cinco niveles explícitos (unitario, integ
 >   - Backend, con mutmut (`backend/quality/mutation.py`, en una copia desechable): `core/utils.py` 92,6 %, `properties/installments.py` 100 %, `accounts/permissions.py` 82,7 %, `organizations/subscriptions.py` 86,2 % y `organizations/plans.py` 91,6 %.
 >   - Frontend, con Stryker (`npm run mutation` y `quality/mutation-floors.mjs`): los siete archivos de `utils/` entre 83,6 % (`RUTValidator.ts`) y 100 % (`installments.ts`), 88 % en conjunto.
 >   - La primera medición dejó tres archivos del frontend y dos módulos del backend bajo el 80 %. Los sobrevivientes eran casos sin probar: el 90 % de uso exacto, el límite cero, 1024 MB, los textos de los estados, los motivos por defecto, la fecha de término de la prueba y los mensajes de los límites. Las pruebas nuevas están en `utils/bordes.test.ts` y en `SubscriptionRuleTests` y `PlanQuotaRuleTests`.
-> - **Trazabilidad** (`backend/quality/traceability.py`, en el CI): lee las etiquetas RF de las pruebas y escribe `anexos/matriz-trazabilidad.md`. Todos los RF implementados tienen pruebas en al menos dos niveles: nueve en cuatro o cinco, y RF11 en tres.
+> - **Trazabilidad** (`backend/quality/traceability.py`, en el CI): lee las etiquetas RF de las pruebas y escribe `anexos/matriz-trazabilidad.md`. Todos los RF implementados tienen pruebas en al menos dos niveles: diez en cuatro o cinco, y RF11 en tres.
 >   - Backend: `@tag('RFxx')` por clase.
 >   - Vitest: el RF en el título de los `describe`.
 >   - Playwright: `@RFxx` por prueba.

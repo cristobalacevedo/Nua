@@ -266,6 +266,7 @@ Están comprometidas en el informe académico, pero aún no existen en el códig
 
 - **La consola de plataforma no forma parte del proyecto de título.** Esto abarca `backend/backoffice/` y `api/backoffice/`, el staff de Nua con MFA, la auditoría del staff (`AuditEntry`), los comandos `create_staff`, `reset_staff_mfa` y `activation_link`, `frontend/src/backoffice/`, `frontend/consola/`, el servicio `consola`, el origen `consola.localhost` de nginx y `e2e/consola.spec.ts`.
 - No se menciona ni se cuenta en informes, presentaciones, diagramas, bitácoras, requerimientos, planificación ni cifras de pruebas. Tampoco se propone como trabajo para la tesis.
+  - **Obligatorio (2026-12-09): en ningún entregable del Anteproyecto aparece la consola, ni siquiera para decir que se excluye.** No se escribe "sin la consola", "se restan…", "staff", "backoffice" ni "MFA". Las cifras de la app se dan como totales, sin aclarar nada. Antes de exportar un entregable, se busca en su texto "consola", "backoffice", "staff", "MFA" y "plataforma".
   - Al reportar pruebas, se restan las de la consola: 46 del backend (`backoffice/tests*.py`), 18 de Vitest y 4 e2e.
   - Sus commits (`feat(consola)`, `fix(consola)`, `docs(consola)`) no entran en la bitácora. Del commit de la fase 7 solo cuenta lo de la app (RLS y cabeceras).
 - Sí entran el aislamiento entre corredoras (incluida la RLS) y los roles dentro de la corredora (OE1). El código de la consola sigue en el repo: la exclusión es solo académica.
