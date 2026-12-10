@@ -21,12 +21,13 @@ from backoffice.models import AuditEntry
 from backoffice.tokens import issue_tokens
 from people.models import Person
 from properties.models import Expense, Payment, Property, PropertyImage, PropertyType, Rental, RiskAssessment
+from reconciliation.models import BankMovement, BankStatement
 from .models import OrganizationUsage
 from .rls import OUTSIDE_RLS, PORTFOLIO_MODELS, SHARED_CATALOG_MODELS, app_role, current_organization, organization_context
 from .testing import make_member, make_organization
 from .tests_isolation import build_portfolio
 
-PORTFOLIO = (Person, Property, Rental, Payment, Expense, PropertyImage, RiskAssessment)
+PORTFOLIO = (Person, Property, Rental, Payment, Expense, PropertyImage, RiskAssessment, BankStatement, BankMovement)
 
 
 @unittest.skipUnless(connection.vendor == 'postgresql', "La RLS es de PostgreSQL")

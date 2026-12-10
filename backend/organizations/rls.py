@@ -26,6 +26,10 @@ PORTFOLIO_MODELS = (
     ('properties', 'Expense'),
     ('properties', 'PropertyImage'),
     ('properties', 'RiskAssessment'),
+    # Conciliación por cartola (RF07): RLS en reconciliation/migrations/0002.
+    ('reconciliation', 'BankStatement'),
+    ('reconciliation', 'BankMovement'),
+    ('reconciliation', 'ReconciledPayment'),
 )
 # Los tipos de propiedad sin corredora son globales: todos los leen y solo el dueño los escribe.
 SHARED_CATALOG_MODELS = (('properties', 'PropertyType'),)
@@ -83,3 +87,29 @@ def app_role():
     finally:
         with connection.cursor() as cursor:
             cursor.execute('RESET ROLE')
+
+
+# ── Políticas (para las migraciones) ──
+
+CURRENT_ORGANIZATION_SQL = f"NULLIF(current_setting('{SETTING}', true), '')::bigint"
+
+
+def enable_portfolio_rls(schema_editor, tables):
+    """Fuerza la RLS con la política de la corredora en `tables` (las de un modelo nuevo y su histórica)."""
+    if schema_editor.connection.vendor != 'postgresql':
+        return
+    for table in tables:
+        schema_editor.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+        schema_editor.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
+        schema_editor.execute(f"CREATE POLICY organization_isolation ON {table} "
+                              f"USING (organization_id = {CURRENT_ORGANIZATION_SQL}) "
+                              f"WITH CHECK (organization_id = {CURRENT_ORGANIZATION_SQL})")
+
+
+def disable_portfolio_rls(schema_editor, tables):
+    if schema_editor.connection.vendor != 'postgresql':
+        return
+    for table in tables:
+        schema_editor.execute(f"DROP POLICY IF EXISTS organization_isolation ON {table}")
+        schema_editor.execute(f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY")
+        schema_editor.execute(f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY")

@@ -42,6 +42,7 @@ export function makeRental(overrides: Partial<Rental> = {}): Rental {
       landlord: personRef(20, "Marta Fuentes"),
     },
     tenant_detail: { id: uid(1), full_name: "Camila Rojas", rut: "12.345.678-5" },
+    payment_code: "NUA-0000001F",
     created_at: "2026-08-20T10:00:00-04:00",
     updated_at: "2026-08-20T10:00:00-04:00",
     created_by: null,

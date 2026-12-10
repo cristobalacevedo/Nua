@@ -22,6 +22,7 @@ from organizations.testing import make_member, make_organization, rut_with_dv
 from organizations.tests_isolation import build_portfolio
 from people.models import Person
 from properties.models import Property, Rental, RiskAssessment
+from reconciliation.models import BankStatement
 
 json_values = st.recursive(
     st.none() | st.booleans() | st.integers(min_value=-(2 ** 70), max_value=2 ** 70)
@@ -124,7 +125,7 @@ class NoNPlusOneTests(TestCase):
     """Cada lista hace las mismas consultas con un registro que con cuatro (sección 5.1, punto 9)."""
 
     LISTS = ['person', 'landlord', 'tenant', 'property', 'propertyimage', 'rental', 'payment', 'expense',
-             'risk-assessment', 'propertytype', 'user', 'notification']
+             'risk-assessment', 'propertytype', 'user', 'notification', 'bank-statement', 'bank-movement']
 
     @classmethod
     def setUpTestData(cls):
@@ -141,7 +142,7 @@ class NoNPlusOneTests(TestCase):
             for i in range(n):
                 Notification.objects.create(user=master, title='Aviso', message=f'Aviso {i}')
             # Cada registro lo creó y editó un usuario distinto: una consulta por usuario también es N+1.
-            for model in (Person, Property, Rental, RiskAssessment):
+            for model in (Person, Property, Rental, RiskAssessment, BankStatement):
                 for i, row in enumerate(model.objects.filter(organization=org).order_by('id')):
                     fields = {'created_by': brokers[i % n]}
                     if any(f.name == 'updated_by' for f in model._meta.get_fields()):

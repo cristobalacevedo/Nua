@@ -11,6 +11,7 @@ from backoffice.audit import MissingJustification
 from backoffice.models import AuditEntry
 from people.models import Person
 from properties.models import Expense, Payment, Property, PropertyImage, Rental, RiskAssessment
+from reconciliation.models import BankMovement, BankStatement
 from .models import Organization, Subscription, SubscriptionStatus
 from .retention import PurgeNotAllowed, purge_organization
 from .testing import make_member, make_organization, make_plan
@@ -76,7 +77,12 @@ class RetentionTests(TestCase):
         expense = Expense.objects.get(pk=self.data['expense'].pk)
         self.assertFalse(expense.invoice_image)
         deleted = {call.args[0] for call in storage.delete.call_args_list}
-        self.assertEqual(deleted, {'properties/f.jpg', 'expenses/boleta.jpg'})
+        self.assertEqual(deleted, {'properties/f.jpg', 'expenses/boleta.jpg', 'statements/f.csv'})
+        # Las cartolas traen RUT y nombres de terceros: se borran con sus abonos (RF07).
+        self.assertEqual(summary['statements_deleted'], 1)
+        self.assertFalse(BankStatement.objects.filter(organization=self.org).exists())
+        self.assertFalse(BankMovement.objects.filter(organization=self.org).exists())
+        self.assertFalse(BankMovement.history.filter(organization=self.org).exists())
 
         # Los contratos y cuotas quedan, con el nombre y el RUT de las partes, sin su contacto.
         self.assertTrue(Rental.objects.filter(pk=self.data['rental'].pk).exists())

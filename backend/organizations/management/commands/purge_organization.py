@@ -19,6 +19,7 @@ LABELS = {
     'risk_assessments_deleted': "Evaluaciones de riesgo que se borran",
     'photos_deleted': "Fotos que se borran",
     'invoices_deleted': "Boletas que se borran (el gasto queda)",
+    'statements_deleted': "Cartolas de la conciliación que se borran (las cuotas siguen pagadas)",
     'people_deleted': "Personas sin contratos ni propiedades que se borran",
     'people_anonymized': "Personas que quedan sin contacto ni cuenta bancaria",
     'users_anonymized': "Cuentas de usuario que se anonimizan",

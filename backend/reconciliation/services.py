@@ -1,0 +1,269 @@
+"""
+Operaciones de la conciliación (RF07): importar una cartola, calcular las sugerencias de los abonos por
+conciliar y confirmar, asignar, descartar o deshacer.
+
+- Las sugerencias no se guardan: se calculan al consultar (OpenMatches) contra las cuotas pendientes de
+  ese momento, así nunca apuntan a una cuota que ya se pagó, se anuló o quedó sin efecto.
+- Confirmar registra el pago de cada cuota como lo haría el corredor a mano (fecha del abono, método
+  Transferencia): queda en el historial y no se puede borrar. Deshacer anula ese registro.
+- Anular a mano el registro de una cuota conciliada (PATCH payment_date: null) devuelve su abono a
+  "por conciliar" (signals.py).
+"""
+import hashlib
+from collections import Counter
+from contextvars import ContextVar
+
+from django.db import transaction
+from django.db.models import Count, Q
+from django.utils import timezone
+
+from organizations.plans import check_storage_quota
+from properties.models import Payment, Rental
+
+from . import matching
+from .codes import code_key
+from .models import BankMovement, BankStatement, MatchRule, MovementStatus, ReconciledPayment
+from .parsing import MAX_REPORTED_ERRORS, StatementError, normalize_header, parse_statement
+
+TRANSFER = 'Transferencia'
+SUGGESTED, UNMATCHED = 'suggested', 'unmatched'
+
+# Mientras la conciliación misma anula registros (deshacer), la señal de signals.py no interviene.
+releasing = ContextVar('reconciliation_releasing', default=False)
+
+
+class ReconciliationError(Exception):
+    """Una operación que no se puede hacer; `conflict` es un 409 (el estado cambió), si no, un 400."""
+
+    def __init__(self, message, conflict=False):
+        super().__init__(message)
+        self.message = message
+        self.conflict = conflict
+
+
+def clp(amount):
+    """$1.234.567"""
+    return '$' + f'{amount:,}'.replace(',', '.')
+
+
+def expected_amount(payment):
+    """Monto que se espera recibir por una cuota, en pesos. Con el canon en UF será su valor a la UF del día."""
+    return payment.amount
+
+
+# ── Importar ──
+
+def fingerprint(movement, occurrence):
+    key = '|'.join([movement.date.isoformat(), str(movement.amount), movement.rut,
+                    normalize_header(movement.reference), normalize_header(movement.description), str(occurrence)])
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def import_statement(organization, user, upload, today):
+    """Lee la cartola y guarda sus abonos nuevos. StatementError si no se puede; PlanLimitExceeded sin espacio."""
+    data = upload.read()
+    upload.seek(0)
+    parsed = parse_statement(upload.name, data, today)
+
+    seen = Counter()
+    prints = []
+    for movement in parsed.movements:
+        base = (movement.date, movement.amount, movement.rut, movement.reference, movement.description)
+        seen[base] += 1
+        prints.append(fingerprint(movement, seen[base]))
+    existing = set(BankMovement.objects.filter(organization=organization, fingerprint__in=prints)
+                   .values_list('fingerprint', flat=True))
+    new = [(m, fp) for m, fp in zip(parsed.movements, prints) if fp not in existing]
+    if not new:
+        raise StatementError(f'Los {len(prints)} abonos de esta cartola ya se habían importado.'
+                             if len(prints) > 1 else 'El abono de esta cartola ya se había importado.')
+    check_storage_quota(organization, upload.size)
+
+    statement = BankStatement.objects.create(
+        organization=organization, file=upload, original_name=(upload.name or 'cartola')[:255],
+        first_date=min(m.date for m, _ in new), last_date=max(m.date for m, _ in new),
+        movements_count=len(new), debits_skipped=parsed.debits, duplicates_skipped=len(prints) - len(new),
+        row_errors=[{'row': row, 'message': message} for row, message in parsed.errors[:MAX_REPORTED_ERRORS]],
+        row_errors_count=len(parsed.errors), created_by=user,
+    )
+    # bulk_create no pasa por save(): la corredora va explícita.
+    BankMovement.objects.bulk_create([
+        BankMovement(organization_id=organization.pk, statement=statement, row=m.row, date=m.date, amount=m.amount,
+                     description=m.description, rut=m.rut, reference=m.reference, fingerprint=fp)
+        for m, fp in new
+    ])
+    return statement
+
+
+# ── Sugerencias ──
+
+class OpenMatches:
+    """Las sugerencias de todos los abonos por conciliar de una corredora, con las cuotas pendientes de ahora."""
+
+    def __init__(self, organization_id):
+        self.organization_id = organization_id
+        self.movements = {m.pk: m for m in BankMovement.objects.filter(
+            organization_id=organization_id, status=MovementStatus.OPEN)}
+        pending = (Payment.objects.in_force()
+                   .filter(organization_id=organization_id, payment_date__isnull=True)
+                   .select_related('rental__tenant', 'rental__property__town').order_by('due_date', 'id'))
+        self.payments = {p.pk: p for p in pending}
+        contracts = [matching.Contract(r.pk, code_key(r), r.tenant.rut)
+                     for r in Rental.objects.filter(organization_id=organization_id).select_related('tenant')
+                     .only('id', 'public_id', 'tenant__rut')]
+        installments = [matching.Installment(p.pk, p.rental_id, p.due_date, expected_amount(p),
+                                             p.rental.tenant.rut, code_key(p.rental))
+                        for p in self.payments.values()]
+        movements = [matching.Movement(m.pk, m.date, m.amount, f'{m.description} {m.reference}', m.rut)
+                     for m in self.movements.values()]
+        self.options = matching.match_all(movements, installments, contracts)
+
+    def options_for(self, movement):
+        return self.options.get(movement.pk, [])
+
+    def status_of(self, movement):
+        if movement.status != MovementStatus.OPEN:
+            return movement.status
+        return SUGGESTED if self.options_for(movement) else UNMATCHED
+
+    def is_exact(self, movement):
+        """Una sola sugerencia y por código o RUT: la que "Confirmar las exactas" confirma de una vez."""
+        options = self.options_for(movement)
+        return movement.status == MovementStatus.OPEN and len(options) == 1 and options[0].identifying
+
+    def counts(self, statement_id):
+        result = {SUGGESTED: 0, UNMATCHED: 0, 'exact': 0}
+        for movement in self.movements.values():
+            if movement.statement_id == statement_id:
+                result[self.status_of(movement)] += 1
+                result['exact'] += self.is_exact(movement)
+        return result
+
+
+def closed_counts(statement_ids):
+    """{cartola: {'reconciled': n, 'discarded': n}} en una consulta."""
+    rows = (BankMovement.objects.filter(statement_id__in=statement_ids).values('statement_id')
+            .annotate(reconciled=Count('id', filter=Q(status=MovementStatus.RECONCILED)),
+                      discarded=Count('id', filter=Q(status=MovementStatus.DISCARDED))))
+    return {r['statement_id']: {'reconciled': r['reconciled'], 'discarded': r['discarded']} for r in rows}
+
+
+# ── Confirmar, asignar, descartar, deshacer ──
+
+def _locked(movement, expected_status):
+    movement = BankMovement.objects.select_for_update().get(pk=movement.pk)
+    if movement.status != expected_status:
+        messages = {
+            MovementStatus.RECONCILED: 'Este abono ya está conciliado.',
+            MovementStatus.DISCARDED: 'Este abono está descartado.',
+            MovementStatus.OPEN: 'Este abono no está conciliado.',
+        }
+        raise ReconciliationError(messages[movement.status], conflict=True)
+    return movement
+
+
+def _chosen_installments(movement, matches, payment_ids):
+    """(claves de las cuotas, regla) de lo que el corredor confirma o asigna."""
+    options = matches.options_for(movement)
+    if payment_ids is None:
+        if len(options) == 1:
+            return list(options[0].installments), options[0].rule
+        if options:
+            raise ReconciliationError(f'Este abono tiene {len(options)} sugerencias: elige cuál confirmar.')
+        raise ReconciliationError('Este abono no tiene sugerencias: asígnalo a una cuota.')
+
+    chosen = [matches.payments.get(pk) for pk in payment_ids]
+    if not chosen or any(p is None for p in chosen):
+        raise ReconciliationError('Elige cuotas pendientes y vigentes de la corredora.')
+    if len({p.rental_id for p in chosen}) != 1:
+        raise ReconciliationError('Las cuotas que paga un mismo abono deben ser de un mismo contrato.')
+    total = sum(expected_amount(p) for p in chosen)
+    if total != movement.amount:
+        raise ReconciliationError(f'El abono es de {clp(movement.amount)} y las cuotas elegidas suman {clp(total)}: '
+                                  'deben coincidir.')
+    keys = tuple(p.pk for p in sorted(chosen, key=lambda p: (p.due_date, p.pk)))
+    rule = next((o.rule for o in options if tuple(o.installments) == keys), MatchRule.MANUAL)
+    return list(keys), rule
+
+
+def confirm(movement, user, payment_ids=None, matches=None):
+    """Registra el pago de las cuotas: la única sugerencia o las que el corredor eligió (`payment_ids`, claves
+    internas de cuotas pendientes)."""
+    with transaction.atomic():
+        movement = _locked(movement, MovementStatus.OPEN)
+        matches = matches or OpenMatches(movement.organization_id)
+        keys, rule = _chosen_installments(movement, matches, payment_ids)
+        if movement.date > timezone.localdate():
+            raise ReconciliationError('La fecha del abono es futura: no se puede registrar el pago.')
+        payments = list(Payment.objects.select_for_update().filter(pk__in=keys, payment_date__isnull=True)
+                        .order_by('due_date', 'id'))
+        if len(payments) != len(keys):
+            raise ReconciliationError('Una de las cuotas ya se registró mientras tanto: revisa las sugerencias.',
+                                      conflict=True)
+        for payment in payments:
+            payment.payment_date = movement.date
+            payment.payment_method = TRANSFER
+            payment.save(update_fields=['payment_date', 'payment_method', 'updated_at'])
+            ReconciledPayment.objects.create(movement=movement, payment=payment)
+        movement.status = MovementStatus.RECONCILED
+        movement.rule = rule
+        movement.reconciled_by = user
+        movement.reconciled_at = timezone.now()
+        movement.save(update_fields=['status', 'rule', 'reconciled_by', 'reconciled_at', 'updated_at'])
+    return movement
+
+
+def confirm_exact(statement, user):
+    """Confirma de una vez los abonos de la cartola con una sola sugerencia por código o RUT."""
+    with transaction.atomic():
+        matches = OpenMatches(statement.organization_id)
+        exact = [m for m in matches.movements.values() if m.statement_id == statement.pk and matches.is_exact(m)]
+        for movement in sorted(exact, key=lambda m: (m.date, m.row)):
+            confirm(movement, user, matches=matches)
+    return len(exact)
+
+
+def reopen(movement):
+    movement.status = MovementStatus.OPEN
+    movement.rule = ''
+    movement.reconciled_by = None
+    movement.reconciled_at = None
+    movement.save(update_fields=['status', 'rule', 'reconciled_by', 'reconciled_at', 'updated_at'])
+
+
+def discard(movement):
+    with transaction.atomic():
+        movement = _locked(movement, MovementStatus.OPEN)
+        movement.status = MovementStatus.DISCARDED
+        movement.save(update_fields=['status', 'updated_at'])
+    return movement
+
+
+def restore(movement):
+    with transaction.atomic():
+        reopen(_locked(movement, MovementStatus.DISCARDED))
+    return movement
+
+
+def undo(movement):
+    """Anula el registro de las cuotas que pagó el abono (como PATCH payment_date: null) y lo deja por conciliar."""
+    with transaction.atomic():
+        movement = _locked(movement, MovementStatus.RECONCILED)
+        token = releasing.set(True)
+        try:
+            for link in movement.links.select_related('payment').order_by('payment__due_date'):
+                link.payment.payment_date = None
+                link.payment.save(update_fields=['payment_date', 'updated_at'])
+        finally:
+            releasing.reset(token)
+        movement.links.all().delete()
+        reopen(movement)
+    return movement
+
+
+def release_payment(payment):
+    """La cuota se anuló a mano: su abono vuelve a "por conciliar" (las otras cuotas que pagó siguen pagadas)."""
+    for link in ReconciledPayment.objects.filter(payment=payment).select_related('movement'):
+        movement = link.movement
+        movement.links.all().delete()
+        reopen(movement)

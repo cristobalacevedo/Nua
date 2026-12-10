@@ -2109,6 +2109,537 @@
                 }
             }
         },
+        "/api/bank-movements/": {
+            "get": {
+                "operationId": "bank_movements_list",
+                "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "Un número de página dentro del conjunto de resultados paginado.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Número de resultados a devolver por página.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "statement",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "discarded",
+                                "reconciled",
+                                "suggested",
+                                "unmatched"
+                            ]
+                        },
+                        "description": "Estado del abono (las sugerencias son en vivo)."
+                    }
+                ],
+                "tags": [
+                    "bank-movements"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedBankMovementList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/bank-movements/{public_id}/": {
+            "get": {
+                "operationId": "bank_movements_retrieve",
+                "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "public_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "title": "Identificador público"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "discarded",
+                                "reconciled",
+                                "suggested",
+                                "unmatched"
+                            ]
+                        },
+                        "description": "Estado del abono (las sugerencias son en vivo)."
+                    }
+                ],
+                "tags": [
+                    "bank-movements"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BankMovement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/bank-movements/{public_id}/confirm/": {
+            "post": {
+                "operationId": "bank_movements_confirm_create",
+                "description": "Registra el pago de su única sugerencia o de las cuotas de `payments` (asignar a mano).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "public_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "title": "Identificador público"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "discarded",
+                                "reconciled",
+                                "suggested",
+                                "unmatched"
+                            ]
+                        },
+                        "description": "Estado del abono (las sugerencias son en vivo)."
+                    }
+                ],
+                "tags": [
+                    "bank-movements"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Confirm"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Confirm"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Confirm"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BankMovement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/bank-movements/{public_id}/discard/": {
+            "post": {
+                "operationId": "bank_movements_discard_create",
+                "description": "No es el pago de una cuota (otro ingreso de la cuenta): queda fuera de la conciliación.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "public_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "title": "Identificador público"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "discarded",
+                                "reconciled",
+                                "suggested",
+                                "unmatched"
+                            ]
+                        },
+                        "description": "Estado del abono (las sugerencias son en vivo)."
+                    }
+                ],
+                "tags": [
+                    "bank-movements"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BankMovement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/bank-movements/{public_id}/restore/": {
+            "post": {
+                "operationId": "bank_movements_restore_create",
+                "description": "Vuelve un abono descartado a \"por conciliar\".",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "public_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "title": "Identificador público"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "discarded",
+                                "reconciled",
+                                "suggested",
+                                "unmatched"
+                            ]
+                        },
+                        "description": "Estado del abono (las sugerencias son en vivo)."
+                    }
+                ],
+                "tags": [
+                    "bank-movements"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BankMovement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/bank-movements/{public_id}/undo/": {
+            "post": {
+                "operationId": "bank_movements_undo_create",
+                "description": "Anula el registro de las cuotas que pagó el abono y lo deja por conciliar.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "public_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "title": "Identificador público"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "discarded",
+                                "reconciled",
+                                "suggested",
+                                "unmatched"
+                            ]
+                        },
+                        "description": "Estado del abono (las sugerencias son en vivo)."
+                    }
+                ],
+                "tags": [
+                    "bank-movements"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BankMovement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/bank-statements/": {
+            "get": {
+                "operationId": "bank_statements_list",
+                "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "Un número de página dentro del conjunto de resultados paginado.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Número de resultados a devolver por página.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "tags": [
+                    "bank-statements"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedBankStatementList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "bank_statements_create",
+                "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
+                "tags": [
+                    "bank-statements"
+                ],
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StatementUpload"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BankStatement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/bank-statements/{public_id}/": {
+            "get": {
+                "operationId": "bank_statements_retrieve",
+                "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "public_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "title": "Identificador público"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "bank-statements"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BankStatement"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "bank_statements_destroy",
+                "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "public_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "title": "Identificador público"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "bank-statements"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/bank-statements/{public_id}/confirm-exact/": {
+            "post": {
+                "operationId": "bank_statements_confirm_exact_create",
+                "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "public_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "title": "Identificador público"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "bank-statements"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ConfirmExactResult"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/banks/": {
             "get": {
                 "operationId": "banks_list",
@@ -7442,6 +7973,203 @@
                     "updated_at"
                 ]
             },
+            "BankMovement": {
+                "type": "object",
+                "description": "ModelSerializer que deja `organization` de solo lectura y limita los querysets de sus campos FK\n(simples o múltiples) a lo que ve quien hace la petición. Sin request no acepta ninguno. Como\nPublicIdModelSerializer, nombra cada registro por su identificador público.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "statement": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "row": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "date": {
+                        "type": "string",
+                        "format": "date",
+                        "readOnly": true
+                    },
+                    "amount": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "description": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "rut": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "reference": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "status": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/StatusEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "rule": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/RuleEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "exact": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "suggestions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Suggestion"
+                        },
+                        "readOnly": true
+                    },
+                    "payments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InstallmentRef"
+                        },
+                        "readOnly": true
+                    },
+                    "reconciled_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "reconciled_by_name": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "amount",
+                    "date",
+                    "description",
+                    "exact",
+                    "id",
+                    "payments",
+                    "reconciled_at",
+                    "reconciled_by_name",
+                    "reference",
+                    "row",
+                    "rule",
+                    "rut",
+                    "statement",
+                    "status",
+                    "suggestions"
+                ]
+            },
+            "BankStatement": {
+                "type": "object",
+                "description": "ModelSerializer que deja `organization` de solo lectura y limita los querysets de sus campos FK\n(simples o múltiples) a lo que ve quien hace la petición. Sin request no acepta ninguno. Como\nPublicIdModelSerializer, nombra cada registro por su identificador público.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "original_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "file": {
+                        "type": "string",
+                        "format": "uri",
+                        "readOnly": true
+                    },
+                    "file_size": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "first_date": {
+                        "type": "string",
+                        "format": "date",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "last_date": {
+                        "type": "string",
+                        "format": "date",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "movements_count": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "debits_skipped": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "duplicates_skipped": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "row_errors": {
+                        "readOnly": true
+                    },
+                    "row_errors_count": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "created_by": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "created_by_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "counts": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/StatementCounts"
+                            }
+                        ],
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "counts",
+                    "created_at",
+                    "created_by",
+                    "created_by_name",
+                    "debits_skipped",
+                    "duplicates_skipped",
+                    "file",
+                    "file_size",
+                    "first_date",
+                    "id",
+                    "last_date",
+                    "movements_count",
+                    "original_name",
+                    "row_errors",
+                    "row_errors_count"
+                ]
+            },
             "BlankEnum": {
                 "enum": [
                     ""
@@ -7471,6 +8199,30 @@
                 "required": [
                     "current_password",
                     "new_password"
+                ]
+            },
+            "Confirm": {
+                "type": "object",
+                "properties": {
+                    "payments": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Cuotas que paga el abono. Sin este campo se confirma su única sugerencia."
+                    }
+                }
+            },
+            "ConfirmExactResult": {
+                "type": "object",
+                "properties": {
+                    "confirmed": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "confirmed"
                 ]
             },
             "ConvertToLegal": {
@@ -7643,6 +8395,45 @@
                     "property_name",
                     "public_id",
                     "updated_at"
+                ]
+            },
+            "InstallmentRef": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "due_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "amount": {
+                        "type": "integer"
+                    },
+                    "payment_date": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "rental": {
+                        "$ref": "#/components/schemas/_RentalDoc"
+                    },
+                    "tenant": {
+                        "$ref": "#/components/schemas/_RefDoc"
+                    },
+                    "property": {
+                        "$ref": "#/components/schemas/_PropertyDoc"
+                    }
+                },
+                "required": [
+                    "amount",
+                    "due_date",
+                    "id",
+                    "payment_date",
+                    "property",
+                    "rental",
+                    "tenant"
                 ]
             },
             "KindEnum": {
@@ -8208,6 +8999,68 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/AuditEntry"
+                        }
+                    }
+                }
+            },
+            "PaginatedBankMovementList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/BankMovement"
+                        }
+                    }
+                }
+            },
+            "PaginatedBankStatementList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/BankStatement"
                         }
                     }
                 }
@@ -9541,6 +10394,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "payment_code": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "created_at": {
                         "type": "string",
                         "format": "date-time",
@@ -10600,6 +11457,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "payment_code": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "created_at": {
                         "type": "string",
                         "format": "date-time",
@@ -10696,6 +11557,7 @@
                     "installments",
                     "next_installment",
                     "organization",
+                    "payment_code",
                     "price_clp",
                     "property",
                     "property_detail",
@@ -10823,6 +11685,16 @@
                 ],
                 "type": "string",
                 "description": "* `MASTER` - Master\n* `ADMIN` - Admin\n* `SUPERUSER` - Superuser\n* `USER` - User\n* `GUEST` - Guest"
+            },
+            "RuleEnum": {
+                "enum": [
+                    "code",
+                    "rut",
+                    "amount",
+                    "manual"
+                ],
+                "type": "string",
+                "description": "* `code` - Código de pago\n* `rut` - RUT del arrendatario\n* `amount` - Monto y fecha\n* `manual` - Asignado a mano"
             },
             "ScoringInput": {
                 "type": "object",
@@ -11030,6 +11902,56 @@
                     "uid"
                 ]
             },
+            "StatementCounts": {
+                "type": "object",
+                "properties": {
+                    "suggested": {
+                        "type": "integer"
+                    },
+                    "unmatched": {
+                        "type": "integer"
+                    },
+                    "reconciled": {
+                        "type": "integer"
+                    },
+                    "discarded": {
+                        "type": "integer"
+                    },
+                    "exact": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "discarded",
+                    "exact",
+                    "reconciled",
+                    "suggested",
+                    "unmatched"
+                ]
+            },
+            "StatementUpload": {
+                "type": "object",
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "format": "uri",
+                        "description": "Cartola o transferencias recibidas, .csv o .xlsx."
+                    }
+                },
+                "required": [
+                    "file"
+                ]
+            },
+            "StatusEnum": {
+                "enum": [
+                    "suggested",
+                    "unmatched",
+                    "reconciled",
+                    "discarded"
+                ],
+                "type": "string",
+                "description": "* `suggested` - suggested\n* `unmatched` - unmatched\n* `reconciled` - reconciled\n* `discarded` - discarded"
+            },
             "SubscriptionAction": {
                 "type": "object",
                 "properties": {
@@ -11054,6 +11976,28 @@
                 },
                 "required": [
                     "reason"
+                ]
+            },
+            "Suggestion": {
+                "type": "object",
+                "properties": {
+                    "rule": {
+                        "$ref": "#/components/schemas/RuleEnum"
+                    },
+                    "total": {
+                        "type": "integer"
+                    },
+                    "installments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InstallmentRef"
+                        }
+                    }
+                },
+                "required": [
+                    "installments",
+                    "rule",
+                    "total"
                 ]
             },
             "TipoPropiedadEnum": {
@@ -11237,6 +12181,62 @@
                     "last_login",
                     "manageable",
                     "username"
+                ]
+            },
+            "_PropertyDoc": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "address": {
+                        "type": "string"
+                    },
+                    "unit": {
+                        "type": "string"
+                    },
+                    "town": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "address",
+                    "id",
+                    "town",
+                    "unit"
+                ]
+            },
+            "_RefDoc": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "full_name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "full_name",
+                    "id"
+                ]
+            },
+            "_RentalDoc": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "payment_code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "payment_code"
                 ]
             }
         },

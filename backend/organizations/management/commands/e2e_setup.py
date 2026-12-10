@@ -113,11 +113,15 @@ def cleanup():
     """Borra las corredoras de los e2e con toda su cartera, sus cuentas, su suscripción y su historial."""
     from people.models import Person
     from properties.models import Expense, Payment, Property, PropertyImage, PropertyType, Rental, RiskAssessment
+    from reconciliation.models import BankMovement, BankStatement, ReconciledPayment
 
     User = get_user_model()
     organizations = list(Organization.objects.filter(display_name__in=ALL_NAMES))
     with transaction.atomic():
         for organization in organizations:
+            # Las cartolas de la conciliación, con sus abonos y vínculos con las cuotas (borra también el archivo).
+            for statement in BankStatement.objects.filter(organization=organization):
+                statement.delete()
             RiskAssessment.objects.filter(organization=organization).delete()
             for image in PropertyImage.objects.filter(organization=organization):
                 image.delete()  # borra también el archivo
@@ -132,7 +136,8 @@ def cleanup():
             PropertyType.objects.filter(organization=organization).delete()
             user_ids = list(User.objects.filter(organization=organization).values_list('id', flat=True))
             User.objects.filter(id__in=user_ids).delete()
-            for model in (Person, Property, Rental, Payment, Expense, PropertyImage, RiskAssessment):
+            for model in (Person, Property, Rental, Payment, Expense, PropertyImage, RiskAssessment, BankStatement,
+                          BankMovement, ReconciledPayment):
                 model.history.filter(organization=organization).delete()
             User.history.filter(id__in=user_ids).delete()
             Subscription.history.filter(organization_id=organization.pk).delete()

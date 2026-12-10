@@ -18,6 +18,7 @@ from core.viewsets import GlobalCatalogViewSet
 from nua_backend.urls import router
 from people.models import Person
 from properties.models import Expense, Payment, Property, PropertyImage, PropertyType, Rental, RiskAssessment
+from reconciliation.models import BankMovement, BankStatement
 from .models import OrganizationKind
 from .scoping import OrganizationScopedMixin
 from .testing import default_town, make_member, make_organization
@@ -38,7 +39,8 @@ def page(response):
 
 def build_portfolio(org, tag, agent=None, ruts=('11.111.111-1', '12.345.678-5'), rol_sii='0001-001'):
     """Una cartera completa en `org`: propietario, arrendatario, propiedad (a cargo de `agent`),
-    contrato con cuotas, gasto, foto, evaluación de riesgo y un tipo de propiedad propio."""
+    contrato con cuotas, gasto, foto, evaluación de riesgo, un tipo de propiedad propio y una cartola con
+    un abono por conciliar (del RUT del arrendatario, por el monto de la cuota)."""
     bank, account = Bank.objects.get_or_create(name='Banco Uno')[0], BankAccountType.objects.get_or_create(name='Vista')[0]
     common = dict(organization=org, email=f'{tag}@ejemplo.cl', phone='+56911111111', bank=bank,
                   bank_account_type=account, account_num='123')
@@ -56,10 +58,15 @@ def build_portfolio(org, tag, agent=None, ruts=('11.111.111-1', '12.345.678-5'),
     image = PropertyImage.objects.create(property=prop, image=f'properties/{tag}.jpg')
     assessment = RiskAssessment.objects.create(person=tenant, inputs={}, score=10, probability=0.1, level='bajo',
                                                rent_to_income=0.3, factors=[], recommendation='-', model_version='test')
+    statement = BankStatement.objects.create(organization=org, file=f'statements/{tag}.csv',
+                                             original_name=f'cartola-{tag}.csv', movements_count=1)
+    movement = BankMovement.objects.create(statement=statement, row=2, date=date(2026, 1, 2), amount=500_000,
+                                           description=f'Transferencia de {tag}', rut=tenant.rut,
+                                           fingerprint=f'{tag}-1')
     return {
         'person': landlord, 'landlord': landlord, 'tenant': tenant, 'propertytype': own_type, 'property': prop,
         'rental': rental, 'payment': payment, 'expense': expense, 'propertyimage': image,
-        'risk-assessment': assessment,
+        'risk-assessment': assessment, 'bank-statement': statement, 'bank-movement': movement,
     }
 
 

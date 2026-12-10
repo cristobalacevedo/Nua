@@ -7,7 +7,8 @@ una entrada en la auditoría. Qué se borra y qué se conserva es PROVISIONAL ha
 del plan con el docente guía:
 
 - Se borra: las evaluaciones de riesgo (ingresos y antecedentes de postulantes), las fotos, las
-  boletas (el archivo; el gasto queda), las personas sin contratos ni propiedades y el historial de
+  boletas (el archivo; el gasto queda), las cartolas de la conciliación con sus abonos (traen RUT y
+  nombres de terceros; las cuotas que pagaron siguen pagadas), las personas sin contratos ni propiedades y el historial de
   cambios (simple_history) de la cartera, las cuentas y la corredora, que guarda copias de esos datos.
 - Se anonimiza: el contacto y la cuenta bancaria de las personas que quedan (correo, teléfono, número
   de cuenta) y las cuentas de usuario (correo ficticio, sin nombre, RUT ni clave, desactivadas).
@@ -57,6 +58,7 @@ def check_purgeable(organization, now=None):
 def _querysets(organization):
     from people.models import Person
     from properties.models import Expense, Payment, Property, PropertyImage, Rental, RiskAssessment
+    from reconciliation.models import BankStatement
 
     persons = Person.objects.filter(organization=organization)
     return {
@@ -65,6 +67,7 @@ def _querysets(organization):
         'risk_assessments': RiskAssessment.objects.filter(organization=organization),
         'images': PropertyImage.objects.filter(organization=organization),
         'invoices': Expense.objects.filter(organization=organization).exclude(invoice_image='').exclude(invoice_image__isnull=True),
+        'statements': BankStatement.objects.filter(organization=organization),
         'properties': Property.objects.filter(organization=organization),
         'rentals': Rental.objects.filter(organization=organization),
         'payments': Payment.objects.filter(organization=organization),
@@ -82,6 +85,7 @@ def purge_summary(organization):
             'risk_assessments_deleted': qs['risk_assessments'].count(),
             'photos_deleted': qs['images'].count(),
             'invoices_deleted': qs['invoices'].count(),
+            'statements_deleted': qs['statements'].count(),
             'people_deleted': detached,
             'people_anonymized': qs['persons'].count() - detached,
             'users_anonymized': qs['users'].count(),
@@ -97,6 +101,7 @@ def purge_organization(organization, *, reason, now=None):
     from backoffice import audit
     from people.models import Person
     from properties.models import Expense, Payment, Property, PropertyImage, Rental, RiskAssessment
+    from reconciliation.models import BankMovement, BankStatement, ReconciledPayment
 
     now = now or timezone.now()
     check_purgeable(organization, now)
@@ -117,6 +122,10 @@ def purge_organization(organization, *, reason, now=None):
             files.append(expense.invoice_image.name)
             expense.invoice_image = None
             expense.save(update_fields=['invoice_image', 'file_size'])
+        for statement in qs['statements']:
+            files.append(statement.file.name)
+            statement.defer_file_deletion = True
+            statement.delete()  # con sus abonos y los vínculos con las cuotas
         Person.objects.filter(pk__in=list(qs['detached_persons'].values_list('pk', flat=True))).delete()
         qs['persons'].update(email='', phone='', account_num='')
 
@@ -138,7 +147,8 @@ def purge_organization(organization, *, reason, now=None):
         organization.save()
 
         # El historial de cambios guarda copias de todo lo anterior: también se suprime.
-        for model in (Person, Property, Rental, Payment, Expense, PropertyImage, RiskAssessment):
+        for model in (Person, Property, Rental, Payment, Expense, PropertyImage, RiskAssessment, BankStatement,
+                      BankMovement, ReconciledPayment):
             model.history.filter(organization=organization).delete()
         User.history.filter(id__in=user_ids).delete()
         type(organization).history.filter(id=organization.pk).delete()

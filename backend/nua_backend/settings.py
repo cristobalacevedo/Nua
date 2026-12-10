@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'people',
     'properties',
     'ml.apps.MlConfig',
+    'reconciliation',
     'backoffice',
 ]
 

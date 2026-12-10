@@ -39,6 +39,9 @@ RULES = {
     'administrar': {'titular', 'administrador', 'superusuario'},  # catálogos propios, corredora, equipo
     'asignar': {'titular', 'administrador', 'supervisor', 'superusuario'},  # corredor a cargo
     'titular': {'titular'},                                  # transferir la titularidad
+    # Conciliación por cartola (RF07): es de toda la cartera, así que no la usa el Corredor de "solo las propias".
+    'conciliar-leer': set(ACTORS) - {'corredor_asignado'},
+    'conciliar': set(ACTORS) - {'invitado', 'corredor_asignado'},
     'nadie': set(),                                          # catálogos de Nua: solo el admin de Django
 }
 
@@ -87,6 +90,17 @@ def endpoints():
         ('UF', 'get', '/api/uf/', 'leer'),
         ('riesgo opciones', 'get', '/api/scoring/options/', 'calcular'),
         ('riesgo calcular', 'post', '/api/scoring/predict/', 'calcular'),
+        ('cartola listar', 'get', ('bank-statement', 'list', None), 'conciliar-leer'),
+        ('cartola subir', 'post', ('bank-statement', 'list', None), 'conciliar'),
+        ('cartola ver', 'get', ('bank-statement', 'detail', 'bank-statement'), 'conciliar-leer'),
+        ('cartola eliminar', 'delete', ('bank-statement', 'detail', 'bank-statement'), 'conciliar'),
+        ('cartola confirmar exactas', 'post', ('bank-statement', 'confirm-exact', 'bank-statement'), 'conciliar'),
+        ('abono listar', 'get', ('bank-movement', 'list', None), 'conciliar-leer'),
+        ('abono ver', 'get', ('bank-movement', 'detail', 'bank-movement'), 'conciliar-leer'),
+        ('abono confirmar', 'post', ('bank-movement', 'confirm', 'bank-movement'), 'conciliar'),
+        ('abono descartar', 'post', ('bank-movement', 'discard', 'bank-movement'), 'conciliar'),
+        ('abono restaurar', 'post', ('bank-movement', 'restore', 'bank-movement'), 'conciliar'),
+        ('abono deshacer', 'post', ('bank-movement', 'undo', 'bank-movement'), 'conciliar'),
     ]
     for basename in CATALOGS:
         rows += [(f'{basename} listar', 'get', (basename, 'list', None), 'leer'),
