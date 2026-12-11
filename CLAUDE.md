@@ -33,7 +33,7 @@ cd frontend && npx vitest run          # 473 tests (18 de la consola); con --cov
 cd frontend && npx tsc --noEmit        # type-check (vite build NO hace type-check)
 cd frontend && npx playwright test     # 74 e2e (4 de la consola), requiere el stack levantado y seed_core_data.py; --grep @critical para los 8 del PR; el humo (proyecto smoke) corre siempre primero; E2E_NAVEGADOR=firefox|webkit|movil cambia el navegador
 cd frontend && npm run visual:build && npm run visual   # regresión visual: 44 capturas en Docker (imagen de Playwright), sin backend; visual:update acepta un cambio y visual:record vuelve a grabar la API
-cd frontend && npx playwright test -c playwright.cp.config.ts   # 15 casos CP-01..16 (@cp) con una captura por caso en CP_SHOTS (por defecto capturas/); usan el mismo e2e_setup (CP-06 está en organizations/tests_rls.py)
+cd frontend && npx playwright test -c playwright.cp.config.ts   # 15 casos CP-01..17 (@cp) con una captura por caso en CP_SHOTS (por defecto capturas/); usan el mismo e2e_setup (CP-06 está en organizations/tests_rls.py y CP-16, la UF de respaldo, en core/tests_uf.py; CP-17 es la conciliación por cartola)
 ```
 
 - Plan de pruebas en `anexos/plan-pruebas-automatizadas.md` (unitario, integración, humo, regresión y E2E; fases P0 a P4 terminadas el 2026-12-08, P5 y P6 el 2026-12-09: el plan está completo).

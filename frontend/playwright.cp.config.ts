@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Casos CP-01..15 con una captura por caso (evidencia para los informes). Usan la corredora de e2e_setup, igual que
+// Casos CP-01..17 con una captura por caso (evidencia para los informes). Usan la corredora de e2e_setup, igual que
 // los e2e (E2E_SETUP=off para otro entorno, con E2E_EMAIL, E2E_PASSWORD y E2E_OTHER_EMAIL).
 export default defineConfig({
   testDir: "./e2e-cp",
