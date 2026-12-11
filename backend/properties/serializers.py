@@ -4,6 +4,7 @@ from organizations.plans import check_storage_quota
 from core.public_ids import public_id
 from organizations.scoping import OrganizationScopedSerializer, organization_id_of, scope_queryset
 from people.models import PersonType
+from reconciliation.codes import payment_code
 from .models import Property, PropertyType, Rental, PropertyImage, Payment, Expense
 from .refs import person_ref, property_ref
 
@@ -232,6 +233,8 @@ class RentalSerializer(OrganizationScopedSerializer):
     installments = serializers.SerializerMethodField()
     next_installment = serializers.SerializerMethodField()
     schedule = serializers.SerializerMethodField()
+    # Código que el arrendatario escribe en su transferencia (conciliación por cartola, RF07).
+    payment_code = serializers.SerializerMethodField()
 
     class Meta:
         model = Rental
@@ -248,6 +251,9 @@ class RentalSerializer(OrganizationScopedSerializer):
 
     def get_status(self, obj):
         return obj.status_on(timezone.localdate())
+
+    def get_payment_code(self, obj) -> str:
+        return payment_code(obj)
 
     def get_installments(self, obj):
         """Cuántas cuotas hay pagadas (y cuántas con atraso), atrasadas, por vencer y sin efecto."""

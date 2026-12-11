@@ -248,7 +248,18 @@ function RentalDetails({ rental, today }: { rental: Rental; today: string }) {
           día <Cifra>{dueDay}</Cifra> de cada mes{dueDay > 28 ? ", o el último día si el mes es más corto" : ""}
         </LeaderRow>
         <LeaderRow label="Método de pago">{rental.payment_method}</LeaderRow>
+        {rental.payment_code ? (
+          <LeaderRow label="Código de pago" mono>
+            {rental.payment_code}
+          </LeaderRow>
+        ) : null}
       </Leaders>
+      {rental.payment_code ? (
+        <p className="mt-2 text-xs leading-relaxed text-tinta-3">
+          Pídele al arrendatario que escriba el código en el comentario de su transferencia: la conciliación por cartola lo
+          reconoce y sugiere esta cuota.
+        </p>
+      ) : null}
 
       <div className="mt-10 flex items-baseline justify-between gap-4">
         <h3 className="text-lg font-medium">Cuotas</h3>

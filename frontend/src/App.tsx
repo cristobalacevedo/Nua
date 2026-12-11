@@ -15,6 +15,7 @@ const PropertiesPage = lazy(() => import("./pages/property/PropertiesPage.tsx"))
 const ExpensesPage = lazy(() => import("./pages/expense/ExpensesPage.tsx"));
 const RentalsPage = lazy(() => import("./pages/rental/RentalsPage.tsx"));
 const PaymentsPage = lazy(() => import("./pages/rental/PaymentsPage.tsx"));
+const ReconciliationPage = lazy(() => import("./pages/reconciliation/ReconciliationPage.tsx"));
 const SettingsPage = lazy(() => import("./pages/settings/SettingsPage.tsx"));
 const RiskPage = lazy(() => import("./pages/scoring/RiskPage.tsx"));
 const KitPage = lazy(() => import("./pages/dev/KitPage.tsx"));
@@ -98,6 +99,7 @@ export function AppRoutes(): React.ReactElement {
         {/* Misma página que Pagos, con las cuotas de un contrato. */}
         <Route path="arriendos/:id/pagos" element={page(<PaymentsPage />)} />
         <Route path="pagos" element={page(<PaymentsPage />)} />
+        <Route path="pagos/conciliacion" element={page(<ReconciliationPage />)} />
 
         <Route path="propiedades" element={page(<PropertiesPage />)} />
         <Route path="propiedades/nuevo" element={<RedirectTo to="/dashboard/propiedades" search="nueva=1" />} />

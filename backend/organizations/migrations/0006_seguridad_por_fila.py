@@ -11,7 +11,19 @@ En otro motor que no sea PostgreSQL no hace nada.
 """
 from django.db import migrations
 
-from organizations.rls import APP_ROLE, PORTFOLIO_MODELS, SETTING, SHARED_CATALOG_MODELS
+from organizations.rls import APP_ROLE, SETTING, SHARED_CATALOG_MODELS
+
+# La cartera al crear esta migración. Las tablas que llegaron después activan su RLS en su propia migración
+# (organizations.rls.enable_portfolio_rls): esta lista no cambia, así una base nueva migra igual.
+PORTFOLIO_MODELS = (
+    ('people', 'Person'),
+    ('properties', 'Property'),
+    ('properties', 'Rental'),
+    ('properties', 'Payment'),
+    ('properties', 'Expense'),
+    ('properties', 'PropertyImage'),
+    ('properties', 'RiskAssessment'),
+)
 
 CURRENT = f"NULLIF(current_setting('{SETTING}', true), '')::bigint"
 

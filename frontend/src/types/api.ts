@@ -292,6 +292,8 @@ export interface Rental extends Timestamped, Audited {
   next_installment: { id: PublicId; due_date: ISODate; amount: number } | null;
   /** Todas las cuotas, de la primera a la última. */
   schedule: ScheduleItem[];
+  /** Código que el arrendatario escribe en su transferencia ("NUA-3F9A1C2B"): lo usa la conciliación (RF07). */
+  payment_code: string;
 }
 
 /** current = vigente; ending = termina en 30 días o menos (o ya terminó y sigue activo). */
@@ -364,6 +366,80 @@ export interface Expense extends Timestamped {
   invoice_image: string | null;
   /** B6: dirección, comuna y propietario de la propiedad. */
   property_detail: PropertyRef & { landlord: PersonRef | null };
+}
+
+// ── Conciliación por cartola (RF07, api/bank-statements/ y api/bank-movements/) ───────────────
+
+/** Regla con que se sugirió (o concilió) un abono; `manual` es una asignación a mano. */
+export type MatchRule = "code" | "rut" | "amount" | "manual";
+
+/** Estado de un abono: las sugerencias se calculan en vivo con las cuotas pendientes. */
+export type MovementStatus = "suggested" | "unmatched" | "reconciled" | "discarded";
+
+/** Una cuota en la conciliación. */
+export interface ReconciliationInstallment {
+  id: PublicId;
+  due_date: ISODate;
+  amount: number;
+  payment_date: ISODate | null;
+  rental: { id: PublicId; payment_code: string };
+  tenant: PersonRef;
+  property: PropertyRef;
+}
+
+/** Una lectura posible de un abono: una cuota o varias seguidas de un contrato. */
+export interface Suggestion {
+  rule: MatchRule;
+  total: number;
+  installments: ReconciliationInstallment[];
+}
+
+export interface StatementCounts {
+  suggested: number;
+  unmatched: number;
+  reconciled: number;
+  discarded: number;
+  /** Sugerencias únicas por código o RUT: las que "Confirmar las exactas" confirma de una vez. */
+  exact: number;
+}
+
+export interface BankStatement {
+  id: PublicId;
+  original_name: string;
+  file: string;
+  file_size: number;
+  first_date: ISODate | null;
+  last_date: ISODate | null;
+  movements_count: number;
+  debits_skipped: number;
+  duplicates_skipped: number;
+  row_errors: { row: number; message: string }[];
+  row_errors_count: number;
+  created_at: ISODateTime;
+  created_by: PublicId | null;
+  created_by_name: string;
+  counts: StatementCounts;
+}
+
+export interface BankMovement {
+  id: PublicId;
+  statement: PublicId;
+  /** Fila en el archivo (la primera es la 1). */
+  row: number;
+  date: ISODate;
+  amount: number;
+  description: string;
+  rut: string;
+  reference: string;
+  status: MovementStatus;
+  /** Regla con que se concilió ("" mientras está por conciliar). */
+  rule: MatchRule | "";
+  exact: boolean;
+  suggestions: Suggestion[];
+  /** Cuotas que pagó (conciliado). */
+  payments: ReconciliationInstallment[];
+  reconciled_at: ISODateTime | null;
+  reconciled_by_name: string;
 }
 
 // ── Resumen (DashboardViewSet, GET api/dashboard-stats/) ──────────────────────────────────────

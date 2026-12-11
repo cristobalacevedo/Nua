@@ -24,7 +24,7 @@ import {
 } from "../../components/ui";
 import { RegisterPaymentPanel } from "../../components/payment/RegisterPaymentPanel";
 import { RentalSheet, rentalAddress } from "../../components/rental/RentalSheet";
-import { useCanWrite, useToday } from "../../hooks/useMe";
+import { useCanWrite, useMe, useToday } from "../../hooks/useMe";
 import { useMonthPayments, useRentalPayments } from "../../hooks/usePayments";
 import { useRental } from "../../hooks/useRental";
 import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
@@ -84,8 +84,9 @@ function MonthPayments() {
   const payments = useMonthPayments(month);
   const [rentalParam, openRental, closeRental] = useUrlPanel("arriendo");
   const rentalId = parsePublicId(rentalParam);
+  const seesAll = useMe().data?.permissions?.see_all_properties === true;
 
-  const goTo = (next: string) => setMonth(next === currentMonth ? null : next);
+  const goTo =(next: string) => setMonth(next === currentMonth ? null : next);
   const nav = (
     <nav className="flex items-baseline gap-5 text-sm" aria-label="Cambiar de mes">
       <button type="button" className={cn(linkClasses, "tactil text-tinta-2")} onClick={() => goTo(shiftMonth(month, -1))}>
@@ -104,11 +105,22 @@ function MonthPayments() {
       ) : null}
     </nav>
   );
+  // La conciliación por cartola (RF07) es de toda la cartera: no la ve un Corredor de "solo las propias".
+  const actions = (
+    <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
+      {nav}
+      {seesAll ? (
+        <Link to="/dashboard/pagos/conciliacion" className={cn(linkClasses, "tactil text-sm")}>
+          Conciliar cartola
+        </Link>
+      ) : null}
+    </div>
+  );
 
   return (
     <PaymentsView
       eyebrow="Cuotas y pagos recibidos"
-      nav={nav}
+      nav={actions}
       payments={payments.data}
       isLoading={payments.isLoading}
       isError={payments.isError}

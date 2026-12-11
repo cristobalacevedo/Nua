@@ -32,7 +32,7 @@ REQUIREMENTS = {
     'RF04': 'Propiedades y gastos',
     'RF05': 'Contratos',
     'RF06': 'UF',
-    'RF07': 'Registro de pagos',
+    'RF07': 'Registro de pagos y conciliación por cartola',
     'RF09': 'Scoring de morosidad',
     'RF11': 'Auditoría (historial y protección)',
     'RF12': 'Alertas (pendientes)',

@@ -51,12 +51,14 @@ def active_user_count(organization):
 
 
 def storage_used_bytes(organization):
-    """Fotos de propiedades, boletas de gastos y logo de la corredora."""
+    """Fotos de propiedades, boletas de gastos, cartolas de la conciliación y logo de la corredora."""
     from properties.models import Expense, PropertyImage
+    from reconciliation.models import BankStatement
 
-    photos = PropertyImage.objects.filter(organization=organization).aggregate(total=Sum('file_size'))['total'] or 0
-    invoices = Expense.objects.filter(organization=organization).aggregate(total=Sum('file_size'))['total'] or 0
-    return photos + invoices + (organization.logo_size or 0)
+    total = 0
+    for model in (PropertyImage, Expense, BankStatement):
+        total += model.objects.filter(organization=organization).aggregate(total=Sum('file_size'))['total'] or 0
+    return total + (organization.logo_size or 0)
 
 
 def usage_summary(organization):

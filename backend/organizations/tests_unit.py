@@ -184,6 +184,40 @@ class RLSOutsidePostgresTests(SimpleTestCase):
             self.assertIsNone(rls.current_organization())
 
 
+@tag('unit', 'RF02')
+class PortfolioPolicyMigrationTests(SimpleTestCase):
+    """Las migraciones de una tabla nueva de la cartera (p. ej. la conciliación, RF07) activan y quitan su RLS."""
+
+    @staticmethod
+    def editor(vendor):
+        executed = []
+        return SimpleNamespace(connection=SimpleNamespace(vendor=vendor), execute=executed.append), executed
+
+    def test_enable_forces_the_policy_and_disable_removes_it(self):
+        from organizations import rls
+
+        editor, executed = self.editor('postgresql')
+        rls.enable_portfolio_rls(editor, ['tabla_nueva'])
+        self.assertEqual(executed[:2], ['ALTER TABLE tabla_nueva ENABLE ROW LEVEL SECURITY',
+                                        'ALTER TABLE tabla_nueva FORCE ROW LEVEL SECURITY'])
+        self.assertIn('CREATE POLICY organization_isolation ON tabla_nueva', executed[2])
+        self.assertIn("current_setting('app.organization_id', true)", executed[2])
+        self.assertIn('WITH CHECK', executed[2])
+        executed.clear()
+        rls.disable_portfolio_rls(editor, ['tabla_nueva'])
+        self.assertEqual(executed, ['DROP POLICY IF EXISTS organization_isolation ON tabla_nueva',
+                                    'ALTER TABLE tabla_nueva NO FORCE ROW LEVEL SECURITY',
+                                    'ALTER TABLE tabla_nueva DISABLE ROW LEVEL SECURITY'])
+
+    def test_other_engines_are_left_alone(self):
+        from organizations import rls
+
+        editor, executed = self.editor('sqlite')
+        rls.enable_portfolio_rls(editor, ['tabla_nueva'])
+        rls.disable_portfolio_rls(editor, ['tabla_nueva'])
+        self.assertEqual(executed, [])
+
+
 # Lo que las pruebas de mutación (mutmut, fase P6) encontraron sin probar en las reglas de la suscripción y del plan:
 # los mensajes, los motivos por defecto, la fecha de término de la prueba y los bordes de los límites.
 

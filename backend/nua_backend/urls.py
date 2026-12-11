@@ -16,6 +16,7 @@ from properties.views import (
     PropertyViewSet, PropertyTypeViewSet, RentalViewSet, 
     PropertyImageViewSet, PaymentViewSet, DashboardViewSet, ExpenseViewSet
 )
+from reconciliation.views import BankMovementViewSet, BankStatementViewSet
 
 router = DefaultRouter()
 
@@ -44,6 +45,10 @@ router.register(r'payments', PaymentViewSet, basename='payment')
 router.register(r'expenses', ExpenseViewSet, basename='expense')
 router.register(r'dashboard-stats', DashboardViewSet, basename='dashboard-stats')
 router.register(r'risk-assessments', RiskAssessmentViewSet, basename='risk-assessment')
+
+# Conciliación por cartola (RF07)
+router.register(r'bank-statements', BankStatementViewSet, basename='bank-statement')
+router.register(r'bank-movements', BankMovementViewSet, basename='bank-movement')
 
 from rest_framework_simplejwt.views import TokenRefreshView
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
