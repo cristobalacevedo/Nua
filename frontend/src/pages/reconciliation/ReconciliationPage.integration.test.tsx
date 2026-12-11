@@ -101,6 +101,7 @@ describe("RF07 Conciliación por cartola contra la API simulada", () => {
     expect(screen.getAllByText(/Cuota de diciembre 2026 · Camila Rojas · Av. Italia 1420/).length).toBeGreaterThan(0);
     expect(screen.getByText(/dos cargos omitidos y un abono ya importado en otra cartola/)).toBeInTheDocument();
     expect(screen.getByText(/fila 9 \(Monto ilegible\)/)).toBeInTheDocument();
+    expect(screen.getByText("tres abonos · cero conciliados · tres por revisar")).toBeInTheDocument();
     const listRequest = api.requests.find((r) => r.path === "api/bank-movements/");
     expect(listRequest?.search).toContain(`statement=${uid(90)}`);
     expect(listRequest?.search).toContain("status=suggested");

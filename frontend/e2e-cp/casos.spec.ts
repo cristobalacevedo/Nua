@@ -1,12 +1,13 @@
 import { test, expect, request, type APIRequestContext, type Page } from "@playwright/test";
 
-// Ejecución de los casos de prueba funcionales CP-01..CP-16 en la interfaz, con una captura por caso
+// Ejecución de los casos de prueba funcionales CP-01..CP-17 en la interfaz, con una captura por caso
 // (evidencia de la Sumativa 3). Crea sus datos por la API y los borra al final. Corre con la misma
 // corredora de e2e_setup que los e2e (playwright.cp.config.ts) y cada noche (etiqueta @cp).
 //
 // CP-06 (consulta a la base como nua_app sin corredora fijada: ninguna fila) no pasa por la interfaz: es
 // organizations/tests_rls.py, RLSTests.test_without_variable_no_row_is_visible, en la suite del backend.
 // CP-13 no tiene captura: el formulario de Riesgo solo ofrece las comunas del modelo, así que se prueba la API.
+// CP-16 (la UF de respaldo cuando ninguna fuente responde) tampoco tiene una vista: es core/tests_uf.py.
 declare const process: { env: Record<string, string | undefined> };
 declare const Buffer: { from(data: string): any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 const EMAIL = process.env.E2E_EMAIL ?? "admin@nua.cl";
@@ -23,7 +24,7 @@ const tenantName = `ArrendatariaCP${stamp}`;
 const guestEmail = `invitado.cp${stamp}@ejemplo.cl`;
 const guestPassword = `Invitado!${stamp}x`;
 const adminEmail = `admin.cp${stamp}@ejemplo.cl`;
-const statementName = `cp16-${stamp}.csv`;
+const statementName = `cp17-${stamp}.csv`;
 
 function rut(body: number, dotted = false): string {
   let sum = 0;
@@ -95,7 +96,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (!api) return;
-  // CP-16: anular el registro del pago devuelve su abono a "por conciliar"; luego la cartola se puede eliminar.
+  // CP-17: anular el registro del pago devuelve su abono a "por conciliar"; luego la cartola se puede eliminar.
   if (created.rental) {
     const payments = await (await api.get(`/api/payments/?rental=${created.rental}&page_size=100`)).json();
     for (const payment of payments.results) {
@@ -283,7 +284,7 @@ test("CP-12 no se puede eliminar un contrato con un pago registrado", { tag: ["@
   expect(response.status()).toBe(400);
 });
 
-test("CP-16 conciliar un abono de la cartola por el RUT del arrendatario", { tag: ["@cp", "@RF07"] }, async ({ page }) => {
+test("CP-17 conciliar un abono de la cartola por el RUT del arrendatario", { tag: ["@cp", "@RF07"] }, async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveURL(/\/dashboard$/);
   // La cuota 1 se pagó en CP-11: el abono de hoy, del RUT de la arrendataria, sugiere la cuota 2 (adelantada).
@@ -297,12 +298,12 @@ test("CP-16 conciliar un abono de la cartola por el RUT del arrendatario", { tag
   await panel.getByRole("button", { name: "Subir y revisar" }).click();
   const credit = page.getByRole("listitem").filter({ hasText: `TEF ${tenantName}` });
   await expect(credit).toContainText("Sugerida por RUT del arrendatario");
-  await shot(page, "CP-16a_sugerencia_por_rut");
+  await shot(page, "CP-17a_sugerencia_por_rut");
   await credit.getByRole("button", { name: "Confirmar" }).click();
   await expect(page.getByText(/Pago registrado/)).toBeVisible();
   await page.getByRole("button", { name: /Conciliados/ }).click();
   await expect(page.getByRole("listitem").filter({ hasText: `TEF ${tenantName}` })).toContainText("Conciliado por RUT");
-  await shot(page, "CP-16b_abono_conciliado");
+  await shot(page, "CP-17b_abono_conciliado");
   const payments = (await (await api.get(`/api/payments/?rental=${created.rental}&page_size=100`)).json()).results;
   const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   expect([payments[1].payment_date, payments[1].payment_method]).toEqual([iso, "Transferencia"]);
