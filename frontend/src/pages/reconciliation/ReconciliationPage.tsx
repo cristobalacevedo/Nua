@@ -220,8 +220,9 @@ function StatementList({
                   <span className="ml-2 text-xs text-tinta-3">{period(s)}</span>
                 </span>
                 <span className="text-xs text-tinta-3">
-                  {countWords(s.movements_count, "abono", "abonos")} · {s.counts.reconciled} conciliados ·{" "}
-                  {s.counts.suggested + s.counts.unmatched} por revisar
+                  {countWords(s.movements_count, "abono", "abonos")} ·{" "}
+                  {countWords(s.counts.reconciled, "conciliado", "conciliados")} ·{" "}
+                  {numberWord(s.counts.suggested + s.counts.unmatched, { pronoun: true })} por revisar
                 </span>
               </button>
             </li>
