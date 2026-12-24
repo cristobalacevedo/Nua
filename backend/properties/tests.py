@@ -1,5 +1,5 @@
 from django.test import TestCase, tag
-from organizations.testing import create_member, create_superuser_member, default_organization
+from organizations.testing import create_member, default_organization
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -7,7 +7,7 @@ from django.urls import reverse
 from datetime import date
 from core.models import Bank, BankAccountType, Country, Region, Town
 from people.models import Person
-from .models import PropertyType, Property, Rental, Payment, Expense, PropertyImage
+from .models import PropertyType, Property, Rental, Payment, Expense
 
 User = get_user_model()
 

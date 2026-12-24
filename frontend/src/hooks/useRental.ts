@@ -49,12 +49,16 @@ export function useRental(id: PublicId | null) {
 export interface NewRental {
   property: PublicId;
   tenant: PublicId;
-  price_clp: number;
+  is_uf: boolean;
+  /** Canon en la moneda del contrato: price_clp o price_uf. */
+  price_clp?: number;
+  price_uf?: string;
   duration_months: number;
   start_date: string;
   payment_method: PaymentMethod;
   is_prorated: boolean;
-  prorated_amount: number | null;
+  prorated_amount?: number | null;
+  prorated_uf?: string | null;
 }
 
 /**

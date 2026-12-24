@@ -216,7 +216,7 @@ class AggregatesIsolationTests(IsolationTestCase):
         people = self.client.get(reverse('person-summary')).data
         self.assertEqual((people['landlords'], people['tenants']), (1, 1))
         landlords = self.client.get(reverse('property-filters')).data['landlords']
-        self.assertEqual([l['id'] for l in landlords], [str(self.a['landlord'].public_id)])
+        self.assertEqual([p['id'] for p in landlords], [str(self.a['landlord'].public_id)])
 
     def test_property_type_usage_counts_only_the_users_properties(self):
         shared = PropertyType.objects.create(name='Global')

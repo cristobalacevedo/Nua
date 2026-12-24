@@ -11,13 +11,14 @@ from .models import BankMovement, BankStatement, MatchRule
 STATUSES = ('suggested', 'unmatched', 'reconciled', 'discarded')
 
 
-def installment_ref(payment):
-    """Una cuota con lo necesario para reconocerla: vencimiento, monto, arrendatario, propiedad y código."""
+def installment_ref(payment, amount=None):
+    """Una cuota con lo necesario para reconocerla: vencimiento, monto (o lo que se espera de ella en el día
+    del abono), arrendatario, propiedad y código."""
     rental = payment.rental
     return {
         'id': public_id(payment),
         'due_date': payment.due_date.isoformat(),
-        'amount': payment.amount,
+        'amount': payment.amount if amount is None else amount,
         'payment_date': payment.payment_date.isoformat() if payment.payment_date else None,
         'rental': {'id': public_id(rental), 'payment_code': payment_code(rental)},
         'tenant': person_ref(rental.tenant),
@@ -130,7 +131,8 @@ class BankMovementSerializer(OrganizationScopedSerializer):
         if matches is None:
             return []
         return [{'rule': option.rule, 'total': option.total,
-                 'installments': [installment_ref(matches.payments[key]) for key in option.installments]}
+                 'installments': [installment_ref(p, matches.expected(p, obj.date))
+                                  for p in (matches.payments[key] for key in option.installments)]}
                 for option in matches.options_for(obj)]
 
     @extend_schema_field(InstallmentRefSerializer(many=True))

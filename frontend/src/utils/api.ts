@@ -1,4 +1,4 @@
-import axios, { AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } from "axios";
+import axios, { AxiosInstance, InternalAxiosRequestConfig } from "axios";
 import { useAuthStore } from "../store/useAuthStore";
 import { loginPath } from "./returnTo";
 
@@ -65,8 +65,8 @@ const apiStatus = async (): Promise<boolean> => {
   try {
     const res = await api.get("api/health/", { timeout: HEALTH_TIMEOUT_MS });
     return res.status === 200;
-  } catch (error: any) {
-    return Boolean(error.response && [401, 403].includes(error.response.status));
+  } catch (error) {
+    return axios.isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0);
   }
 };
 

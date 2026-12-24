@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { Alert, Button, Cifra, LeaderRow, Leaders, DateField, Money, Select, SidePanel, useToast } from "../ui";
 import { useRegisterPayment } from "../../hooks/usePayments";
+import { useUfOn } from "../../hooks/useUfOn";
 import { apiErrorMessage } from "../../utils/apiErrors";
 import { dueLabel, formatDayMonth, formatMediumDate } from "../../utils/dates";
 import { formatAddress, formatMoney } from "../../utils/formatters";
+import { formatUfValue } from "../../utils/property";
+import { amountOn, formatUfPrice, isEarlyUfPayment } from "../../utils/uf";
 import type { Payment, PaymentMethod } from "../../types/api";
 
 const METHODS: PaymentMethod[] = ["Transferencia", "Efectivo", "Cheque", "Otro"];
@@ -18,7 +21,8 @@ interface RegisterPaymentPanelProps {
 
 /**
  * Registrar el pago de una cuota: fecha y método. El monto no se edita (es el de la cuota) y,
- * una vez registrado, el pago no se puede borrar.
+ * una vez registrado, el pago no se puede borrar. Una cuota en UF que se paga antes de vencer vale la UF
+ * del día del pago: el monto sigue a la fecha elegida.
  */
 export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymentPanelProps) {
   const register = useRegisterPayment();
@@ -35,6 +39,11 @@ export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymen
     }
   }, [payment, today]);
 
+  const early = payment != null && Boolean(date) && date <= today && isEarlyUfPayment(payment, date);
+  const ufOfDay = useUfOn(early ? date : null);
+  const amount = payment ? amountOn(payment, early ? date : payment.due_date, ufOfDay.data?.value) : null;
+  const ufUsed = early ? { value: ufOfDay.data?.value, day: date } : { value: payment?.uf_value, day: payment?.uf_date };
+
   const place = payment ? formatAddress(payment.rental_detail.property) : "";
 
   const submit = async (event: React.FormEvent) => {
@@ -50,7 +59,7 @@ export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymen
     }
     try {
       await register.mutateAsync({ id: payment.id, payment_date: date, payment_method: method });
-      toast.show(`Pago registrado: ${payment.rental_detail.property.address} · ${formatMoney(payment.amount)}`);
+      toast.show(`Pago registrado: ${payment.rental_detail.property.address} · ${formatMoney(amount ?? payment.amount)}`);
       onClose();
     } catch (err) {
       setError(apiErrorMessage(err, "No se pudo registrar el pago. Intenta de nuevo."));
@@ -68,8 +77,8 @@ export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymen
       footer={
         payment ? (
           <>
-            <Button type="submit" form="form-pago" loading={register.isPending}>
-              Registrar {formatMoney(payment.amount)}
+            <Button type="submit" form="form-pago" loading={register.isPending} disabled={amount == null}>
+              Registrar{amount == null ? "" : ` ${formatMoney(amount)}`}
             </Button>
             <Button variant="outline" color="neutral" onClick={onClose} disabled={register.isPending}>
               Cancelar
@@ -94,10 +103,27 @@ export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymen
             <LeaderRow label="Vencimiento" mono>
               {formatMediumDate(payment.due_date)}
             </LeaderRow>
+            {payment.amount_uf != null ? (
+              <>
+                <LeaderRow label="Canon" mono>
+                  {formatUfValue(payment.amount_uf)}
+                </LeaderRow>
+                {ufUsed.value && ufUsed.day ? (
+                  <LeaderRow label={`UF del ${formatMediumDate(ufUsed.day)}`} mono>
+                    {formatUfPrice(ufUsed.value)}
+                  </LeaderRow>
+                ) : null}
+              </>
+            ) : null}
             <LeaderRow label="Monto" valueClassName="font-medium">
-              <Money amount={payment.amount} />
+              {amount == null ? "—" : <Money amount={amount} />}
             </LeaderRow>
           </Leaders>
+          {early && amount == null && !ufOfDay.isFetching ? (
+            <Alert severity="error" className="mt-6">
+              No pudimos obtener la UF de ese día para calcular el monto. Intenta de nuevo en unos minutos.
+            </Alert>
+          ) : null}
           <form id="form-pago" className="mt-8 space-y-5" noValidate onSubmit={submit}>
             {error ? <Alert severity="error">{error}</Alert> : null}
             <div className="grid grid-cols-2 gap-4">
@@ -111,7 +137,10 @@ export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymen
               </Select>
             </div>
             <p className="text-xs leading-relaxed text-tinta-3">
-              El monto no se edita: es el de la cuota. Después de registrarlo, el pago no se puede borrar.
+              {payment.amount_uf != null
+                ? "El monto no se edita: usa la UF del vencimiento o, si se paga antes, la del día del pago."
+                : "El monto no se edita: es el de la cuota."}{" "}
+              Después de registrarlo, el pago no se puede borrar.
             </p>
           </form>
         </>

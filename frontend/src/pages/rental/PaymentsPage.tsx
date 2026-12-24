@@ -28,6 +28,7 @@ import { useCanWrite, useMe, useToday } from "../../hooks/useMe";
 import { useMonthPayments, useRentalPayments } from "../../hooks/usePayments";
 import { useRental } from "../../hooks/useRental";
 import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
+import { RentAmount } from "../../components/rental/RentAmount";
 import { addMonths, daysBetween, dueLabel, formatMediumDate, formatShortDate, monthNameFromISO } from "../../utils/dates";
 import { formatAddress, formatMoney } from "../../utils/formatters";
 import { paymentStatus, type InstallmentStatus } from "../../utils/installments";
@@ -376,7 +377,7 @@ function PaymentRow({
         align="right"
         className={cn("whitespace-nowrap", muted && "text-tinta-2", status === "voided" && "text-tinta-3 line-through")}
       >
-        <Money amount={payment.amount} />
+        <RentAmount amount={payment.amount} uf={payment.amount_uf} estimated={payment.estimated} />
       </TD>
       <TD align="right">
         {payment.payment_date ? (

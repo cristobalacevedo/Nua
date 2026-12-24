@@ -162,9 +162,9 @@ describe("RF07 Conciliación por cartola contra la API simulada", () => {
   it("asigna a mano: elige el contrato y cuotas que sumen el abono", async () => {
     const rental = makeRental({
       schedule: [
-        { id: uid(21), due_date: "2026-11-03", payment_date: null, amount: 61728, voided: false },
-        { id: uid(22), due_date: "2026-12-03", payment_date: null, amount: 61728, voided: false },
-        { id: uid(23), due_date: "2027-01-03", payment_date: null, amount: 61728, voided: true },
+        { id: uid(21), due_date: "2026-11-03", payment_date: null, amount: 61728, amount_uf: null, estimated: false, voided: false },
+        { id: uid(22), due_date: "2026-12-03", payment_date: null, amount: 61728, amount_uf: null, estimated: false, voided: false },
+        { id: uid(23), due_date: "2027-01-03", payment_date: null, amount: 61728, amount_uf: null, estimated: false, voided: true },
       ],
     });
     api.use({
@@ -187,6 +187,30 @@ describe("RF07 Conciliación por cartola contra la API simulada", () => {
     await userEvent.click(register);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(api.requests.find((r) => r.method === "POST")?.body).toEqual({ payments: [uid(21), uid(22)] });
+  });
+
+  it("RF05: al asignar, una cuota en UF que se paga antes de vencer vale la UF del día del abono", async () => {
+    const early = { ...unmatched, date: "2026-12-01", amount: 798000 };
+    movements = [early];
+    const rental = makeRental({
+      schedule: [
+        { id: uid(21), due_date: "2026-12-05", payment_date: null, amount: 800000, amount_uf: "20.00", estimated: true, voided: false },
+      ],
+    });
+    api.use({
+      "GET api/rentals/": paginated([rental]),
+      "GET api/uf/": { date: "2026-12-01", value: 39900, value_date: "2026-12-01", stale: false },
+    });
+    renderPage(<ReconciliationPage />, `/dashboard/pagos/conciliacion?estado=sin-coincidencia`);
+    await screen.findByText("Intereses");
+    await userEvent.click(screen.getByRole("button", { name: "Asignar a mano" }));
+    const panel = await screen.findByRole("dialog");
+    await userEvent.click(within(panel).getByLabelText("Contrato"));
+    await userEvent.click(await screen.findByRole("option", { name: /Camila Rojas/ }));
+    expect(await within(panel).findByText("UF 20")).toBeInTheDocument();
+    await userEvent.click(within(panel).getByLabelText(/Cuota de diciembre 2026/));
+    await waitFor(() => expect(within(panel).getByRole("button", { name: "Registrar el pago" })).toBeEnabled());
+    expect(api.requests.find((r) => r.path === "api/uf/")?.search).toContain("date=2026-12-01");
   });
 
   it("sube una cartola, la abre y muestra el error del backend si no la puede leer", async () => {

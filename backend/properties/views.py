@@ -29,8 +29,7 @@ from core.dates import month_bounds, month_name_es, month_short_es
 from core.uf_utils import get_cached_uf_value
 
 from .dashboard import month_movements, month_receivables, pending_items
-from .installments import build_installments
-from .utils import generate_payment_receipt
+from .uf_canon import new_installments, refresh_uf_amounts
 
 CASHFLOW_MONTHS = 12
 
@@ -286,7 +285,7 @@ class PaymentViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.Mo
     def perform_update(self, serializer):
         instance = serializer.save()
         if instance.payment_date and not instance.receipt_pdf:
-            pass # TODO: generate_payment_receipt(instance) moved to Celery background task
+            pass # TODO: utils.generate_payment_receipt(instance) moved to Celery background task
 
 class PropertyImageViewSet(OrganizationScopedMixin, viewsets.ModelViewSet):
     queryset = PropertyImage.objects.select_related('property').order_by('-is_main', 'id')
@@ -494,7 +493,7 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
         types_qs = PropertyType.objects.filter(id__in=type_ids)
         types = [{'id': public_id(t), 'name': t.name} for t in types_qs]
         landlords_qs = Person.objects.filter(id__in=landlord_ids)
-        landlords = [{'id': public_id(l), 'full_name': f"{l.name} {l.surname}".strip() or l.name} for l in landlords_qs]
+        landlords = [{'id': public_id(p), 'full_name': f"{p.name} {p.surname}".strip() or p.name} for p in landlords_qs]
         return Response({'regions': regions, 'towns': towns, 'property_types': types, 'landlords': landlords})
 
 
@@ -563,13 +562,7 @@ class RentalViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.Mod
             # ausente como False y el contrato quedaba inactivo con la propiedad bloqueada).
             rental = serializer.save(active=True, organization_id=organization_id_of(self.request),
                                      created_by=self.request.user)
-            # bulk_create no llama a save(): la corredora se fija aquí.
-            Payment.objects.bulk_create([
-                Payment(organization_id=rental.organization_id, rental=rental, due_date=due_date, amount=amount)
-                for due_date, amount in build_installments(rental.start_date, rental.duration_months,
-                                                           rental.price_clp, rental.is_prorated,
-                                                           rental.prorated_amount)
-            ])
+            Payment.objects.bulk_create(new_installments(rental, timezone.localdate()))
             property_obj.mark_available(False)
             property_obj.save()
 
@@ -608,6 +601,8 @@ class RentalViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.Mod
             if rental.active != was_active:
                 if rental.active:
                     property_obj.mark_available(False)
+                    # Las cuotas que estaban sin efecto vuelven: en un contrato en UF, con la UF al día.
+                    refresh_uf_amounts(rental.organization_id, force=True)
                 elif not self._other_active_rentals(property_obj, exclude_pk=rental.pk).exists():
                     property_obj.mark_available(True)
                 property_obj.save()

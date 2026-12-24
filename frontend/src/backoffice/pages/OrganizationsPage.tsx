@@ -48,7 +48,7 @@ type Filter = keyof typeof FILTERS;
 /** ?tipo= en español → tipo de la API. */
 const KINDS: Record<string, "natural" | "legal"> = { natural: "natural", juridica: "legal" };
 
-function StatusCell({ org, today }: { org: OrganizationRow; today: string }) {
+function StatusCell({ org }: { org: OrganizationRow }) {
   const s = org.subscription;
   const status = (s?.effective_status ?? "none") as EffectiveStatus;
   let detail = "";
@@ -256,7 +256,7 @@ export default function OrganizationsPage(): React.ReactElement {
                           )}
                         </TD>
                         <TD className="whitespace-nowrap">
-                          <StatusCell org={org} today={today} />
+                          <StatusCell org={org} />
                         </TD>
                         <TD className="hidden sm:table-cell">
                           {!org.usage ? (

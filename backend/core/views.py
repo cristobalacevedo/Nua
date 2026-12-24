@@ -1,7 +1,9 @@
-from rest_framework import viewsets, status
+from rest_framework import viewsets
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.serializers import DateField
 from django.db.models import Count
 from django.utils import timezone
 from .models import Country, Region, Town, Bank, BankAccountType, Notification
@@ -11,7 +13,7 @@ from .serializers import (
 )
 from .public_ids import PublicIdLookupMixin
 from .viewsets import GlobalCatalogViewSet
-from .uf_utils import get_uf_quote
+from .uf_utils import get_uf_quote, get_uf_values
 
 class CountryViewSet(GlobalCatalogViewSet):
     queryset = Country.objects.all()
@@ -82,8 +84,18 @@ def uf_value(request):
     en la base de datos. Si ninguna fuente responde, entrega el último valor guardado con `stale` en
     true y `value_date` = el día de ese valor. `value` es null solo si nunca se obtuvo una UF.
     Lo usa la cabecera del frontend.
+
+    Con ?date=AAAA-MM-DD (hoy o antes) entrega la UF exacta de ese día, o null si no se pudo obtener: el
+    monto de una cuota en UF que se pagó antes de vencer.
     """
     today = timezone.localdate()
+    if 'date' in request.query_params:
+        day = DateField().run_validation(request.query_params['date'])
+        if day > today:
+            raise ValidationError({'date': 'La UF de un día futuro no está disponible.'})
+        value = get_uf_values([day]).get(day)
+        return Response({'date': day.isoformat(), 'value': float(value) if value is not None else None,
+                         'value_date': day.isoformat() if value is not None else None, 'stale': False})
     quote = get_uf_quote(today)
     return Response({'date': today.isoformat(), 'value': quote['value'],
                      'value_date': quote['date'], 'stale': quote['stale']})

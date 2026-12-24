@@ -80,6 +80,7 @@ const camila = person({
       id: uid(31),
       property: { id: uid(1), address: "Av. Italia 1420", unit: "depto 52", town: "Ñuñoa" },
       price_clp: 450000,
+      price_uf: null,
       start_date: "2026-09-03",
       end_date: "2026-12-03",
       next_installment: { id: uid(3), due_date: "2026-11-03", amount: 450000 },

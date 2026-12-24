@@ -83,6 +83,7 @@ class PersonSerializer(OrganizationScopedSerializer):
                     'id': public_id(rental),
                     'property': property_ref(rental.property),
                     'price_clp': rental.price_clp,
+                    'price_uf': str(rental.price_uf) if rental.is_uf else None,
                     'start_date': rental.start_date.isoformat(),
                     'end_date': rental.end_date.isoformat() if rental.end_date else None,
                     'next_installment': {

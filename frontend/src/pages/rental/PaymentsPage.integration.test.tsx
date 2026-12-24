@@ -53,6 +53,36 @@ describe("RF07 Pagos contra la API simulada", () => {
     );
   });
 
+  it("RF05: una cuota en UF que se paga antes de vencer usa la UF del día elegido", async () => {
+    current = [{ ...due, due_date: "2026-11-20", amount: 800000, amount_uf: "20.00", uf_value: "40000.00", uf_date: "2026-11-08", estimated: true }];
+    api.use({
+      "GET api/uf/": (request: Request) =>
+        new URL(request.url).searchParams.get("date") === "2026-11-06"
+          ? { date: "2026-11-06", value: null, value_date: null, stale: false }
+          : { date: "2026-11-08", value: 39900.5, value_date: "2026-11-08", stale: false },
+      [`PATCH api/payments/${uid(1)}/`]: { ...current[0], payment_date: "2026-11-08", amount: 798010, estimated: false },
+    });
+    renderPage(<PaymentsPage />, "/dashboard/pagos");
+    const row = await screen.findByRole("row", { name: /Av. Italia 1420/ });
+    expect(row).toHaveTextContent("$800.000UF 20 · estimado");
+    await userEvent.click(within(row).getByRole("button", { name: /Registrar/ }));
+    const panel = await screen.findByRole("dialog");
+    expect(await within(panel).findByRole("button", { name: "Registrar $798.010" })).toBeEnabled();
+    expect(within(panel).getByText("UF del 8 nov 2026").parentElement).toHaveTextContent("$39.900,50");
+
+    // Sin la UF de ese día no se puede registrar.
+    const dateInput = within(panel).getByLabelText("Fecha de pago");
+    await userEvent.clear(dateInput);
+    await userEvent.type(dateInput, "06/11/2026");
+    expect(await within(panel).findByText(/No pudimos obtener la UF de ese día/)).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Registrar" })).toBeDisabled();
+
+    await userEvent.clear(dateInput);
+    await userEvent.type(dateInput, "08/11/2026");
+    await userEvent.click(await within(panel).findByRole("button", { name: "Registrar $798.010" }));
+    expect(await screen.findByText(/Pago registrado: Av. Italia 1420 · \$798\.010/)).toBeInTheDocument();
+  });
+
   it("si el backend rechaza el pago, el panel queda abierto con su mensaje", async () => {
     api.use({ [`PATCH api/payments/${uid(1)}/`]: apiError(400, { payment_date: ["La fecha de pago no puede ser futura."] }) });
     renderPage(<PaymentsPage />, "/dashboard/pagos");

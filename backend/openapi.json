@@ -7421,7 +7421,7 @@
         "/api/uf/": {
             "get": {
                 "operationId": "uf_retrieve",
-                "description": "Valor de la UF de hoy (en la zona del usuario), de las fuentes públicas con caché diaria y guardado\nen la base de datos. Si ninguna fuente responde, entrega el último valor guardado con `stale` en\ntrue y `value_date` = el día de ese valor. `value` es null solo si nunca se obtuvo una UF.\nLo usa la cabecera del frontend.",
+                "description": "Valor de la UF de hoy (en la zona del usuario), de las fuentes públicas con caché diaria y guardado\nen la base de datos. Si ninguna fuente responde, entrega el último valor guardado con `stale` en\ntrue y `value_date` = el día de ese valor. `value` es null solo si nunca se obtuvo una UF.\nLo usa la cabecera del frontend.\n\nCon ?date=AAAA-MM-DD (hoy o antes) entrega la UF exacta de ese día, o null si no se pudo obtener: el\nmonto de una cuota en UF que se pagó antes de vencer.",
                 "tags": [
                     "uf"
                 ],
@@ -9764,6 +9764,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "estimated": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "rental_detail": {
                         "type": "string",
                         "readOnly": true
@@ -9797,6 +9801,26 @@
                         "type": "integer",
                         "maximum": 2147483647,
                         "minimum": -2147483648
+                    },
+                    "amount_uf": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "uf_value": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "uf_date": {
+                        "type": "string",
+                        "format": "date",
+                        "readOnly": true,
+                        "nullable": true
                     },
                     "payment_method": {
                         "nullable": true,
@@ -10419,6 +10443,15 @@
                         "maximum": 2147483647,
                         "minimum": -2147483648
                     },
+                    "is_uf": {
+                        "type": "boolean"
+                    },
+                    "price_uf": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
                     "duration_months": {
                         "type": "integer",
                         "maximum": 2147483647,
@@ -10435,6 +10468,12 @@
                         "type": "integer",
                         "maximum": 2147483647,
                         "minimum": -2147483648,
+                        "nullable": true
+                    },
+                    "prorated_uf": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
                         "nullable": true
                     },
                     "payment_method": {
@@ -10653,6 +10692,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "estimated": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "rental_detail": {
                         "type": "string",
                         "readOnly": true
@@ -10687,6 +10730,26 @@
                         "maximum": 2147483647,
                         "minimum": -2147483648
                     },
+                    "amount_uf": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "uf_value": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "uf_date": {
+                        "type": "string",
+                        "format": "date",
+                        "readOnly": true,
+                        "nullable": true
+                    },
                     "payment_method": {
                         "nullable": true,
                         "oneOf": [
@@ -10719,8 +10782,10 @@
                 },
                 "required": [
                     "amount",
+                    "amount_uf",
                     "created_at",
                     "due_date",
+                    "estimated",
                     "id",
                     "number",
                     "organization",
@@ -10728,6 +10793,8 @@
                     "receipt_pdf",
                     "rental",
                     "rental_detail",
+                    "uf_date",
+                    "uf_value",
                     "updated_at",
                     "voided"
                 ]
@@ -11482,6 +11549,15 @@
                         "maximum": 2147483647,
                         "minimum": -2147483648
                     },
+                    "is_uf": {
+                        "type": "boolean"
+                    },
+                    "price_uf": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
                     "duration_months": {
                         "type": "integer",
                         "maximum": 2147483647,
@@ -11498,6 +11574,12 @@
                         "type": "integer",
                         "maximum": 2147483647,
                         "minimum": -2147483648,
+                        "nullable": true
+                    },
+                    "prorated_uf": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
                         "nullable": true
                     },
                     "payment_method": {
@@ -11558,7 +11640,6 @@
                     "next_installment",
                     "organization",
                     "payment_code",
-                    "price_clp",
                     "property",
                     "property_detail",
                     "public_id",
@@ -11698,6 +11779,7 @@
             },
             "ScoringInput": {
                 "type": "object",
+                "description": "Entradas del modelo. El modelo entrega un resultado con cualquier número, así que aquí se rechaza lo que no\npuede ser cierto (DEF-17). Mismas reglas que scoringInputError (frontend/src/utils/scoring.ts), con la tabla\ncompartida testdata/riesgo.json.",
                 "properties": {
                     "comuna": {
                         "type": "string",
@@ -11725,7 +11807,7 @@
                     "sueldo_liquido_clp": {
                         "type": "integer",
                         "maximum": 100000000,
-                        "minimum": 1,
+                        "minimum": 100000,
                         "default": 1500000
                     },
                     "duracion_meses": {

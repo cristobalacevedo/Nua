@@ -2,7 +2,6 @@ import uuid
 
 from django.contrib.postgres.functions import RandomUUID
 from django.db import models
-from django.utils import timezone
 from simple_history.models import HistoricalRecords
 
 class TimeStampedModel(models.Model):

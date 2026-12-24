@@ -57,4 +57,4 @@ r_rental = client.post('/api/rentals/', {
 })
 
 print(f"✅ Propiedad {prop_id} creada y arrendada con éxito!")
-print(f"✅ 14 pagos generados automáticamente!")
+print("✅ 14 pagos generados automáticamente!")

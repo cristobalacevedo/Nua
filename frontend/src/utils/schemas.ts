@@ -86,7 +86,9 @@ export const rentalSchema = z
   .object({
     propertyId: z.string().nullable(),
     tenantId: z.string().nullable(),
-    priceClp: z.number().nullable(),
+    /** Moneda del canon: `price` y `proratedAmount` van en ella. */
+    currency: z.enum(["CLP", "UF"]),
+    price: z.number().nullable(),
     durationMonths: z.number().int().min(1, "La duración es de al menos 1 mes."),
     startDate: z.string(),
     paymentMethod: z.enum(["Transferencia", "Efectivo", "Cheque", "Otro"]),
@@ -97,11 +99,11 @@ export const rentalSchema = z
     const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
     if (data.propertyId == null) issue("propertyId", "Elige la propiedad.");
     if (data.tenantId == null) issue("tenantId", "Elige el arrendatario.");
-    if (!data.priceClp || data.priceClp <= 0) issue("priceClp", "Falta el arriendo mensual.");
+    if (!data.price || data.price <= 0) issue("price", "Falta el arriendo mensual.");
     if (!data.startDate) issue("startDate", "Falta la fecha de inicio.");
     if (data.isProrated) {
       if (!data.proratedAmount || data.proratedAmount <= 0) issue("proratedAmount", "Falta el monto de la primera cuota.");
-      else if (data.priceClp && data.proratedAmount > data.priceClp)
+      else if (data.price && data.proratedAmount > data.price)
         issue("proratedAmount", "La primera cuota no puede ser mayor que el arriendo mensual.");
     }
   });

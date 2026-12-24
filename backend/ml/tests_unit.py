@@ -3,12 +3,17 @@ Pruebas unitarias de las reglas alrededor del modelo (ml/services.py): nivel de 
 de riesgo y recomendación. El modelo se reemplaza por uno falso que devuelve la probabilidad indicada, así se
 prueban las reglas y no el LightGBM (su regresión va aparte: anexos/plan-pruebas-automatizadas.md, sección 7.4).
 """
+import json
+from pathlib import Path
 from unittest import mock
 
 from django.test import SimpleTestCase, tag
 from hypothesis import given, strategies as st
 
+from ml.serializers import ScoringInputSerializer
 from ml.services import ScoringService
+
+TESTDATA = Path(__file__).resolve().parent.parent / 'testdata'
 
 BASE = {
     'comuna': 'Providencia', 'tipo_propiedad': 'Departamento', 'monto_arriendo_clp': 450_000,
@@ -109,3 +114,23 @@ class RiskFactorTests(SimpleTestCase):
     def test_the_model_receives_the_ratio_it_was_trained_with(self):
         _, model = predict(monto_arriendo_clp=500_000, sueldo_liquido_clp=1_500_000)
         self.assertEqual(model.rows[0]['ratio_arriendo_sueldo'], round(500_000 / 1_500_000, 4))
+
+
+@tag('unit', 'RF09', 'DEF-17')
+class ApplicantCoherenceTests(SimpleTestCase):
+    """Los mismos casos que src/utils/scoring.test.ts (testdata/riesgo.json)."""
+
+    def test_the_shared_table(self):
+        table = json.loads((TESTDATA / 'riesgo.json').read_text(encoding='utf-8'))
+        for case in table['cases']:
+            with self.subTest(case['case']):
+                serializer = ScoringInputSerializer(data={**table['base'], **case['changes']})
+                serializer.is_valid()
+                self.assertEqual(list(serializer.errors), [case['field']] if case['field'] else [])
+
+    def test_the_defaults_and_the_examples_are_valid(self):
+        from ml.views import PRESETS
+        for inputs in ({}, *PRESETS.values()):
+            with self.subTest(inputs.get('nombre', 'por defecto')):
+                serializer = ScoringInputSerializer(data=inputs)
+                self.assertTrue(serializer.is_valid(), serializer.errors)

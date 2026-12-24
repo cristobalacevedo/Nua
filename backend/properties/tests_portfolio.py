@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase, tag
-from organizations.testing import create_member, create_superuser_member, default_organization
+from organizations.testing import create_member, default_organization
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
@@ -108,7 +108,7 @@ class PropertyAvailabilityTests(PortfolioBase):
         first, second = response.data['results']
         self.assertEqual(first['current_rental'], {
             'id': str(rental.public_id), 'tenant': {'id': str(rental.tenant.public_id), 'full_name': 'Camila Rojas'}, 'price_clp': 450000,
-            'start_date': '2026-01-10', 'end_date': '2027-01-10', 'status': 'current',
+            'price_uf': None, 'start_date': '2026-01-10', 'end_date': '2027-01-10', 'status': 'current',
         })
         self.assertEqual((first['rentals_count'], first['current_tenant_name']), (1, 'Camila Rojas'))
         self.assertEqual((second['current_rental'], second['rentals_count']), (None, 0))

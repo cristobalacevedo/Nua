@@ -7,12 +7,13 @@ import {
   Autocomplete,
   Button,
   Checkbox,
+  Cifra,
   MoneyField,
   Select,
   SidePanel,
   DateField,
   TotalLine,
-  Money,
+  UfField,
   cn,
   linkClasses,
   useToast,
@@ -22,6 +23,9 @@ import { apiErrorMessage } from "../../utils/apiErrors";
 import { addMonths, formatMediumDate } from "../../utils/dates";
 import { formatAddress, formatMoney } from "../../utils/formatters";
 import { rentalSchema } from "../../utils/schemas";
+import { formatUfValue } from "../../utils/property";
+import { ufToClp } from "../../utils/uf";
+import { useUf } from "../../hooks/useDashboard";
 import { useRentalActions } from "../../hooks/useRental";
 import { useHasRisk } from "../../hooks/useMe";
 import { PersonFormPanel } from "../person/PersonFormPanel";
@@ -38,25 +42,30 @@ const propertyLabel = (p: Property) =>
   `${formatAddress({ address: `${p.street_name} ${p.num1}`.trim(), unit: p.num2 })} · ${p.town_name}`;
 const tenantLabel = (t: Person) => `${t.full_name || `${t.name} ${t.surname}`.trim()} · ${t.rut}`;
 
-/** Primera cuota proporcional a los días del mes de inicio, como sugería el formulario anterior. */
-export function suggestedProration(startDate: string, price: number): { amount: number; days: number; monthDays: number } | null {
+/** Primera cuota proporcional a los días del mes de inicio: en pesos, sin decimales; en UF, con dos. */
+export function suggestedProration(
+  startDate: string,
+  price: number,
+  currency: FormValues["currency"] = "CLP",
+): { amount: number; days: number; monthDays: number } | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate);
   if (!match || !price) return null;
   const monthDays = new Date(Date.UTC(Number(match[1]), Number(match[2]), 0)).getUTCDate();
   const days = monthDays - Number(match[3]) + 1;
-  return { amount: Math.round((price / monthDays) * days), days, monthDays };
+  const cents = currency === "UF" ? 100 : 1;
+  return { amount: Math.round((price / monthDays) * days * cents) / cents, days, monthDays };
 }
 
-/** Cuotas que generará el contrato: igual que RentalViewSet.perform_create (relativedelta y prorrateo). */
+/** Cuotas que generará el contrato, en su moneda: igual que build_installments del backend (relativedelta y prorrateo). */
 export function previewInstallments(
-  values: Pick<FormValues, "startDate" | "priceClp" | "durationMonths" | "isProrated" | "proratedAmount">,
+  values: Pick<FormValues, "startDate" | "price" | "durationMonths" | "isProrated" | "proratedAmount">,
 ) {
-  const { startDate, priceClp, durationMonths, isProrated, proratedAmount } = values;
-  if (!startDate || !priceClp || !durationMonths) return [];
+  const { startDate, price, durationMonths, isProrated, proratedAmount } = values;
+  if (!startDate || !price || !durationMonths) return [];
   return Array.from({ length: durationMonths }, (_, i) => ({
     number: i + 1,
     dueDate: addMonths(startDate, i),
-    amount: i === 0 && isProrated && proratedAmount ? proratedAmount : priceClp,
+    amount: i === 0 && isProrated && proratedAmount ? proratedAmount : price,
   }));
 }
 
@@ -84,6 +93,7 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
   const [createdTenant, setCreatedTenant] = useState<Person | null>(null);
   const [evaluatingRisk, setEvaluatingRisk] = useState(false);
   const hasRisk = useHasRisk();
+  const ufToday = useUf().data?.value ?? null;
 
   const properties = useQuery({
     queryKey: ["properties-all", "available"],
@@ -103,7 +113,8 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
   const defaults: FormValues = {
     propertyId: null,
     tenantId: null,
-    priceClp: null,
+    currency: "CLP",
+    price: null,
     durationMonths: 12,
     startDate: today,
     paymentMethod: "Transferencia",
@@ -130,7 +141,12 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
   const values = watch();
   const installments = previewInstallments(values);
   const total = installments.reduce((sum, i) => sum + i.amount, 0);
-  const suggestion = suggestedProration(values.startDate, values.priceClp ?? 0);
+  const inUf = values.currency === "UF";
+  const suggestion = suggestedProration(values.startDate, values.price ?? 0, values.currency);
+  const formatAmount = inUf ? formatUfValue : formatMoney;
+  const AmountField = inUf ? UfField : MoneyField;
+  /** Pesos con la UF de hoy; null si el contrato es en pesos o no hay UF. */
+  const inPesos = (uf: number | null) => (inUf && uf && ufToday ? ufToClp(uf, ufToday) : null);
   const errors = formState.errors;
 
   const submit = handleSubmit(async (data) => {
@@ -139,12 +155,17 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
       const rental = await create.mutateAsync({
         property: data.propertyId!,
         tenant: data.tenantId!,
-        price_clp: data.priceClp!,
         duration_months: data.durationMonths,
         start_date: data.startDate,
         payment_method: data.paymentMethod,
         is_prorated: data.isProrated,
-        prorated_amount: data.isProrated ? data.proratedAmount : null,
+        ...(data.currency === "UF"
+          ? {
+              is_uf: true,
+              price_uf: data.price!.toFixed(2),
+              prorated_uf: data.isProrated ? data.proratedAmount!.toFixed(2) : null,
+            }
+          : { is_uf: false, price_clp: data.price!, prorated_amount: data.isProrated ? data.proratedAmount : null }),
       });
       toast.show(`Contrato creado: se generaron ${data.durationMonths} cuotas.`);
       onCreated(rental.id);
@@ -268,22 +289,54 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
             />
           )}
         />
-        <div className="grid grid-cols-2 gap-4">
+        <div className="flex items-start gap-3">
           <Controller
             control={control}
-            name="priceClp"
+            name="currency"
             render={({ field }) => (
-              <MoneyField
+              <Select
+                label="Moneda"
+                containerClassName="!w-24 shrink-0"
+                value={field.value}
+                onChange={(e) => {
+                  field.onChange(e.target.value);
+                  // El monto escrito no sirve en la otra moneda.
+                  setValue("price", null);
+                  setValue("proratedAmount", null);
+                }}
+              >
+                <option value="CLP">Pesos</option>
+                <option value="UF">UF</option>
+              </Select>
+            )}
+          />
+          <Controller
+            control={control}
+            name="price"
+            render={({ field }) => (
+              <AmountField
+                key={values.currency}
                 label="Arriendo mensual"
-                placeholder="$450.000"
+                placeholder={inUf ? "18,50" : "$450.000"}
+                containerClassName="flex-1"
                 value={field.value}
                 onChange={field.onChange}
                 onBlur={field.onBlur}
-                error={Boolean(errors.priceClp)}
-                helperText={errors.priceClp?.message}
+                error={Boolean(errors.price)}
+                helperText={
+                  errors.price?.message ??
+                  (inPesos(field.value) ? `${formatMoney(inPesos(field.value))} con la UF de hoy` : undefined)
+                }
               />
             )}
           />
+        </div>
+        {inUf ? (
+          <p className="text-xs leading-relaxed text-tinta-3">
+            Cada cuota se cobra en pesos con la UF del día en que vence. Si se paga antes, con la UF del día del pago.
+          </p>
+        ) : null}
+        <div className="grid grid-cols-2 gap-4">
           <Controller
             control={control}
             name="durationMonths"
@@ -297,8 +350,6 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
               </Select>
             )}
           />
-        </div>
-        <div className="grid grid-cols-2 gap-4">
           <Controller
             control={control}
             name="startDate"
@@ -315,20 +366,20 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
               />
             )}
           />
-          <Controller
-            control={control}
-            name="paymentMethod"
-            render={({ field }) => (
-              <Select label="Método de pago" value={field.value} onChange={(e) => field.onChange(e.target.value)}>
-                {METHODS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </Select>
-            )}
-          />
         </div>
+        <Controller
+          control={control}
+          name="paymentMethod"
+          render={({ field }) => (
+            <Select label="Método de pago" value={field.value} onChange={(e) => field.onChange(e.target.value)}>
+              {METHODS.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </Select>
+          )}
+        />
         <Controller
           control={control}
           name="isProrated"
@@ -348,7 +399,8 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
             control={control}
             name="proratedAmount"
             render={({ field }) => (
-              <MoneyField
+              <AmountField
+                key={values.currency}
                 label="Monto de la primera cuota"
                 value={field.value}
                 onChange={field.onChange}
@@ -357,7 +409,7 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
                 helperText={
                   errors.proratedAmount?.message ??
                   (suggestion
-                    ? `Sugerido: ${formatMoney(suggestion.amount)}, por ${suggestion.days} de los ${suggestion.monthDays} días del mes.`
+                    ? `Sugerido: ${formatAmount(suggestion.amount)}, por ${suggestion.days} de los ${suggestion.monthDays} días del mes.`
                     : undefined)
                 }
               />
@@ -381,7 +433,7 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
               <li key={item.number} className="grid grid-cols-[3rem_1fr_auto] gap-4 border-b border-linea-2 py-2">
                 <span className="cifra text-tinta-3">{String(item.number).padStart(2, "0")}</span>
                 <span className="cifra">{formatMediumDate(item.dueDate)}</span>
-                <Money amount={item.amount} className="text-right" />
+                <Cifra className="whitespace-nowrap text-right">{formatAmount(item.amount)}</Cifra>
               </li>
             ) : (
               <li key="mas" className="border-b border-linea-2 py-2 text-center text-tinta-3">
@@ -395,7 +447,12 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
           </li>
         )}
       </ol>
-      <TotalLine label="Total del contrato" value={<Money amount={total} />} />
+      <TotalLine label="Total del contrato" value={<Cifra className="whitespace-nowrap">{formatAmount(total)}</Cifra>} />
+      {inPesos(total) ? (
+        <p className="mt-2 text-right text-xs text-tinta-3">
+          <Cifra>{formatMoney(inPesos(total))}</Cifra> con la UF de hoy
+        </p>
+      ) : null}
       <p className="mt-8 text-xs leading-relaxed text-tinta-3">
         Al crear el contrato la propiedad queda arrendada. Las condiciones no se pueden editar después: para cambiarlas se
         finaliza el contrato y se crea uno nuevo.
@@ -415,7 +472,7 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
           onClose={() => setEvaluatingRisk(false)}
           tenant={tenantOptions.find((t) => t.id === values.tenantId) ?? null}
           property={properties.data?.find((p) => p.id === values.propertyId) ?? null}
-          rent={values.priceClp}
+          rent={inUf ? inPesos(values.price) : values.price}
           durationMonths={values.durationMonths}
         />
       ) : null}

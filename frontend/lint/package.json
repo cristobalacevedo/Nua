@@ -1,0 +1,12 @@
+{
+  "name": "nua-frontend-lint",
+  "private": true,
+  "type": "module",
+  "description": "ESLint aparte: typescript-eslint todavía no admite el TypeScript 7 del frontend y trae aquí su propio TypeScript 5.9.",
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}

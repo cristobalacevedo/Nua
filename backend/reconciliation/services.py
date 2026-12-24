@@ -17,8 +17,10 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
+from core.uf_utils import get_uf_values
 from organizations.plans import check_storage_quota
 from properties.models import Payment, Rental
+from properties.uf_canon import UF_FIELDS, UFUnavailable, reprice, to_clp
 
 from . import matching
 from .codes import code_key
@@ -46,9 +48,12 @@ def clp(amount):
     return '$' + f'{amount:,}'.replace(',', '.')
 
 
-def expected_amount(payment):
-    """Monto que se espera recibir por una cuota, en pesos. Con el canon en UF será su valor a la UF del día."""
-    return payment.amount
+def expected_amount(payment, day, uf_by_day):
+    """Pesos que se esperan por una cuota en un abono del día `day`: su monto o, si es de un contrato en UF y se
+    paga antes de vencer, su valor a la UF de ese día (properties/uf_canon.py)."""
+    if payment.amount_uf is None or day >= payment.due_date or day not in uf_by_day:
+        return payment.amount
+    return to_clp(payment.amount_uf, uf_by_day[day])
 
 
 # ── Importar ──
@@ -111,12 +116,21 @@ class OpenMatches:
         contracts = [matching.Contract(r.pk, code_key(r), r.tenant.rut)
                      for r in Rental.objects.filter(organization_id=organization_id).select_related('tenant')
                      .only('id', 'public_id', 'tenant__rut')]
-        installments = [matching.Installment(p.pk, p.rental_id, p.due_date, expected_amount(p),
-                                             p.rental.tenant.rut, code_key(p.rental))
-                        for p in self.payments.values()]
+        # La UF de cada abono solo hace falta si alguna cuota en UF podría estarse pagando antes de vencer.
+        days = {m.date for m in self.movements.values()}
+        early = [p for p in self.payments.values() if p.amount_uf is not None and days and p.due_date > min(days)]
+        self.uf_by_day = get_uf_values(days) if early else {}
+        early_keys = {p.pk for p in early}
+        installments = [matching.Installment(
+            p.pk, p.rental_id, p.due_date, p.amount, p.rental.tenant.rut, code_key(p.rental),
+            {day: self.expected(p, day) for day in days} if p.pk in early_keys else {})
+            for p in self.payments.values()]
         movements = [matching.Movement(m.pk, m.date, m.amount, f'{m.description} {m.reference}', m.rut)
                      for m in self.movements.values()]
         self.options = matching.match_all(movements, installments, contracts)
+
+    def expected(self, payment, day):
+        return expected_amount(payment, day, self.uf_by_day)
 
     def options_for(self, movement):
         return self.options.get(movement.pk, [])
@@ -177,13 +191,20 @@ def _chosen_installments(movement, matches, payment_ids):
         raise ReconciliationError('Elige cuotas pendientes y vigentes de la corredora.')
     if len({p.rental_id for p in chosen}) != 1:
         raise ReconciliationError('Las cuotas que paga un mismo abono deben ser de un mismo contrato.')
-    total = sum(expected_amount(p) for p in chosen)
+    total = sum(matches.expected(p, movement.date) for p in chosen)
     if total != movement.amount:
         raise ReconciliationError(f'El abono es de {clp(movement.amount)} y las cuotas elegidas suman {clp(total)}: '
                                   'deben coincidir.')
     keys = tuple(p.pk for p in sorted(chosen, key=lambda p: (p.due_date, p.pk)))
     rule = next((o.rule for o in options if tuple(o.installments) == keys), MatchRule.MANUAL)
     return list(keys), rule
+
+
+def _reprice(payment):
+    try:
+        reprice(payment, timezone.localdate())
+    except UFUnavailable as exc:
+        raise ReconciliationError(exc.message)
 
 
 def confirm(movement, user, payment_ids=None, matches=None):
@@ -203,8 +224,12 @@ def confirm(movement, user, payment_ids=None, matches=None):
         for payment in payments:
             payment.payment_date = movement.date
             payment.payment_method = TRANSFER
-            payment.save(update_fields=['payment_date', 'payment_method', 'updated_at'])
+            _reprice(payment)
+            payment.save(update_fields=['payment_date', 'payment_method', *UF_FIELDS, 'updated_at'])
             ReconciledPayment.objects.create(movement=movement, payment=payment)
+        # En UF, una cuota que seguía estimada se fija recién al pagarla: si ya no suma el abono, no se registra.
+        if sum(p.amount for p in payments) != movement.amount:
+            raise ReconciliationError('El monto de la cuota cambió con la UF: revisa las sugerencias.', conflict=True)
         movement.status = MovementStatus.RECONCILED
         movement.rule = rule
         movement.reconciled_by = user
@@ -253,7 +278,8 @@ def undo(movement):
         try:
             for link in movement.links.select_related('payment').order_by('payment__due_date'):
                 link.payment.payment_date = None
-                link.payment.save(update_fields=['payment_date', 'updated_at'])
+                _reprice(link.payment)
+                link.payment.save(update_fields=['payment_date', *UF_FIELDS, 'updated_at'])
         finally:
             releasing.reset(token)
         movement.links.all().delete()

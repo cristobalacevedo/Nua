@@ -97,7 +97,7 @@ test("Riesgo: sin sueldo no evalúa, y una edad fuera de rango la rechaza el ser
   await page.getByLabel("Sueldo líquido").selectText();
   await page.keyboard.press("Backspace");
   await page.getByRole("button", { name: "Evaluar" }).click();
-  await expect(page.getByText("Falta el arriendo o el sueldo.")).toBeVisible();
+  await expect(page.getByText("Falta el sueldo líquido.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Resultado" })).toContainText("Completa los datos y presiona Evaluar.");
 
   await page.getByLabel("Sueldo líquido").fill("1800000");

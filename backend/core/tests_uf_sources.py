@@ -3,11 +3,14 @@ Fuentes de la UF con las respuestas HTTP simuladas (anexos/plan-pruebas-automati
 punto 6): se usa la primera que entrega un valor válido, en orden mindicador.cl → findic.cl → boostr, y
 cualquier falla (caída, timeout, JSON roto, forma distinta, valor imposible) pasa a la siguiente.
 """
+from datetime import date
+from decimal import Decimal
+
 from django.test import SimpleTestCase, tag
 import requests
 import responses
 
-from core.uf_utils import UF_SOURCES, get_uf_value
+from core.uf_utils import UF_SERIES_SOURCES, UF_SOURCES, fetch_uf_series, get_uf_value
 
 MINDICADOR, FINDIC, BOOSTR = (url for url, _ in UF_SOURCES)
 
@@ -66,3 +69,37 @@ class UFSourceTests(SimpleTestCase):
         with self.assertLogs('core.uf_utils', level='WARNING') as logs:
             self.assertIsNone(get_uf_value())
         self.assertEqual(len(logs.records), 3)
+
+
+@tag('integration', 'RF05', 'RF06')
+class UFYearSeriesTests(SimpleTestCase):
+    """La serie de un año, para la UF de un día que ya pasó (canon en UF)."""
+
+    def setUp(self):
+        self.first, self.second = (url.format(year=2026) for url in UF_SERIES_SOURCES)
+
+    @responses.activate
+    def test_both_date_formats_give_the_same_days(self):
+        expected = {date(2026, 12, 8): Decimal('41495.04'), date(2026, 12, 7): Decimal('41488.10')}
+        responses.get(self.first, json={'serie': [{'fecha': '2026-12-08T03:00:00.000Z', 'valor': 41495.04},
+                                                  {'fecha': '2026-12-07T03:00:00.000Z', 'valor': 41488.1}]})
+        self.assertEqual(fetch_uf_series(2026), expected)
+        responses.reset()
+        responses.get(self.first, body=requests.exceptions.ReadTimeout('tardó demasiado'))
+        responses.get(self.second, json={'serie': [{'fecha': '2026-12-08', 'valor': 41495.04},
+                                                   {'fecha': '2026-12-07', 'valor': 41488.1}]})
+        with self.assertLogs('core.uf_utils', level='WARNING'):
+            self.assertEqual(fetch_uf_series(2026), expected)
+
+    @responses.activate
+    def test_a_broken_series_is_not_used_in_part(self):
+        for name, body in {'vacía': {'serie': []}, 'sin serie': {'error': 'x'}, 'fecha rota': {'serie': [
+                {'fecha': '2026-12-08', 'valor': 41495.04}, {'fecha': 'ayer', 'valor': 41488.1}]}, 'valor cero': {
+                'serie': [{'fecha': '2026-12-08', 'valor': 0}]}}.items():
+            with self.subTest(name):
+                responses.reset()
+                responses.get(self.first, json=body)
+                responses.get(self.second, status=502)
+                with self.assertLogs('core.uf_utils', level='WARNING') as logs:
+                    self.assertEqual(fetch_uf_series(2026), {})
+                self.assertEqual(len(logs.records), 2)

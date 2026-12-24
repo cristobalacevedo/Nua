@@ -20,6 +20,7 @@ npm install
 npx vitest run          # unitarios, componentes y páginas (app y consola)
 npx tsc --noEmit        # tipos (vite build no los revisa)
 npx playwright test     # e2e: requiere el stack levantado
+npm run lint            # ESLint (la primera vez: npm ci --prefix lint)
 npm run dev:consola     # la consola fuera de Docker (puerto 5175)
 npm run build && npm run build:consola   # dist/ y dist-consola/
 ```

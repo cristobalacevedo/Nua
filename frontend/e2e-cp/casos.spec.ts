@@ -1,6 +1,6 @@
 import { test, expect, request, type APIRequestContext, type Page } from "@playwright/test";
 
-// Ejecución de los casos de prueba funcionales CP-01..CP-17 en la interfaz, con una captura por caso
+// Ejecución de los casos de prueba funcionales CP-01..CP-18 en la interfaz, con una captura por caso
 // (evidencia de la Sumativa 3). Crea sus datos por la API y los borra al final. Corre con la misma
 // corredora de e2e_setup que los e2e (playwright.cp.config.ts) y cada noche (etiqueta @cp).
 //
@@ -114,6 +114,7 @@ test.afterAll(async () => {
     }
     await api.delete(`/api/rentals/${created.rental}/`);
   }
+  if (created.rentalUf) await api.delete(`/api/rentals/${created.rentalUf}/`);
   if (created.assessment) await api.delete(`/api/risk-assessments/${created.assessment}/`);
   if (created.property) await api.delete(`/api/properties/${created.property}/`);
   if (created.tenant) await api.delete(`/api/tenants/${created.tenant}/`);
@@ -320,6 +321,37 @@ test("CP-10 finalizar un contrato con cuotas pendientes", { tag: ["@cp", "@RF05"
   await expect(sheet.getByRole("button", { name: "Reactivar" })).toBeVisible();
   await page.waitForTimeout(800);
   await shot(page, "CP-10b_contrato_finalizado");
+});
+
+// Usa la propiedad que CP-10 dejó disponible.
+test("CP-18 contrato pactado en UF con sus cuotas en pesos", { tag: ["@cp", "@RF05", "@RF06"] }, async ({ page }) => {
+  const uf = (await (await api.get("/api/uf/")).json()).value as number | null;
+  test.skip(!uf, "Ninguna fuente pública entrega la UF ahora.");
+  const canon = `$${Math.round(15.5 * uf!).toLocaleString("es-CL").replace(/,/g, ".")}`;
+  await signIn(page);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/dashboard/arriendos?nuevo=1");
+  const form = page.getByRole("dialog", { name: "Nuevo contrato" });
+  await form.getByRole("combobox", { name: "Propiedad disponible" }).fill(street);
+  await page.getByRole("option", { name: new RegExp(street) }).click();
+  await form.getByRole("combobox", { name: "Arrendatario" }).fill(tenantName);
+  await page.getByRole("option", { name: new RegExp(tenantName) }).click();
+  await form.getByLabel("Moneda").selectOption("UF");
+  await form.getByLabel("Arriendo mensual").fill("15,5");
+  await expect(form.getByText(`${canon} con la UF de hoy`).first()).toBeVisible();
+  await shot(page, "CP-18a_canon_en_uf");
+  await form.getByRole("button", { name: "Crear contrato" }).click();
+  await expect(page).toHaveURL(/arriendo=[0-9a-f-]{36}/);
+  created.rentalUf = new URL(page.url()).searchParams.get("arriendo") ?? undefined;
+  const sheet = page.getByRole("dialog", { name: `${street} 100` });
+  await expect(sheet).toContainText("UF 15,50");
+  await expect(sheet).toContainText(canon);
+  await page.waitForTimeout(800); // la ficha termina de entrar
+  await shot(page, "CP-18b_contrato_en_uf");
+  // La última cuota todavía no vence: su monto es un estimado con la UF de hoy.
+  await page.goto(`/dashboard/arriendos/${created.rentalUf}/pagos`);
+  await expect(page.locator("tbody tr").last()).toContainText("estimado");
+  await shot(page, "CP-18c_cuotas_estimadas");
 });
 
 test("CP-13 evaluación con una comuna desconocida", { tag: ["@cp", "@RF09"] }, async () => {

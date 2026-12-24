@@ -1,4 +1,3 @@
-import os
 from io import BytesIO
 from django.core.files.base import ContentFile
 from reportlab.lib.pagesizes import letter

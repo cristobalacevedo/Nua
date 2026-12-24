@@ -5,7 +5,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase, tag
-from organizations.testing import create_member, create_superuser_member, default_organization
+from organizations.testing import create_member, default_organization
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status

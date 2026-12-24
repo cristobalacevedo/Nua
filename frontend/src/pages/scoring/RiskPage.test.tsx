@@ -77,7 +77,7 @@ const options: ScoringOptions = {
   presets: {
     solvente: preset("Providencia", 650000, 2600000),
     medio: preset("Santiago", 430000, 1200000),
-    riesgoso: { ...preset("Ñuñoa", 480000, 1170000), atrasos_ultimos_6m: 3 },
+    riesgoso: { ...preset("Ñuñoa", 480000, 1170000), atrasos_ultimos_6m: 3, dias_atraso_promedio: 6 },
   },
 };
 const output = {
@@ -149,7 +149,19 @@ describe("RF09 Riesgo", () => {
     renderPage();
     await userEvent.clear(screen.getByLabelText("Sueldo líquido"));
     await userEvent.click(screen.getByRole("button", { name: "Evaluar" }));
-    expect(screen.getByText("Falta el arriendo o el sueldo.")).toBeInTheDocument();
+    expect(screen.getByText("Falta el sueldo líquido.")).toBeInTheDocument();
+    expect(predict.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("DEF-17: no evalúa días de atraso sin cuotas atrasadas, ni un sueldo de $1", async () => {
+    renderPage();
+    await userEvent.type(screen.getByLabelText("Días promedio de atraso"), "10");
+    await userEvent.click(screen.getByRole("button", { name: "Evaluar" }));
+    expect(screen.getByText(/Hay días de atraso, pero ninguna cuota con atraso/)).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("Sueldo líquido"));
+    await userEvent.type(screen.getByLabelText("Sueldo líquido"), "1");
+    await userEvent.click(screen.getByRole("button", { name: "Evaluar" }));
+    expect(screen.getByText(/al menos \$100\.000/)).toBeInTheDocument();
     expect(predict.mutateAsync).not.toHaveBeenCalled();
   });
 

@@ -18,6 +18,7 @@ import {
 import { useCanWrite } from "../../hooks/useMe";
 import { useLandlordProperties } from "../../hooks/useProperties";
 import { usePerson, usePersonActions, useTenantRentals, type PersonKind } from "../../hooks/usePeople";
+import { RentAmount } from "../rental/RentAmount";
 import { apiErrorMessage, sheetLoadError } from "../../utils/apiErrors";
 import { MONTHS_ES_SHORT, dueLabel, formatMediumDate, formatShortDate } from "../../utils/dates";
 import { paymentStatus } from "../../utils/installments";
@@ -200,7 +201,7 @@ function LandlordProperties({ person }: { person: Person }) {
                     {p.town_name} · {p.current_rental ? `arrendada a ${p.current_rental.tenant.full_name}` : "disponible"}
                   </span>
                 </span>
-                {p.current_rental ? <Money amount={p.current_rental.price_clp} /> : <span className="text-tinta-3">—</span>}
+                {p.current_rental ? <RentAmount amount={p.current_rental.price_clp} uf={p.current_rental.price_uf} /> : <span className="text-tinta-3">—</span>}
               </li>
             ))}
           </ul>
@@ -243,7 +244,7 @@ function TenantRentals({ person, today }: { person: Person; today: string }) {
                     {formatMediumDate(r.start_date)} – {formatMediumDate(r.ended_on ?? r.end_date)}
                   </span>
                 </span>
-                <Money amount={r.price_clp} />
+                <RentAmount amount={r.price_clp} uf={r.price_uf} />
               </li>
             ))}
           </ul>
@@ -265,7 +266,7 @@ function CurrentRental({ rental, today }: { rental: Rental; today: string }) {
           </Link>
         </LeaderRow>
         <LeaderRow label="Arriendo mensual">
-          <Money amount={rental.price_clp} />
+          <RentAmount amount={rental.price_clp} uf={rental.price_uf} />
         </LeaderRow>
         <LeaderRow label="Contrato">
           {formatMediumDate(rental.start_date)} – {formatMediumDate(rental.end_date)}

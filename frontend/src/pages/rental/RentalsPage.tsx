@@ -30,6 +30,7 @@ import { useCanWrite, useToday } from "../../hooks/useMe";
 import { RENTALS_PAGE_SIZE, useRentalSummary, useRentals, type RentalFilter } from "../../hooks/useRental";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
+import { RentAmount } from "../../components/rental/RentAmount";
 import { dueLabel, formatDayMonth, formatMediumDate, monthNameFromISO } from "../../utils/dates";
 import { formatMoney } from "../../utils/formatters";
 import { paymentStatus } from "../../utils/installments";
@@ -72,9 +73,9 @@ export default function RentalsPage(): React.ReactElement {
   const today = useToday();
   const { canWrite, reason } = useCanWrite();
   const [, setSearchParams] = useSearchParams();
-  const [filterParam, setFilterParam] = useUrlState("filtro", "vigentes");
+  const [filterParam] = useUrlState("filtro", "vigentes");
   const filter: RentalFilter = FILTERS.includes(filterParam as RentalFilter) ? (filterParam as RentalFilter) : "vigentes";
-  const [search, setSearch] = useUrlState("q", "");
+  const [search] = useUrlState("q", "");
   const [pageParam, setPage] = useUrlState("pagina", "1");
   const page = Math.max(1, Number(pageParam) || 1);
   const [rentalParam, openRental, closeRental] = useUrlPanel("arriendo");
@@ -312,7 +313,7 @@ function RentalRow({ rental, today, onOpen }: { rental: Rental; today: string; o
         <StatusCell rental={rental} today={today} />
       </TD>
       <TD align="right" className={cn("whitespace-nowrap", muted && "text-tinta-3")}>
-        <Money amount={rental.price_clp} />
+        <RentAmount amount={rental.price_clp} uf={rental.price_uf} />
       </TD>
     </TR>
   );

@@ -8,7 +8,6 @@ from sklearn.metrics import (
     roc_auc_score,
     confusion_matrix,
     average_precision_score,
-    roc_curve
 )
 import lightgbm as lgb
 

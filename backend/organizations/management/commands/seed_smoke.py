@@ -99,8 +99,8 @@ def seed(password, validate=False):
 def _portfolio(organization, user):
     """Un propietario, un arrendatario, una propiedad arrendada con su foto y un contrato con la primera cuota pagada."""
     from people.models import Person, PersonType
-    from properties.installments import build_installments
     from properties.models import Payment, Property, PropertyImage, PropertyType, Rental
+    from properties.uf_canon import new_installments
 
     today = timezone.localdate()
     common = {
@@ -121,10 +121,7 @@ def _portfolio(organization, user):
     start = today.replace(day=1) - relativedelta(months=1)
     rental = Rental.objects.create(property=prop, tenant=tenant, price_clp=550_000,
                                    duration_months=DURATION_MONTHS, start_date=start, created_by=user)
-    Payment.objects.bulk_create([
-        Payment(organization_id=organization.pk, rental=rental, due_date=due_date, amount=amount)
-        for due_date, amount in build_installments(start, DURATION_MONTHS, rental.price_clp)
-    ])
+    Payment.objects.bulk_create(new_installments(rental, today))
     first = rental.payments.order_by('due_date').first()
     first.payment_date = first.due_date + timedelta(days=2)
     first.payment_method = 'Transferencia'

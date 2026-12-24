@@ -15,7 +15,6 @@ endpoint nuevo sin fila en ENDPOINTS hace fallar el guardia.
 from datetime import timedelta
 from unittest import mock
 
-from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.test import TestCase, tag
 from django.urls import reverse

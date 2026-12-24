@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "dev:consola": "vite --config vite.consola.config.js",
     "build:consola": "vite build --config vite.consola.config.js",
+    "lint": "node lint/node_modules/eslint/bin/eslint.js --config lint/eslint.config.mjs .",
     "test": "vitest run",
     "visual:build": "vite build --mode visual --outDir dist-visual --emptyOutDir",
     "visual": "node e2e-visual/docker.mjs",

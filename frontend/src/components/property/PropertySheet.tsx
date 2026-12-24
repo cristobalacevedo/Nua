@@ -21,6 +21,7 @@ import { useRegions } from "../../hooks/useCoreData";
 import { useMe, writeAccess } from "../../hooks/useMe";
 import { useProperty, usePropertyActions, usePropertyHistory } from "../../hooks/useProperties";
 import { useAgents } from "../../hooks/useUsers";
+import { RentAmount } from "../rental/RentAmount";
 import { roleLabel } from "../../utils/roles";
 import { apiErrorMessage, sheetLoadError } from "../../utils/apiErrors";
 import { daysAgoLabel, formatDayMonth, formatLongDate, formatMediumDate } from "../../utils/dates";
@@ -369,7 +370,7 @@ function PropertyDetails({
                   {RENTAL_STATUS_LABEL[r.status].toLowerCase()}
                 </span>
               </span>
-              <Money amount={r.price_clp} />
+              <RentAmount amount={r.price_clp} uf={r.price_uf} />
             </li>
           ))}
         </ul>

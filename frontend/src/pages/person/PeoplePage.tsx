@@ -28,13 +28,13 @@ import { useCanWrite, useToday } from "../../hooks/useMe";
 import { PEOPLE_PAGE_SIZE, usePeople, usePeopleSummary, type PersonKind } from "../../hooks/usePeople";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
+import { RentAmount } from "../../components/rental/RentAmount";
 import { dueLabel, formatShortDate } from "../../utils/dates";
 import { formatAddress } from "../../utils/formatters";
 import { capitalize, countWords, numberWord, plural } from "../../utils/text";
 import type { LandlordSummary, PeopleSummary, Person, PublicId, TenantSummary } from "../../types/api";
 import { parsePublicId } from "../../utils/publicId";
 
-const KINDS: PersonKind[] = ["propietarios", "arrendatarios"];
 const NEW_KIND: Record<string, PersonKind> = { propietario: "propietarios", arrendatario: "arrendatarios" };
 
 /**
@@ -307,7 +307,7 @@ function TenantRow({ person, today, onOpen }: { person: Person; today: string; o
         )}
       </TD>
       <TD align="right" className="hidden whitespace-nowrap sm:table-cell">
-        {rental ? <Money amount={rental.price_clp} /> : <span className="text-tinta-3">—</span>}
+        {rental ? <RentAmount amount={rental.price_clp} uf={rental.price_uf} /> : <span className="text-tinta-3">—</span>}
       </TD>
     </TR>
   );

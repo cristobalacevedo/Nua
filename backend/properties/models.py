@@ -156,11 +156,17 @@ class Rental(PublicIdModel, TimeStampedModel):
     organization = organization_fk('rentals')
     property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name='rentals')
     tenant = models.ForeignKey(Person, on_delete=models.PROTECT, related_name='rentals')
+    # Canon mensual en pesos. En un contrato en UF (is_uf) se pacta price_uf y price_clp es su valor a la
+    # última UF conocida, que uf_canon.refresh_uf_amounts actualiza cada día.
     price_clp = models.IntegerField()
+    is_uf = models.BooleanField(default=False)
+    price_uf = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     duration_months = models.IntegerField()
     start_date = models.DateField()
     is_prorated = models.BooleanField(default=False)
+    # Primera cuota prorrateada: en pesos o, en un contrato en UF, en UF.
     prorated_amount = models.IntegerField(null=True, blank=True)
+    prorated_uf = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     
     payment_method = models.CharField(max_length=50, choices=[
         ('Transferencia', 'Transferencia Bancaria'),
@@ -185,6 +191,11 @@ class Rental(PublicIdModel, TimeStampedModel):
 
     class Meta:
         indexes = [models.Index(fields=['organization', 'active'], name='rental_org_active_idx')]
+        constraints = [models.CheckConstraint(
+            name='rental_canon_uf',
+            condition=(Q(is_uf=True, price_uf__isnull=False, price_uf__gt=0, prorated_amount__isnull=True)
+                       | Q(is_uf=False, price_uf__isnull=True, prorated_uf__isnull=True)),
+        )]
 
     def save(self, *args, **kwargs):
         inherit_organization(self, 'property', 'tenant')
@@ -232,7 +243,12 @@ class Payment(PublicIdModel, TimeStampedModel):
     rental = models.ForeignKey(Rental, on_delete=models.CASCADE, related_name='payments')
     due_date = models.DateField(db_index=True)
     payment_date = models.DateField(null=True, blank=True, db_index=True)
+    # Siempre en pesos. En un contrato en UF es amount_uf por uf_value, la UF del día uf_date
+    # (properties/uf_canon.py tiene la regla); en uno en pesos, los tres campos van en null.
     amount = models.IntegerField()
+    amount_uf = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    uf_value = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    uf_date = models.DateField(null=True, blank=True)
     payment_method = models.CharField(max_length=50, choices=PAYMENT_METHODS, null=True, blank=True)
     receipt_pdf = models.FileField(upload_to='receipts/', null=True, blank=True)
 
@@ -240,6 +256,12 @@ class Payment(PublicIdModel, TimeStampedModel):
 
     class Meta:
         indexes = [models.Index(fields=['organization', 'due_date'], name='payment_org_due_idx')]
+        constraints = [models.CheckConstraint(
+            name='payment_uf_completa',
+            condition=(Q(amount_uf__isnull=True, uf_value__isnull=True, uf_date__isnull=True)
+                       | Q(amount_uf__isnull=False, amount_uf__gt=0, uf_value__isnull=False, uf_value__gt=0,
+                           uf_date__isnull=False)),
+        )]
 
     def save(self, *args, **kwargs):
         # bulk_create no pasa por aquí: quien lo use debe fijar la corredora (RentalViewSet lo hace).
@@ -251,6 +273,11 @@ class Payment(PublicIdModel, TimeStampedModel):
         """Sin pagar y con vencimiento desde la finalización del contrato."""
         ended_on = self.rental.ended_on
         return self.payment_date is None and ended_on is not None and self.due_date >= ended_on
+
+    @property
+    def estimated(self):
+        """En UF, sin pagar y sin la UF de su vencimiento: el monto en pesos todavía puede cambiar."""
+        return self.amount_uf is not None and self.payment_date is None and self.uf_date != self.due_date
 
     def __str__(self):
         return f"Payment for {self.rental} - Due: {self.due_date}"

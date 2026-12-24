@@ -19,10 +19,10 @@ Los movimientos se recorren por fecha. Una cuota que es la única sugerencia de 
 identificado (por código o RUT) queda reservada para él: no se le ofrece a los siguientes. Así, dos
 transferencias del mismo arrendatario sugieren dos cuotas distintas.
 
-El monto esperado de cada cuota lo calcula quien arma las cuotas (services.expected_amount): hoy es su
-monto en pesos; con el canon en UF será su valor en UF por la UF del día del abono.
+El monto esperado de cada cuota es su monto en pesos. En un contrato en UF, una cuota pagada antes de vencer
+vale la UF del día del abono (properties/uf_canon.py): `Installment.early_amounts` trae ese monto por día.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from .codes import find_codes
@@ -51,6 +51,10 @@ class Installment:
     amount: int          # monto esperado en pesos
     tenant_rut: str = ''
     code: str = ''       # clave del código de pago de su contrato (codes.code_key)
+    early_amounts: dict = field(default_factory=dict, compare=False)  # {día del abono: monto}, en UF
+
+    def amount_on(self, day):
+        return self.early_amounts.get(day, self.amount)
 
 
 @dataclass(frozen=True)
@@ -95,12 +99,12 @@ def rental_options(movement: Movement, pending: list, rule: str) -> list:
     limit = movement.date + timedelta(days=PREPAYMENT_DAYS)
     pending = [i for i in pending if i.due_date <= limit]
     options = []
-    single = next((i for i in pending if i.amount == movement.amount), None)
+    single = next((i for i in pending if i.amount_on(movement.date) == movement.amount), None)
     if single is not None:
-        options.append(Option((single.key,), rule, single.amount))
+        options.append(Option((single.key,), rule, movement.amount))
     total = 0
     for count, installment in enumerate(pending, start=1):
-        total += installment.amount
+        total += installment.amount_on(movement.date)
         if total > movement.amount:
             break
         if count >= 2 and total == movement.amount:
@@ -111,8 +115,8 @@ def rental_options(movement: Movement, pending: list, rule: str) -> list:
 
 def amount_options(movement: Movement, pending: list) -> list:
     start, end = business_window(movement.date)
-    return [Option((i.key,), AMOUNT, i.amount) for i in pending
-            if i.amount == movement.amount and start <= i.due_date <= end]
+    return [Option((i.key,), AMOUNT, movement.amount) for i in pending
+            if i.amount_on(movement.date) == movement.amount and start <= i.due_date <= end]
 
 
 @dataclass(frozen=True)

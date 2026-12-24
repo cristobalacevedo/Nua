@@ -214,7 +214,7 @@ function PropertyForm({
   const values = watch();
   const towns = useTowns(values.regionId);
   const errors = formState.errors;
-  const regionList = (regions.data ?? []) as Named[];
+  const regionList = useMemo(() => (regions.data ?? []) as Named[], [regions.data]);
   const townList = (towns.data ?? []) as Named[];
   const typeList = (types.data ?? []) as { id: PublicId; name: string }[];
   const landlordList = (landlords.data ?? []) as Person[];

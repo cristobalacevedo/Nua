@@ -1,0 +1,47 @@
+{
+  "_doc": "Pesos de un monto en UF, al entero más cercano (la mitad sube): to_clp (properties/uf_canon.py) y ufToClp (frontend/src/utils/uf.ts).",
+  "cases": [
+    {
+      "case": "canon entero",
+      "uf": "20.00",
+      "value": "41622.24",
+      "clp": 832445
+    },
+    {
+      "case": "canon con un decimal",
+      "uf": "18.50",
+      "value": "41622.24",
+      "clp": 770011
+    },
+    {
+      "case": "dos decimales en ambos",
+      "uf": "12.35",
+      "value": "39731.79",
+      "clp": 490688
+    },
+    {
+      "case": "la mitad exacta sube",
+      "uf": "0.50",
+      "value": "41501.00",
+      "clp": 20751
+    },
+    {
+      "case": "la mitad exacta con centésimas",
+      "uf": "2.50",
+      "value": "40000.20",
+      "clp": 100001
+    },
+    {
+      "case": "una centésima de UF",
+      "uf": "0.01",
+      "value": "41622.24",
+      "clp": 416
+    },
+    {
+      "case": "canon comercial alto",
+      "uf": "1234.56",
+      "value": "41622.24",
+      "clp": 51385153
+    }
+  ]
+}

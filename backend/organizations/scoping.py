@@ -18,7 +18,6 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q
 from django_filters import rest_framework as filters
-from rest_framework import serializers
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from core.public_ids import (
@@ -126,6 +125,12 @@ class OrganizationScopedMixin(PublicIdLookupMixin):
 
     def get_permissions(self):
         return [*super().get_permissions(), OrganizationRolePolicy()]
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        # Montos en pesos de los contratos en UF: la primera petición del día los pone al día.
+        from properties.uf_canon import refresh_uf_amounts
+        refresh_uf_amounts(organization_id_of(request))
 
     def scope(self, queryset):
         return scope_for_user(queryset, self.request.user)

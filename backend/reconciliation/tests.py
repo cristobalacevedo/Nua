@@ -9,8 +9,11 @@ import os
 import tempfile
 import unittest
 from datetime import timedelta
+from decimal import Decimal
+from unittest import mock
 
 from dateutil.relativedelta import relativedelta
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import TestCase, override_settings, tag
@@ -19,7 +22,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from core.models import Bank, BankAccountType
+from core.models import Bank, BankAccountType, UFValue
 from organizations.models import PropertyAccess
 from organizations.plans import storage_used_bytes
 from organizations.rls import app_role, organization_context
@@ -392,3 +395,64 @@ class PaymentCodeApiTests(ReconciliationCase):
         response = self.client.get(reverse('rental-detail', args=[self.rental.public_id]))
         self.assertEqual(response.data['payment_code'], payment_code(self.rental))
         self.assertRegex(response.data['payment_code'], r'^NUA-[0-9A-F]{8}$')
+
+
+@tag('integration', 'RF07', 'RF05')
+class UFContractTests(ReconciliationCase):
+    """Un contrato en UF: el abono paga la cuota a la UF del vencimiento o, si llegó antes, a la de ese día."""
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        for patch in (mock.patch('core.uf_utils.get_uf_value', return_value=None),
+                      mock.patch('core.uf_utils.fetch_uf_series', return_value={})):
+            patch.start()
+            self.addCleanup(patch.stop)
+        # La cuota vence en 5 días; hoy la UF vale 40.000 y hace dos días, 39.900.
+        self.due, self.early = self.today + timedelta(days=5), self.today - timedelta(days=2)
+        for day, value in ((self.today, 40000), (self.early, 39900)):
+            UFValue.objects.create(date=day, value=value)
+        self.uf_rut = rut_with_dv(15_000_001)
+        self.uf_rental, _ = portfolio(self.org, 'uf', self.uf_rut, 800_000, self.due, months=2, number=3)
+        Rental.objects.filter(pk=self.uf_rental.pk).update(is_uf=True, price_uf=20)
+        self.uf_rental.payments.update(amount_uf=20, uf_value=40000, uf_date=self.today)
+
+    def first(self):
+        return self.uf_rental.payments.order_by('due_date').first()
+
+    def test_an_early_deposit_matches_at_the_uf_of_its_day(self):
+        self.uploaded([(self.early, 'TEF', self.uf_rut, '798.000')])
+        suggestion = self.movements()[0]['suggestions'][0]
+        self.assertEqual((suggestion['total'], suggestion['installments'][0]['amount']), (798_000, 798_000))
+        response = self.action(3, 'confirm')
+        self.assertEqual(response.status_code, 200, response.data)
+        paid = self.first()
+        self.assertEqual((paid.amount, paid.uf_date, paid.payment_date), (798_000, self.early, self.early))
+        # Deshacer la devuelve a la estimación con la UF de hoy.
+        self.assertEqual(self.action(3, 'undo').status_code, 200)
+        self.assertEqual((self.first().amount, self.first().estimated), (800_000, True))
+
+    def test_the_estimate_of_another_day_does_not_match(self):
+        self.uploaded([(self.early, 'TEF', self.uf_rut, '800.000')])
+        self.assertEqual(self.movements()[0]['status'], 'unmatched')
+        by_hand = self.action(3, 'confirm', {'payments': [str(self.first().public_id)]})
+        self.assertEqual(by_hand.status_code, 400)
+        self.assertIn('$798.000', by_hand.data['detail'])
+
+    def test_a_due_installment_matches_its_fixed_amount_whatever_the_day(self):
+        self.uf_rental.payments.filter(pk=self.first().pk).update(
+            due_date=self.early, uf_date=self.early, uf_value=39900, amount=798_000)
+        self.uploaded([(self.today, 'TEF', self.uf_rut, '798.000')])
+        self.assertEqual(self.action(3, 'confirm').status_code, 200)
+        self.assertEqual((self.first().amount, self.first().payment_date), (798_000, self.today))
+
+    def test_if_the_amount_changes_when_it_is_fixed_the_payment_is_not_registered(self):
+        """La UF del vencimiento no estaba y aparece al confirmar: la cuota ya no vale lo que se sugirió."""
+        due = self.today - timedelta(days=1)
+        self.uf_rental.payments.filter(pk=self.first().pk).update(due_date=due)
+        self.uploaded([(self.today, 'TEF', self.uf_rut, '800.000')])
+        self.assertEqual(self.movements()[0]['status'], 'suggested')
+        with mock.patch('properties.uf_canon.get_uf_values', side_effect=[{}, {due: Decimal('39950')}]):
+            response = self.action(3, 'confirm')
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertIsNone(self.first().payment_date)

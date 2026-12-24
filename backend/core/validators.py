@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError
-from .utils import validate_rut, clean_rut
+from .utils import validate_rut
 
 def rut_validator(value):
     if not validate_rut(value):

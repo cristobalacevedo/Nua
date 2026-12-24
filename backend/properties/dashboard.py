@@ -36,6 +36,7 @@ def month_receivables(scope, today, month_start, next_month_start):
         'rental_id': public_id(payment.rental),
         'due_date': payment.due_date.isoformat(),
         'amount': payment.amount,
+        'estimated': payment.estimated,
         'overdue': payment.due_date < today,
         'property': property_ref(payment.rental.property),
         'tenant': person_ref(payment.rental.tenant),

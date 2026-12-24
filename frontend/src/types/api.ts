@@ -137,6 +137,8 @@ export interface TenantSummary {
     id: PublicId;
     property: PropertyRef;
     price_clp: number;
+    /** Canon en UF; null si el contrato es en pesos. */
+    price_uf: DecimalString | null;
     start_date: ISODate;
     end_date: ISODate | null;
     next_installment: { id: PublicId; due_date: ISODate; amount: number } | null;
@@ -232,6 +234,8 @@ export interface Property extends Timestamped, Audited {
     id: PublicId;
     tenant: PersonRef;
     price_clp: number;
+    /** Canon en UF; null si el contrato es en pesos. */
+    price_uf: DecimalString | null;
     start_date: ISODate;
     end_date: ISODate | null;
     status: RentalStatus;
@@ -270,14 +274,18 @@ export interface Rental extends Timestamped, Audited {
   } | null;
   tenant: PublicId;
   tenant_detail: { id: PublicId; full_name: string; rut: string } | null;
-  /** Arriendo mensual. Inmutable después de crear el contrato. */
+  /** Arriendo mensual en pesos. En un contrato en UF es price_uf a la última UF conocida: cambia cada día. */
   price_clp: number;
+  /** El canon se pactó en UF (price_uf). La moneda y el canon son inmutables después de crear el contrato. */
+  is_uf: boolean;
+  price_uf: DecimalString | null;
   duration_months: number;
   /** Las cuotas vencen este mismo día de cada mes (relativedelta). */
   start_date: ISODate;
   is_prorated: boolean;
-  /** Monto de la primera cuota si es prorrateada. */
+  /** Monto de la primera cuota si es prorrateada: en pesos o, en un contrato en UF, en UF. */
   prorated_amount: number | null;
+  prorated_uf: DecimalString | null;
   payment_method: PaymentMethod;
   active: boolean;
   expiration_notified: boolean;
@@ -289,7 +297,7 @@ export interface Rental extends Timestamped, Audited {
   status: RentalStatus;
   installments: InstallmentSummary;
   /** Primera cuota vigente sin pagar (puede estar atrasada). */
-  next_installment: { id: PublicId; due_date: ISODate; amount: number } | null;
+  next_installment: { id: PublicId; due_date: ISODate; amount: number; estimated: boolean } | null;
   /** Todas las cuotas, de la primera a la última. */
   schedule: ScheduleItem[];
   /** Código que el arrendatario escribe en su transferencia ("NUA-3F9A1C2B"): lo usa la conciliación (RF07). */
@@ -315,6 +323,10 @@ export interface ScheduleItem {
   due_date: ISODate;
   payment_date: ISODate | null;
   amount: number;
+  /** Monto en UF; null en los contratos en pesos. */
+  amount_uf: DecimalString | null;
+  /** En UF y sin vencer: los pesos son una estimación con la última UF. */
+  estimated: boolean;
   voided: boolean;
 }
 
@@ -333,7 +345,13 @@ export interface Payment extends Timestamped {
   due_date: ISODate;
   /** null mientras no se registra el pago; con valor, el pago ya no se puede borrar. */
   payment_date: ISODate | null;
+  /** Siempre en pesos: en un contrato en UF, amount_uf por uf_value (la UF del día uf_date). */
   amount: number;
+  amount_uf: DecimalString | null;
+  uf_value: DecimalString | null;
+  uf_date: ISODate | null;
+  /** En UF y sin vencer: el monto se fija con la UF del vencimiento o, si se paga antes, con la de ese día. */
+  estimated: boolean;
   payment_method: PaymentMethod | null;
   receipt_pdf: string | null;
   /** Sin pagar y con vencimiento desde la finalización del contrato: no se cobra. */
@@ -464,6 +482,8 @@ export interface Receivable {
   rental_id: PublicId;
   due_date: ISODate;
   amount: number;
+  /** Cuota en UF sin vencer: el monto todavía puede cambiar. */
+  estimated: boolean;
   /** Venció antes de hoy. */
   overdue: boolean;
   property: PropertyRef;

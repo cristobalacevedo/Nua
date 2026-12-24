@@ -7,6 +7,7 @@ import { useMonthPayments, useRegisterPayment, useRentalPayments } from "../../h
 import { useRental } from "../../hooks/useRental";
 import { makePayment, makeRental, personRef, placeRef, uid } from "../../test/fixtures";
 
+vi.mock("../../hooks/useUfOn", () => ({ useUfOn: () => ({ data: undefined, isFetching: false }) }));
 vi.mock("../../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
 vi.mock("../../hooks/useMe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks/useMe")>()),

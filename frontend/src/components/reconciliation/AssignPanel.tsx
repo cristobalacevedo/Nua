@@ -3,11 +3,14 @@ import { Alert, Autocomplete, Button, Checkbox, LeaderRow, Leaders, Money, SideP
 import { useDebounce } from "../../hooks/useDebounce";
 import { useMovementAction } from "../../hooks/useReconciliation";
 import { useRentals } from "../../hooks/useRental";
+import { useUfOn } from "../../hooks/useUfOn";
+import { RentAmount } from "../rental/RentAmount";
 import { rentalAddress } from "../rental/RentalSheet";
 import { apiErrorMessage } from "../../utils/apiErrors";
 import { formatMediumDate } from "../../utils/dates";
 import { formatMoney } from "../../utils/formatters";
 import { installmentLabel } from "../../utils/reconciliation";
+import { amountOn, isEarlyUfPayment } from "../../utils/uf";
 import type { BankMovement, PublicId, Rental, ScheduleItem } from "../../types/api";
 
 interface AssignPanelProps {
@@ -41,7 +44,11 @@ export function AssignPanel({ movement, onClose }: AssignPanelProps) {
   }, [movement]);
 
   const options = (rentals.data?.results ?? []).filter((r) => pendingOf(r).length > 0);
-  const pending = pendingOf(rental);
+  // Una cuota en UF que el abono paga antes de vencer vale la UF del día del abono.
+  const day = movement?.date ?? "";
+  const early = pendingOf(rental).some((item) => isEarlyUfPayment(item, day));
+  const ufOfDay = useUfOn(movement && early ? day : null);
+  const pending = pendingOf(rental).map((item) => ({ ...item, amount: amountOn(item, day, ufOfDay.data?.value) ?? item.amount }));
   const total = pending.filter((item) => chosen.includes(item.id)).reduce((sum, item) => sum + item.amount, 0);
   const amount = movement?.amount ?? 0;
   const matches = chosen.length > 0 && total === amount;
@@ -118,7 +125,7 @@ export function AssignPanel({ movement, onClose }: AssignPanelProps) {
                       label={installmentLabel(item)}
                       description={`Vence el ${formatMediumDate(item.due_date)}`}
                     />
-                    <Money amount={item.amount} />
+                    <RentAmount amount={item.amount} uf={item.amount_uf} />
                   </li>
                 ))}
               </ul>

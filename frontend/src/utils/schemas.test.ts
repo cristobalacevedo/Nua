@@ -97,7 +97,8 @@ describe("RF03 RF04 RF05 rentalSchema Validation", () => {
   const validRental = {
     propertyId: uid(1),
     tenantId: uid(2),
-    priceClp: 450000,
+    currency: "CLP" as const,
+    price: 450000,
     durationMonths: 12,
     startDate: "2026-11-01",
     paymentMethod: "Transferencia" as const,
@@ -134,10 +135,10 @@ describe("RF03 RF04 RF05 rentalSchema Validation", () => {
     }
   });
 
-  it("fails validation when priceClp is zero or negative", () => {
+  it("fails validation when price is zero or negative", () => {
     const invalidPrice = {
       ...validRental,
-      priceClp: 0,
+      price: 0,
     };
     const result = rentalSchema.safeParse(invalidPrice);
     expect(result.success).toBe(false);

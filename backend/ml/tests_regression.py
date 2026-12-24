@@ -6,9 +6,10 @@ El dataset sintético y el `.pkl` están versionados, así que el modelo que usa
 - **Artefactos**: el `.pkl` y el CSV son los esperados, el generador reproduce el CSV y el entrenamiento
   reproduce el `.pkl` byte a byte (el modelo es auditable: sale del código y los datos del repo).
 - **Métricas y referencias**: pisos de ROC-AUC y PR-AUC, 20 perfiles fijos y la latencia.
-- **Lo que el modelo debería cumplir y hoy no** (DEF-14 a DEF-17): monotonía, comuna, edad, calibración y
-  entradas incoherentes, como `expectedFailure`. Si un reentrenamiento lo corrige, la suite falla con
-  "unexpected success" para que se quite la marca.
+- **Lo que el modelo debería cumplir y hoy no** (DEF-14 a DEF-16): monotonía, comuna, edad y calibración,
+  como `expectedFailure`. Si un reentrenamiento lo corrige, la suite falla con "unexpected success" para que
+  se quite la marca.
+- **Entradas incoherentes** (DEF-17): se rechazan antes de llegar al modelo.
 - **Equidad**: la tasa de falsas alarmas ("Alto" a quien paga) es pareja entre tramos de edad y regiones.
 
 Todo usa el mismo split que `train_delinquency_model.py` (80/20, estratificado, `random_state=42`). La región
@@ -376,10 +377,8 @@ class ScoringInputCoherenceTests(SimpleTestCase):
     def test_the_base_profile_is_valid(self):
         self.assertTrue(self.is_valid())
 
-    @unittest.expectedFailure  # DEF-17: hoy evalúa un sueldo de $1 (razón arriendo/sueldo de 500.000)
     def test_a_salary_of_one_peso_is_rejected(self):
         self.assertFalse(self.is_valid(sueldo_liquido_clp=1))
 
-    @unittest.expectedFailure  # DEF-17: hoy evalúa días de atraso sin atrasos
     def test_days_late_without_late_payments_are_rejected(self):
         self.assertFalse(self.is_valid(atrasos_ultimos_6m=0, dias_atraso_promedio=10.0))

@@ -20,8 +20,9 @@ import { useRental, useRentalActions } from "../../hooks/useRental";
 import { RiskSection } from "../risk/RiskSection";
 import { MONTHS_ES_SHORT, dueLabel, formatDayMonth, formatLongDate, formatMediumDate, monthNameFromISO } from "../../utils/dates";
 import { apiErrorMessage, sheetLoadError } from "../../utils/apiErrors";
-import { formatAddress } from "../../utils/formatters";
+import { formatAddress, formatMoney } from "../../utils/formatters";
 import { paymentStatus } from "../../utils/installments";
+import { formatUfValue } from "../../utils/property";
 import { plural } from "../../utils/text";
 import type { PublicId, Rental } from "../../types/api";
 
@@ -237,11 +238,16 @@ function RentalDetails({ rental, today }: { rental: Rental; today: string }) {
           <Cifra>{rental.duration_months}</Cifra> meses
         </LeaderRow>
         <LeaderRow label="Arriendo mensual">
-          <Money amount={rental.price_clp} />
+          {rental.is_uf ? <Cifra>{formatUfValue(rental.price_uf)}</Cifra> : <Money amount={rental.price_clp} />}
         </LeaderRow>
-        {rental.is_prorated && rental.prorated_amount ? (
+        {rental.is_uf && rental.active ? (
+          <LeaderRow label="Con la UF de hoy">
+            <Money amount={rental.price_clp} />
+          </LeaderRow>
+        ) : null}
+        {rental.is_prorated && (rental.prorated_amount || rental.prorated_uf) ? (
           <LeaderRow label="Primera cuota (prorrateada)">
-            <Money amount={rental.prorated_amount} />
+            <Cifra>{rental.is_uf ? formatUfValue(rental.prorated_uf) : formatMoney(rental.prorated_amount)}</Cifra>
           </LeaderRow>
         ) : null}
         <LeaderRow label="Vencimiento">
@@ -254,6 +260,12 @@ function RentalDetails({ rental, today }: { rental: Rental; today: string }) {
           </LeaderRow>
         ) : null}
       </Leaders>
+      {rental.is_uf ? (
+        <p className="mt-2 text-xs leading-relaxed text-tinta-3">
+          Cada cuota se cobra en pesos con la UF del día en que vence; si se paga antes, con la UF del día del pago. Pagarla
+          con atraso no cambia el monto.
+        </p>
+      ) : null}
       {rental.payment_code ? (
         <p className="mt-2 text-xs leading-relaxed text-tinta-3">
           Pídele al arrendatario que escriba el código en el comentario de su transferencia: la conciliación por cartola lo

@@ -7,9 +7,12 @@ from people.models import PersonType
 from reconciliation.codes import payment_code
 from .models import Property, PropertyType, Rental, PropertyImage, Payment, Expense
 from .refs import person_ref, property_ref
+from .uf_canon import UFUnavailable, last_known_uf, reprice, to_clp
 
 # Todos heredan OrganizationScopedSerializer: `organization` es de solo lectura y los campos FK
 # (propiedad, arrendatario, contrato…) solo aceptan registros de la corredora de quien pide.
+
+MAX_CLP = 2_147_483_647  # máximo de un IntegerField
 
 ARCHIVED_MESSAGE = "La propiedad está archivada: desarchívala para {}."
 
@@ -142,6 +145,7 @@ class PropertySerializer(OrganizationScopedSerializer):
             'id': public_id(rental),
             'tenant': person_ref(rental.tenant),
             'price_clp': rental.price_clp,
+            'price_uf': str(rental.price_uf) if rental.is_uf else None,
             'start_date': rental.start_date.isoformat(),
             'end_date': rental.end_date.isoformat() if rental.end_date else None,
             'status': rental.status_on(timezone.localdate()),
@@ -166,7 +170,7 @@ class PropertySerializer(OrganizationScopedSerializer):
         return "N/A"
 
     def get_is_rented(self, obj):
-        return obj.available == False
+        return obj.available is False
 
     def get_current_tenant_name(self, obj):
         rental = self._active_rental(obj) if obj.available is False else None
@@ -240,6 +244,8 @@ class RentalSerializer(OrganizationScopedSerializer):
         model = Rental
         fields = '__all__'
         read_only_fields = ('created_at', 'updated_at', 'created_by', 'updated_by', 'end_date', 'ended_on')
+        # Obligatorio solo en los contratos en pesos (validate).
+        extra_kwargs = {'price_clp': {'required': False}}
 
     def _payments(self, obj):
         # Con prefetch vienen en orden; si no (p. ej. al crear), se ordenan aquí.
@@ -276,7 +282,8 @@ class RentalSerializer(OrganizationScopedSerializer):
         """La primera cuota vigente sin pagar (puede estar atrasada)."""
         for payment in self._payments(obj):
             if payment.payment_date is None and not self._voided(obj, payment):
-                return {'id': public_id(payment), 'due_date': payment.due_date.isoformat(), 'amount': payment.amount}
+                return {'id': public_id(payment), 'due_date': payment.due_date.isoformat(),
+                        'amount': payment.amount, 'estimated': payment.estimated}
         return None
 
     def get_schedule(self, obj):
@@ -286,6 +293,8 @@ class RentalSerializer(OrganizationScopedSerializer):
             'due_date': payment.due_date.isoformat(),
             'payment_date': payment.payment_date.isoformat() if payment.payment_date else None,
             'amount': payment.amount,
+            'amount_uf': str(payment.amount_uf) if payment.amount_uf is not None else None,
+            'estimated': payment.estimated,
             'voided': self._voided(obj, payment),
         } for payment in self._payments(obj)]
 
@@ -319,11 +328,14 @@ class RentalSerializer(OrganizationScopedSerializer):
     IMMUTABLE_TERMS = {
         'property': 'la propiedad',
         'tenant': 'el arrendatario',
+        'is_uf': 'la moneda del arriendo',
         'price_clp': 'el valor del arriendo',
+        'price_uf': 'el valor del arriendo',
         'duration_months': 'la duración',
         'start_date': 'la fecha de inicio',
         'is_prorated': 'el prorrateo',
         'prorated_amount': 'el monto prorrateado',
+        'prorated_uf': 'el monto prorrateado',
     }
 
     def _validate_immutable_terms(self, attrs):
@@ -340,6 +352,8 @@ class RentalSerializer(OrganizationScopedSerializer):
 
     def validate(self, attrs):
         if self.instance is not None:
+            if self.instance.is_uf:
+                attrs.pop('price_clp', None)  # lo calcula uf_canon con la UF del día
             self._validate_immutable_terms(attrs)
 
         tenant = attrs.get('tenant')
@@ -365,11 +379,27 @@ class RentalSerializer(OrganizationScopedSerializer):
             if prop.is_archived:
                 raise serializers.ValidationError({'property': ARCHIVED_MESSAGE.format('arrendarla')})
 
-        price = attrs.get('price_clp')
+        # Canon en pesos o en UF: cada moneda usa sus propios campos y los de la otra quedan vacíos.
+        is_uf = attrs.get('is_uf', self.instance.is_uf if self.instance else False)
+        price_field, prorated_field = ('price_uf', 'prorated_uf') if is_uf else ('price_clp', 'prorated_amount')
+        if self.instance is None:
+            if attrs.get(price_field) is None:
+                raise serializers.ValidationError({price_field: 'Este campo es requerido.'}, code='required')
+            for other in ('price_clp', 'prorated_amount') if is_uf else ('price_uf', 'prorated_uf'):
+                attrs.pop(other, None)
+
+        price = attrs.get(price_field)
         if price is not None and price <= 0:
             raise serializers.ValidationError({
-                'price_clp': 'El valor del arriendo debe ser mayor a 0 CLP.'
+                price_field: f"El valor del arriendo debe ser mayor a 0 {'UF' if is_uf else 'CLP'}."
             })
+        if self.instance is None and is_uf:
+            try:
+                attrs['price_clp'] = to_clp(price, last_known_uf(timezone.localdate())[0])
+            except UFUnavailable as exc:
+                raise serializers.ValidationError({'price_uf': exc.message})
+            if attrs['price_clp'] > MAX_CLP:
+                raise serializers.ValidationError({'price_uf': 'El valor del arriendo es demasiado alto.'})
 
         duration = attrs.get('duration_months')
         if duration is not None and duration < 1:
@@ -378,14 +408,14 @@ class RentalSerializer(OrganizationScopedSerializer):
             })
 
         is_prorated = attrs.get('is_prorated', False)
-        prorated_amount = attrs.get('prorated_amount')
+        prorated_amount = attrs.get(prorated_field)
         if is_prorated and (prorated_amount is None or prorated_amount <= 0):
             raise serializers.ValidationError({
-                'prorated_amount': 'Si el contrato es prorrateado, debe indicar un monto proporcional mayor a 0.'
+                prorated_field: 'Si el contrato es prorrateado, debe indicar un monto proporcional mayor a 0.'
             })
         if is_prorated and price is not None and prorated_amount > price:
             raise serializers.ValidationError({
-                'prorated_amount': 'El monto prorrateado no puede ser mayor al valor mensual del arriendo.'
+                prorated_field: 'El monto prorrateado no puede ser mayor al valor mensual del arriendo.'
             })
 
         return attrs
@@ -395,12 +425,14 @@ class PaymentSerializer(OrganizationScopedSerializer):
     voided = serializers.BooleanField(read_only=True)
     # Número de la cuota en su contrato; lo anota PaymentViewSet (null al crear una cuota suelta).
     number = serializers.SerializerMethodField()
+    # Cuota en UF cuyo monto en pesos se fija al vencer o al pagarla (properties/uf_canon.py).
+    estimated = serializers.BooleanField(read_only=True)
     rental_detail = serializers.SerializerMethodField()
 
     class Meta:
         model = Payment
         fields = '__all__'
-        read_only_fields = ('created_at', 'updated_at', 'receipt_pdf')
+        read_only_fields = ('created_at', 'updated_at', 'receipt_pdf', 'amount_uf', 'uf_value', 'uf_date')
 
     def get_number(self, obj):
         return getattr(obj, 'installment_number', None)
@@ -441,6 +473,17 @@ class PaymentSerializer(OrganizationScopedSerializer):
             if errors:
                 raise serializers.ValidationError(errors)
         return attrs
+
+    def update(self, instance, validated_data):
+        if 'payment_date' in validated_data:
+            # Un contrato en UF: el monto en pesos depende de si se paga antes de vencer.
+            instance.payment_date = validated_data['payment_date']
+            try:
+                reprice(instance, timezone.localdate())
+            except UFUnavailable as exc:
+                raise serializers.ValidationError({'payment_date': exc.message})
+            validated_data.pop('amount', None)  # validate() ya exigió que fuera el de la cuota
+        return super().update(instance, validated_data)
 
 class ExpenseSerializer(OrganizationScopedSerializer):
     property_name = serializers.CharField(source='property.street_name', read_only=True)
