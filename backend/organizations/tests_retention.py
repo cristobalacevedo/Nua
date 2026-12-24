@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from backoffice.audit import MissingJustification
 from backoffice.models import AuditEntry
+from core.encryption import blind_index
 from people.models import Person
 from properties.models import Expense, Payment, Property, PropertyImage, Rental, RiskAssessment
 from reconciliation.models import BankMovement, BankStatement
@@ -103,9 +104,9 @@ class RetentionTests(TestCase):
         self.assertEqual(self.org.rut, rut)  # la identidad de la corredora se conserva
 
         # El historial de cambios ya no guarda copias de lo suprimido.
-        self.assertFalse(Person.history.filter(organization=self.org, email='f@ejemplo.cl').exists())
+        self.assertFalse(Person.history.filter(organization=self.org, email_index=blind_index('f@ejemplo.cl')).exists())
         self.assertFalse(type(self.titular).history.filter(id=self.titular.pk, first_name='Carla').exists())
-        self.assertFalse(type(self.org).history.filter(id=self.org.pk, email='contacto@fuentes.cl').exists())
+        self.assertNotIn('contacto@fuentes.cl', [h.email for h in type(self.org).history.filter(id=self.org.pk)])
 
         entry = AuditEntry.objects.get(action='organization.purge')
         self.assertEqual((entry.organization_id, entry.reason, entry.actor_id),

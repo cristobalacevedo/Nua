@@ -14,13 +14,16 @@ export interface User {
 }
 
 export interface AuthState {
+  /** Access token (15 minutos): va en cada petición. */
   token: string | null;
+  /** Con él se renueva el access; cambia en cada uso (utils/api.ts). */
+  refresh: string | null;
   user: User | null;
   rememberMe: boolean;
-  setToken: (token: string | null) => void;
+  setTokens: (tokens: { access: string; refresh: string | null }) => void;
   setUser: (user: User | null) => void;
   setRememberMe: (rememberMe: boolean) => void;
-  setSession: (token: string, user: User, rememberMe?: boolean) => void;
+  setSession: (token: string, user: User, rememberMe?: boolean, refresh?: string | null) => void;
   logout: () => void;
   isAuthenticated: () => boolean;
 }
@@ -68,16 +71,17 @@ export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
       token: null,
+      refresh: null,
       user: null,
       rememberMe: false,
-      setToken: (token) => set({ token }),
+      setTokens: ({ access, refresh }) => set({ token: access, refresh }),
       setUser: (user) => set({ user }),
       setRememberMe: (rememberMe) => set({ rememberMe }),
-      setSession: (token, user, rememberMe = false) => {
-        set({ token, user, rememberMe });
+      setSession: (token, user, rememberMe = false, refresh = null) => {
+        set({ token, refresh, user, rememberMe });
       },
       logout: () => {
-        set({ token: null, user: null, rememberMe: false });
+        set({ token: null, refresh: null, user: null, rememberMe: false });
         sessionStorage.removeItem('auth-storage');
         localStorage.removeItem('auth-storage');
         sessionStorage.removeItem('token');

@@ -142,6 +142,8 @@ const ORG: Organization = {
   bank_account_type: null,
   bank_account_number: "",
   property_access: "all",
+  remind_tenants: false,
+  notify_overdue: true,
   unassigned_properties: 2,
   created_at: "2026-03-02T10:00:00-03:00",
 };
@@ -190,7 +192,7 @@ function Location() {
 }
 
 const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
-const SEVEN_DAYS_TOKEN = `${b64({ alg: "HS256" })}.${b64({ user_id: 2, iat: 1_762_700_000, exp: 1_762_700_000 + 7 * 86_400 })}.firma`;
+const SEVEN_DAYS_REFRESH = `${b64({ alg: "HS256" })}.${b64({ user_id: 2, iat: 1_762_700_000, exp: 1_762_700_000 + 7 * 86_400 })}.firma`;
 
 const renderAt = (section: string) =>
   render(
@@ -221,7 +223,7 @@ beforeEach(() => {
   );
   mockedApi.post.mockResolvedValue({ data: {} });
   mockedApi.delete.mockResolvedValue({ data: null });
-  useAuthStore.getState().setSession(SEVEN_DAYS_TOKEN, { id: uid(2), username: "aperez", email: "ana@nua.cl" });
+  useAuthStore.getState().setSession("access", { id: uid(2), username: "aperez", email: "ana@nua.cl" }, false, SEVEN_DAYS_REFRESH);
   useUIStore.setState({ showCollectionAlert: true });
   localStorage.removeItem("themeMode");
 });
@@ -298,7 +300,7 @@ describe("RF01 Configuración: tu cuenta", () => {
         new_password: "Nueva!Segura9",
       }),
     );
-    expect(await screen.findByText("Contraseña actualizada.")).toBeInTheDocument();
+    expect(await screen.findByText(/^Contraseña actualizada\./)).toBeInTheDocument();
     expect(screen.getByLabelText("Contraseña actual")).toHaveValue("");
   });
 
@@ -315,14 +317,15 @@ describe("RF01 Configuración: tu cuenta", () => {
     expect(await screen.findByText("Esta contraseña es demasiado común.")).toBeInTheDocument();
   });
 
-  it("dice cuánto dura la sesión según el token y la cierra", async () => {
+  it("DEF-20 dice cuánto dura la sesión sin uso y la cierra también en el servidor", async () => {
     const user = userEvent.setup();
     renderAt("seguridad");
-    expect(await screen.findByText("Duración de la sesión")).toBeInTheDocument();
-    expect(screen.getByText("días").parentElement).toHaveTextContent("7 días");
+    expect(await screen.findByText("Se cierra sola tras")).toBeInTheDocument();
+    expect(screen.getByText("Se cierra sola tras").parentElement).toHaveTextContent("7 días sin uso");
     await user.click(screen.getByRole("button", { name: "Cerrar sesión" }));
     expect(screen.getByTestId("ubicacion")).toHaveTextContent("/login");
     expect(useAuthStore.getState().token).toBeNull();
+    expect(mockedApi.post).toHaveBeenCalledWith("api/auth/logout/", { refresh: SEVEN_DAYS_REFRESH });
   });
 
   it("cambia el tema, el recordatorio de cobranza y la zona horaria", async () => {
@@ -591,6 +594,19 @@ describe("RF01 Configuración: datos de la corredora", () => {
     await waitFor(() => expect(mockedApi.patch).toHaveBeenCalledWith("api/organization/", { property_access: "assigned" }));
     expect(await screen.findByText("Desde ahora cada corredor ve solo sus propiedades.")).toBeInTheDocument();
     expect(await screen.findByText(/solo las ven quienes ven todo/)).toBeInTheDocument();
+  });
+
+  it("RF12 los avisos de pago por correo se guardan al cambiarlos", async () => {
+    const user = userEvent.setup();
+    renderAt("corredora");
+    const tenants = await screen.findByRole("switch", { name: /Recordar el vencimiento a los arrendatarios/ });
+    expect(tenants).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: /Avisar las cuotas atrasadas/ })).toBeChecked();
+    expect(screen.getByText(/Las respuestas llegan a contacto@ejemplo.cl/)).toBeInTheDocument();
+    await user.click(tenants);
+    await waitFor(() => expect(mockedApi.patch).toHaveBeenCalledWith("api/organization/", { remind_tenants: true }));
+    expect(await screen.findByText("Avisos de pago guardados.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("switch", { name: /Recordar el vencimiento/ })).toBeChecked());
   });
 
   it("una persona natural no tiene modo de acceso", async () => {

@@ -9,6 +9,7 @@ import { rentalAddress } from "../rental/RentalSheet";
 import { apiErrorMessage } from "../../utils/apiErrors";
 import { formatMediumDate } from "../../utils/dates";
 import { formatMoney } from "../../utils/formatters";
+import { lateFee, rentalClause } from "../../utils/lateFees";
 import { installmentLabel } from "../../utils/reconciliation";
 import { amountOn, isEarlyUfPayment } from "../../utils/uf";
 import type { BankMovement, PublicId, Rental, ScheduleItem } from "../../types/api";
@@ -48,10 +49,17 @@ export function AssignPanel({ movement, onClose }: AssignPanelProps) {
   const day = movement?.date ?? "";
   const early = pendingOf(rental).some((item) => isEarlyUfPayment(item, day));
   const ufOfDay = useUfOn(movement && early ? day : null);
-  const pending = pendingOf(rental).map((item) => ({ ...item, amount: amountOn(item, day, ufOfDay.data?.value) ?? item.amount }));
-  const total = pending.filter((item) => chosen.includes(item.id)).reduce((sum, item) => sum + item.amount, 0);
+  const clause = rental ? rentalClause(rental) : null;
+  const pending = pendingOf(rental).map((item) => {
+    const amount = amountOn(item, day, ufOfDay.data?.value) ?? item.amount;
+    return { ...item, amount, fee: day ? lateFee(clause, item.due_date, day, amount) : 0 };
+  });
+  const picked = pending.filter((item) => chosen.includes(item.id));
+  const total = picked.reduce((sum, item) => sum + item.amount, 0);
+  // El abono puede traer la multa por atraso o solo el arriendo (y la multa queda como no cobrada).
+  const totalWithFees = picked.reduce((sum, item) => sum + item.amount + item.fee, 0);
   const amount = movement?.amount ?? 0;
-  const matches = chosen.length > 0 && total === amount;
+  const matches = chosen.length > 0 && (total === amount || totalWithFees === amount);
 
   const toggle = (id: PublicId) => setChosen((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
 
@@ -59,7 +67,9 @@ export function AssignPanel({ movement, onClose }: AssignPanelProps) {
     event.preventDefault();
     if (!movement) return;
     if (!matches) {
-      setError(`Elige cuotas que sumen ${formatMoney(amount)}: llevas ${formatMoney(total)}.`);
+      setError(`Elige cuotas que sumen ${formatMoney(amount)}: llevas ${formatMoney(total)}${
+          totalWithFees > total ? ` (${formatMoney(totalWithFees)} con la multa)` : ""
+        }.`);
       return;
     }
     try {
@@ -123,7 +133,7 @@ export function AssignPanel({ movement, onClose }: AssignPanelProps) {
                       checked={chosen.includes(item.id)}
                       onChange={() => toggle(item.id)}
                       label={installmentLabel(item)}
-                      description={`Vence el ${formatMediumDate(item.due_date)}`}
+                      description={`Vence el ${formatMediumDate(item.due_date)}${item.fee ? ` · más ${formatMoney(item.fee)} de multa` : ""}`}
                     />
                     <RentAmount amount={item.amount} uf={item.amount_uf} />
                   </li>
@@ -138,9 +148,15 @@ export function AssignPanel({ movement, onClose }: AssignPanelProps) {
             <LeaderRow label="Cuotas elegidas" valueClassName={cn(chosen.length && !matches ? "text-ladrillo" : "")}>
               <Money amount={total} />
             </LeaderRow>
+            {totalWithFees > total ? (
+              <LeaderRow label="Con la multa por atraso" valueClassName={cn(!matches && "text-ladrillo")}>
+                <Money amount={totalWithFees} />
+              </LeaderRow>
+            ) : null}
           </Leaders>
           <p className="text-xs leading-relaxed text-tinta-3">
-            Las cuotas deben ser de un mismo contrato y sumar el monto exacto del abono. El pago queda registrado con la fecha del
+            Las cuotas deben ser de un mismo contrato y sumar el monto exacto del abono, con la multa por atraso o sin
+            ella. El pago queda registrado con la fecha del
             abono y como transferencia; después solo se puede anular el registro.
           </p>
         </form>

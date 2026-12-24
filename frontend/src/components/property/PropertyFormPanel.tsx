@@ -13,6 +13,7 @@ import {
   Select,
   SidePanel,
   TextField,
+  UfField,
   cn,
   linkClasses,
   useToast,
@@ -25,7 +26,7 @@ import { useAgents } from "../../hooks/useUsers";
 import { apiErrorMessage } from "../../utils/apiErrors";
 import { roleLabel } from "../../utils/roles";
 import { formatMoney, formatUF } from "../../utils/formatters";
-import { BUILDING_EXTRAS, PROPERTY_EXTRAS, formatUfValue, propertyAddress } from "../../utils/property";
+import { BUILDING_EXTRAS, PROPERTY_EXTRAS, formatPercent, formatUfValue, propertyAddress } from "../../utils/property";
 import { parsePropertyValue, propertySchema, type PropertyFormData } from "../../utils/schemas";
 import type { Person, Property, PublicId } from "../../types/api";
 
@@ -33,7 +34,7 @@ const STEPS = ["Dirección y tipo", "Características", "Propietario", "Revisió
 const STEP_FIELDS: FieldPath<PropertyFormData>[][] = [
   ["townId", "streetName", "num1", "propertyTypeId", "size", "valueText"],
   ["roomQty", "bathQty", "floor", "parkingQty", "storageQty"],
-  ["landlordId"],
+  ["landlordId", "managementFee"],
   [],
 ];
 
@@ -61,6 +62,7 @@ const EMPTY: PropertyFormData = {
   storageQty: null,
   extras: {},
   landlordId: null,
+  managementFee: null,
 };
 
 /** Valores del formulario a partir de una propiedad (para editarla). */
@@ -86,6 +88,7 @@ export function propertyToForm(p: Property): PropertyFormData {
     storageQty: p.storage_qty,
     extras,
     landlordId: p.landlord,
+    managementFee: p.management_fee_percent == null ? null : Number(p.management_fee_percent),
   };
 }
 
@@ -112,6 +115,7 @@ export function formToPayload(
     parking_qty: form.parkingQty,
     storage_qty: form.storageQty,
     landlord: form.landlordId!,
+    management_fee_percent: form.managementFee ? form.managementFee.toFixed(2) : null,
   };
   [...PROPERTY_EXTRAS, ...BUILDING_EXTRAS].forEach(({ field }) => (payload[field] = Boolean(form.extras[field])));
   const valueChanged = !initial || initial.currency !== form.currency || initial.valueText !== form.valueText;
@@ -575,6 +579,23 @@ function PropertyForm({
                 Crear propietario
               </Link>
             </p>
+            <Controller
+              control={control}
+              name="managementFee"
+              render={({ field }) => (
+                <UfField
+                  label="Comisión de administración (%)"
+                  placeholder="8"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  error={Boolean(errors.managementFee)}
+                  helperText={
+                    errors.managementFee?.message ?? "Porcentaje del arriendo, con IVA. Se descuenta en las liquidaciones; vacío, no se cobra."
+                  }
+                />
+              )}
+            />
             {canAssign ? (
               <Select
                 label="Corredor a cargo"
@@ -627,6 +648,7 @@ function PropertyForm({
               <LeaderRow label="Tiene">{marked(PROPERTY_EXTRAS)}</LeaderRow>
               <LeaderRow label="Edificio">{marked(BUILDING_EXTRAS)}</LeaderRow>
               <LeaderRow label="Propietario">{landlord ? `${landlord.name} ${landlord.surname}` : "—"}</LeaderRow>
+              <LeaderRow label="Comisión de administración">{formatPercent(values.managementFee) ?? "sin comisión"}</LeaderRow>
               {withAgent ? <LeaderRow label="Corredor a cargo">{agentName}</LeaderRow> : null}
             </Leaders>
             <p className="mt-6 text-xs text-tinta-3">

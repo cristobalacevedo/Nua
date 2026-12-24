@@ -5,6 +5,7 @@ import { useAuthStore } from "../../store/useAuthStore";
 import { displayName, ROLE_LABEL, useMe } from "../../hooks/useMe";
 import { useAppTheme } from "../../theme/AppThemeProvider";
 import { accountRoleLabel } from "../../utils/roles";
+import { signOut } from "../../utils/session";
 import type { Role } from "../../types/api";
 
 const SECTIONS = [
@@ -20,7 +21,6 @@ const SECTIONS = [
 export function AccountMenu({ active }: { active?: boolean }) {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
-  const logout = useAuthStore((s) => s.logout);
   const { data: me } = useMe();
   const { mode, toggleTheme } = useAppTheme();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -49,7 +49,7 @@ export function AccountMenu({ active }: { active?: boolean }) {
   };
   const handleLogout = () => {
     close();
-    logout();
+    signOut();
     navigate("/login", { replace: true });
   };
 

@@ -4,7 +4,8 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 
 from core.public_ids import PublicIdModelSerializer, public_id
 from core.utils import format_rut
@@ -299,6 +300,16 @@ class ChangePasswordSerializer(serializers.Serializer):
         user.set_password(self.validated_data['new_password'])
         user.save()
         return user
+
+
+class AppTokenRefreshSerializer(TokenRefreshSerializer):
+    """Renovar la sesión. Un refresh de una cuenta que ya no existe es un 401, como cualquier token malo."""
+
+    def validate(self, attrs):
+        try:
+            return super().validate(attrs)
+        except (User.DoesNotExist, DjangoValidationError, ValueError):
+            raise InvalidToken()
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):

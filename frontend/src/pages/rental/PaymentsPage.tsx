@@ -22,6 +22,7 @@ import {
   linkClasses,
   signalLinkClasses,
 } from "../../components/ui";
+import { DownloadLink } from "../../components/DownloadLink";
 import { RegisterPaymentPanel } from "../../components/payment/RegisterPaymentPanel";
 import { RentalSheet, rentalAddress } from "../../components/rental/RentalSheet";
 import { useCanWrite, useMe, useToday } from "../../hooks/useMe";
@@ -29,7 +30,7 @@ import { useMonthPayments, useRentalPayments } from "../../hooks/usePayments";
 import { useRental } from "../../hooks/useRental";
 import { useUrlPanel, useUrlState } from "../../hooks/useUrlState";
 import { RentAmount } from "../../components/rental/RentAmount";
-import { addMonths, daysBetween, dueLabel, formatMediumDate, formatShortDate, monthNameFromISO } from "../../utils/dates";
+import { addMonths, daysBetween, dueLabel, formatMediumDate, formatShortDate, monthNameFromISO, monthYear } from "../../utils/dates";
 import { formatAddress, formatMoney } from "../../utils/formatters";
 import { paymentStatus, type InstallmentStatus } from "../../utils/installments";
 import { scrollToSection } from "../../utils/motion";
@@ -48,7 +49,6 @@ const TOTAL_LABEL: Record<Filter, string> = {
 };
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-const monthYear = (month: string) => `${monthNameFromISO(month)} ${month.slice(0, 4)}`;
 const shiftMonth = (month: string, delta: number) => addMonths(`${month}-01`, delta).slice(0, 7);
 
 /**
@@ -378,20 +378,19 @@ function PaymentRow({
         className={cn("whitespace-nowrap", muted && "text-tinta-2", status === "voided" && "text-tinta-3 line-through")}
       >
         <RentAmount amount={payment.amount} uf={payment.amount_uf} estimated={payment.estimated} />
+        {payment.late_fee || payment.late_fee_due ? (
+          <div className="mt-0.5 text-xs text-tinta-3">+ {formatMoney(payment.late_fee || payment.late_fee_due)} de multa</div>
+        ) : null}
       </TD>
       <TD align="right">
         {payment.payment_date ? (
-          payment.receipt_pdf ? (
-            <a
-              href={payment.receipt_pdf}
-              target="_blank"
-              rel="noreferrer"
-              className={cn(linkClasses, "hidden whitespace-nowrap text-xs text-tinta-2 sm:inline")}
-              onClick={(e) => e.stopPropagation()}
-            >
-              Comprobante
-            </a>
-          ) : null
+          <DownloadLink
+            path={`api/payments/${payment.id}/receipt/`}
+            filename={`comprobante-${payment.due_date}.pdf`}
+            className="hidden whitespace-nowrap text-xs text-tinta-2 sm:inline"
+          >
+            Comprobante
+          </DownloadLink>
         ) : status === "voided" || !onRegister ? null : (
           <Button
             size="sm"
@@ -511,9 +510,8 @@ function MonthSentence({ month, currentMonth, state }: { month: string; currentM
 function RentalSentence({ rental, state }: { rental: Rental; state: ViewState }) {
   const { voided } = rental.installments;
   // Solo las partes con cuotas: nada de "cero por vencer".
-  const parts: React.ReactNode[] = [
-    state.paidCount ? countWords(state.paidCount, "pagada", "pagadas", { feminine: true }) : "ninguna pagada",
-  ];
+  const parts: React.ReactNode[] = [];
+  if (state.paidCount) parts.push(countWords(state.paidCount, "pagada", "pagadas", { feminine: true }));
   if (state.overdueCount) {
     parts.push(
       <button type="button" className={signalLinkClasses} onClick={state.showOverdue}>

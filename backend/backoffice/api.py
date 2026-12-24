@@ -190,14 +190,14 @@ class OrganizationViewSet(ConsoleView, mixins.ListModelMixin, mixins.RetrieveMod
     @action(detail=True, methods=['get'])
     def users(self, request, pk=None):
         organization = self.get_object()
-        members = organization.users.order_by('-role', 'first_name', 'last_name', 'id')
+        members = organization.users.filter(deleted_at__isnull=True).order_by('-role', 'first_name', 'last_name', 'id')
         return Response(TeamMemberSerializer(members, many=True).data)
 
     @extend_schema(tags=['backoffice'], request=ReasonSerializer)
     @action(detail=True, methods=['post'], url_path=r'users/(?P<uid>\d+)/(?P<operation>reset-link|deactivate|activate)')
     def user_operation(self, request, pk=None, uid=None, operation=None):
         organization = self.get_object()
-        user = organization.users.filter(pk=uid).first()
+        user = organization.users.filter(pk=uid, deleted_at__isnull=True).first()
         if user is None:
             return Response({'detail': "No existe esa cuenta en la corredora."}, status=status.HTTP_404_NOT_FOUND)
         data = ReasonSerializer(data=request.data)

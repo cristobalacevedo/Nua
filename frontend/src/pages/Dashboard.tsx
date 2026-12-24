@@ -245,6 +245,9 @@ function Summary({
                       <TD align="right" className="whitespace-nowrap">
                         <Money amount={r.amount} />
                         {r.estimated ? <div className="mt-0.5 text-xs text-tinta-3">estimado, en UF</div> : null}
+                        {r.late_fee_due ? (
+                          <div className="mt-0.5 text-xs text-tinta-3">+ {formatMoney(r.late_fee_due)} de multa</div>
+                        ) : null}
                       </TD>
                     </TR>
                   ))

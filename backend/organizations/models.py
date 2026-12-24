@@ -11,6 +11,7 @@ from django.db import models
 from django.db.models import Q
 
 from accounts.timezones import DEFAULT_USER_TIMEZONE, validate_timezone_name
+from core.fields import EncryptedCharField, EncryptedEmailField
 from core.models import Bank, BankAccountType, Town
 from core.models_base import PublicIdModel, TimeStampedModel
 from core.utils import format_rut
@@ -49,9 +50,10 @@ class Organization(PublicIdModel, TimeStampedModel):
     unit = models.CharField(max_length=50, blank=True)
     town = models.ForeignKey(Town, on_delete=models.PROTECT, related_name='organizations')
 
-    phone = models.CharField(max_length=50, blank=True)
-    email = models.EmailField(blank=True)
-    billing_email = models.EmailField(blank=True)  # donde Nua envía los cobros
+    # Contacto y cuenta bancaria, cifrados en reposo (RNF01, core/fields.py).
+    phone = EncryptedCharField(max_length=50, blank=True)
+    email = EncryptedEmailField(blank=True)
+    billing_email = EncryptedEmailField(blank=True)  # donde Nua envía los cobros
     # Zona por defecto de los usuarios nuevos de la corredora.
     timezone = models.CharField(max_length=64, default=DEFAULT_USER_TIMEZONE, validators=[validate_timezone_name])
     logo = models.ImageField(upload_to='organizations/', null=True, blank=True)
@@ -69,7 +71,12 @@ class Organization(PublicIdModel, TimeStampedModel):
     # Cuenta para recibir arriendos (aparece en comprobantes).
     bank = models.ForeignKey(Bank, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
     bank_account_type = models.ForeignKey(BankAccountType, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
-    bank_account_number = models.CharField(max_length=100, blank=True)
+    bank_account_number = EncryptedCharField(max_length=100, blank=True)
+
+    # Avisos de pago por correo (RF12, notices/services.py): a los arrendatarios antes del vencimiento, que parte
+    # apagado porque escribe a sus clientes en nombre de la corredora, y al corredor a cargo por las atrasadas.
+    remind_tenants = models.BooleanField(default=False)
+    notify_overdue = models.BooleanField(default=True)
 
     # Cuándo se suprimieron sus datos tras cancelar (manage.py purge_organization; plan, sección 5.3).
     purged_at = models.DateTimeField(null=True, blank=True, editable=False)

@@ -12,10 +12,12 @@ import {
   RutField,
   SectionHeader,
   Select,
+  Switch,
   TextField,
   linkClasses,
   useToast,
 } from "../ui";
+import { PrivateImage } from "../PrivateFile";
 import { useOrganization, useOrganizationActions } from "../../hooks/useOrganization";
 import { useBankAccountTypes, useBanks, useRegions, useTowns } from "../../hooks/useCoreData";
 import { apiErrorMessage, apiFieldErrors } from "../../utils/apiErrors";
@@ -152,6 +154,42 @@ function AccessMode({ org, editable }: { org: Organization; editable: boolean })
           </p>
         )
       ) : null}
+    </div>
+  );
+}
+
+/** Avisos de pago por correo (RF12). Se envían una vez al día y cada cuota se avisa una sola vez. */
+function PaymentNotices({ org, editable }: { org: Organization; editable: boolean }) {
+  const toast = useToast();
+  const { update } = useOrganizationActions();
+  const change = async (data: Partial<Pick<Organization, "remind_tenants" | "notify_overdue">>) => {
+    try {
+      await update.mutateAsync(data);
+      toast.show("Avisos de pago guardados.");
+    } catch (error) {
+      toast.show(apiErrorMessage(error, "No se pudo guardar. Intenta de nuevo."), { tone: "signal" });
+    }
+  };
+  return (
+    <div className="mt-14 max-w-2xl" id="avisos">
+      <h3 className="text-lg font-medium text-tinta">Avisos de pago</h3>
+      <p className="mt-1 text-sm text-tinta-2">Correos automáticos, una vez al día. Cada cuota se avisa una sola vez.</p>
+      <div className="mt-5 space-y-5">
+        <Switch
+          label="Recordar el vencimiento a los arrendatarios"
+          description={`Tres días antes, con el monto, la cuenta para transferir y el código de pago. Las respuestas llegan a ${org.email || "tu correo de contacto"}.`}
+          checked={org.remind_tenants}
+          disabled={!editable || update.isPending}
+          onChange={(e) => change({ remind_tenants: e.target.checked })}
+        />
+        <Switch
+          label="Avisar las cuotas atrasadas"
+          description="Al corredor a cargo de la propiedad o, si no tiene, al titular."
+          checked={org.notify_overdue}
+          disabled={!editable || update.isPending}
+          onChange={(e) => change({ notify_overdue: e.target.checked })}
+        />
+      </div>
     </div>
   );
 }
@@ -387,7 +425,7 @@ function OrganizationForm({
 
           <fieldset className="space-y-4 border-t border-linea pt-5">
             <legend className="pr-3 text-sm font-medium text-tinta">
-              Cuenta para recibir arriendos <span className="font-normal text-tinta-3">· opcional, aparece en comprobantes</span>
+              Cuenta para recibir arriendos <span className="font-normal text-tinta-3">· opcional, va en los recordatorios de pago</span>
             </legend>
             {numberSelect("bank", "Banco", bankList, "Sin cuenta")}
             <div className="grid gap-4 sm:grid-cols-2">
@@ -409,6 +447,7 @@ function OrganizationForm({
       </form>
 
       {legal ? <AccessMode org={org} editable={editable} /> : null}
+      <PaymentNotices org={org} editable={editable} />
 
       <div className="mt-12 max-w-2xl border-t border-linea pt-5">
         <h3 className="text-sm font-medium text-tinta">
@@ -416,7 +455,7 @@ function OrganizationForm({
         </h3>
         <div className="mt-4 flex flex-wrap items-center gap-5">
           {org.logo ? (
-            <img src={org.logo} alt={`Logo de ${org.display_name}`} className="h-16 w-16 border border-linea object-contain" />
+            <PrivateImage src={org.logo} alt={`Logo de ${org.display_name}`} className="h-16 w-16 border border-linea object-contain" />
           ) : (
             <div className="flex h-16 w-16 items-center justify-center border border-dashed border-linea text-xs text-tinta-3">
               Sin logo

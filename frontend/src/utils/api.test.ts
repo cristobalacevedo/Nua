@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { AxiosError, AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from "axios";
-import { api, apiStatus } from "./api";
+import { api, apiStatus, renewSession } from "./api";
 import { useAuthStore } from "../store/useAuthStore";
 
 // Interceptores del cliente HTTP (anexos/plan-pruebas-automatizadas.md, sección 4.2): el Bearer, el cierre
@@ -95,6 +95,98 @@ describe("RF01 cliente HTTP", () => {
     await expect(api.get("api/properties/")).rejects.toBeTruthy();
     expect(useAuthStore.getState().token).toBe("tok-123");
     expect(location.href).toBe("");
+  });
+});
+
+describe("DEF-20 RF01 la sesión se renueva sola", () => {
+  /** La API de verdad: el access "viejo" da 401, renovar entrega otro par y lo demás responde bien. */
+  const server = (refreshStatus = 200) => {
+    const seen: string[] = [];
+    api.defaults.adapter = async (config) => {
+      const sent = String(AxiosHeaders.from(config.headers).get("Authorization") ?? "");
+      seen.push(`${config.url} ${sent}`);
+      const isRefresh = config.url === "api/auth/refresh/";
+      const status = isRefresh ? refreshStatus : sent === "Bearer viejo" ? 401 : 200;
+      const data = isRefresh ? { access: "nuevo", refresh: "r2" } : { ok: true };
+      const response = { data, status, statusText: "", headers: {}, config, request: {} };
+      if (status === 599) throw new AxiosError("Network Error", "ERR_NETWORK", config);
+      if (status >= 400) throw new AxiosError("Error", "ERR_BAD_RESPONSE", config, {}, response);
+      return response;
+    };
+    return seen;
+  };
+
+  it("con el access vencido renueva una sola vez, repite las peticiones y sigue en la página", async () => {
+    useAuthStore.getState().setSession("viejo", user, false, "r1");
+    const seen = server();
+    const replies = await Promise.all([api.get("api/rentals/"), api.get("api/people/"), api.post("api/x/", { a: 1 })]);
+    expect(replies.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect(seen.filter((s) => s.startsWith("api/auth/refresh/"))).toHaveLength(1);
+    expect(useAuthStore.getState()).toMatchObject({ token: "nuevo", refresh: "r2" });
+    expect(location.href).toBe("");
+  });
+
+  it("si ya no se puede renovar, cierra la sesión y vuelve al ingreso", async () => {
+    useAuthStore.getState().setSession("viejo", user, false, "r1");
+    server(401);
+    await expect(api.get("api/rentals/")).rejects.toBeTruthy();
+    expect(useAuthStore.getState().refresh).toBeNull();
+    expect(location.href).toContain("/login?motivo=expirada");
+  });
+
+  it("si se corta la conexión al renovar, la sesión no se pierde", async () => {
+    useAuthStore.getState().setSession("viejo", user, false, "r1");
+    server(599);
+    await expect(api.get("api/rentals/")).rejects.toBeTruthy();
+    expect(useAuthStore.getState()).toMatchObject({ token: "viejo", refresh: "r1" });
+    expect(location.href).toBe("");
+  });
+
+  it("una petición que llega tarde con el access anterior usa el que ya está, sin renovar otra vez", async () => {
+    useAuthStore.getState().setSession("viejo", user, false, "r1");
+    const seen = server();
+    await api.get("api/rentals/");
+    await expect(renewSession("viejo")).resolves.toBe("nuevo");
+    expect(seen.filter((s) => s.startsWith("api/auth/refresh/"))).toHaveLength(1);
+  });
+
+  it("si la sesión se cierra mientras se renueva, no se vuelve a abrir", async () => {
+    useAuthStore.getState().setSession("viejo", user, false, "r1");
+    const seen = server();
+    const renewal = renewSession("viejo");
+    useAuthStore.getState().logout();
+    await expect(renewal).resolves.toBeNull();
+    expect(useAuthStore.getState().token).toBeNull();
+    expect(seen).toHaveLength(1);
+  });
+
+  it("entre pestañas se turnan con un Web Lock", async () => {
+    const request = vi.fn((_name: string, task: () => Promise<unknown>) => task());
+    vi.stubGlobal("navigator", { locks: { request } });
+    useAuthStore.getState().setSession("viejo", user, false, "r1");
+    server();
+    await expect(renewSession("viejo")).resolves.toBe("nuevo");
+    expect(request).toHaveBeenCalledWith("nua-sesion", expect.any(Function));
+    vi.unstubAllGlobals();
+  });
+
+  it("con «Recordar», toma los tokens que ya renovó otra pestaña de la misma cuenta", async () => {
+    useAuthStore.getState().setSession("viejo", user, true, "r1");
+    const seen = server();
+    const store = (id: string) =>
+      localStorage.setItem(
+        "auth-storage",
+        JSON.stringify({ state: { token: "otra", refresh: "r9", user: { ...user, id }, rememberMe: true } }),
+      );
+    store("u1");
+    await api.get("api/rentals/");
+    expect(seen).toEqual(["api/rentals/ Bearer viejo", "api/rentals/ Bearer otra"]);
+    expect(useAuthStore.getState().refresh).toBe("r9");
+    // Otra cuenta en la otra pestaña: no se cambia de persona, se renueva la propia.
+    useAuthStore.getState().setSession("viejo", user, true, "r1");
+    store("u2");
+    await api.get("api/rentals/");
+    expect(useAuthStore.getState()).toMatchObject({ token: "nuevo", user });
   });
 });
 

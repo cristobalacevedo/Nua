@@ -178,11 +178,12 @@ class DailyRefreshTests(UFCanonCase):
         self.created()
         third = Payment.objects.order_by('due_date')[2]
         self.visit(2026, 11, 21)
-        self.assertFalse(third.history.exists())  # una estimación no deja versión
+        self.assertEqual(third.history.count(), 1)  # la de creación: una estimación no deja versión
         self.visit(2026, 12, 6)  # venció ayer, el 5 de diciembre
         third.refresh_from_db()
         self.assertEqual((third.amount, third.uf_date, third.estimated), (810_000, date(2026, 12, 5), False))
-        self.assertEqual([h.amount for h in third.history.all()], [810_000])
+        self.assertEqual(third.history.count(), 2)
+        self.assertEqual(third.history.first().amount, 810_000)
         self.assertEqual(self.rows()[3], (810_200, Decimal('40510.00'), date(2026, 12, 6)))
 
     def test_without_the_uf_of_the_due_date_it_stays_estimated_and_is_retried(self):

@@ -104,6 +104,15 @@ class IsOrganizationMember(BasePermission):
         return organization_id_of(request) is not None
 
 
+class SeesWholePortfolio(BasePermission):
+    """Lo que abarca toda la cartera (conciliación, liquidaciones): no es para el Corredor de "solo las propias"."""
+
+    message = "Esto abarca toda la cartera de la corredora y tu cuenta ve solo las propiedades a tu cargo."
+
+    def has_permission(self, request, view):
+        return sees_all_properties(request.user)
+
+
 class OrganizationRolePolicy(BasePermission):
     """En la cartera, el Invitado (GUEST) solo lee: pensado para un contador (plan, sección 4.2)."""
 
@@ -178,6 +187,7 @@ class OrganizationScopedSerializer(PublicIdModelSerializer):
         fields = super().get_fields()
         request = self.context.get('request')
         user = getattr(request, 'user', None)
+        fields.pop('deleted_at', None)  # lo eliminado no se ve: no hay nada que informar (core/soft_delete.py)
         for name, field in fields.items():
             if name == 'organization':
                 fields[name] = PublicIdRelatedField(read_only=True)

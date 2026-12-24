@@ -103,6 +103,7 @@ describe("RF01 LoginForm (Libro)", () => {
       fakeJwt,
       expect.objectContaining({ id: uid(7), username: "cfuentes", email: "carla@fuentes.cl", role: "MASTER", timezone: "America/Santiago" }),
       true,
+      "r",
     );
     expect(localStorage.getItem("nua_remembered_email")).toBe("carla@fuentes.cl");
   });

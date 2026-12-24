@@ -44,6 +44,16 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       CONSOLE_URL: ${CONSOLE_URL:-http://localhost:5175}
       BACKOFFICE_MFA_KEY: ${BACKOFFICE_MFA_KEY:-}
+      # Claves AES-256 del cifrado en reposo (RNF01, core/encryption.py).
+      FIELD_ENCRYPTION_KEYS: ${FIELD_ENCRYPTION_KEYS:-}
+      # Duración del access token de la app en minutos (la noche la alarga: los e2e comparten su sesión).
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-15}
+      # Correo de salida (RF12); sin EMAIL_HOST los correos se ven en la consola del backend.
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:

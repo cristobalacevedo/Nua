@@ -43,10 +43,46 @@ services:
       DJANGO_ADMIN_ENABLED: ${DJANGO_ADMIN_ENABLED:-False}
       API_DOCS_ENABLED: ${API_DOCS_ENABLED:-False}
       BACKOFFICE_MFA_KEY: ${BACKOFFICE_MFA_KEY:-}
+      # Claves AES-256 del cifrado en reposo (RNF01, core/encryption.py).
+      FIELD_ENCRYPTION_KEYS: ${FIELD_ENCRYPTION_KEYS:-}
+      # Los archivos los entrega nginx, después de que Django revise la sesión (organizations/files.py).
+      MEDIA_ACCEL_PREFIX: /_media/
     command: ["gunicorn", "nua_backend.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]
     volumes:
       - media_prod_data:/app/media
       - static_prod_data:/app/staticfiles
+    networks:
+      - nua_prod_network
+
+  # La tarea diaria: UF, uso de las corredoras y avisos de pago (manage.py daily). Espera las migraciones del
+  # backend y corre con el dueño de las tablas, como los demás comandos.
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DEBUG: "False"
+      SECRET_KEY: ${SECRET_KEY}
+      DB_ENGINE: django.db.backends.postgresql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-nua_prod}
+      DB_USER: ${POSTGRES_USER:-nua_user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-nua_password123}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
+      FIELD_ENCRYPTION_KEYS: ${FIELD_ENCRYPTION_KEYS:-}
+      DAILY_HOUR: ${DAILY_HOUR:-8}
+      # Correo de salida (RF12); sin EMAIL_HOST solo hay avisos dentro de Nua.
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
+    entrypoint: ["sh", "-c", "until python manage.py migrate --check >/dev/null 2>&1; do sleep 5; done; exec python manage.py daily --loop"]
     networks:
       - nua_prod_network
 
@@ -65,7 +101,7 @@ services:
       APP_HOST: ${APP_HOST:-localhost}
       CONSOLE_HOST: ${CONSOLE_HOST:-consola.localhost}
       CONSOLE_ALLOWED_IPS: ${CONSOLE_ALLOWED_IPS:-}
-    # nginx sirve las fotos, boletas y estáticos del admin (con DEBUG=False Django no lo hace).
+    # nginx entrega las fotos y boletas (cuando Django lo autoriza) y los estáticos del admin.
     volumes:
       - media_prod_data:/usr/share/nginx/media:ro
       - static_prod_data:/usr/share/nginx/static:ro

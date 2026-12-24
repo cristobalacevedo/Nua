@@ -121,6 +121,11 @@ Plan para llevar las pruebas de Nua a cinco niveles explícitos (unitario, integ
 >   - Stryker 10 no reescribe el tsconfig con TypeScript 6 (se le apaga). Las pruebas leen `backend/` con el alias `@backend`, para que también funcionen desde la copia de Stryker.
 > - Backend: 515 pruebas, cobertura 95,4 % (el piso global sube de 93,5 a 95 %; los módulos críticos quedan entre 99,2 y 100 %). Vitest: 460. e2e: 71.
 
+> **Después del plan (24 de diciembre de 2026).** Canon en UF (RF05), multas, comprobantes y liquidaciones (RF08), historial inmutable (RF11), avisos de pago (RF12) y cifrado en reposo (RNF01), con DEF-17, DEF-19 y DEF-20 cerrados.
+> - Pruebas nuevas: `documents/tests.py`, `notices/tests.py`, `core/tests_encryption.py`, `organizations/tests_history_guard.py`, la tabla compartida `testdata/multas.json`, `e2e/cobranza.spec.ts` y los casos CP-18 a CP-21.
+> - El piso de 95 % por módulo crítico suma cifrado, archivos, historial, multas, documentos y avisos.
+> - Regresión visual: la tolerancia baja de 1 % a 0,05 %. Con 1 %, un campo nuevo en un formulario pasaba sin aviso.
+>
 > **Alcance académico.** El cuerpo del plan cubre solo la app de las corredoras. La consola de plataforma queda en el [anexo A](#anexo-a-consola-de-plataforma-fuera-del-alcance-académico) y no se cuenta en informes ni cifras del proyecto de título.
 
 ---
@@ -400,8 +405,8 @@ Para dar por cubierto un defecto, `tools/verificar_defectos.py` vuelve a introdu
 | DEF-13 Ids correlativos | `core/tests_public_ids.py` | Id entero en la API: falla |
 | DEF-14 a DEF-17 Modelo | `ml/tests_regression.py` (7.4) | Nueve `expectedFailure`; sin la marca, cada una falla por su aserción con el valor medido (ninguna por un error) |
 | DEF-18 UF sin respaldo | `core/tests_uf.py`, `DashboardKpiTests` | UF sin el respaldo guardado: falla |
-| DEF-19 `/media/` público | `smoke/smoke.py` (xfail, P3) | — |
-| DEF-20 Token de 7 días | `accounts/tests_tokens.py` `AccessTokenLifetimeTests` (`expectedFailure`, nueva) | Con el access de 15 minutos, la marca avisa ("unexpected success") |
+| DEF-19 `/media/` público (cerrado el 2026-12-24) | `properties/tests_files.py` y `smoke/smoke.py` | Archivos solo con sesión y solo los que la persona puede ver |
+| DEF-20 Token de 7 días (cerrado el 2026-12-24) | `accounts/tests_tokens.py` y `src/utils/api.test.ts` | Access de 15 minutos con renovación; el refresh usado no vuelve a servir |
 | DEF-21 `e2e_test.py` roto | — | Se eliminó; lo reemplaza el humo (6) |
 | DEF-22 Avisos de react-router 6 | `npm audit` en el CI | Cerrado el 2026-12-08 (react-router 7) |
 | DEF-23 e2e dependían de la cuenta titular | `organizations/tests_e2e_setup.py` | `e2e_setup` sin la cuenta de invitado: falla |
@@ -639,8 +644,8 @@ U = unitario, I = integración, H = humo, R = regresión etiquetada, E = E2E. �
 | RF06 UF | + | ✓ + (`responses`) | + (`/api/uf/`) | + (DEF-18) | — |
 | RF07 Registro de pagos | + (estado de la cuota) | ✓ + | + (lista) | + (DEF-05) | ✓ + |
 | RF09 Scoring | + (factores, niveles) | ✓ | + (opciones) | + (modelo, DEF-07, DEF-14 a 17) | ✓ + |
-| RF11 Auditoría (historial y protección) | — | ✓ + (migraciones) | — | + (DEF-03) | + |
-| RF12 Alertas (pendientes) | + (bordes de 30 días) | ✓ | — | — | + |
+| RF11 Auditoría (historial y protección) | + (permisos de la base) | ✓ + (migraciones, historial inmutable y eliminación lógica) | — | + (DEF-03) | + (historial del contrato) |
+| RF12 Avisos de pago por correo y en la app | + (bordes de 30 días) | ✓ + (recordatorio, atrasadas, una vez por cuota) | — | — | + |
 | RF13 Dashboard | + (tasa con propiedades) | ✓ | + (tiempo) | + (DEF-06, visual) | + |
 | RNF02 Seguridad | — | + (autenticación, archivos) | + (cabeceras, admin) | + (DEF-10, 19, 20) | — |
 | RNF03/RNF04 Rendimiento | + (latencia del modelo) | + (N+1) | + (< 1 s) | + (carga de noche) | — |
@@ -649,4 +654,4 @@ U = unitario, I = integración, H = humo, R = regresión etiquetada, E = E2E. �
 | RNF07 Accesibilidad y móvil | + (axe por componente) | — | — | + (DEF-09, visual) | ✓ + |
 | RNF08 Cobertura financiera | Umbral de la sección 9 | | | | |
 
-RF08 (comprobantes), RF10 (SHAP) y RF14 (portal) no tienen pruebas porque no están implementados; se agregan con su desarrollo.
+RF10 (SHAP) y RF14 (portal) no tienen pruebas porque no están implementados; se agregan con su desarrollo. RF08 (multas, comprobantes y liquidaciones) y RNF01 (cifrado en reposo) se implementaron el 2026-12-24 con sus pruebas: `documents/tests.py`, `core/tests_encryption.py`, `testdata/multas.json`, `Settlements.integration.test.tsx` y `e2e/cobranza.spec.ts`.

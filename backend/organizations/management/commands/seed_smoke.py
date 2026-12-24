@@ -27,6 +27,7 @@ from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
+from simple_history.utils import bulk_create_with_history
 
 from core.models import Bank, BankAccountType, Town
 from organizations.models import Organization, OrganizationKind
@@ -121,7 +122,7 @@ def _portfolio(organization, user):
     start = today.replace(day=1) - relativedelta(months=1)
     rental = Rental.objects.create(property=prop, tenant=tenant, price_clp=550_000,
                                    duration_months=DURATION_MONTHS, start_date=start, created_by=user)
-    Payment.objects.bulk_create(new_installments(rental, today))
+    bulk_create_with_history(new_installments(rental, today), Payment, default_user=user)
     first = rental.payments.order_by('due_date').first()
     first.payment_date = first.due_date + timedelta(days=2)
     first.payment_method = 'Transferencia'

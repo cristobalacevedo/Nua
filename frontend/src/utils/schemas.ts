@@ -45,6 +45,8 @@ export const parsePropertyValue = (text: string, currency: "UF" | "CLP"): number
  * Propiedad (panel de Propiedades, cuatro pasos). Mismas reglas que PropertySerializer.validate:
  * superficie mayor a 0 y el valor principal (UF o pesos) mayor a 0.
  */
+const MAX_MANAGEMENT_FEE = 100;
+
 export const propertySchema = z
   .object({
     regionId: z.number().nullable(),
@@ -64,6 +66,8 @@ export const propertySchema = z
     storageQty: z.number().int().min(0, "No puede ser negativo.").nullable(),
     extras: z.record(z.string(), z.boolean()),
     landlordId: z.string().nullable(),
+    /** Comisión de administración, en % del arriendo. */
+    managementFee: z.number().nullable(),
   })
   .superRefine((data, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
@@ -74,9 +78,15 @@ export const propertySchema = z
     if (!data.size || data.size <= 0) issue("size", "Falta la superficie.");
     if (parsePropertyValue(data.valueText, data.currency) <= 0) issue("valueText", "Falta el valor de la propiedad.");
     if (data.landlordId == null) issue("landlordId", "Elige el propietario.");
+    if (data.managementFee != null && data.managementFee > MAX_MANAGEMENT_FEE)
+      issue("managementFee", `El máximo es ${MAX_MANAGEMENT_FEE} %.`);
   });
 
 export type PropertyFormData = z.infer<typeof propertySchema>;
+
+/** Topes de la multa por atraso, iguales a los de properties/late_fees.py. */
+const MAX_DAILY_LATE_FEE = 5;
+const MAX_GRACE_DAYS = 30;
 
 /**
  * Nuevo contrato (panel de Arriendos). Mismas reglas que RentalSerializer.validate: monto mayor a 0,
@@ -94,6 +104,10 @@ export const rentalSchema = z
     paymentMethod: z.enum(["Transferencia", "Efectivo", "Cheque", "Otro"]),
     isProrated: z.boolean(),
     proratedAmount: z.number().nullable(),
+    /** Multa por atraso ("" = sin multa): porcentaje del arriendo por día o pesos por cuota. */
+    lateFeeType: z.enum(["", "daily", "fixed"]),
+    lateFeeValue: z.number().nullable(),
+    lateFeeGraceDays: z.number().nullable(),
   })
   .superRefine((data, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
@@ -105,6 +119,15 @@ export const rentalSchema = z
       if (!data.proratedAmount || data.proratedAmount <= 0) issue("proratedAmount", "Falta el monto de la primera cuota.");
       else if (data.price && data.proratedAmount > data.price)
         issue("proratedAmount", "La primera cuota no puede ser mayor que el arriendo mensual.");
+    }
+    if (data.lateFeeType) {
+      const daily = data.lateFeeType === "daily";
+      if (!data.lateFeeValue || data.lateFeeValue <= 0)
+        issue("lateFeeValue", daily ? "Falta el porcentaje de la multa." : "Falta el monto de la multa.");
+      else if (daily && data.lateFeeValue > MAX_DAILY_LATE_FEE) issue("lateFeeValue", `El máximo es ${MAX_DAILY_LATE_FEE} % por día.`);
+      const grace = data.lateFeeGraceDays ?? 0;
+      if (!Number.isInteger(grace) || grace < 0 || grace > MAX_GRACE_DAYS)
+        issue("lateFeeGraceDays", `Entre 0 y ${MAX_GRACE_DAYS} días.`);
     }
   });
 

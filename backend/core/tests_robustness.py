@@ -125,7 +125,7 @@ class NoNPlusOneTests(TestCase):
     """Cada lista hace las mismas consultas con un registro que con cuatro (sección 5.1, punto 9)."""
 
     LISTS = ['person', 'landlord', 'tenant', 'property', 'propertyimage', 'rental', 'payment', 'expense',
-             'risk-assessment', 'propertytype', 'user', 'notification', 'bank-statement', 'bank-movement']
+             'risk-assessment', 'propertytype', 'user', 'notification', 'bank-statement', 'bank-movement', 'document']
 
     @classmethod
     def setUpTestData(cls):

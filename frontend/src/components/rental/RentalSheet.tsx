@@ -17,12 +17,14 @@ import {
 } from "../ui";
 import { useCanWrite } from "../../hooks/useMe";
 import { useRental, useRentalActions } from "../../hooks/useRental";
+import { RentalHistory } from "./RentalHistory";
 import { RiskSection } from "../risk/RiskSection";
 import { MONTHS_ES_SHORT, dueLabel, formatDayMonth, formatLongDate, formatMediumDate, monthNameFromISO } from "../../utils/dates";
 import { apiErrorMessage, sheetLoadError } from "../../utils/apiErrors";
 import { formatAddress, formatMoney } from "../../utils/formatters";
 import { paymentStatus } from "../../utils/installments";
 import { formatUfValue } from "../../utils/property";
+import { clauseText, rentalClause } from "../../utils/lateFees";
 import { plural } from "../../utils/text";
 import type { PublicId, Rental } from "../../types/api";
 
@@ -163,6 +165,7 @@ export function RentalSheet({ rentalId, onClose, today }: RentalSheetProps) {
 }
 
 function RentalDetails({ rental, today }: { rental: Rental; today: string }) {
+  const clause = rentalClause(rental);
   const dueDay = Number(rental.start_date.slice(8, 10));
   const overdue = rental.schedule.find((p) => paymentStatus(p, today) === "overdue");
 
@@ -172,6 +175,7 @@ function RentalDetails({ rental, today }: { rental: Rental; today: string }) {
       <Alert severity="warning">
         La cuota de {monthNameFromISO(overdue.due_date)} venció el {formatDayMonth(overdue.due_date)} y lleva{" "}
         {dueLabel(overdue.due_date, today)}.
+        {overdue.late_fee_due ? ` La multa va en ${formatMoney(overdue.late_fee_due)}.` : ""}
       </Alert>
     );
   } else if (!rental.active) {
@@ -254,6 +258,7 @@ function RentalDetails({ rental, today }: { rental: Rental; today: string }) {
           día <Cifra>{dueDay}</Cifra> de cada mes{dueDay > 28 ? ", o el último día si el mes es más corto" : ""}
         </LeaderRow>
         <LeaderRow label="Método de pago">{rental.payment_method}</LeaderRow>
+        <LeaderRow label="Multa por atraso">{clause ? clauseText(clause) : "sin multa"}</LeaderRow>
         {rental.payment_code ? (
           <LeaderRow label="Código de pago" mono>
             {rental.payment_code}
@@ -293,6 +298,7 @@ function RentalDetails({ rental, today }: { rental: Rental; today: string }) {
       <InstallmentLegend className="mt-3" showVoided={rental.installments.voided > 0} />
 
       <RiskSection rentalId={rental.id} personId={rental.tenant} />
+      <RentalHistory rentalId={rental.id} />
 
       <p className="mt-10 text-xs leading-relaxed text-tinta-3">
         Las condiciones del contrato no se editan. Para cambiar el monto, la duración o las fechas se finaliza este contrato y se

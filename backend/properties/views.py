@@ -2,7 +2,7 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.filters import SearchFilter
-from core.models import Region, Town, Notification
+from core.models import Region, Town
 from core.public_ids import get_by_public_id, parse_public_id, public_id
 from core.viewsets import CatalogViewSet, ProtectedDestroyMixin
 from organizations.scoping import (
@@ -16,7 +16,7 @@ from .filters import PaymentFilter, RentalFilter
 from .models import Property, PropertyType, Rental, RentalStatus, PropertyImage, Payment, Expense, RiskAssessment
 from .serializers import (
     PropertySerializer, PropertyTypeSerializer, RentalSerializer, PropertyImageSerializer,
-    PaymentSerializer, ExpenseSerializer
+    PaymentSerializer, ExpenseSerializer, HistoryEventSerializer
 )
 from django.db import transaction
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery, Sum
@@ -25,10 +25,15 @@ from rest_framework import filters
 from django.utils import timezone
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
+from simple_history.utils import bulk_create_with_history
 from core.dates import month_bounds, month_name_es, month_short_es
+from drf_spectacular.utils import extend_schema
 from core.uf_utils import get_cached_uf_value
+from documents.services import issue_receipt, settled_message, settlement_of, void_receipt
+from documents.views import PDF_RESPONSE, pdf_response
 
 from .dashboard import month_movements, month_receivables, pending_items
+from .history import rental_history
 from .uf_canon import new_installments, refresh_uf_amounts
 
 CASHFLOW_MONTHS = 12
@@ -44,6 +49,25 @@ class ExpenseViewSet(OrganizationScopedMixin, viewsets.ModelViewSet):
     # B6: rango de fechas (?date__gte=&date__lte=) además de propiedad y categoría. Los agregados
     # por categoría y por propiedad se calculan en el cliente mientras el volumen sea bajo.
     filterset_fields = {'property': ['exact'], 'category': ['exact'], 'date': ['exact', 'gte', 'lte', 'lt']}
+
+    # Lo que la liquidación del propietario ya rindió (RF08): no cambia mientras siga vigente.
+    SETTLED_FIELDS = ('property', 'amount', 'date', 'category', 'description')
+
+    @staticmethod
+    def _check_not_settled(expense):
+        settlement = settlement_of(expense)
+        if settlement is not None:
+            raise ValidationError({'detail': settled_message('Este gasto', settlement)})
+
+    def perform_update(self, serializer):
+        if any(name in serializer.validated_data and serializer.validated_data[name] != getattr(serializer.instance, name)
+               for name in self.SETTLED_FIELDS):
+            self._check_not_settled(serializer.instance)
+        super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        self._check_not_settled(instance)
+        super().perform_destroy(instance)
 
 class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
     """
@@ -82,8 +106,9 @@ class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
         persons = self.scope(Person.objects.all())
         payments = self.scope(Payment.objects.all())
 
-        def amount_sum(queryset):
-            return queryset.aggregate(total=Sum('amount'))['total'] or 0
+        def amount_sum(queryset, *fields):
+            totals = queryset.aggregate(**{field: Sum(field) for field in ('amount', *fields)})
+            return sum(total or 0 for total in totals.values())
 
         # 1. Total KPI Cards
         total_properties = properties.count()
@@ -107,9 +132,9 @@ class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
         # (Antes se comparaba todo lo pagado en el mes, incluidas cuotas atrasadas de meses
         # anteriores, contra lo que vence en el mes, y la tasa podía superar el 100 %.)
         total_collected = month['paid'] or 0
-        # Caja del mes: todo lo que entró este mes, también cuotas atrasadas de otros meses.
+        # Caja del mes: todo lo que entró este mes, también cuotas atrasadas de otros meses y las multas.
         cash_received = amount_sum(payments.filter(payment_date__gte=month_start,
-                                                   payment_date__lt=next_month_start))
+                                                   payment_date__lt=next_month_start), 'late_fee')
 
         # 3. Flujo de caja de los últimos 12 meses: esperado por vencimiento, cobrado por fecha de
         # pago. Dos consultas agrupadas por mes en vez de dos por mes.
@@ -202,9 +227,6 @@ class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
                 'has_issues': False,
             }
 
-        # Trigger Notification Scan on dashboard load
-        # self.scan_for_notifications(request.user) # Moved to background task (Phase 2)
-
         return Response({
             'kpis': {
                 'total_properties': total_properties,
@@ -234,41 +256,6 @@ class DashboardViewSet(OrganizationScopedMixin, viewsets.ViewSet):
             'timezone': timezone.get_current_timezone_name(),
         })
 
-    def scan_for_notifications(self, user):
-        """
-        Scans for upcoming payments and rental expirations to create notifications.
-        """
-        today = timezone.localdate()
-        three_days_from_now = today + timedelta(days=3)
-        next_month = today + timedelta(days=30)
-
-        # 1. Check for payments due in 3 days
-        upcoming_payments = self.scope(Payment.objects.all()).in_force().filter(
-            payment_date__isnull=True,
-            due_date__lte=three_days_from_now,
-            due_date__gte=today
-        ).select_related('rental__tenant', 'rental__property')
-
-        for pay in upcoming_payments:
-            title = "Próximo Vencimiento de Pago"
-            msg = f"El pago de {pay.rental.tenant.name} por la propiedad {pay.rental.property.street_name} vence el {pay.due_date.strftime('%d/%m/%Y')}."
-            link = f"/dashboard/arriendos/{pay.rental.public_id}/pagos"
-            
-            if not Notification.objects.filter(user=user, link=link, is_read=False).exists():
-                Notification.objects.create(user=user, title=title, message=msg, type='payment_due', link=link)
-
-        # 2. Check for rentals expiring in the next month
-        expiring_rentals = self.scope(Rental.objects.all()).filter(active=True, expiration_notified=False).select_related('tenant', 'property')
-        for rental in expiring_rentals:
-            end_date = rental.end_date
-            if today <= end_date <= next_month:
-                title = "Arriendo por Vencer"
-                msg = f"El contrato de {rental.tenant.name} para {rental.property.street_name} vence el {end_date.strftime('%d/%m/%Y')}."
-                link = "/dashboard/arriendos"
-                
-                Notification.objects.create(user=user, title=title, message=msg, type='rental_expiring', link=link)
-                rental.expiration_notified = True
-                rental.save()
 
 class PaymentViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.ModelViewSet):
     # Número de la cuota dentro de su contrato (1, 2, …): cuántas vencen antes, más uno.
@@ -282,10 +269,34 @@ class PaymentViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.Mo
     filterset_class = PaymentFilter
     protected_error_message = "No se puede eliminar un pago que ya fue registrado como cobrado."
 
+    # Lo que dice el comprobante: si cambia, el anterior se anula y se emite otro (RF08, documents/services.py).
+    RECEIPT_FIELDS = ('payment_date', 'payment_method', 'amount', 'late_fee', 'late_fee_waived')
+
     def perform_update(self, serializer):
-        instance = serializer.save()
-        if instance.payment_date and not instance.receipt_pdf:
-            pass # TODO: utils.generate_payment_receipt(instance) moved to Celery background task
+        with transaction.atomic():
+            before = Payment.objects.select_for_update().get(pk=serializer.instance.pk)
+            data = serializer.validated_data
+            if (('payment_date' in data and data['payment_date'] != before.payment_date)
+                    or (before.payment_date and 'charge_late_fee' in data)):
+                settlement = settlement_of(before)
+                if settlement is not None:
+                    raise ValidationError({'detail': settled_message('Esta cuota', settlement)})
+            payment = serializer.save()
+            changed = any(getattr(payment, field) != getattr(before, field) for field in self.RECEIPT_FIELDS)
+            if before.payment_date is not None and changed:
+                void_receipt(before, self.request.user, 'Se corrigió el registro del pago.' if payment.payment_date
+                             else 'Se anuló el registro del pago.')
+            if payment.payment_date is not None and changed:
+                issue_receipt(payment, self.request.user)
+
+    @extend_schema(responses=PDF_RESPONSE)
+    @action(detail=True, methods=['get'])
+    def receipt(self, request, **kwargs):
+        """El comprobante en PDF de una cuota pagada. El de un pago anterior a los comprobantes se emite al pedirlo."""
+        payment = self.get_object()
+        if payment.payment_date is None:
+            raise ValidationError({'detail': 'Esta cuota no tiene un pago registrado.'})
+        return pdf_response(issue_receipt(payment, request.user))
 
 class PropertyImageViewSet(OrganizationScopedMixin, viewsets.ModelViewSet):
     queryset = PropertyImage.objects.select_related('property').order_by('-is_main', 'id')
@@ -303,7 +314,7 @@ class PropertyTypeViewSet(OrganizationScopedMixin, CatalogViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset().annotate(
-            properties_count=Count('property', filter=Q(property__organization_id=organization_id_of(self.request))))
+            properties_count=Count('property', filter=Q(property__organization_id=organization_id_of(self.request), property__deleted_at__isnull=True)))
         if self.request.method not in ('GET', 'HEAD', 'OPTIONS'):
             # Los globales no se editan ni se borran desde la corredora: para ella no existen (404).
             queryset = queryset.filter(organization__isnull=False)
@@ -316,7 +327,7 @@ class PropertyViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.M
     queryset = (Property.objects.all().select_related('town', 'property_type', 'landlord', 'town__region', 'agent',
                                                    'created_by', 'updated_by')
                 .prefetch_related(Prefetch('rentals', queryset=Rental.objects.select_related('tenant')), 'images')
-                .annotate(rentals_count=Count('rentals', distinct=True))
+                .annotate(rentals_count=Count('rentals', filter=Q(rentals__deleted_at__isnull=True), distinct=True))
                 .order_by('-created_at', '-id'))
     protected_error_message = "No se puede eliminar la propiedad porque tiene contratos de arriendo asociados."
     serializer_class = PropertySerializer
@@ -538,6 +549,12 @@ class RentalViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.Mod
             'all': totals(queryset),
         })
 
+    @extend_schema(responses=HistoryEventSerializer(many=True))
+    @action(detail=True, methods=['get'], pagination_class=None)
+    def history(self, request, **kwargs):
+        """Qué pasó con el contrato y sus cuotas, cuándo y quién lo hizo, del hecho más reciente al primero (RF11)."""
+        return Response(HistoryEventSerializer(rental_history(self.get_object()), many=True).data)
+
     @staticmethod
     def _lock_property(property_id):
         # Bloquea la fila de la propiedad hasta el fin de la transacción: dos solicitudes
@@ -562,7 +579,8 @@ class RentalViewSet(OrganizationScopedMixin, ProtectedDestroyMixin, viewsets.Mod
             # ausente como False y el contrato quedaba inactivo con la propiedad bloqueada).
             rental = serializer.save(active=True, organization_id=organization_id_of(self.request),
                                      created_by=self.request.user)
-            Payment.objects.bulk_create(new_installments(rental, timezone.localdate()))
+            # Con su versión inicial en el historial (RF11), que bulk_create por sí solo no deja.
+            bulk_create_with_history(new_installments(rental, timezone.localdate()), Payment)
             property_obj.mark_available(False)
             property_obj.save()
 

@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { Alert, Button, Cifra, LeaderRow, Leaders, DateField, Money, Select, SidePanel, useToast } from "../ui";
+import { Alert, Button, Checkbox, Cifra, LeaderRow, Leaders, DateField, Money, Select, SidePanel, useToast } from "../ui";
 import { useRegisterPayment } from "../../hooks/usePayments";
 import { useUfOn } from "../../hooks/useUfOn";
 import { apiErrorMessage } from "../../utils/apiErrors";
 import { dueLabel, formatDayMonth, formatMediumDate } from "../../utils/dates";
 import { formatAddress, formatMoney } from "../../utils/formatters";
 import { formatUfValue } from "../../utils/property";
+import { chargedDays, clauseText, lateFee } from "../../utils/lateFees";
 import { amountOn, formatUfPrice, isEarlyUfPayment } from "../../utils/uf";
 import type { Payment, PaymentMethod } from "../../types/api";
 
@@ -21,7 +22,8 @@ interface RegisterPaymentPanelProps {
 
 /**
  * Registrar el pago de una cuota: fecha y método. El monto no se edita (es el de la cuota) y,
- * una vez registrado, el pago no se puede borrar. Una cuota en UF que se paga antes de vencer vale la UF
+ * una vez registrado, el pago no se puede borrar. Con atraso, se le suma la multa del contrato, que se
+ * puede no cobrar. Una cuota en UF que se paga antes de vencer vale la UF
  * del día del pago: el monto sigue a la fecha elegida.
  */
 export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymentPanelProps) {
@@ -29,12 +31,14 @@ export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymen
   const toast = useToast();
   const [date, setDate] = useState(today);
   const [method, setMethod] = useState<PaymentMethod>("Transferencia");
+  const [charge, setCharge] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (payment) {
       setDate(today);
       setMethod(payment.rental_detail.payment_method);
+      setCharge(true);
       setError(null);
     }
   }, [payment, today]);
@@ -43,6 +47,12 @@ export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymen
   const ufOfDay = useUfOn(early ? date : null);
   const amount = payment ? amountOn(payment, early ? date : payment.due_date, ufOfDay.data?.value) : null;
   const ufUsed = early ? { value: ufOfDay.data?.value, day: date } : { value: payment?.uf_value, day: payment?.uf_date };
+
+  const clause = payment?.rental_detail.late_fee ?? null;
+  const fee = payment && amount != null && date && date <= today ? lateFee(clause, payment.due_date, date, amount) : 0;
+  const days = clause && payment && date ? chargedDays(clause, payment.due_date, date) : 0;
+  const lateDays = days === 1 ? "un día" : `${days} días`;
+  const total = amount == null ? null : amount + (charge ? fee : 0);
 
   const place = payment ? formatAddress(payment.rental_detail.property) : "";
 
@@ -58,8 +68,13 @@ export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymen
       return;
     }
     try {
-      await register.mutateAsync({ id: payment.id, payment_date: date, payment_method: method });
-      toast.show(`Pago registrado: ${payment.rental_detail.property.address} · ${formatMoney(amount ?? payment.amount)}`);
+      await register.mutateAsync({
+        id: payment.id,
+        payment_date: date,
+        payment_method: method,
+        ...(fee ? { charge_late_fee: charge } : {}),
+      });
+      toast.show(`Pago registrado: ${payment.rental_detail.property.address} · ${formatMoney(total ?? payment.amount)}`);
       onClose();
     } catch (err) {
       setError(apiErrorMessage(err, "No se pudo registrar el pago. Intenta de nuevo."));
@@ -77,8 +92,8 @@ export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymen
       footer={
         payment ? (
           <>
-            <Button type="submit" form="form-pago" loading={register.isPending} disabled={amount == null}>
-              Registrar{amount == null ? "" : ` ${formatMoney(amount)}`}
+            <Button type="submit" form="form-pago" loading={register.isPending} disabled={total == null}>
+              Registrar{total == null ? "" : ` ${formatMoney(total)}`}
             </Button>
             <Button variant="outline" color="neutral" onClick={onClose} disabled={register.isPending}>
               Cancelar
@@ -118,6 +133,16 @@ export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymen
             <LeaderRow label="Monto" valueClassName="font-medium">
               {amount == null ? "—" : <Money amount={amount} />}
             </LeaderRow>
+            {fee ? (
+              <>
+                <LeaderRow label={clause?.type === "daily" ? `Multa por ${lateDays} de atraso` : "Multa por atraso"}>
+                  {charge ? <Money amount={fee} /> : <span className="text-tinta-3">no se cobra</span>}
+                </LeaderRow>
+                <LeaderRow label="Total" valueClassName="font-medium">
+                  <Money amount={total} />
+                </LeaderRow>
+              </>
+            ) : null}
           </Leaders>
           {early && amount == null && !ufOfDay.isFetching ? (
             <Alert severity="error" className="mt-6">
@@ -136,11 +161,19 @@ export function RegisterPaymentPanel({ payment, onClose, today }: RegisterPaymen
                 ))}
               </Select>
             </div>
+            {fee ? (
+              <Checkbox
+                label="Cobrar la multa por atraso"
+                description={charge ? `La pactada en el contrato: ${clauseText(clause!)}.` : "Queda registrado que no se cobró."}
+                checked={charge}
+                onChange={(e) => setCharge(e.target.checked)}
+              />
+            ) : null}
             <p className="text-xs leading-relaxed text-tinta-3">
               {payment.amount_uf != null
                 ? "El monto no se edita: usa la UF del vencimiento o, si se paga antes, la del día del pago."
                 : "El monto no se edita: es el de la cuota."}{" "}
-              Después de registrarlo, el pago no se puede borrar.
+              Al registrarlo se emite el comprobante, y el pago ya no se puede borrar.
             </p>
           </form>
         </>

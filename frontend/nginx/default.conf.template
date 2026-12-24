@@ -57,8 +57,15 @@ server {
         proxy_pass http://backend:8000/admin/;
     }
 
-    # Con DEBUG=False Django no sirve archivos: los sirve nginx desde los volúmenes del backend.
+    # Fotos y boletas, solo con sesión (DEF-19): Django revisa quién pide el archivo y responde
+    # X-Accel-Redirect a /_media/, que no se puede pedir desde afuera (internal).
     location /media/ {
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_pass http://backend:8000/media/;
+    }
+
+    location /_media/ {
+        internal;
         alias /usr/share/nginx/media/;
     }
 

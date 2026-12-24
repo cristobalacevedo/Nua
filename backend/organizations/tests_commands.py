@@ -122,7 +122,7 @@ class AppRoleCommandTests(TestCase):
                 call_command('db_app_role', stdout=StringIO())
 
 
-LOCAL_APPS = ('accounts', 'backoffice', 'core', 'organizations', 'people', 'properties')
+LOCAL_APPS = ('accounts', 'backoffice', 'core', 'organizations', 'people', 'properties', 'reconciliation', 'documents', 'notices')
 
 
 @tag('integration', 'RF11')

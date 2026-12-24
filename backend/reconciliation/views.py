@@ -15,11 +15,10 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serial
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from organizations.policies import ORGANIZATION_PERMISSIONS
-from organizations.scoping import OrganizationScopedMixin, organization_id_of, sees_all_properties
+from organizations.scoping import OrganizationScopedMixin, SeesWholePortfolio, organization_id_of
 
 from . import services
 from .models import BankMovement, BankStatement, MovementStatus, ReconciledPayment
@@ -29,16 +28,13 @@ from .serializers import (
 )
 
 
-class SeesWholePortfolio(BasePermission):
+class SeesWholeReconciliation(SeesWholePortfolio):
     message = ("La conciliación abarca toda la cartera de la corredora y tu cuenta ve solo las propiedades "
                "a tu cargo.")
 
-    def has_permission(self, request, view):
-        return sees_all_properties(request.user)
-
 
 class ReconciliationMixin(OrganizationScopedMixin):
-    permission_classes = [*ORGANIZATION_PERMISSIONS, SeesWholePortfolio]
+    permission_classes = [*ORGANIZATION_PERMISSIONS, SeesWholeReconciliation]
 
     def matches(self):
         """Las sugerencias de la corredora, calculadas una vez por petición."""
@@ -156,7 +152,7 @@ class BankMovementViewSet(ReconciliationMixin, mixins.ListModelMixin, mixins.Ret
     @action(detail=True, methods=['post'])
     def undo(self, request, **kwargs):
         """Anula el registro de las cuotas que pagó el abono y lo deja por conciliar."""
-        return self._run(services.undo)
+        return self._run(lambda movement: services.undo(movement, request.user))
 
     def _run(self, operation):
         movement = self.get_object()

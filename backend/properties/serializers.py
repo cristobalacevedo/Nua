@@ -7,6 +7,7 @@ from people.models import PersonType
 from reconciliation.codes import payment_code
 from .models import Property, PropertyType, Rental, PropertyImage, Payment, Expense
 from .refs import person_ref, property_ref
+from .late_fees import DAILY, FIXED, MAX_DAILY_PERCENT, MAX_GRACE_DAYS, accrued, settle_late_fee
 from .uf_canon import UFUnavailable, last_known_uf, reprice, to_clp
 
 # Todos heredan OrganizationScopedSerializer: `organization` es de solo lectura y los campos FK
@@ -255,6 +256,10 @@ class RentalSerializer(OrganizationScopedSerializer):
     def _voided(obj, payment):
         return payment.payment_date is None and obj.ended_on is not None and payment.due_date >= obj.ended_on
 
+    def _accrued_fee(self, obj, payment):
+        payment.rental = obj  # ya está a mano: sin otra consulta por cuota
+        return accrued(payment, timezone.localdate())
+
     def get_status(self, obj):
         return obj.status_on(timezone.localdate())
 
@@ -283,7 +288,8 @@ class RentalSerializer(OrganizationScopedSerializer):
         for payment in self._payments(obj):
             if payment.payment_date is None and not self._voided(obj, payment):
                 return {'id': public_id(payment), 'due_date': payment.due_date.isoformat(),
-                        'amount': payment.amount, 'estimated': payment.estimated}
+                        'amount': payment.amount, 'estimated': payment.estimated,
+                        'late_fee_due': self._accrued_fee(obj, payment)}
         return None
 
     def get_schedule(self, obj):
@@ -295,6 +301,8 @@ class RentalSerializer(OrganizationScopedSerializer):
             'amount': payment.amount,
             'amount_uf': str(payment.amount_uf) if payment.amount_uf is not None else None,
             'estimated': payment.estimated,
+            'late_fee': payment.late_fee,
+            'late_fee_due': self._accrued_fee(obj, payment),
             'voided': self._voided(obj, payment),
         } for payment in self._payments(obj)]
 
@@ -336,6 +344,9 @@ class RentalSerializer(OrganizationScopedSerializer):
         'is_prorated': 'el prorrateo',
         'prorated_amount': 'el monto prorrateado',
         'prorated_uf': 'el monto prorrateado',
+        'late_fee_type': 'la multa por atraso',
+        'late_fee_value': 'la multa por atraso',
+        'late_fee_grace_days': 'los días de gracia',
     }
 
     def _validate_immutable_terms(self, attrs):
@@ -418,7 +429,28 @@ class RentalSerializer(OrganizationScopedSerializer):
                 prorated_field: 'El monto prorrateado no puede ser mayor al valor mensual del arriendo.'
             })
 
+        self._validate_late_fee(attrs)
         return attrs
+
+    def _validate_late_fee(self, attrs):
+        """La cláusula de multa por atraso (properties/late_fees.py), solo al crear: después es inmutable."""
+        if self.instance is not None:
+            return
+        kind, value = attrs.get('late_fee_type', ''), attrs.get('late_fee_value')
+        if not kind:
+            attrs.update(late_fee_type='', late_fee_value=None, late_fee_grace_days=0)
+            return
+        errors = {}
+        if value is None or value <= 0:
+            errors['late_fee_value'] = 'Indica de cuánto es la multa.'
+        elif kind == DAILY and value > MAX_DAILY_PERCENT:
+            errors['late_fee_value'] = f'La multa por día no puede pasar de {MAX_DAILY_PERCENT} % del arriendo.'
+        elif kind == FIXED and value != value.to_integral_value():
+            errors['late_fee_value'] = 'El monto de la multa va en pesos, sin decimales.'
+        if attrs.get('late_fee_grace_days', 0) > MAX_GRACE_DAYS:
+            errors['late_fee_grace_days'] = f'Los días de gracia no pueden pasar de {MAX_GRACE_DAYS}.'
+        if errors:
+            raise serializers.ValidationError(errors)
 
 class PaymentSerializer(OrganizationScopedSerializer):
     # Sin pagar y con vencimiento desde la finalización del contrato: no se cobra (B3).
@@ -428,19 +460,29 @@ class PaymentSerializer(OrganizationScopedSerializer):
     # Cuota en UF cuyo monto en pesos se fija al vencer o al pagarla (properties/uf_canon.py).
     estimated = serializers.BooleanField(read_only=True)
     rental_detail = serializers.SerializerMethodField()
+    # Multa por atraso (RF08): la que lleva hoy una cuota sin pagar y, al registrar el pago, si se cobra
+    # (por defecto) o se condona.
+    late_fee_due = serializers.SerializerMethodField()
+    charge_late_fee = serializers.BooleanField(write_only=True, required=False)
 
     class Meta:
         model = Payment
         fields = '__all__'
-        read_only_fields = ('created_at', 'updated_at', 'receipt_pdf', 'amount_uf', 'uf_value', 'uf_date')
+        read_only_fields = ('created_at', 'updated_at', 'amount_uf', 'uf_value', 'uf_date', 'late_fee',
+                            'late_fee_waived')
 
     def get_number(self, obj):
         return getattr(obj, 'installment_number', None)
+
+    def get_late_fee_due(self, obj) -> int:
+        return accrued(obj, timezone.localdate())
 
     def get_rental_detail(self, obj):
         rental = obj.rental
         return {
             'id': public_id(rental),
+            'late_fee': {'type': rental.late_fee_type, 'value': str(rental.late_fee_value),
+                         'grace_days': rental.late_fee_grace_days} if rental.late_fee_type else None,
             'active': rental.active,
             'ended_on': rental.ended_on.isoformat() if rental.ended_on else None,
             'duration_months': rental.duration_months,
@@ -474,7 +516,12 @@ class PaymentSerializer(OrganizationScopedSerializer):
                 raise serializers.ValidationError(errors)
         return attrs
 
+    def create(self, validated_data):
+        validated_data.pop('charge_late_fee', None)
+        return super().create(validated_data)
+
     def update(self, instance, validated_data):
+        charge = validated_data.pop('charge_late_fee', None)
         if 'payment_date' in validated_data:
             # Un contrato en UF: el monto en pesos depende de si se paga antes de vencer.
             instance.payment_date = validated_data['payment_date']
@@ -483,6 +530,9 @@ class PaymentSerializer(OrganizationScopedSerializer):
             except UFUnavailable as exc:
                 raise serializers.ValidationError({'payment_date': exc.message})
             validated_data.pop('amount', None)  # validate() ya exigió que fuera el de la cuota
+        if 'payment_date' in validated_data or charge is not None:
+            # Sin indicarlo: se cobra, o sigue como estaba si solo se corrige la fecha.
+            settle_late_fee(instance, not instance.late_fee_waived if charge is None else charge)
         return super().update(instance, validated_data)
 
 class ExpenseSerializer(OrganizationScopedSerializer):
@@ -513,3 +563,14 @@ class ExpenseSerializer(OrganizationScopedSerializer):
         if value > timezone.localdate():
             raise serializers.ValidationError('La fecha del gasto no puede ser futura.')
         return value
+
+
+class HistoryEventSerializer(serializers.Serializer):
+    """Un hecho de la historia de un contrato (properties/history.py)."""
+    id = serializers.CharField()
+    date = serializers.DateTimeField()
+    type = serializers.ChoiceField(choices=('created', 'installments', 'ended', 'reactivated', 'updated', 'paid',
+                                            'annulled', 'priced', 'notice'))
+    title = serializers.CharField()
+    detail = serializers.CharField()
+    user = serializers.CharField()

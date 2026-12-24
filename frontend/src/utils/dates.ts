@@ -227,3 +227,6 @@ export const mondayWeekday = (iso: string): number => {
   const { y, m, d } = parseISODate(iso);
   return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
 };
+
+/** "noviembre 2026", de "2026-11" o una fecha ISO. */
+export const monthYear = (month: string): string => `${monthNameFromISO(month)} ${month.slice(0, 4)}`;

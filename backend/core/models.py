@@ -39,6 +39,7 @@ class BankAccountType(TimeStampedModel):
 class Notification(PublicIdModel, TimeStampedModel):
     TYPES = [
         ('payment_due', 'Próximo Vencimiento de Pago'),
+        ('payment_overdue', 'Cuota atrasada'),
         ('rental_expiring', 'Arriendo por Vencer'),
         ('system', 'Sistema'),
     ]

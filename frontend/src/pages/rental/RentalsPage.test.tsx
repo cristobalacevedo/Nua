@@ -11,6 +11,7 @@ import { useUf } from "../../hooks/useDashboard";
 import { makeRental, uid } from "../../test/fixtures";
 import type { RentalSummary } from "../../types/api";
 
+vi.mock("../../components/rental/RentalHistory", () => ({ RentalHistory: () => null }));
 vi.mock("../../hooks/useRisk", () => ({
   useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }),
   useScoringOptions: vi.fn(),
@@ -72,7 +73,7 @@ const current = makeRental({
   property_detail: { id: uid(2), street_name: "Los Leones", num1: "2270", num2: "", town_name: "Providencia", landlord: null },
   tenant_detail: { id: uid(2), full_name: "Matías Soto", rut: "9.876.543-3" },
   installments: { total: 12, paid: 0, paid_late: 0, overdue: 0, pending: 12, voided: 0 },
-  schedule: [{ id: uid(40), due_date: "2026-09-27", payment_date: null, amount: 450000, amount_uf: null, estimated: false, voided: false }],
+  schedule: [{ id: uid(40), due_date: "2026-09-27", payment_date: null, amount: 450000, amount_uf: null, estimated: false, voided: false, late_fee: 0, late_fee_due: 0 }],
 });
 const ended = makeRental({
   id: uid(33),
@@ -81,7 +82,7 @@ const ended = makeRental({
   ended_on: "2026-10-15",
   property_detail: { id: uid(3), street_name: "Condell", num1: "1190", num2: "", town_name: "Providencia", landlord: null },
   installments: { total: 3, paid: 0, paid_late: 0, overdue: 0, pending: 0, voided: 3 },
-  schedule: [{ id: uid(50), due_date: "2026-11-01", payment_date: null, amount: 450000, amount_uf: null, estimated: false, voided: true }],
+  schedule: [{ id: uid(50), due_date: "2026-11-01", payment_date: null, amount: 450000, amount_uf: null, estimated: false, voided: true, late_fee: 0, late_fee_due: 0 }],
 });
 
 const actions = {
@@ -262,6 +263,37 @@ describe("RF05 Arriendos", () => {
       }),
     );
     await waitFor(() => expect(ubicacion()).toBe(`?arriendo=${uid(99)}`));
+  });
+
+  it("RF08 pacta la multa por atraso con un ejemplo y sus topes, y la envía con el contrato", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Nuevo arriendo" }));
+    const panel = screen.getByRole("dialog", { name: "Nuevo contrato" });
+    await user.click(within(panel).getByRole("combobox", { name: "Propiedad disponible" }));
+    await user.click(await screen.findByRole("option", { name: /Bilbao 2875/ }));
+    await user.click(within(panel).getByRole("combobox", { name: "Arrendatario" }));
+    await user.click(await screen.findByRole("option", { name: /Rocío Díaz/ }));
+    await user.type(within(panel).getByLabelText("Arriendo mensual"), "500000");
+    await user.selectOptions(within(panel).getByLabelText("Multa por atraso"), "daily");
+    const percent = within(panel).getByLabelText("Porcentaje por día");
+    await user.type(percent, "6");
+    await user.type(within(panel).getByLabelText("Días de gracia"), "40");
+    await user.click(within(panel).getByRole("button", { name: "Crear contrato" }));
+    expect(await within(panel).findByText("El máximo es 5 % por día.")).toBeInTheDocument();
+    expect(within(panel).getByText("Entre 0 y 30 días.")).toBeInTheDocument();
+    expect(actions.create.mutateAsync).not.toHaveBeenCalled();
+    await user.clear(percent);
+    await user.type(percent, "0,5");
+    await user.clear(within(panel).getByLabelText("Días de gracia"));
+    await user.type(within(panel).getByLabelText("Días de gracia"), "5");
+    expect(panel).toHaveTextContent("Con 10 días de atraso, la multa sería de $12.500.");
+    await user.click(within(panel).getByRole("button", { name: "Crear contrato" }));
+    await waitFor(() =>
+      expect(actions.create.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ late_fee_type: "daily", late_fee_value: "0.50", late_fee_grace_days: 5 }),
+      ),
+    );
   });
 
   it("crea un contrato en UF: cambia el campo, muestra los pesos de hoy y envía el canon en UF", async () => {

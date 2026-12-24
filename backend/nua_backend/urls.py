@@ -1,11 +1,13 @@
 from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
-from django.conf.urls.static import static
 from rest_framework.routers import DefaultRouter
 
-from accounts.views import ActivateView, ActivationCheckView, UserViewSet, CustomTokenObtainPairView
+from accounts.views import (
+    ActivateView, ActivationCheckView, AppTokenRefreshView, CustomTokenObtainPairView, UserViewSet,
+)
 from ml.views import RiskAssessmentViewSet
+from organizations.files import MediaView
 from organizations.views import OrganizationView, TransferOwnershipView
 from core.views import (
     CountryViewSet, RegionViewSet, TownViewSet, BankViewSet, 
@@ -16,6 +18,7 @@ from properties.views import (
     PropertyViewSet, PropertyTypeViewSet, RentalViewSet, 
     PropertyImageViewSet, PaymentViewSet, DashboardViewSet, ExpenseViewSet
 )
+from documents.views import DocumentViewSet
 from reconciliation.views import BankMovementViewSet, BankStatementViewSet
 
 router = DefaultRouter()
@@ -50,14 +53,18 @@ router.register(r'risk-assessments', RiskAssessmentViewSet, basename='risk-asses
 router.register(r'bank-statements', BankStatementViewSet, basename='bank-statement')
 router.register(r'bank-movements', BankMovementViewSet, basename='bank-movement')
 
-from rest_framework_simplejwt.views import TokenRefreshView
+# Comprobantes y liquidaciones (RF08)
+router.register(r'documents', DocumentViewSet, basename='document')
+
+from rest_framework_simplejwt.views import TokenBlacklistView
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 
 urlpatterns = [
     path('api/health/', health_check, name='health_check'),
     path('api/uf/', uf_value, name='uf_value'),
     path('api/auth/login/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
-    path('api/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/auth/refresh/', AppTokenRefreshView.as_view(), name='token_refresh'),
+    path('api/auth/logout/', TokenBlacklistView.as_view(), name='token_blacklist'),
     path('api/auth/activate/', ActivateView.as_view(), name='activate'),
     path('api/auth/activate/check/', ActivationCheckView.as_view(), name='activate-check'),
     # Consola de plataforma: su propia autenticación (tokens backoffice_*, MFA) y sus permisos.
@@ -66,6 +73,8 @@ urlpatterns = [
     path('api/organization/', OrganizationView.as_view(), name='organization'),
     path('api/organization/transfer-ownership/', TransferOwnershipView.as_view(), name='organization-transfer-ownership'),
     path('api/', include(router.urls)),
+    # Fotos, boletas y logo: solo con sesión (DEF-19, organizations/files.py).
+    path('media/<path:path>', MediaView.as_view(), name='media'),
 ]
 
 # En producción el admin y la documentación de la API se apagan (settings.DJANGO_ADMIN_ENABLED y
@@ -78,6 +87,3 @@ if settings.API_DOCS_ENABLED:
         path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
         path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
     ]
-
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

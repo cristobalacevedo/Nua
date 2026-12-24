@@ -201,7 +201,8 @@ class PaymentFilterTests(TestCase):
         payment = response.data['results'][0]
         self.assertEqual((payment['id'], payment['number'], payment['voided']), (str(self.payments[2].public_id), 3, False))
         self.assertEqual(payment['rental_detail'], {
-            'id': str(self.rental.public_id), 'active': True, 'ended_on': None, 'duration_months': 4, 'payment_method': 'Efectivo',
+            'id': str(self.rental.public_id), 'late_fee': None, 'active': True, 'ended_on': None,
+            'duration_months': 4, 'payment_method': 'Efectivo',
             'property': {'id': str(self.rental.property.public_id), 'address': 'Av. Italia 1420', 'unit': 'depto 52', 'town': 'Ñuñoa'},
             'tenant': {'id': str(self.rental.tenant.public_id), 'full_name': 'Camila Rojas'},
         })

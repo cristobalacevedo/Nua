@@ -16,9 +16,12 @@ from contextvars import ContextVar
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
+from simple_history.utils import bulk_create_with_history
 
 from core.uf_utils import get_uf_values
+from documents.services import issue_receipt, settled_message, settlement_of, void_receipt
 from organizations.plans import check_storage_quota
+from properties.late_fees import fee_on, settle_late_fee
 from properties.models import Payment, Rental
 from properties.uf_canon import UF_FIELDS, UFUnavailable, reprice, to_clp
 
@@ -28,6 +31,7 @@ from .models import BankMovement, BankStatement, MatchRule, MovementStatus, Reco
 from .parsing import MAX_REPORTED_ERRORS, StatementError, normalize_header, parse_statement
 
 TRANSFER = 'Transferencia'
+FEE_FIELDS = ('late_fee', 'late_fee_waived')
 SUGGESTED, UNMATCHED = 'suggested', 'unmatched'
 
 # Mientras la conciliación misma anula registros (deshacer), la señal de signals.py no interviene.
@@ -91,12 +95,12 @@ def import_statement(organization, user, upload, today):
         row_errors=[{'row': row, 'message': message} for row, message in parsed.errors[:MAX_REPORTED_ERRORS]],
         row_errors_count=len(parsed.errors), created_by=user,
     )
-    # bulk_create no pasa por save(): la corredora va explícita.
-    BankMovement.objects.bulk_create([
+    # Crear en bloque no pasa por save(): la corredora va explícita.
+    bulk_create_with_history([
         BankMovement(organization_id=organization.pk, statement=statement, row=m.row, date=m.date, amount=m.amount,
                      description=m.description, rut=m.rut, reference=m.reference, fingerprint=fp)
         for m, fp in new
-    ])
+    ], BankMovement)
     return statement
 
 
@@ -123,7 +127,8 @@ class OpenMatches:
         early_keys = {p.pk for p in early}
         installments = [matching.Installment(
             p.pk, p.rental_id, p.due_date, p.amount, p.rental.tenant.rut, code_key(p.rental),
-            {day: self.expected(p, day) for day in days} if p.pk in early_keys else {})
+            {day: self.expected(p, day) for day in days} if p.pk in early_keys else {},
+            {day: self.fee(p, day) for day in days} if p.rental.late_fee_type else {})
             for p in self.payments.values()]
         movements = [matching.Movement(m.pk, m.date, m.amount, f'{m.description} {m.reference}', m.rut)
                      for m in self.movements.values()]
@@ -131,6 +136,11 @@ class OpenMatches:
 
     def expected(self, payment, day):
         return expected_amount(payment, day, self.uf_by_day)
+
+    @staticmethod
+    def fee(payment, day):
+        """La multa por atraso de la cuota si se paga ese día (0 si no hay cláusula o no está atrasada)."""
+        return fee_on(payment, day)
 
     def options_for(self, movement):
         return self.options.get(movement.pk, [])
@@ -177,11 +187,11 @@ def _locked(movement, expected_status):
 
 
 def _chosen_installments(movement, matches, payment_ids):
-    """(claves de las cuotas, regla) de lo que el corredor confirma o asigna."""
+    """(claves de las cuotas, regla, si incluye las multas) de lo que el corredor confirma o asigna."""
     options = matches.options_for(movement)
     if payment_ids is None:
         if len(options) == 1:
-            return list(options[0].installments), options[0].rule
+            return list(options[0].installments), options[0].rule, options[0].with_fees
         if options:
             raise ReconciliationError(f'Este abono tiene {len(options)} sugerencias: elige cuál confirmar.')
         raise ReconciliationError('Este abono no tiene sugerencias: asígnalo a una cuota.')
@@ -192,12 +202,14 @@ def _chosen_installments(movement, matches, payment_ids):
     if len({p.rental_id for p in chosen}) != 1:
         raise ReconciliationError('Las cuotas que paga un mismo abono deben ser de un mismo contrato.')
     total = sum(matches.expected(p, movement.date) for p in chosen)
-    if total != movement.amount:
-        raise ReconciliationError(f'El abono es de {clp(movement.amount)} y las cuotas elegidas suman {clp(total)}: '
-                                  'deben coincidir.')
+    fees = sum(matches.fee(p, movement.date) for p in chosen)
+    if movement.amount not in (total, total + fees):
+        with_fees = f' ({clp(total + fees)} con la multa por atraso)' if fees else ''
+        raise ReconciliationError(f'El abono es de {clp(movement.amount)} y las cuotas elegidas suman {clp(total)}'
+                                  f'{with_fees}: deben coincidir.')
     keys = tuple(p.pk for p in sorted(chosen, key=lambda p: (p.due_date, p.pk)))
     rule = next((o.rule for o in options if tuple(o.installments) == keys), MatchRule.MANUAL)
-    return list(keys), rule
+    return list(keys), rule, movement.amount != total
 
 
 def _reprice(payment):
@@ -213,11 +225,11 @@ def confirm(movement, user, payment_ids=None, matches=None):
     with transaction.atomic():
         movement = _locked(movement, MovementStatus.OPEN)
         matches = matches or OpenMatches(movement.organization_id)
-        keys, rule = _chosen_installments(movement, matches, payment_ids)
+        keys, rule, with_fees = _chosen_installments(movement, matches, payment_ids)
         if movement.date > timezone.localdate():
             raise ReconciliationError('La fecha del abono es futura: no se puede registrar el pago.')
-        payments = list(Payment.objects.select_for_update().filter(pk__in=keys, payment_date__isnull=True)
-                        .order_by('due_date', 'id'))
+        payments = list(Payment.objects.select_for_update(of=('self',)).filter(pk__in=keys, payment_date__isnull=True)
+                        .select_related('rental').order_by('due_date', 'id'))
         if len(payments) != len(keys):
             raise ReconciliationError('Una de las cuotas ya se registró mientras tanto: revisa las sugerencias.',
                                       conflict=True)
@@ -225,10 +237,13 @@ def confirm(movement, user, payment_ids=None, matches=None):
             payment.payment_date = movement.date
             payment.payment_method = TRANSFER
             _reprice(payment)
-            payment.save(update_fields=['payment_date', 'payment_method', *UF_FIELDS, 'updated_at'])
+            # Si el abono no la incluye, la multa queda registrada como no cobrada.
+            settle_late_fee(payment, charge=with_fees)
+            payment.save(update_fields=['payment_date', 'payment_method', *UF_FIELDS, *FEE_FIELDS, 'updated_at'])
             ReconciledPayment.objects.create(movement=movement, payment=payment)
+            issue_receipt(payment, user)
         # En UF, una cuota que seguía estimada se fija recién al pagarla: si ya no suma el abono, no se registra.
-        if sum(p.amount for p in payments) != movement.amount:
+        if sum(p.amount + p.late_fee for p in payments) != movement.amount:
             raise ReconciliationError('El monto de la cuota cambió con la UF: revisa las sugerencias.', conflict=True)
         movement.status = MovementStatus.RECONCILED
         movement.rule = rule
@@ -270,16 +285,21 @@ def restore(movement):
     return movement
 
 
-def undo(movement):
+def undo(movement, user=None):
     """Anula el registro de las cuotas que pagó el abono (como PATCH payment_date: null) y lo deja por conciliar."""
     with transaction.atomic():
         movement = _locked(movement, MovementStatus.RECONCILED)
         token = releasing.set(True)
         try:
-            for link in movement.links.select_related('payment').order_by('payment__due_date'):
+            for link in movement.links.select_related('payment__rental').order_by('payment__due_date'):
+                settlement = settlement_of(link.payment)
+                if settlement is not None:
+                    raise ReconciliationError(settled_message('Esta cuota', settlement))
                 link.payment.payment_date = None
                 _reprice(link.payment)
-                link.payment.save(update_fields=['payment_date', *UF_FIELDS, 'updated_at'])
+                settle_late_fee(link.payment)
+                link.payment.save(update_fields=['payment_date', *UF_FIELDS, *FEE_FIELDS, 'updated_at'])
+                void_receipt(link.payment, user, 'Se deshizo la conciliación del pago.')
         finally:
             releasing.reset(token)
         movement.links.all().delete()

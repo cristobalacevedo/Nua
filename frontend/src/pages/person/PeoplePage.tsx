@@ -140,7 +140,7 @@ export default function PeoplePage(): React.ReactElement {
           <TextField
             type="search"
             aria-label="Buscar personas"
-            placeholder="Buscar por nombre, RUT o email"
+            placeholder="Buscar por nombre, RUT o correo completo"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />

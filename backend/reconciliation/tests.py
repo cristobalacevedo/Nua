@@ -23,6 +23,8 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.models import Bank, BankAccountType, UFValue
+from documents.models import DocumentVoid
+from documents.services import issue_settlement
 from organizations.models import PropertyAccess
 from organizations.plans import storage_used_bytes
 from organizations.rls import app_role, organization_context
@@ -456,3 +458,44 @@ class UFContractTests(ReconciliationCase):
             response = self.action(3, 'confirm')
         self.assertEqual(response.status_code, 409, response.data)
         self.assertIsNone(self.first().payment_date)
+
+
+@tag('integration', 'RF07', 'RF08')
+class LateFeeStatementTests(ReconciliationCase):
+    """Un abono puede traer la multa del contrato: registra las dos cosas y emite el comprobante."""
+
+    def setUp(self):
+        super().setUp()
+        Rental.objects.filter(pk=self.rental.pk).update(late_fee_type='fixed', late_fee_value=20_000)
+        self.payment = self.payments[0]
+        self.paid = self.payment.due_date + timedelta(days=10)
+
+    def confirm(self, amount):
+        self.uploaded([(self.paid, 'TEF Juan', TENANT_RUT, amount)])
+        response = self.action(3, 'confirm')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.payment.refresh_from_db()
+
+    def test_rent_plus_fee(self):
+        self.confirm('520.000')
+        self.assertEqual((self.payment.payment_date, self.payment.late_fee, self.payment.late_fee_waived),
+                         (self.paid, 20_000, 0))
+        receipt = self.payment.documents.get()
+        self.assertEqual(receipt.total, 520_000)
+        self.assertEqual(self.action(3, 'undo').status_code, 200)
+        self.payment.refresh_from_db()
+        self.assertEqual((self.payment.payment_date, self.payment.late_fee), (None, 0))
+        self.assertTrue(DocumentVoid.objects.filter(document=receipt).exists())
+
+    def test_only_the_rent_leaves_the_fee_uncollected(self):
+        self.confirm('500.000')
+        self.assertEqual((self.payment.late_fee, self.payment.late_fee_waived), (0, 20_000))
+
+    def test_a_settled_payment_is_not_undone(self):
+        self.confirm('520.000')
+        issue_settlement(self.rental.property.landlord, self.paid.replace(day=1), self.titular, self.today)
+        response = self.action(3, 'undo')
+        self.assertIn(response.status_code, (400, 409))
+        self.assertIn('L-000001', str(response.data['detail']))
+        self.payment.refresh_from_db()
+        self.assertEqual(self.payment.payment_date, self.paid)

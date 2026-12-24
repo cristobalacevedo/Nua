@@ -26,7 +26,7 @@ class OrganizationSerializer(PublicIdModelSerializer):
             'legal_name', 'legal_representative_name', 'legal_representative_rut', 'business_activity',
             'street', 'street_number', 'unit', 'town', 'town_detail', 'phone', 'email', 'billing_email',
             'timezone', 'logo', 'bank', 'bank_account_type', 'bank_account_number', 'property_access',
-            'unassigned_properties', 'created_at',
+            'remind_tenants', 'notify_overdue', 'unassigned_properties', 'created_at',
         )
         read_only_fields = ('id', 'kind', 'rut', 'first_names', 'last_names', 'legal_name', 'created_at')
 

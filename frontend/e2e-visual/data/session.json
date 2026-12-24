@@ -10,11 +10,11 @@
         },
         {
           "name": "token",
-          "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzk3Mzc4MTQ3LCJpYXQiOjE3OTY3NzMzNDcsImp0aSI6ImU1ZmQ1ZTk2NjI1MTRmZGU5NGEzMmU3MjVhNjUzZmYwIiwidXNlcl9pZCI6Ijg0MmNjM2FkLWFlNTEtNDUzMy05ZDQwLTA5NTAxYWUwODEwOSIsInJvbGUiOiJNQVNURVIiLCJ1c2VybmFtZSI6InRpdHVsYXJAZTJlLm51YS5jbCIsInRpbWV6b25lIjoiQW1lcmljYS9TYW50aWFnbyJ9.firma-de-prueba"
+          "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzk4MTM2OTM0LCJpYXQiOjE3OTgxMzYwMzQsImp0aSI6Ijg3YjBmOWQ0NmRkMTRjZTU5NGRiMTUyZTUzMzY1YzcxIiwidXNlcl9pZCI6IjFhYWEzMWJhLWUwZGUtNDEzMy1iYWEyLTk3ZGYwMmMyMWUwZSIsInJvbGUiOiJNQVNURVIiLCJ1c2VybmFtZSI6InRpdHVsYXJAZTJlLm51YS5jbCIsInRpbWV6b25lIjoiQW1lcmljYS9TYW50aWFnbyJ9.firma-de-prueba"
         },
         {
           "name": "auth-storage",
-          "value": "{\"state\":{\"token\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzk3Mzc4MTQ3LCJpYXQiOjE3OTY3NzMzNDcsImp0aSI6ImU1ZmQ1ZTk2NjI1MTRmZGU5NGEzMmU3MjVhNjUzZmYwIiwidXNlcl9pZCI6Ijg0MmNjM2FkLWFlNTEtNDUzMy05ZDQwLTA5NTAxYWUwODEwOSIsInJvbGUiOiJNQVNURVIiLCJ1c2VybmFtZSI6InRpdHVsYXJAZTJlLm51YS5jbCIsInRpbWV6b25lIjoiQW1lcmljYS9TYW50aWFnbyJ9.firma-de-prueba\",\"user\":{\"id\":\"842cc3ad-ae51-4533-9d40-09501ae08109\",\"username\":\"titular@e2e.nua.cl\",\"email\":\"titular@e2e.nua.cl\",\"role\":\"MASTER\",\"timezone\":\"America/Santiago\"},\"rememberMe\":true},\"version\":0}"
+          "value": "{\"state\":{\"token\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzk4MTM2OTM0LCJpYXQiOjE3OTgxMzYwMzQsImp0aSI6Ijg3YjBmOWQ0NmRkMTRjZTU5NGRiMTUyZTUzMzY1YzcxIiwidXNlcl9pZCI6IjFhYWEzMWJhLWUwZGUtNDEzMy1iYWEyLTk3ZGYwMmMyMWUwZSIsInJvbGUiOiJNQVNURVIiLCJ1c2VybmFtZSI6InRpdHVsYXJAZTJlLm51YS5jbCIsInRpbWV6b25lIjoiQW1lcmljYS9TYW50aWFnbyJ9.firma-de-prueba\",\"refresh\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoicmVmcmVzaCIsImV4cCI6MTc5ODc0MDgzNCwiaWF0IjoxNzk4MTM2MDM0LCJqdGkiOiJiMjNjNTQyNDFhYTM0NjhlYmExYzQ4ZTcyZTcyN2Q1NiIsInVzZXJfaWQiOiIxYWFhMzFiYS1lMGRlLTQxMzMtYmFhMi05N2RmMDJjMjFlMGUiLCJyb2xlIjoiTUFTVEVSIiwidXNlcm5hbWUiOiJ0aXR1bGFyQGUyZS5udWEuY2wiLCJ0aW1lem9uZSI6IkFtZXJpY2EvU2FudGlhZ28ifQ.firma-de-prueba\",\"user\":{\"id\":\"1aaa31ba-e0de-4133-baa2-97df02c21e0e\",\"username\":\"titular@e2e.nua.cl\",\"email\":\"titular@e2e.nua.cl\",\"role\":\"MASTER\",\"timezone\":\"America/Santiago\"},\"rememberMe\":true},\"version\":0}"
         }
       ]
     }

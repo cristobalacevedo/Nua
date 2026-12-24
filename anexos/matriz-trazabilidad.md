@@ -6,18 +6,20 @@ H humo, R regresión (etiquetada con un defecto) y E E2E. Sin la consola de plat
 
 | Requerimiento | U | I | H | R | E | Niveles |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| RF01 Acceso y roles | 104 | 116 | 3 | 40 | 34 | 5 |
+| RF01 Acceso y roles | 114 | 127 | 3 | 47 | 34 | 5 |
 | RF02 Aislamiento entre corredoras | 8 | 69 | — | 7 | 8 | 4 |
-| RF03 Personas | 46 | 26 | — | 11 | 4 | 4 |
-| RF04 Propiedades y gastos | 38 | 50 | 2 | 6 | 17 | 5 |
-| RF05 Contratos | 63 | 73 | 3 | 23 | 10 | 5 |
-| RF06 UF | 22 | 45 | 2 | 11 | 2 | 5 |
-| RF07 Registro de pagos y conciliación por cartola | 49 | 57 | 2 | 8 | 10 | 5 |
+| RF03 Personas | 47 | 26 | — | 11 | 4 | 4 |
+| RF04 Propiedades y gastos | 45 | 50 | 2 | 6 | 17 | 5 |
+| RF05 Contratos | 65 | 73 | 3 | 23 | 10 | 5 |
+| RF06 UF | 25 | 45 | 2 | 11 | 2 | 5 |
+| RF07 Registro de pagos y conciliación por cartola | 53 | 65 | 2 | 8 | 11 | 5 |
+| RF08 Multas, comprobantes y liquidaciones | 27 | 31 | — | 2 | 3 | 4 |
 | RF09 Scoring de morosidad | 43 | 23 | 2 | 32 | 10 | 5 |
-| RF11 Auditoría (historial y protección) | — | 12 | — | 11 | 1 | 3 |
-| RF12 Alertas (pendientes) | 10 | 21 | — | 8 | 2 | 4 |
+| RF11 Auditoría (historial y protección) | 2 | 39 | — | 16 | 2 | 4 |
+| RF12 Avisos de pago por correo y en la app | 12 | 35 | — | 8 | 3 | 4 |
 | RF13 Resumen (dashboard) | 39 | 19 | 3 | 6 | 4 | 5 |
-| RNF02 Seguridad | — | 23 | 2 | 6 | — | 3 |
+| RNF01 Cifrado en reposo | 10 | 13 | — | 5 | — | 3 |
+| RNF02 Seguridad | 2 | 28 | 2 | 12 | — | 4 |
 | RNF03 Rendimiento (carga) | 4 | 1 | 2 | — | — | 3 |
 | RNF04 Latencia del modelo | 9 | — | — | 5 | — | 2 |
 | RNF05 Métricas del modelo | 5 | — | — | 5 | — | 2 |

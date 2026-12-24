@@ -83,7 +83,11 @@ export function useProfileActions() {
 
   const changePassword = useMutation({
     mutationFn: async (input: { current_password: string; new_password: string }) =>
-      (await api.post<{ detail: string }>("api/users/change-password/", input)).data,
+      (await api.post<{ detail: string; access: string; refresh: string }>("api/users/change-password/", input)).data,
+    // El cambio cierra las demás sesiones; esta sigue con los tokens nuevos.
+    onSuccess: ({ access, refresh }) => {
+      if (access) useAuthStore.getState().setTokens({ access, refresh });
+    },
   });
 
   return { update, changePassword };

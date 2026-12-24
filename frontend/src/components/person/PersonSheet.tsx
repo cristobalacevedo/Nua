@@ -26,6 +26,7 @@ import { propertyAddress } from "../../utils/property";
 import { plural } from "../../utils/text";
 import { rentalAddress } from "../rental/RentalSheet";
 import { RiskSection } from "../risk/RiskSection";
+import { SettlementsSection } from "./Settlements";
 import type { LandlordSummary, Person, PublicId, Rental, TenantSummary } from "../../types/api";
 
 interface PersonSheetProps {
@@ -164,7 +165,10 @@ export function PersonSheet({ kind, personId, onClose, onEdit, today }: PersonSh
             </LeaderRow>
           </Leaders>
           {landlord ? (
-            <LandlordProperties person={data} />
+            <>
+              <LandlordProperties person={data} />
+              <SettlementsSection landlord={data} today={today} />
+            </>
           ) : (
             <>
               <TenantRentals person={data} today={today} />

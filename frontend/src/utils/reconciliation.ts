@@ -1,5 +1,5 @@
 import type { MatchRule, MovementStatus, ReconciliationInstallment } from "../types/api";
-import { formatAddress } from "./formatters";
+import { formatAddress, formatMoney } from "./formatters";
 import { monthNameFromISO } from "./dates";
 
 /** Textos de la conciliación por cartola (RF07). */
@@ -49,3 +49,9 @@ export function statementFileProblem(file: File | null): string | null {
   if (file.size === 0) return "El archivo está vacío.";
   return null;
 }
+
+/** " · incluye $20.000 de multa" si el abono trae la multa por atraso; "" si no. */
+export const feeNote = (installments: Pick<ReconciliationInstallment, "late_fee">[]): string => {
+  const fees = installments.reduce((sum, i) => sum + i.late_fee, 0);
+  return fees ? ` · incluye ${formatMoney(fees)} de multa` : "";
+};

@@ -111,6 +111,8 @@ class Command(BaseCommand):
 
 def cleanup():
     """Borra las corredoras de los e2e con toda su cartera, sus cuentas, su suscripción y su historial."""
+    from notices.models import Notice
+    from documents.models import DocumentItem, DocumentVoid, IssuedDocument
     from people.models import Person
     from properties.models import Expense, Payment, Property, PropertyImage, PropertyType, Rental, RiskAssessment
     from reconciliation.models import BankMovement, BankStatement, ReconciledPayment
@@ -125,15 +127,14 @@ def cleanup():
             RiskAssessment.objects.filter(organization=organization).delete()
             for image in PropertyImage.objects.filter(organization=organization):
                 image.delete()  # borra también el archivo
-            for expense in Expense.objects.filter(organization=organization):
-                expense.delete()
+            for expense in Expense.all_objects.filter(organization=organization).exclude(invoice_image=None):
+                expense.invoice_image.delete(save=False)
             # Un pago registrado no se borra (properties/signals.py): primero se anula el registro.
-            Payment.objects.filter(organization=organization).update(payment_date=None)
-            Payment.objects.filter(organization=organization).delete()
-            Rental.objects.filter(organization=organization).delete()
-            Property.objects.filter(organization=organization).delete()
-            Person.objects.filter(organization=organization).delete()
-            PropertyType.objects.filter(organization=organization).delete()
+            Payment.all_objects.filter(organization=organization).update(payment_date=None)
+            for model in (Notice, DocumentVoid, DocumentItem, IssuedDocument):
+                model.objects.filter(organization=organization).hard_delete()
+            for model in (Expense, Payment, Rental, Property, Person, PropertyType):
+                model.all_objects.filter(organization=organization).hard_delete()
             user_ids = list(User.objects.filter(organization=organization).values_list('id', flat=True))
             User.objects.filter(id__in=user_ids).delete()
             for model in (Person, Property, Rental, Payment, Expense, PropertyImage, RiskAssessment, BankStatement,

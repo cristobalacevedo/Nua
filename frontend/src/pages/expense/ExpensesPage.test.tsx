@@ -7,6 +7,8 @@ import { useExpense, useExpenseActions, useExpenses } from "../../hooks/useExpen
 import type { Expense } from "../../types/api";
 import { uid } from "../../test/fixtures";
 
+// La boleta se pide con la sesión (useFile): aquí basta con su dirección.
+vi.mock("../../hooks/useFile", () => ({ useFileUrl: (src: string | null) => ({ url: src, isError: false }) }));
 vi.mock("../../hooks/useMe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks/useMe")>()),
   useToday: () => "2026-11-09",

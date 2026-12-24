@@ -2,8 +2,8 @@
 Pisos de cobertura por módulo (anexos/plan-pruebas-automatizadas.md, sección 9, fase P6).
 
 El piso global está en .coveragerc (fail_under). Este script exige además que cada módulo crítico (el
-aislamiento entre corredoras, los permisos, las reglas del plan y la suscripción, el RUT y los contratos y
-cuotas) tenga al menos FLOOR % de cobertura de líneas y ramas, para que el promedio global no tape un módulo
+aislamiento entre corredoras, los permisos, el historial, el cifrado, las reglas del plan y la suscripción, el
+RUT, los contratos y cuotas, y los documentos y avisos) tenga al menos FLOOR % de cobertura de líneas y ramas, para que el promedio global no tape un módulo
 crítico mal probado. Lee el JSON de coverage.py (solo biblioteca estándar):
 
     python -m coverage run manage.py test --noinput
@@ -18,13 +18,19 @@ FLOOR = 95.0
 CRITICAL = (
     'organizations/scoping.py',
     'organizations/rls.py',
+    'organizations/files.py',
+    'organizations/history_guard.py',
     'organizations/plans.py',
     'organizations/subscriptions.py',
     'accounts/permissions.py',
     'core/utils.py',
+    'core/encryption.py',
     'properties/views.py',
     'properties/dashboard.py',
     'properties/installments.py',
+    'properties/late_fees.py',
+    'documents/services.py',
+    'notices/services.py',
 )
 
 

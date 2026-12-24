@@ -12,9 +12,9 @@ export const placeRef = (id: number, address: string, unit = "", town = "Ñuñoa
 
 export function makeRental(overrides: Partial<Rental> = {}): Rental {
   const schedule: ScheduleItem[] = overrides.schedule ?? [
-    { id: uid(1), due_date: "2026-09-03", payment_date: "2026-09-03", amount: 450000, amount_uf: null, estimated: false, voided: false },
-    { id: uid(2), due_date: "2026-10-03", payment_date: "2026-10-09", amount: 450000, amount_uf: null, estimated: false, voided: false },
-    { id: uid(3), due_date: "2026-11-03", payment_date: null, amount: 450000, amount_uf: null, estimated: false, voided: false },
+    { id: uid(1), due_date: "2026-09-03", payment_date: "2026-09-03", amount: 450000, amount_uf: null, estimated: false, voided: false, late_fee: 0, late_fee_due: 0 },
+    { id: uid(2), due_date: "2026-10-03", payment_date: "2026-10-09", amount: 450000, amount_uf: null, estimated: false, voided: false, late_fee: 0, late_fee_due: 0 },
+    { id: uid(3), due_date: "2026-11-03", payment_date: null, amount: 450000, amount_uf: null, estimated: false, voided: false, late_fee: 0, late_fee_due: 0 },
   ];
   return {
     id: uid(31),
@@ -32,10 +32,13 @@ export function makeRental(overrides: Partial<Rental> = {}): Rental {
     prorated_uf: null,
     payment_method: "Transferencia",
     active: true,
+    late_fee_type: "",
+    late_fee_value: null,
+    late_fee_grace_days: 0,
     expiration_notified: false,
     status: "ending",
     installments: { total: 3, paid: 2, paid_late: 1, overdue: 1, pending: 0, voided: 0 },
-    next_installment: { id: uid(3), due_date: "2026-11-03", amount: 450000, estimated: false },
+    next_installment: { id: uid(3), due_date: "2026-11-03", amount: 450000, estimated: false, late_fee_due: 0 },
     property_detail: {
       id: uid(1),
       street_name: "Av. Italia",
@@ -67,7 +70,9 @@ export function makePayment(overrides: Partial<Payment> = {}): Payment {
     uf_date: null,
     estimated: false,
     payment_method: null,
-    receipt_pdf: null,
+    late_fee: 0,
+    late_fee_waived: 0,
+    late_fee_due: 0,
     voided: false,
     number: 3,
     rental_detail: {
@@ -76,6 +81,7 @@ export function makePayment(overrides: Partial<Payment> = {}): Payment {
       ended_on: null,
       duration_months: 12,
       payment_method: "Transferencia",
+      late_fee: null,
       property: placeRef(1, "Av. Italia 1420", "depto 52"),
       tenant: personRef(1, "Camila Rojas"),
     },

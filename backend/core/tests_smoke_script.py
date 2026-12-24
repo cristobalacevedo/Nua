@@ -109,14 +109,15 @@ class SmokeScriptLogicTests(SimpleTestCase):
         self.assertEqual(smoke._target('http://localhost:8088/'), ('http://localhost:8088/', None))
         self.assertEqual(smoke._target('https://nua.cl/'), ('https://nua.cl/', None))
 
-    def test_media_check_reports_the_known_defect_or_the_fix(self):
+    def test_media_check_needs_a_session_and_an_image(self):
         app = smoke.AppSmoke('http://nua.test', 'humo@nua.cl', 'x', 1000)
         app.token = 'token'
         images = response(body=b'{"results": [{"image": "http://nua.test/media/properties/a.png"}]}')
         with mock.patch.object(smoke, 'http', side_effect=[images, response(status=200)]):
-            with self.assertRaises(smoke.KnownDefect):
+            with self.assertRaises(smoke.CheckFailed):  # sin sesión no se entrega
                 app.media_requires_session()
-        with mock.patch.object(smoke, 'http', side_effect=[images, response(status=403)]):
+        photo = response(status=200, headers={'content-type': 'image/png'})
+        with mock.patch.object(smoke, 'http', side_effect=[images, response(status=401), photo, response(status=404)]):
             app.media_requires_session()
 
     def test_manage_checks_fail_on_a_weak_secret_key(self):

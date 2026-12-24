@@ -192,7 +192,8 @@ test("sin rol de administración no hay Equipo y los catálogos son de solo lect
   await page.getByLabel("Nueva contraseña", { exact: true }).fill("12345678");
   const rules = page.getByRole("list", { name: "Reglas de la contraseña" });
   await expect(rules.getByText(/No puede ser solo números/)).toContainText("No cumple.");
-  await expect(page.getByText("Duración de la sesión")).toBeVisible();
+  await expect(page.getByText("Se cierra sola tras")).toBeVisible();
+  await expect(page.getByText("7 días sin uso")).toBeVisible();
 
   await nav.getByRole("link", { name: "Catálogos" }).click();
   await expect(page.getByText("Puedes verlas, pero no cambiarlas.", { exact: false })).toBeVisible();

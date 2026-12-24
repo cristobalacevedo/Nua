@@ -8,6 +8,7 @@ import { useLandlordProperties } from "../../hooks/useProperties";
 import { makeRental, uid } from "../../test/fixtures";
 import type { Person } from "../../types/api";
 
+vi.mock("../../components/person/Settlements", () => ({ SettlementsSection: () => null }));
 vi.mock("../../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
 vi.mock("../../hooks/useMe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks/useMe")>()),

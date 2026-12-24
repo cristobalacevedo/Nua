@@ -11,6 +11,7 @@ import {
   MoneyField,
   Select,
   SidePanel,
+  TextField,
   DateField,
   TotalLine,
   UfField,
@@ -20,10 +21,11 @@ import {
 } from "../ui";
 import { api } from "../../utils/api";
 import { apiErrorMessage } from "../../utils/apiErrors";
-import { addMonths, formatMediumDate } from "../../utils/dates";
+import { addDays, addMonths, formatMediumDate } from "../../utils/dates";
 import { formatAddress, formatMoney } from "../../utils/formatters";
 import { rentalSchema } from "../../utils/schemas";
 import { formatUfValue } from "../../utils/property";
+import { lateFee } from "../../utils/lateFees";
 import { ufToClp } from "../../utils/uf";
 import { useUf } from "../../hooks/useDashboard";
 import { useRentalActions } from "../../hooks/useRental";
@@ -34,6 +36,9 @@ import type { Paginated, PaymentMethod, Person, Property, PublicId } from "../..
 import type { z } from "zod";
 
 type FormValues = z.infer<typeof rentalSchema>;
+
+/** Atraso del ejemplo que explica la multa. */
+const EXAMPLE_DAYS = 10;
 
 const DURATIONS = [3, 6, 12, 18, 24, 36];
 const METHODS: PaymentMethod[] = ["Transferencia", "Efectivo", "Cheque", "Otro"];
@@ -120,6 +125,9 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
     paymentMethod: "Transferencia",
     isProrated: false,
     proratedAmount: null,
+    lateFeeType: "",
+    lateFeeValue: null,
+    lateFeeGraceDays: null,
   };
   const { control, handleSubmit, watch, setValue, reset, formState } = useForm<FormValues>({
     resolver: zodResolver(rentalSchema),
@@ -148,6 +156,18 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
   /** Pesos con la UF de hoy; null si el contrato es en pesos o no hay UF. */
   const inPesos = (uf: number | null) => (inUf && uf && ufToday ? ufToClp(uf, ufToday) : null);
   const errors = formState.errors;
+  // "Con 10 días de atraso son $22.500": la multa se entiende mejor con una cuota de ejemplo.
+  const monthly = inUf ? inPesos(values.price) : values.price;
+  const exampleDue = values.startDate || today;
+  const example =
+    values.lateFeeType && values.lateFeeValue && monthly
+      ? lateFee(
+          { type: values.lateFeeType, value: String(values.lateFeeValue), grace_days: values.lateFeeGraceDays ?? 0 },
+          exampleDue,
+          addDays(exampleDue, EXAMPLE_DAYS),
+          monthly,
+        )
+      : null;
 
   const submit = handleSubmit(async (data) => {
     setServerError(null);
@@ -166,6 +186,13 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
               prorated_uf: data.isProrated ? data.proratedAmount!.toFixed(2) : null,
             }
           : { is_uf: false, price_clp: data.price!, prorated_amount: data.isProrated ? data.proratedAmount : null }),
+        ...(data.lateFeeType
+          ? {
+              late_fee_type: data.lateFeeType,
+              late_fee_value: data.lateFeeValue!.toFixed(2),
+              late_fee_grace_days: data.lateFeeGraceDays ?? 0,
+            }
+          : {}),
       });
       toast.show(`Contrato creado: se generaron ${data.durationMonths} cuotas.`);
       onCreated(rental.id);
@@ -415,6 +442,76 @@ export function NewRentalPanel({ open, onClose, onCreated, today, initialPropert
               />
             )}
           />
+        ) : null}
+        <Controller
+          control={control}
+          name="lateFeeType"
+          render={({ field }) => (
+            <Select
+              label="Multa por atraso"
+              value={field.value}
+              onChange={(e) => {
+                field.onChange(e.target.value);
+                setValue("lateFeeValue", null);
+              }}
+              helperText={values.lateFeeType ? undefined : "Solo si está escrita en el contrato."}
+            >
+              <option value="">Sin multa</option>
+              <option value="daily">Porcentaje del arriendo por día</option>
+              <option value="fixed">Monto fijo por cuota</option>
+            </Select>
+          )}
+        />
+        {values.lateFeeType ? (
+          <>
+            <div className="grid grid-cols-2 gap-4">
+              <Controller
+                control={control}
+                name="lateFeeValue"
+                render={({ field }) => {
+                  const Field = values.lateFeeType === "daily" ? UfField : MoneyField;
+                  return (
+                    <Field
+                      key={values.lateFeeType}
+                      label={values.lateFeeType === "daily" ? "Porcentaje por día" : "Monto de la multa"}
+                      placeholder={values.lateFeeType === "daily" ? "0,50" : "$20.000"}
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      error={Boolean(errors.lateFeeValue)}
+                      helperText={errors.lateFeeValue?.message}
+                    />
+                  );
+                }}
+              />
+              <Controller
+                control={control}
+                name="lateFeeGraceDays"
+                render={({ field }) => (
+                  <TextField
+                    label="Días de gracia"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={30}
+                    placeholder="0"
+                    className="cifra"
+                    value={field.value ?? ""}
+                    onChange={(e) => field.onChange(e.target.value === "" ? null : Number(e.target.value))}
+                    onBlur={field.onBlur}
+                    error={Boolean(errors.lateFeeGraceDays)}
+                    helperText={errors.lateFeeGraceDays?.message}
+                  />
+                )}
+              />
+            </div>
+            {example != null ? (
+              <p className="text-xs leading-relaxed text-tinta-3">
+                Con {EXAMPLE_DAYS} días de atraso, la multa sería de <Cifra>{formatMoney(example)}</Cifra>. Nunca pasa del monto de la
+                cuota y, al registrar el pago, puedes no cobrarla.
+              </p>
+            ) : null}
+          </>
         ) : null}
       </form>
 

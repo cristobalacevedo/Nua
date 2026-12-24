@@ -32,6 +32,7 @@ const detail = (id: number, address: string, tenant: string) => ({
   ended_on: null,
   duration_months: 12,
   payment_method: "Transferencia" as const,
+  late_fee: null,
   property: placeRef(id, address),
   tenant: personRef(id, tenant),
 });

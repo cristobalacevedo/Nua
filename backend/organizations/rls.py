@@ -30,6 +30,12 @@ PORTFOLIO_MODELS = (
     ('reconciliation', 'BankStatement'),
     ('reconciliation', 'BankMovement'),
     ('reconciliation', 'ReconciledPayment'),
+    # Comprobantes y liquidaciones (RF08): RLS en documents/migrations/0002.
+    ('documents', 'IssuedDocument'),
+    ('documents', 'DocumentItem'),
+    ('documents', 'DocumentVoid'),
+    # Avisos de pago enviados (RF12): RLS en notices/migrations/0002.
+    ('notices', 'Notice'),
 )
 # Los tipos de propiedad sin corredora son globales: todos los leen y solo el dueño los escribe.
 SHARED_CATALOG_MODELS = (('properties', 'PropertyType'),)
