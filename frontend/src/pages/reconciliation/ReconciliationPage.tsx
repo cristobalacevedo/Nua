@@ -38,6 +38,7 @@ import {
   STATUSES,
   STATUS_LABEL,
   installmentPlace,
+  feeNote,
   installmentsLabel,
 } from "../../utils/reconciliation";
 import { capitalize, countWords, numberWord } from "../../utils/text";
@@ -418,6 +419,7 @@ function MovementItem({ movement, canWrite, onAssign }: { movement: BankMovement
                 </p>
                 <p className="mt-0.5 text-xs text-tinta-3">
                   Sugerida {RULE_LABEL[s.rule]} · {s.installments[0].rental.payment_code}
+                  {feeNote(s.installments)}
                 </p>
                 {canWrite ? (
                   <Button size="sm" className="mt-2" onClick={() => run("confirm", s)} loading={action.isPending}>
@@ -435,6 +437,7 @@ function MovementItem({ movement, canWrite, onAssign }: { movement: BankMovement
             Pagó {installmentsLabel(movement.payments).replace(/^C/, "c")} · {installmentPlace(movement.payments[0])}
             <span className="block text-xs text-tinta-3">
               Conciliado {movement.rule ? RULE_LABEL[movement.rule] : ""}
+              {feeNote(movement.payments)}
               {movement.reconciled_by_name ? ` por ${movement.reconciled_by_name}` : ""}
             </span>
           </p>

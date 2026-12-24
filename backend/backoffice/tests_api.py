@@ -18,7 +18,6 @@ from accounts.models import PlatformRole, RoleChoices
 from organizations.models import Organization, OrganizationKind, Subscription, SubscriptionStatus
 from organizations.testing import default_town, make_member, make_organization, make_plan, subscribe
 from organizations.usage import compute_usage
-from properties.models import Property
 from .models import AuditEntry
 from organizations.tests_isolation import build_portfolio
 from .tokens import BackofficeRefreshToken

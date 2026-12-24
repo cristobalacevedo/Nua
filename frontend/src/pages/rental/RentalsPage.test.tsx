@@ -7,9 +7,11 @@ import RentalsPage from "./RentalsPage";
 import { useRental, useRentalActions, useRentalSummary, useRentals } from "../../hooks/useRental";
 import { usePersonActions } from "../../hooks/usePeople";
 import { usePredict, useSaveAssessment, useScoringOptions } from "../../hooks/useRisk";
+import { useUf } from "../../hooks/useDashboard";
 import { makeRental, uid } from "../../test/fixtures";
 import type { RentalSummary } from "../../types/api";
 
+vi.mock("../../components/rental/RentalHistory", () => ({ RentalHistory: () => null }));
 vi.mock("../../hooks/useRisk", () => ({
   useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }),
   useScoringOptions: vi.fn(),
@@ -30,6 +32,7 @@ vi.mock("../../hooks/useRental", async (importOriginal) => ({
   useRental: vi.fn(),
   useRentalActions: vi.fn(),
 }));
+vi.mock("../../hooks/useDashboard", () => ({ useUf: vi.fn() }));
 vi.mock("../../hooks/usePeople", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks/usePeople")>()),
   usePersonActions: vi.fn(),
@@ -70,7 +73,7 @@ const current = makeRental({
   property_detail: { id: uid(2), street_name: "Los Leones", num1: "2270", num2: "", town_name: "Providencia", landlord: null },
   tenant_detail: { id: uid(2), full_name: "Matías Soto", rut: "9.876.543-3" },
   installments: { total: 12, paid: 0, paid_late: 0, overdue: 0, pending: 12, voided: 0 },
-  schedule: [{ id: uid(40), due_date: "2026-09-27", payment_date: null, amount: 450000, voided: false }],
+  schedule: [{ id: uid(40), due_date: "2026-09-27", payment_date: null, amount: 450000, amount_uf: null, estimated: false, voided: false, late_fee: 0, late_fee_due: 0 }],
 });
 const ended = makeRental({
   id: uid(33),
@@ -79,7 +82,7 @@ const ended = makeRental({
   ended_on: "2026-10-15",
   property_detail: { id: uid(3), street_name: "Condell", num1: "1190", num2: "", town_name: "Providencia", landlord: null },
   installments: { total: 3, paid: 0, paid_late: 0, overdue: 0, pending: 0, voided: 3 },
-  schedule: [{ id: uid(50), due_date: "2026-11-01", payment_date: null, amount: 450000, voided: true }],
+  schedule: [{ id: uid(50), due_date: "2026-11-01", payment_date: null, amount: 450000, amount_uf: null, estimated: false, voided: true, late_fee: 0, late_fee_due: 0 }],
 });
 
 const actions = {
@@ -151,6 +154,7 @@ describe("RF05 Arriendos", () => {
       isError: false,
     } as never);
     vi.mocked(useRentalSummary).mockReturnValue({ data: summary } as never);
+    vi.mocked(useUf).mockReturnValue({ data: { date: "2026-11-08", value: 40000 } } as never);
     vi.mocked(useRental).mockImplementation(((id: string | null) => ({
       data: id === uid(32) ? current : id === uid(31) ? ending : undefined,
       isLoading: false,
@@ -249,6 +253,7 @@ describe("RF05 Arriendos", () => {
       expect(actions.create.mutateAsync).toHaveBeenCalledWith({
         property: uid(7),
         tenant: uid(9),
+        is_uf: false,
         price_clp: 520000,
         duration_months: 6,
         start_date: "2027-01-31",
@@ -258,6 +263,93 @@ describe("RF05 Arriendos", () => {
       }),
     );
     await waitFor(() => expect(ubicacion()).toBe(`?arriendo=${uid(99)}`));
+  });
+
+  it("RF08 pacta la multa por atraso con un ejemplo y sus topes, y la envía con el contrato", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Nuevo arriendo" }));
+    const panel = screen.getByRole("dialog", { name: "Nuevo contrato" });
+    await user.click(within(panel).getByRole("combobox", { name: "Propiedad disponible" }));
+    await user.click(await screen.findByRole("option", { name: /Bilbao 2875/ }));
+    await user.click(within(panel).getByRole("combobox", { name: "Arrendatario" }));
+    await user.click(await screen.findByRole("option", { name: /Rocío Díaz/ }));
+    await user.type(within(panel).getByLabelText("Arriendo mensual"), "500000");
+    await user.selectOptions(within(panel).getByLabelText("Multa por atraso"), "daily");
+    const percent = within(panel).getByLabelText("Porcentaje por día");
+    await user.type(percent, "6");
+    await user.type(within(panel).getByLabelText("Días de gracia"), "40");
+    await user.click(within(panel).getByRole("button", { name: "Crear contrato" }));
+    expect(await within(panel).findByText("El máximo es 5 % por día.")).toBeInTheDocument();
+    expect(within(panel).getByText("Entre 0 y 30 días.")).toBeInTheDocument();
+    expect(actions.create.mutateAsync).not.toHaveBeenCalled();
+    await user.clear(percent);
+    await user.type(percent, "0,5");
+    await user.clear(within(panel).getByLabelText("Días de gracia"));
+    await user.type(within(panel).getByLabelText("Días de gracia"), "5");
+    expect(panel).toHaveTextContent("Con 10 días de atraso, la multa sería de $12.500.");
+    await user.click(within(panel).getByRole("button", { name: "Crear contrato" }));
+    await waitFor(() =>
+      expect(actions.create.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ late_fee_type: "daily", late_fee_value: "0.50", late_fee_grace_days: 5 }),
+      ),
+    );
+  });
+
+  it("crea un contrato en UF: cambia el campo, muestra los pesos de hoy y envía el canon en UF", async () => {
+    const user = userEvent.setup();
+    renderPage("/dashboard/arriendos?nuevo=1");
+    const panel = screen.getByRole("dialog", { name: "Nuevo contrato" });
+    await user.click(within(panel).getByRole("combobox", { name: "Propiedad disponible" }));
+    await user.click(await screen.findByRole("option", { name: /Bilbao 2875/ }));
+    await user.click(within(panel).getByRole("combobox", { name: "Arrendatario" }));
+    await user.click(await screen.findByRole("option", { name: /Rocío Díaz/ }));
+
+    // Lo escrito en pesos no pasa a UF.
+    await user.type(within(panel).getByLabelText("Arriendo mensual"), "520000");
+    await user.selectOptions(within(panel).getByLabelText("Moneda"), "UF");
+    expect(within(panel).getByLabelText("Arriendo mensual")).toHaveValue("");
+    expect(within(panel).getByText(/con la UF del día en que vence/)).toBeInTheDocument();
+
+    await user.type(within(panel).getByLabelText("Arriendo mensual"), "18,5");
+    expect(within(panel).getByText("$740.000 con la UF de hoy")).toBeInTheDocument();
+    await user.selectOptions(within(panel).getByLabelText("Duración"), "6");
+    await user.clear(within(panel).getByLabelText("Fecha de inicio"));
+    await user.type(within(panel).getByLabelText("Fecha de inicio"), "16/11/2026");
+    await user.click(within(panel).getByLabelText("La primera cuota va prorrateada"));
+    expect(within(panel).getByLabelText("Monto de la primera cuota")).toHaveValue("9,25"); // 15 de 30 días
+
+    const preview = within(panel).getByRole("list", { name: "Vista previa de las cuotas" });
+    expect(preview).toHaveTextContent("0116 nov 2026UF 9,25");
+    expect(preview).toHaveTextContent("0216 dic 2026UF 18,50");
+    expect(within(panel).getByText("Total del contrato").nextSibling).toHaveTextContent("UF 101,75");
+
+    await user.click(within(panel).getByRole("button", { name: "Crear contrato" }));
+    await waitFor(() =>
+      expect(actions.create.mutateAsync).toHaveBeenCalledWith({
+        property: uid(7),
+        tenant: uid(9),
+        is_uf: true,
+        price_uf: "18.50",
+        prorated_uf: "9.25",
+        duration_months: 6,
+        start_date: "2026-11-16",
+        payment_method: "Transferencia",
+        is_prorated: true,
+      }),
+    );
+  });
+
+  it("la lista y la ficha de un contrato en UF muestran el canon y su valor en pesos", () => {
+    const inUf = makeRental({ is_uf: true, price_uf: "18.50", price_clp: 740000, is_prorated: true, prorated_uf: "9.25" });
+    vi.mocked(useRentals).mockReturnValue({ data: { count: 1, results: [inUf] }, isLoading: false, isError: false } as never);
+    vi.mocked(useRental).mockReturnValue({ data: inUf, isLoading: false, isError: false } as never);
+    renderPage(`/dashboard/arriendos?arriendo=${uid(31)}`);
+    expect(screen.getByRole("row", { name: /Av. Italia 1420.*\$740\.000 ?UF 18,50/ })).toBeInTheDocument();
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByText("Arriendo mensual").parentElement).toHaveTextContent("UF 18,50");
+    expect(within(sheet).getByText("Con la UF de hoy").parentElement).toHaveTextContent("$740.000");
+    expect(within(sheet).getByText("Primera cuota (prorrateada)").parentElement).toHaveTextContent("UF 9,25");
   });
 
   it("crea el arrendatario sin salir del contrato y lo deja elegido", async () => {

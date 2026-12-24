@@ -6,13 +6,13 @@ Después, `manage.py purge_organization` suprime lo que no hay que conservar, en
 una entrada en la auditoría. Qué se borra y qué se conserva es PROVISIONAL hasta cerrar la decisión 6
 del plan con el docente guía:
 
-- Se borra: las evaluaciones de riesgo (ingresos y antecedentes de postulantes), las fotos, las
-  boletas (el archivo; el gasto queda), las cartolas de la conciliación con sus abonos (traen RUT y
+- Se borra: lo que la corredora ya había eliminado (eliminación lógica, core/soft_delete.py), las evaluaciones
+  de riesgo (ingresos y antecedentes de postulantes), las fotos, las boletas (el archivo; el gasto queda), las cartolas de la conciliación con sus abonos (traen RUT y
   nombres de terceros; las cuotas que pagaron siguen pagadas), las personas sin contratos ni propiedades y el historial de
   cambios (simple_history) de la cartera, las cuentas y la corredora, que guarda copias de esos datos.
 - Se anonimiza: el contacto y la cuenta bancaria de las personas que quedan (correo, teléfono, número
   de cuenta) y las cuentas de usuario (correo ficticio, sin nombre, RUT ni clave, desactivadas).
-- Se conserva: contratos, cuotas, gastos y propiedades, con el nombre y el RUT de las partes, como
+- Se conserva: contratos, cuotas, gastos, propiedades, comprobantes y liquidaciones, con el nombre y el RUT de las partes, como
   tratamiento necesario para cumplir obligaciones legales (art. 13 de la Ley 21.719); y la identidad de
   la corredora (RUT, nombres o razón social), cliente de Nua para su facturación.
 
@@ -56,6 +56,7 @@ def check_purgeable(organization, now=None):
 
 
 def _querysets(organization):
+    from documents.models import IssuedDocument
     from people.models import Person
     from properties.models import Expense, Payment, Property, PropertyImage, Rental, RiskAssessment
     from reconciliation.models import BankStatement
@@ -63,7 +64,10 @@ def _querysets(organization):
     persons = Person.objects.filter(organization=organization)
     return {
         'persons': persons,
-        'detached_persons': persons.filter(properties__isnull=True, rentals__isnull=True),
+        'detached_persons': persons.exclude(pk__in=Property.objects.filter(organization=organization).values('landlord'))
+        .exclude(pk__in=Rental.objects.filter(organization=organization).values('tenant'))
+        .exclude(pk__in=IssuedDocument.objects.filter(organization=organization, landlord__isnull=False)
+                 .values('landlord')),
         'risk_assessments': RiskAssessment.objects.filter(organization=organization),
         'images': PropertyImage.objects.filter(organization=organization),
         'invoices': Expense.objects.filter(organization=organization).exclude(invoice_image='').exclude(invoice_image__isnull=True),
@@ -80,7 +84,7 @@ def purge_summary(organization):
     """Lo que haría la supresión, en cifras (para revisar antes de confirmar)."""
     with organization_context(organization):
         qs = _querysets(organization)
-        detached = qs['detached_persons'].distinct().count()
+        detached = qs['detached_persons'].count()
         return {
             'risk_assessments_deleted': qs['risk_assessments'].count(),
             'photos_deleted': qs['images'].count(),
@@ -113,6 +117,11 @@ def purge_organization(organization, *, reason, now=None):
         summary = purge_summary(organization)
         qs = _querysets(organization)
 
+        # Lo ya eliminado, de los hijos a los padres. Nunca tiene pagos registrados ni comprobantes.
+        for expense in Expense.all_objects.filter(organization=organization, deleted_at__isnull=False):
+            files.append(expense.invoice_image.name)
+        for model in (Payment, Rental, Expense, Property, Person):
+            model.all_objects.filter(organization=organization, deleted_at__isnull=False).hard_delete()
         qs['risk_assessments'].delete()
         for image in qs['images']:
             files.append(image.image.name)
@@ -126,8 +135,8 @@ def purge_organization(organization, *, reason, now=None):
             files.append(statement.file.name)
             statement.defer_file_deletion = True
             statement.delete()  # con sus abonos y los vínculos con las cuotas
-        Person.objects.filter(pk__in=list(qs['detached_persons'].values_list('pk', flat=True))).delete()
-        qs['persons'].update(email='', phone='', account_num='')
+        Person.objects.filter(pk__in=list(qs['detached_persons'].values_list('pk', flat=True))).hard_delete()
+        qs['persons'].update(email='', email_index='', phone='', account_num='')
 
         user_ids = list(qs['users'].values_list('pk', flat=True))
         for user in User.objects.filter(pk__in=user_ids):

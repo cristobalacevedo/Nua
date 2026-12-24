@@ -8,10 +8,10 @@
     "paths": {
         "/api/auth/activate/": {
             "post": {
-                "operationId": "auth_activate_create",
+                "operationId": "api_auth_activate_create",
                 "description": "POST api/auth/activate/ {uid, token, new_password}: activa la cuenta o restablece la contraseña\n(plan de la consola, 4.8). Aplica los validadores de contraseña de Django; al guardar, el enlace\ndeja de servir. Público, con throttling.",
                 "tags": [
-                    "auth"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -53,10 +53,10 @@
         },
         "/api/auth/activate/check/": {
             "post": {
-                "operationId": "auth_activate_check_create",
+                "operationId": "api_auth_activate_check_create",
                 "description": "POST api/auth/activate/check/ {uid, token}: a quién corresponde el enlace, para que la página\n/activar salude a la persona antes de pedirle la contraseña. Público, con throttling. Por POST,\npara que el token no quede en la URL.",
                 "tags": [
-                    "auth"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -98,10 +98,10 @@
         },
         "/api/auth/login/": {
             "post": {
-                "operationId": "auth_login_create",
+                "operationId": "api_auth_login_create",
                 "description": "Takes a set of user credentials and returns an access and refresh JSON web\ntoken pair to prove the authentication of those credentials.",
                 "tags": [
-                    "auth"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -137,28 +137,28 @@
                 }
             }
         },
-        "/api/auth/refresh/": {
+        "/api/auth/logout/": {
             "post": {
-                "operationId": "auth_refresh_create",
-                "description": "Takes a refresh type JSON web token and returns an access type JSON web\ntoken if the refresh token is valid.",
+                "operationId": "api_auth_logout_create",
+                "description": "Takes a token and blacklists it. Must be used with the\n`rest_framework_simplejwt.token_blacklist` app installed.",
                 "tags": [
-                    "auth"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/TokenRefresh"
+                                "$ref": "#/components/schemas/TokenBlacklist"
                             }
                         },
                         "application/x-www-form-urlencoded": {
                             "schema": {
-                                "$ref": "#/components/schemas/TokenRefresh"
+                                "$ref": "#/components/schemas/TokenBlacklist"
                             }
                         },
                         "multipart/form-data": {
                             "schema": {
-                                "$ref": "#/components/schemas/TokenRefresh"
+                                "$ref": "#/components/schemas/TokenBlacklist"
                             }
                         }
                     },
@@ -169,7 +169,48 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/TokenRefresh"
+                                    "$ref": "#/components/schemas/TokenBlacklist"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/refresh/": {
+            "post": {
+                "operationId": "api_auth_refresh_create",
+                "description": "Takes a refresh type JSON web token and returns an access type JSON web\ntoken if the refresh token is valid.",
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AppTokenRefresh"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AppTokenRefresh"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AppTokenRefresh"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AppTokenRefresh"
                                 }
                             }
                         },
@@ -180,7 +221,7 @@
         },
         "/api/backoffice/audit/": {
             "get": {
-                "operationId": "backoffice_audit_list",
+                "operationId": "api_backoffice_audit_list",
                 "description": "Solo lectura: la API no tiene métodos para editar ni borrar la auditoría.",
                 "parameters": [
                     {
@@ -288,7 +329,7 @@
         },
         "/api/backoffice/audit/{id}/": {
             "get": {
-                "operationId": "backoffice_audit_retrieve",
+                "operationId": "api_backoffice_audit_retrieve",
                 "description": "Solo lectura: la API no tiene métodos para editar ni borrar la auditoría.",
                 "parameters": [
                     {
@@ -325,7 +366,7 @@
         },
         "/api/backoffice/auth/activate/": {
             "post": {
-                "operationId": "backoffice_auth_activate_create",
+                "operationId": "api_backoffice_auth_activate_create",
                 "description": "POST auth/activate/ {uid, token, new_password}: la cuenta nueva del staff fija su clave. Después\ningresa por auth/login/ y se enrola en el MFA.",
                 "tags": [
                     "backoffice"
@@ -370,7 +411,7 @@
         },
         "/api/backoffice/auth/activate/check/": {
             "post": {
-                "operationId": "backoffice_auth_activate_check_create",
+                "operationId": "api_backoffice_auth_activate_check_create",
                 "description": "POST auth/activate/check/ {uid, token}: a quién corresponde el enlace de una cuenta nueva del staff.",
                 "tags": [
                     "backoffice"
@@ -415,7 +456,7 @@
         },
         "/api/backoffice/auth/login/": {
             "post": {
-                "operationId": "backoffice_auth_login_create",
+                "operationId": "api_backoffice_auth_login_create",
                 "tags": [
                     "backoffice"
                 ],
@@ -459,7 +500,7 @@
         },
         "/api/backoffice/auth/logout/": {
             "post": {
-                "operationId": "backoffice_auth_logout_create",
+                "operationId": "api_backoffice_auth_logout_create",
                 "tags": [
                     "backoffice"
                 ],
@@ -503,7 +544,7 @@
         },
         "/api/backoffice/auth/mfa/": {
             "post": {
-                "operationId": "backoffice_auth_mfa_create",
+                "operationId": "api_backoffice_auth_mfa_create",
                 "tags": [
                     "backoffice"
                 ],
@@ -547,7 +588,7 @@
         },
         "/api/backoffice/auth/mfa/enroll/": {
             "post": {
-                "operationId": "backoffice_auth_mfa_enroll_create",
+                "operationId": "api_backoffice_auth_mfa_enroll_create",
                 "tags": [
                     "backoffice"
                 ],
@@ -591,7 +632,7 @@
         },
         "/api/backoffice/auth/refresh/": {
             "post": {
-                "operationId": "backoffice_auth_refresh_create",
+                "operationId": "api_backoffice_auth_refresh_create",
                 "tags": [
                     "backoffice"
                 ],
@@ -635,7 +676,7 @@
         },
         "/api/backoffice/me/": {
             "get": {
-                "operationId": "backoffice_me_retrieve",
+                "operationId": "api_backoffice_me_retrieve",
                 "description": "Perfil del staff y lo que su rol le deja hacer en la consola (la interfaz no repite las reglas).",
                 "tags": [
                     "backoffice"
@@ -662,7 +703,7 @@
         },
         "/api/backoffice/me/change-password/": {
             "post": {
-                "operationId": "backoffice_me_change_password_create",
+                "operationId": "api_backoffice_me_change_password_create",
                 "description": "POST me/change-password/ {current_password, new_password}: la clave del staff, con los validadores de Django.",
                 "tags": [
                     "backoffice"
@@ -709,7 +750,7 @@
         },
         "/api/backoffice/me/recovery-codes/": {
             "post": {
-                "operationId": "backoffice_me_recovery_codes_create",
+                "operationId": "api_backoffice_me_recovery_codes_create",
                 "description": "POST me/recovery-codes/ {code}: 10 códigos de recuperación nuevos (se muestran una vez), con un código TOTP.",
                 "tags": [
                     "backoffice"
@@ -756,7 +797,7 @@
         },
         "/api/backoffice/organizations/": {
             "get": {
-                "operationId": "backoffice_organizations_list",
+                "operationId": "api_backoffice_organizations_list",
                 "description": "Base de las vistas de la consola: su autenticación, sus permisos y sus filtros (no los de la app).",
                 "parameters": [
                     {
@@ -844,7 +885,7 @@
                 }
             },
             "post": {
-                "operationId": "backoffice_organizations_create",
+                "operationId": "api_backoffice_organizations_create",
                 "description": "Base de las vistas de la consola: su autenticación, sus permisos y sus filtros (no los de la app).",
                 "tags": [
                     "backoffice"
@@ -890,7 +931,7 @@
         },
         "/api/backoffice/organizations/{id}/": {
             "get": {
-                "operationId": "backoffice_organizations_retrieve",
+                "operationId": "api_backoffice_organizations_retrieve",
                 "description": "Base de las vistas de la consola: su autenticación, sus permisos y sus filtros (no los de la app).",
                 "parameters": [
                     {
@@ -925,7 +966,7 @@
                 }
             },
             "patch": {
-                "operationId": "backoffice_organizations_partial_update",
+                "operationId": "api_backoffice_organizations_partial_update",
                 "description": "Base de las vistas de la consola: su autenticación, sus permisos y sus filtros (no los de la app).",
                 "parameters": [
                     {
@@ -981,7 +1022,7 @@
         },
         "/api/backoffice/organizations/{id}/convert-to-legal/": {
             "post": {
-                "operationId": "backoffice_organizations_convert_to_legal_create",
+                "operationId": "api_backoffice_organizations_convert_to_legal_create",
                 "description": "Base de las vistas de la consola: su autenticación, sus permisos y sus filtros (no los de la app).",
                 "parameters": [
                     {
@@ -1038,7 +1079,7 @@
         },
         "/api/backoffice/organizations/{id}/limits/": {
             "patch": {
-                "operationId": "backoffice_organizations_limits_partial_update",
+                "operationId": "api_backoffice_organizations_limits_partial_update",
                 "description": "Base de las vistas de la consola: su autenticación, sus permisos y sus filtros (no los de la app).",
                 "parameters": [
                     {
@@ -1094,7 +1135,7 @@
         },
         "/api/backoffice/organizations/{id}/refresh-usage/": {
             "post": {
-                "operationId": "backoffice_organizations_refresh_usage_create",
+                "operationId": "api_backoffice_organizations_refresh_usage_create",
                 "description": "Base de las vistas de la consola: su autenticación, sus permisos y sus filtros (no los de la app).",
                 "parameters": [
                     {
@@ -1131,7 +1172,7 @@
         },
         "/api/backoffice/organizations/{id}/subscription/{operation}/": {
             "post": {
-                "operationId": "backoffice_organizations_subscription_create",
+                "operationId": "api_backoffice_organizations_subscription_create",
                 "description": "Base de las vistas de la consola: su autenticación, sus permisos y sus filtros (no los de la app).",
                 "parameters": [
                     {
@@ -1197,7 +1238,7 @@
         },
         "/api/backoffice/organizations/{id}/transfer-ownership/": {
             "post": {
-                "operationId": "backoffice_organizations_transfer_ownership_create",
+                "operationId": "api_backoffice_organizations_transfer_ownership_create",
                 "description": "Base de las vistas de la consola: su autenticación, sus permisos y sus filtros (no los de la app).",
                 "parameters": [
                     {
@@ -1254,7 +1295,7 @@
         },
         "/api/backoffice/organizations/{id}/users/": {
             "get": {
-                "operationId": "backoffice_organizations_users_retrieve",
+                "operationId": "api_backoffice_organizations_users_retrieve",
                 "description": "Base de las vistas de la consola: su autenticación, sus permisos y sus filtros (no los de la app).",
                 "parameters": [
                     {
@@ -1291,7 +1332,7 @@
         },
         "/api/backoffice/organizations/{id}/users/{uid}/{operation}/": {
             "post": {
-                "operationId": "backoffice_organizations_users_create",
+                "operationId": "api_backoffice_organizations_users_create",
                 "description": "Base de las vistas de la consola: su autenticación, sus permisos y sus filtros (no los de la app).",
                 "parameters": [
                     {
@@ -1366,7 +1407,7 @@
         },
         "/api/backoffice/plans/": {
             "get": {
-                "operationId": "backoffice_plans_list",
+                "operationId": "api_backoffice_plans_list",
                 "description": "Planes por tipo de corredora. Un plan con suscripciones no se borra: se retira de la oferta.",
                 "parameters": [
                     {
@@ -1432,7 +1473,7 @@
                 }
             },
             "post": {
-                "operationId": "backoffice_plans_create",
+                "operationId": "api_backoffice_plans_create",
                 "description": "Planes por tipo de corredora. Un plan con suscripciones no se borra: se retira de la oferta.",
                 "tags": [
                     "backoffice"
@@ -1478,7 +1519,7 @@
         },
         "/api/backoffice/plans/{id}/": {
             "get": {
-                "operationId": "backoffice_plans_retrieve",
+                "operationId": "api_backoffice_plans_retrieve",
                 "description": "Planes por tipo de corredora. Un plan con suscripciones no se borra: se retira de la oferta.",
                 "parameters": [
                     {
@@ -1513,7 +1554,7 @@
                 }
             },
             "patch": {
-                "operationId": "backoffice_plans_partial_update",
+                "operationId": "api_backoffice_plans_partial_update",
                 "description": "Planes por tipo de corredora. Un plan con suscripciones no se borra: se retira de la oferta.",
                 "parameters": [
                     {
@@ -1569,7 +1610,7 @@
         },
         "/api/backoffice/regions/": {
             "get": {
-                "operationId": "backoffice_regions_retrieve",
+                "operationId": "api_backoffice_regions_retrieve",
                 "description": "Regiones con sus comunas, para el domicilio en el alta y la edición (los catálogos de la app no\naceptan el token de la consola).",
                 "tags": [
                     "backoffice"
@@ -1596,7 +1637,7 @@
         },
         "/api/backoffice/staff/": {
             "get": {
-                "operationId": "backoffice_staff_list",
+                "operationId": "api_backoffice_staff_list",
                 "description": "Cuentas del staff (solo el Owner). Se crean sin clave: reciben un enlace de activación de la consola.",
                 "parameters": [
                     {
@@ -1619,7 +1660,7 @@
                     }
                 ],
                 "tags": [
-                    "backoffice"
+                    "api"
                 ],
                 "security": [
                     {
@@ -1643,7 +1684,7 @@
                 }
             },
             "post": {
-                "operationId": "backoffice_staff_create",
+                "operationId": "api_backoffice_staff_create",
                 "description": "Cuentas del staff (solo el Owner). Se crean sin clave: reciben un enlace de activación de la consola.",
                 "tags": [
                     "backoffice"
@@ -1689,7 +1730,7 @@
         },
         "/api/backoffice/staff/{id}/": {
             "get": {
-                "operationId": "backoffice_staff_retrieve",
+                "operationId": "api_backoffice_staff_retrieve",
                 "description": "Cuentas del staff (solo el Owner). Se crean sin clave: reciben un enlace de activación de la consola.",
                 "parameters": [
                     {
@@ -1703,7 +1744,7 @@
                     }
                 ],
                 "tags": [
-                    "backoffice"
+                    "api"
                 ],
                 "security": [
                     {
@@ -1724,7 +1765,7 @@
                 }
             },
             "patch": {
-                "operationId": "backoffice_staff_partial_update",
+                "operationId": "api_backoffice_staff_partial_update",
                 "description": "Cuentas del staff (solo el Owner). Se crean sin clave: reciben un enlace de activación de la consola.",
                 "parameters": [
                     {
@@ -1780,7 +1821,7 @@
         },
         "/api/backoffice/staff/{id}/reset-mfa/": {
             "post": {
-                "operationId": "backoffice_staff_reset_mfa_create",
+                "operationId": "api_backoffice_staff_reset_mfa_create",
                 "description": "Cuentas del staff (solo el Owner). Se crean sin clave: reciben un enlace de activación de la consola.",
                 "parameters": [
                     {
@@ -1837,7 +1878,7 @@
         },
         "/api/backoffice/summary/": {
             "get": {
-                "operationId": "backoffice_summary_retrieve",
+                "operationId": "api_backoffice_summary_retrieve",
                 "description": "Indicadores del Resumen (plan, 3.1; anexos/mockup/consola/resumen.html): corredoras por tipo y estado,\ningreso mensual recurrente en UF (al día, morosas y en prueba), lo que requiere atención, uso total,\nsuscripciones por plan y la actividad reciente. Solo lee suscripciones, planes, OrganizationUsage y\nla auditoría: nunca la cartera.",
                 "tags": [
                     "backoffice"
@@ -1864,10 +1905,10 @@
         },
         "/api/bank-account-types/": {
             "get": {
-                "operationId": "bank_account_types_list",
+                "operationId": "api_bank_account_types_list",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "tags": [
-                    "bank-account-types"
+                    "api"
                 ],
                 "security": [
                     {
@@ -1891,10 +1932,10 @@
                 }
             },
             "post": {
-                "operationId": "bank_account_types_create",
+                "operationId": "api_bank_account_types_create",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "tags": [
-                    "bank-account-types"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -1937,7 +1978,7 @@
         },
         "/api/bank-account-types/{id}/": {
             "get": {
-                "operationId": "bank_account_types_retrieve",
+                "operationId": "api_bank_account_types_retrieve",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -1951,7 +1992,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-account-types"
+                    "api"
                 ],
                 "security": [
                     {
@@ -1972,7 +2013,7 @@
                 }
             },
             "put": {
-                "operationId": "bank_account_types_update",
+                "operationId": "api_bank_account_types_update",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -1986,7 +2027,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-account-types"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -2027,7 +2068,7 @@
                 }
             },
             "patch": {
-                "operationId": "bank_account_types_partial_update",
+                "operationId": "api_bank_account_types_partial_update",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -2041,7 +2082,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-account-types"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -2081,7 +2122,7 @@
                 }
             },
             "delete": {
-                "operationId": "bank_account_types_destroy",
+                "operationId": "api_bank_account_types_destroy",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -2095,7 +2136,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-account-types"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2111,7 +2152,7 @@
         },
         "/api/bank-movements/": {
             "get": {
-                "operationId": "bank_movements_list",
+                "operationId": "api_bank_movements_list",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -2155,7 +2196,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-movements"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2178,7 +2219,7 @@
         },
         "/api/bank-movements/{public_id}/": {
             "get": {
-                "operationId": "bank_movements_retrieve",
+                "operationId": "api_bank_movements_retrieve",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -2207,7 +2248,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-movements"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2230,7 +2271,7 @@
         },
         "/api/bank-movements/{public_id}/confirm/": {
             "post": {
-                "operationId": "bank_movements_confirm_create",
+                "operationId": "api_bank_movements_confirm_create",
                 "description": "Registra el pago de su única sugerencia o de las cuotas de `payments` (asignar a mano).",
                 "parameters": [
                     {
@@ -2259,7 +2300,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-movements"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -2301,7 +2342,7 @@
         },
         "/api/bank-movements/{public_id}/discard/": {
             "post": {
-                "operationId": "bank_movements_discard_create",
+                "operationId": "api_bank_movements_discard_create",
                 "description": "No es el pago de una cuota (otro ingreso de la cuenta): queda fuera de la conciliación.",
                 "parameters": [
                     {
@@ -2330,7 +2371,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-movements"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2353,7 +2394,7 @@
         },
         "/api/bank-movements/{public_id}/restore/": {
             "post": {
-                "operationId": "bank_movements_restore_create",
+                "operationId": "api_bank_movements_restore_create",
                 "description": "Vuelve un abono descartado a \"por conciliar\".",
                 "parameters": [
                     {
@@ -2382,7 +2423,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-movements"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2405,7 +2446,7 @@
         },
         "/api/bank-movements/{public_id}/undo/": {
             "post": {
-                "operationId": "bank_movements_undo_create",
+                "operationId": "api_bank_movements_undo_create",
                 "description": "Anula el registro de las cuotas que pagó el abono y lo deja por conciliar.",
                 "parameters": [
                     {
@@ -2434,7 +2475,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-movements"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2457,7 +2498,7 @@
         },
         "/api/bank-statements/": {
             "get": {
-                "operationId": "bank_statements_list",
+                "operationId": "api_bank_statements_list",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -2480,7 +2521,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-statements"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2501,10 +2542,10 @@
                 }
             },
             "post": {
-                "operationId": "bank_statements_create",
+                "operationId": "api_bank_statements_create",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "tags": [
-                    "bank-statements"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -2537,7 +2578,7 @@
         },
         "/api/bank-statements/{public_id}/": {
             "get": {
-                "operationId": "bank_statements_retrieve",
+                "operationId": "api_bank_statements_retrieve",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -2552,7 +2593,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-statements"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2573,7 +2614,7 @@
                 }
             },
             "delete": {
-                "operationId": "bank_statements_destroy",
+                "operationId": "api_bank_statements_destroy",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -2588,7 +2629,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-statements"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2604,7 +2645,7 @@
         },
         "/api/bank-statements/{public_id}/confirm-exact/": {
             "post": {
-                "operationId": "bank_statements_confirm_exact_create",
+                "operationId": "api_bank_statements_confirm_exact_create",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -2619,7 +2660,7 @@
                     }
                 ],
                 "tags": [
-                    "bank-statements"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2642,10 +2683,10 @@
         },
         "/api/banks/": {
             "get": {
-                "operationId": "banks_list",
+                "operationId": "api_banks_list",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "tags": [
-                    "banks"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2669,10 +2710,10 @@
                 }
             },
             "post": {
-                "operationId": "banks_create",
+                "operationId": "api_banks_create",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "tags": [
-                    "banks"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -2715,7 +2756,7 @@
         },
         "/api/banks/{id}/": {
             "get": {
-                "operationId": "banks_retrieve",
+                "operationId": "api_banks_retrieve",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -2729,7 +2770,7 @@
                     }
                 ],
                 "tags": [
-                    "banks"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2750,7 +2791,7 @@
                 }
             },
             "put": {
-                "operationId": "banks_update",
+                "operationId": "api_banks_update",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -2764,7 +2805,7 @@
                     }
                 ],
                 "tags": [
-                    "banks"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -2805,7 +2846,7 @@
                 }
             },
             "patch": {
-                "operationId": "banks_partial_update",
+                "operationId": "api_banks_partial_update",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -2819,7 +2860,7 @@
                     }
                 ],
                 "tags": [
-                    "banks"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -2859,7 +2900,7 @@
                 }
             },
             "delete": {
-                "operationId": "banks_destroy",
+                "operationId": "api_banks_destroy",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -2873,7 +2914,7 @@
                     }
                 ],
                 "tags": [
-                    "banks"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2889,10 +2930,10 @@
         },
         "/api/countries/": {
             "get": {
-                "operationId": "countries_list",
+                "operationId": "api_countries_list",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "tags": [
-                    "countries"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2916,10 +2957,10 @@
                 }
             },
             "post": {
-                "operationId": "countries_create",
+                "operationId": "api_countries_create",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "tags": [
-                    "countries"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -2962,7 +3003,7 @@
         },
         "/api/countries/{id}/": {
             "get": {
-                "operationId": "countries_retrieve",
+                "operationId": "api_countries_retrieve",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -2976,7 +3017,7 @@
                     }
                 ],
                 "tags": [
-                    "countries"
+                    "api"
                 ],
                 "security": [
                     {
@@ -2997,7 +3038,7 @@
                 }
             },
             "put": {
-                "operationId": "countries_update",
+                "operationId": "api_countries_update",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -3011,7 +3052,7 @@
                     }
                 ],
                 "tags": [
-                    "countries"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -3052,7 +3093,7 @@
                 }
             },
             "patch": {
-                "operationId": "countries_partial_update",
+                "operationId": "api_countries_partial_update",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -3066,7 +3107,7 @@
                     }
                 ],
                 "tags": [
-                    "countries"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -3106,7 +3147,7 @@
                 }
             },
             "delete": {
-                "operationId": "countries_destroy",
+                "operationId": "api_countries_destroy",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -3120,7 +3161,7 @@
                     }
                 ],
                 "tags": [
-                    "countries"
+                    "api"
                 ],
                 "security": [
                     {
@@ -3136,10 +3177,10 @@
         },
         "/api/dashboard-stats/": {
             "get": {
-                "operationId": "dashboard_stats_retrieve",
+                "operationId": "api_dashboard_stats_retrieve",
                 "description": "Estadísticas del Resumen: solo lo que el usuario ve (todas las consultas pasan por self.scope).\nCon ?agent=<id público>, quien ve toda la cartera mira solo lo que está a cargo de ese corredor (plan, 4.5).",
                 "tags": [
-                    "dashboard-stats"
+                    "api"
                 ],
                 "security": [
                     {
@@ -3153,9 +3194,307 @@
                 }
             }
         },
+        "/api/documents/": {
+            "get": {
+                "operationId": "api_documents_list",
+                "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "kind",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "receipt",
+                                "settlement"
+                            ]
+                        },
+                        "description": "* `receipt` - Comprobante de pago\n* `settlement` - Liquidación al propietario"
+                    },
+                    {
+                        "in": "query",
+                        "name": "landlord",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "Un número de página dentro del conjunto de resultados paginado.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Número de resultados a devolver por página.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "payment",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedIssuedDocumentList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "api_documents_create",
+                "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SettlementRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SettlementRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SettlementRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/IssuedDocument"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/documents/{public_id}/": {
+            "get": {
+                "operationId": "api_documents_retrieve",
+                "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "public_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "title": "Identificador público"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/IssuedDocument"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/documents/{public_id}/pdf/": {
+            "get": {
+                "operationId": "api_documents_pdf_retrieve",
+                "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "public_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "title": "Identificador público"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/documents/{public_id}/void/": {
+            "post": {
+                "operationId": "api_documents_void_create",
+                "description": "Anula una liquidación: sus cuotas y gastos quedan libres para liquidarse de nuevo.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "public_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "title": "Identificador público"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/VoidRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/VoidRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/VoidRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/IssuedDocument"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/documents/preview/": {
+            "get": {
+                "operationId": "api_documents_preview_retrieve",
+                "description": "La liquidación como quedaría si se emitiera ahora, y por qué no se puede si es el caso.",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "landlord",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "month",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "AAAA-MM",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/expenses/": {
             "get": {
-                "operationId": "expenses_list",
+                "operationId": "api_expenses_list",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -3232,7 +3571,7 @@
                     }
                 ],
                 "tags": [
-                    "expenses"
+                    "api"
                 ],
                 "security": [
                     {
@@ -3253,10 +3592,10 @@
                 }
             },
             "post": {
-                "operationId": "expenses_create",
+                "operationId": "api_expenses_create",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "tags": [
-                    "expenses"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -3299,7 +3638,7 @@
         },
         "/api/expenses/{public_id}/": {
             "get": {
-                "operationId": "expenses_retrieve",
+                "operationId": "api_expenses_retrieve",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -3314,7 +3653,7 @@
                     }
                 ],
                 "tags": [
-                    "expenses"
+                    "api"
                 ],
                 "security": [
                     {
@@ -3335,7 +3674,7 @@
                 }
             },
             "put": {
-                "operationId": "expenses_update",
+                "operationId": "api_expenses_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -3350,7 +3689,7 @@
                     }
                 ],
                 "tags": [
-                    "expenses"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -3391,7 +3730,7 @@
                 }
             },
             "patch": {
-                "operationId": "expenses_partial_update",
+                "operationId": "api_expenses_partial_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -3406,7 +3745,7 @@
                     }
                 ],
                 "tags": [
-                    "expenses"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -3446,7 +3785,7 @@
                 }
             },
             "delete": {
-                "operationId": "expenses_destroy",
+                "operationId": "api_expenses_destroy",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -3461,7 +3800,7 @@
                     }
                 ],
                 "tags": [
-                    "expenses"
+                    "api"
                 ],
                 "security": [
                     {
@@ -3477,10 +3816,10 @@
         },
         "/api/health/": {
             "get": {
-                "operationId": "health_retrieve",
+                "operationId": "api_health_retrieve",
                 "description": "Public health check endpoint for uptime monitoring and frontend connectivity verification.",
                 "tags": [
-                    "health"
+                    "api"
                 ],
                 "security": [
                     {
@@ -3497,7 +3836,7 @@
         },
         "/api/landlords/": {
             "get": {
-                "operationId": "landlords_list",
+                "operationId": "api_landlords_list",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -3557,7 +3896,7 @@
                     }
                 ],
                 "tags": [
-                    "landlords"
+                    "api"
                 ],
                 "security": [
                     {
@@ -3578,10 +3917,10 @@
                 }
             },
             "post": {
-                "operationId": "landlords_create",
+                "operationId": "api_landlords_create",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "tags": [
-                    "landlords"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -3624,7 +3963,7 @@
         },
         "/api/landlords/{public_id}/": {
             "get": {
-                "operationId": "landlords_retrieve",
+                "operationId": "api_landlords_retrieve",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -3639,7 +3978,7 @@
                     }
                 ],
                 "tags": [
-                    "landlords"
+                    "api"
                 ],
                 "security": [
                     {
@@ -3660,7 +3999,7 @@
                 }
             },
             "put": {
-                "operationId": "landlords_update",
+                "operationId": "api_landlords_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -3675,7 +4014,7 @@
                     }
                 ],
                 "tags": [
-                    "landlords"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -3716,7 +4055,7 @@
                 }
             },
             "patch": {
-                "operationId": "landlords_partial_update",
+                "operationId": "api_landlords_partial_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -3731,7 +4070,7 @@
                     }
                 ],
                 "tags": [
-                    "landlords"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -3771,7 +4110,7 @@
                 }
             },
             "delete": {
-                "operationId": "landlords_destroy",
+                "operationId": "api_landlords_destroy",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -3786,7 +4125,7 @@
                     }
                 ],
                 "tags": [
-                    "landlords"
+                    "api"
                 ],
                 "security": [
                     {
@@ -3802,10 +4141,10 @@
         },
         "/api/notifications/": {
             "get": {
-                "operationId": "notifications_list",
+                "operationId": "api_notifications_list",
                 "description": "Detalle por identificador público: `/api/<recurso>/<uuid>/`. Un id entero, un UUID que no existe\ny uno de otra corredora responden el mismo 404, con el mismo mensaje.",
                 "tags": [
-                    "notifications"
+                    "api"
                 ],
                 "security": [
                     {
@@ -3829,10 +4168,10 @@
                 }
             },
             "post": {
-                "operationId": "notifications_create",
+                "operationId": "api_notifications_create",
                 "description": "Detalle por identificador público: `/api/<recurso>/<uuid>/`. Un id entero, un UUID que no existe\ny uno de otra corredora responden el mismo 404, con el mismo mensaje.",
                 "tags": [
-                    "notifications"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -3875,7 +4214,7 @@
         },
         "/api/notifications/{public_id}/": {
             "get": {
-                "operationId": "notifications_retrieve",
+                "operationId": "api_notifications_retrieve",
                 "description": "Detalle por identificador público: `/api/<recurso>/<uuid>/`. Un id entero, un UUID que no existe\ny uno de otra corredora responden el mismo 404, con el mismo mensaje.",
                 "parameters": [
                     {
@@ -3890,7 +4229,7 @@
                     }
                 ],
                 "tags": [
-                    "notifications"
+                    "api"
                 ],
                 "security": [
                     {
@@ -3911,7 +4250,7 @@
                 }
             },
             "put": {
-                "operationId": "notifications_update",
+                "operationId": "api_notifications_update",
                 "description": "Detalle por identificador público: `/api/<recurso>/<uuid>/`. Un id entero, un UUID que no existe\ny uno de otra corredora responden el mismo 404, con el mismo mensaje.",
                 "parameters": [
                     {
@@ -3926,7 +4265,7 @@
                     }
                 ],
                 "tags": [
-                    "notifications"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -3967,7 +4306,7 @@
                 }
             },
             "patch": {
-                "operationId": "notifications_partial_update",
+                "operationId": "api_notifications_partial_update",
                 "description": "Detalle por identificador público: `/api/<recurso>/<uuid>/`. Un id entero, un UUID que no existe\ny uno de otra corredora responden el mismo 404, con el mismo mensaje.",
                 "parameters": [
                     {
@@ -3982,7 +4321,7 @@
                     }
                 ],
                 "tags": [
-                    "notifications"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -4022,7 +4361,7 @@
                 }
             },
             "delete": {
-                "operationId": "notifications_destroy",
+                "operationId": "api_notifications_destroy",
                 "description": "Detalle por identificador público: `/api/<recurso>/<uuid>/`. Un id entero, un UUID que no existe\ny uno de otra corredora responden el mismo 404, con el mismo mensaje.",
                 "parameters": [
                     {
@@ -4037,7 +4376,7 @@
                     }
                 ],
                 "tags": [
-                    "notifications"
+                    "api"
                 ],
                 "security": [
                     {
@@ -4053,7 +4392,7 @@
         },
         "/api/notifications/{public_id}/mark_read/": {
             "post": {
-                "operationId": "notifications_mark_read_create",
+                "operationId": "api_notifications_mark_read_create",
                 "description": "Detalle por identificador público: `/api/<recurso>/<uuid>/`. Un id entero, un UUID que no existe\ny uno de otra corredora responden el mismo 404, con el mismo mensaje.",
                 "parameters": [
                     {
@@ -4068,7 +4407,7 @@
                     }
                 ],
                 "tags": [
-                    "notifications"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -4111,10 +4450,10 @@
         },
         "/api/notifications/mark_all_read/": {
             "post": {
-                "operationId": "notifications_mark_all_read_create",
+                "operationId": "api_notifications_mark_all_read_create",
                 "description": "Detalle por identificador público: `/api/<recurso>/<uuid>/`. Un id entero, un UUID que no existe\ny uno de otra corredora responden el mismo 404, con el mismo mensaje.",
                 "tags": [
-                    "notifications"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -4157,10 +4496,10 @@
         },
         "/api/organization/": {
             "get": {
-                "operationId": "organization_retrieve",
+                "operationId": "api_organization_retrieve",
                 "description": "GET y PATCH de la corredora del usuario (api/organization/). Todos la leen; el titular y los\nadministradores la editan (también el modo de acceso a las propiedades). El objeto es siempre la\ncorredora de quien pide: no hay id en la URL. El logo se sube como multipart.",
                 "tags": [
-                    "organization"
+                    "api"
                 ],
                 "security": [
                     {
@@ -4181,10 +4520,10 @@
                 }
             },
             "put": {
-                "operationId": "organization_update",
+                "operationId": "api_organization_update",
                 "description": "GET y PATCH de la corredora del usuario (api/organization/). Todos la leen; el titular y los\nadministradores la editan (también el modo de acceso a las propiedades). El objeto es siempre la\ncorredora de quien pide: no hay id en la URL. El logo se sube como multipart.",
                 "tags": [
-                    "organization"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -4225,10 +4564,10 @@
                 }
             },
             "patch": {
-                "operationId": "organization_partial_update",
+                "operationId": "api_organization_partial_update",
                 "description": "GET y PATCH de la corredora del usuario (api/organization/). Todos la leen; el titular y los\nadministradores la editan (también el modo de acceso a las propiedades). El objeto es siempre la\ncorredora de quien pide: no hay id en la URL. El logo se sube como multipart.",
                 "tags": [
-                    "organization"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -4270,10 +4609,10 @@
         },
         "/api/organization/transfer-ownership/": {
             "post": {
-                "operationId": "organization_transfer_ownership_create",
+                "operationId": "api_organization_transfer_ownership_create",
                 "description": "POST api/organization/transfer-ownership/ {new_titular, password}: el titular de una persona\njurídica entrega la titularidad y queda como Administrador (plan, sección 4.2). Cuando el titular\nno puede hacerlo, lo hará el staff de Nua desde la consola, con verificación de identidad.",
                 "tags": [
-                    "organization"
+                    "api"
                 ],
                 "security": [
                     {
@@ -4289,7 +4628,7 @@
         },
         "/api/payments/": {
             "get": {
-                "operationId": "payments_list",
+                "operationId": "api_payments_list",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -4379,7 +4718,7 @@
                     }
                 ],
                 "tags": [
-                    "payments"
+                    "api"
                 ],
                 "security": [
                     {
@@ -4400,10 +4739,10 @@
                 }
             },
             "post": {
-                "operationId": "payments_create",
+                "operationId": "api_payments_create",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "tags": [
-                    "payments"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -4446,7 +4785,7 @@
         },
         "/api/payments/{public_id}/": {
             "get": {
-                "operationId": "payments_retrieve",
+                "operationId": "api_payments_retrieve",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -4461,7 +4800,7 @@
                     }
                 ],
                 "tags": [
-                    "payments"
+                    "api"
                 ],
                 "security": [
                     {
@@ -4482,7 +4821,7 @@
                 }
             },
             "put": {
-                "operationId": "payments_update",
+                "operationId": "api_payments_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -4497,7 +4836,7 @@
                     }
                 ],
                 "tags": [
-                    "payments"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -4538,7 +4877,7 @@
                 }
             },
             "patch": {
-                "operationId": "payments_partial_update",
+                "operationId": "api_payments_partial_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -4553,7 +4892,7 @@
                     }
                 ],
                 "tags": [
-                    "payments"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -4593,7 +4932,7 @@
                 }
             },
             "delete": {
-                "operationId": "payments_destroy",
+                "operationId": "api_payments_destroy",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -4608,7 +4947,7 @@
                     }
                 ],
                 "tags": [
-                    "payments"
+                    "api"
                 ],
                 "security": [
                     {
@@ -4622,9 +4961,48 @@
                 }
             }
         },
+        "/api/payments/{public_id}/receipt/": {
+            "get": {
+                "operationId": "api_payments_receipt_retrieve",
+                "description": "El comprobante en PDF de una cuota pagada. El de un pago anterior a los comprobantes se emite al pedirlo.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "public_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "title": "Identificador público"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/people/": {
             "get": {
-                "operationId": "people_list",
+                "operationId": "api_people_list",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -4675,7 +5053,7 @@
                     }
                 ],
                 "tags": [
-                    "people"
+                    "api"
                 ],
                 "security": [
                     {
@@ -4696,10 +5074,10 @@
                 }
             },
             "post": {
-                "operationId": "people_create",
+                "operationId": "api_people_create",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "tags": [
-                    "people"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -4742,7 +5120,7 @@
         },
         "/api/people/{public_id}/": {
             "get": {
-                "operationId": "people_retrieve",
+                "operationId": "api_people_retrieve",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -4757,7 +5135,7 @@
                     }
                 ],
                 "tags": [
-                    "people"
+                    "api"
                 ],
                 "security": [
                     {
@@ -4778,7 +5156,7 @@
                 }
             },
             "put": {
-                "operationId": "people_update",
+                "operationId": "api_people_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -4793,7 +5171,7 @@
                     }
                 ],
                 "tags": [
-                    "people"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -4834,7 +5212,7 @@
                 }
             },
             "patch": {
-                "operationId": "people_partial_update",
+                "operationId": "api_people_partial_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -4849,7 +5227,7 @@
                     }
                 ],
                 "tags": [
-                    "people"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -4889,7 +5267,7 @@
                 }
             },
             "delete": {
-                "operationId": "people_destroy",
+                "operationId": "api_people_destroy",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -4904,7 +5282,7 @@
                     }
                 ],
                 "tags": [
-                    "people"
+                    "api"
                 ],
                 "security": [
                     {
@@ -4920,10 +5298,10 @@
         },
         "/api/people/summary/": {
             "get": {
-                "operationId": "people_summary_retrieve",
+                "operationId": "api_people_summary_retrieve",
                 "description": "Cuántos propietarios y arrendatarios hay, cuántos arrendatarios tienen contrato vigente y cuántos deben cuotas.",
                 "tags": [
-                    "people"
+                    "api"
                 ],
                 "security": [
                     {
@@ -4946,7 +5324,7 @@
         },
         "/api/properties/": {
             "get": {
-                "operationId": "properties_list",
+                "operationId": "api_properties_list",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -5043,7 +5421,7 @@
                     }
                 ],
                 "tags": [
-                    "properties"
+                    "api"
                 ],
                 "security": [
                     {
@@ -5064,10 +5442,10 @@
                 }
             },
             "post": {
-                "operationId": "properties_create",
+                "operationId": "api_properties_create",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "tags": [
-                    "properties"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -5110,7 +5488,7 @@
         },
         "/api/properties/{public_id}/": {
             "get": {
-                "operationId": "properties_retrieve",
+                "operationId": "api_properties_retrieve",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -5125,7 +5503,7 @@
                     }
                 ],
                 "tags": [
-                    "properties"
+                    "api"
                 ],
                 "security": [
                     {
@@ -5146,7 +5524,7 @@
                 }
             },
             "put": {
-                "operationId": "properties_update",
+                "operationId": "api_properties_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -5161,7 +5539,7 @@
                     }
                 ],
                 "tags": [
-                    "properties"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -5202,7 +5580,7 @@
                 }
             },
             "patch": {
-                "operationId": "properties_partial_update",
+                "operationId": "api_properties_partial_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -5217,7 +5595,7 @@
                     }
                 ],
                 "tags": [
-                    "properties"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -5257,7 +5635,7 @@
                 }
             },
             "delete": {
-                "operationId": "properties_destroy",
+                "operationId": "api_properties_destroy",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -5272,7 +5650,7 @@
                     }
                 ],
                 "tags": [
-                    "properties"
+                    "api"
                 ],
                 "security": [
                     {
@@ -5288,7 +5666,7 @@
         },
         "/api/properties/{public_id}/archive/": {
             "post": {
-                "operationId": "properties_archive_create",
+                "operationId": "api_properties_archive_create",
                 "description": "Archiva una propiedad (POST {reason?}): sale de las listas, deja de contar para el límite del\nplan y no admite contratos ni ediciones; conserva su historial. No se archiva con un contrato\nvigente, por terminar o por comenzar (plan, sección 4.6).",
                 "parameters": [
                     {
@@ -5303,7 +5681,7 @@
                     }
                 ],
                 "tags": [
-                    "properties"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -5346,7 +5724,7 @@
         },
         "/api/properties/{public_id}/unarchive/": {
             "post": {
-                "operationId": "properties_unarchive_create",
+                "operationId": "api_properties_unarchive_create",
                 "description": "Desarchiva una propiedad si el cupo del plan lo permite.",
                 "parameters": [
                     {
@@ -5361,7 +5739,7 @@
                     }
                 ],
                 "tags": [
-                    "properties"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -5404,10 +5782,10 @@
         },
         "/api/properties/assign-agent/": {
             "post": {
-                "operationId": "properties_assign_agent_create",
+                "operationId": "api_properties_assign_agent_create",
                 "description": "Reasigna el corredor a cargo de varias propiedades (POST {properties: [ids], agent: id}, con los\nidentificadores públicos). Solo el titular, los administradores y los supervisores de una\npersona jurídica (plan, sección 4.5).",
                 "tags": [
-                    "properties"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -5450,10 +5828,10 @@
         },
         "/api/properties/filters/": {
             "get": {
-                "operationId": "properties_filters_retrieve",
+                "operationId": "api_properties_filters_retrieve",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "tags": [
-                    "properties"
+                    "api"
                 ],
                 "security": [
                     {
@@ -5476,10 +5854,10 @@
         },
         "/api/properties/summary/": {
             "get": {
-                "operationId": "properties_summary_retrieve",
+                "operationId": "api_properties_summary_retrieve",
                 "description": "Cantidad de propiedades de la cartera (sin las archivadas, que van aparte), arrendadas y\ndisponibles (B4), con ?search=, ?property_type= y ?agent= (no ?available= ni ?agent__isnull=,\nque es lo que se cuenta). También cuenta los propietarios y cuál propiedad lleva más tiempo\ndisponible. No suma el valor de las propiedades: el total de la cartera no le dice nada a la\ncorredora y se quitó de Propiedades (2026-11-25).",
                 "tags": [
-                    "properties"
+                    "api"
                 ],
                 "security": [
                     {
@@ -5502,7 +5880,7 @@
         },
         "/api/property-images/": {
             "get": {
-                "operationId": "property_images_list",
+                "operationId": "api_property_images_list",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -5525,7 +5903,7 @@
                     }
                 ],
                 "tags": [
-                    "property-images"
+                    "api"
                 ],
                 "security": [
                     {
@@ -5546,10 +5924,10 @@
                 }
             },
             "post": {
-                "operationId": "property_images_create",
+                "operationId": "api_property_images_create",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "tags": [
-                    "property-images"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -5592,7 +5970,7 @@
         },
         "/api/property-images/{public_id}/": {
             "get": {
-                "operationId": "property_images_retrieve",
+                "operationId": "api_property_images_retrieve",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -5607,7 +5985,7 @@
                     }
                 ],
                 "tags": [
-                    "property-images"
+                    "api"
                 ],
                 "security": [
                     {
@@ -5628,7 +6006,7 @@
                 }
             },
             "put": {
-                "operationId": "property_images_update",
+                "operationId": "api_property_images_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -5643,7 +6021,7 @@
                     }
                 ],
                 "tags": [
-                    "property-images"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -5684,7 +6062,7 @@
                 }
             },
             "patch": {
-                "operationId": "property_images_partial_update",
+                "operationId": "api_property_images_partial_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -5699,7 +6077,7 @@
                     }
                 ],
                 "tags": [
-                    "property-images"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -5739,7 +6117,7 @@
                 }
             },
             "delete": {
-                "operationId": "property_images_destroy",
+                "operationId": "api_property_images_destroy",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -5754,7 +6132,7 @@
                     }
                 ],
                 "tags": [
-                    "property-images"
+                    "api"
                 ],
                 "security": [
                     {
@@ -5770,10 +6148,10 @@
         },
         "/api/property-types/": {
             "get": {
-                "operationId": "property_types_list",
+                "operationId": "api_property_types_list",
                 "description": "Tipos de propiedad: los globales de Nua (sin corredora, solo lectura aquí) más los propios de la\ncorredora, que su titular o un administrador crea y elimina. `properties_count` cuenta solo las\npropiedades de la corredora, también en los tipos globales.",
                 "tags": [
-                    "property-types"
+                    "api"
                 ],
                 "security": [
                     {
@@ -5797,10 +6175,10 @@
                 }
             },
             "post": {
-                "operationId": "property_types_create",
+                "operationId": "api_property_types_create",
                 "description": "Tipos de propiedad: los globales de Nua (sin corredora, solo lectura aquí) más los propios de la\ncorredora, que su titular o un administrador crea y elimina. `properties_count` cuenta solo las\npropiedades de la corredora, también en los tipos globales.",
                 "tags": [
-                    "property-types"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -5843,7 +6221,7 @@
         },
         "/api/property-types/{public_id}/": {
             "get": {
-                "operationId": "property_types_retrieve",
+                "operationId": "api_property_types_retrieve",
                 "description": "Tipos de propiedad: los globales de Nua (sin corredora, solo lectura aquí) más los propios de la\ncorredora, que su titular o un administrador crea y elimina. `properties_count` cuenta solo las\npropiedades de la corredora, también en los tipos globales.",
                 "parameters": [
                     {
@@ -5858,7 +6236,7 @@
                     }
                 ],
                 "tags": [
-                    "property-types"
+                    "api"
                 ],
                 "security": [
                     {
@@ -5879,7 +6257,7 @@
                 }
             },
             "put": {
-                "operationId": "property_types_update",
+                "operationId": "api_property_types_update",
                 "description": "Tipos de propiedad: los globales de Nua (sin corredora, solo lectura aquí) más los propios de la\ncorredora, que su titular o un administrador crea y elimina. `properties_count` cuenta solo las\npropiedades de la corredora, también en los tipos globales.",
                 "parameters": [
                     {
@@ -5894,7 +6272,7 @@
                     }
                 ],
                 "tags": [
-                    "property-types"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -5935,7 +6313,7 @@
                 }
             },
             "patch": {
-                "operationId": "property_types_partial_update",
+                "operationId": "api_property_types_partial_update",
                 "description": "Tipos de propiedad: los globales de Nua (sin corredora, solo lectura aquí) más los propios de la\ncorredora, que su titular o un administrador crea y elimina. `properties_count` cuenta solo las\npropiedades de la corredora, también en los tipos globales.",
                 "parameters": [
                     {
@@ -5950,7 +6328,7 @@
                     }
                 ],
                 "tags": [
-                    "property-types"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -5990,7 +6368,7 @@
                 }
             },
             "delete": {
-                "operationId": "property_types_destroy",
+                "operationId": "api_property_types_destroy",
                 "description": "Tipos de propiedad: los globales de Nua (sin corredora, solo lectura aquí) más los propios de la\ncorredora, que su titular o un administrador crea y elimina. `properties_count` cuenta solo las\npropiedades de la corredora, también en los tipos globales.",
                 "parameters": [
                     {
@@ -6005,7 +6383,7 @@
                     }
                 ],
                 "tags": [
-                    "property-types"
+                    "api"
                 ],
                 "security": [
                     {
@@ -6021,7 +6399,7 @@
         },
         "/api/regions/": {
             "get": {
-                "operationId": "regions_list",
+                "operationId": "api_regions_list",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -6033,7 +6411,7 @@
                     }
                 ],
                 "tags": [
-                    "regions"
+                    "api"
                 ],
                 "security": [
                     {
@@ -6057,10 +6435,10 @@
                 }
             },
             "post": {
-                "operationId": "regions_create",
+                "operationId": "api_regions_create",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "tags": [
-                    "regions"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -6103,7 +6481,7 @@
         },
         "/api/regions/{id}/": {
             "get": {
-                "operationId": "regions_retrieve",
+                "operationId": "api_regions_retrieve",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -6117,7 +6495,7 @@
                     }
                 ],
                 "tags": [
-                    "regions"
+                    "api"
                 ],
                 "security": [
                     {
@@ -6138,7 +6516,7 @@
                 }
             },
             "put": {
-                "operationId": "regions_update",
+                "operationId": "api_regions_update",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -6152,7 +6530,7 @@
                     }
                 ],
                 "tags": [
-                    "regions"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -6193,7 +6571,7 @@
                 }
             },
             "patch": {
-                "operationId": "regions_partial_update",
+                "operationId": "api_regions_partial_update",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -6207,7 +6585,7 @@
                     }
                 ],
                 "tags": [
-                    "regions"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -6247,7 +6625,7 @@
                 }
             },
             "delete": {
-                "operationId": "regions_destroy",
+                "operationId": "api_regions_destroy",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -6261,7 +6639,7 @@
                     }
                 ],
                 "tags": [
-                    "regions"
+                    "api"
                 ],
                 "security": [
                     {
@@ -6277,7 +6655,7 @@
         },
         "/api/rentals/": {
             "get": {
-                "operationId": "rentals_list",
+                "operationId": "api_rentals_list",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -6353,7 +6731,7 @@
                     }
                 ],
                 "tags": [
-                    "rentals"
+                    "api"
                 ],
                 "security": [
                     {
@@ -6374,10 +6752,10 @@
                 }
             },
             "post": {
-                "operationId": "rentals_create",
+                "operationId": "api_rentals_create",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "tags": [
-                    "rentals"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -6420,7 +6798,7 @@
         },
         "/api/rentals/{public_id}/": {
             "get": {
-                "operationId": "rentals_retrieve",
+                "operationId": "api_rentals_retrieve",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -6435,7 +6813,7 @@
                     }
                 ],
                 "tags": [
-                    "rentals"
+                    "api"
                 ],
                 "security": [
                     {
@@ -6456,7 +6834,7 @@
                 }
             },
             "put": {
-                "operationId": "rentals_update",
+                "operationId": "api_rentals_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -6471,7 +6849,7 @@
                     }
                 ],
                 "tags": [
-                    "rentals"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -6512,7 +6890,7 @@
                 }
             },
             "patch": {
-                "operationId": "rentals_partial_update",
+                "operationId": "api_rentals_partial_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -6527,7 +6905,7 @@
                     }
                 ],
                 "tags": [
-                    "rentals"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -6567,7 +6945,7 @@
                 }
             },
             "delete": {
-                "operationId": "rentals_destroy",
+                "operationId": "api_rentals_destroy",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -6582,7 +6960,7 @@
                     }
                 ],
                 "tags": [
-                    "rentals"
+                    "api"
                 ],
                 "security": [
                     {
@@ -6596,12 +6974,106 @@
                 }
             }
         },
+        "/api/rentals/{public_id}/history/": {
+            "get": {
+                "operationId": "api_rentals_history_list",
+                "description": "Qué pasó con el contrato y sus cuotas, cuándo y quién lo hizo, del hecho más reciente al primero (RF11).",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "active",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "ordering",
+                        "required": false,
+                        "in": "query",
+                        "description": "Qué campo usar para ordenar los resultados.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "property",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "path",
+                        "name": "public_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "title": "Identificador público"
+                        },
+                        "required": true
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "Un término de búsqueda.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "current",
+                                "ended",
+                                "ending",
+                                "upcoming"
+                            ]
+                        },
+                        "description": "* `current` - Vigente\n* `ending` - Por terminar\n* `upcoming` - Por comenzar\n* `ended` - Finalizado"
+                    },
+                    {
+                        "in": "query",
+                        "name": "tenant",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/HistoryEvent"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/rentals/summary/": {
             "get": {
-                "operationId": "rentals_summary_retrieve",
+                "operationId": "api_rentals_summary_retrieve",
                 "description": "Cantidad y suma mensual de los contratos por estado, para los filtros y el total de Arriendos.\nRespeta ?search= (no los filtros de estado, que son justamente lo que se cuenta).",
                 "tags": [
-                    "rentals"
+                    "api"
                 ],
                 "security": [
                     {
@@ -6624,7 +7096,7 @@
         },
         "/api/risk-assessments/": {
             "get": {
-                "operationId": "risk_assessments_list",
+                "operationId": "api_risk_assessments_list",
                 "description": "Evaluaciones de riesgo guardadas (B7): ?person= y ?rental= para las fichas, de la más reciente\na la más antigua. No se editan: si cambian los datos, se evalúa de nuevo.",
                 "parameters": [
                     {
@@ -6661,7 +7133,7 @@
                     }
                 ],
                 "tags": [
-                    "risk-assessments"
+                    "api"
                 ],
                 "security": [
                     {
@@ -6682,10 +7154,10 @@
                 }
             },
             "post": {
-                "operationId": "risk_assessments_create",
+                "operationId": "api_risk_assessments_create",
                 "description": "Evaluaciones de riesgo guardadas (B7): ?person= y ?rental= para las fichas, de la más reciente\na la más antigua. No se editan: si cambian los datos, se evalúa de nuevo.",
                 "tags": [
-                    "risk-assessments"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -6728,7 +7200,7 @@
         },
         "/api/risk-assessments/{public_id}/": {
             "get": {
-                "operationId": "risk_assessments_retrieve",
+                "operationId": "api_risk_assessments_retrieve",
                 "description": "Evaluaciones de riesgo guardadas (B7): ?person= y ?rental= para las fichas, de la más reciente\na la más antigua. No se editan: si cambian los datos, se evalúa de nuevo.",
                 "parameters": [
                     {
@@ -6743,7 +7215,7 @@
                     }
                 ],
                 "tags": [
-                    "risk-assessments"
+                    "api"
                 ],
                 "security": [
                     {
@@ -6764,7 +7236,7 @@
                 }
             },
             "delete": {
-                "operationId": "risk_assessments_destroy",
+                "operationId": "api_risk_assessments_destroy",
                 "description": "Evaluaciones de riesgo guardadas (B7): ?person= y ?rental= para las fichas, de la más reciente\na la más antigua. No se editan: si cambian los datos, se evalúa de nuevo.",
                 "parameters": [
                     {
@@ -6779,7 +7251,7 @@
                     }
                 ],
                 "tags": [
-                    "risk-assessments"
+                    "api"
                 ],
                 "security": [
                     {
@@ -6795,10 +7267,10 @@
         },
         "/api/scoring/options/": {
             "get": {
-                "operationId": "scoring_options_retrieve",
+                "operationId": "api_scoring_options_retrieve",
                 "description": "Retorna opciones de configuración, regiones y comunas completas de Chile y perfiles de prueba.",
                 "tags": [
-                    "scoring"
+                    "api"
                 ],
                 "security": [
                     {
@@ -6814,10 +7286,10 @@
         },
         "/api/scoring/predict/": {
             "post": {
-                "operationId": "scoring_predict_create",
+                "operationId": "api_scoring_predict_create",
                 "description": "Calcula la probabilidad de morosidad y retorna el score de riesgo (0-100), alertas y recomendación.",
                 "tags": [
-                    "scoring"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -6859,7 +7331,7 @@
         },
         "/api/tenants/": {
             "get": {
-                "operationId": "tenants_list",
+                "operationId": "api_tenants_list",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -6919,7 +7391,7 @@
                     }
                 ],
                 "tags": [
-                    "tenants"
+                    "api"
                 ],
                 "security": [
                     {
@@ -6940,10 +7412,10 @@
                 }
             },
             "post": {
-                "operationId": "tenants_create",
+                "operationId": "api_tenants_create",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "tags": [
-                    "tenants"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -6986,7 +7458,7 @@
         },
         "/api/tenants/{public_id}/": {
             "get": {
-                "operationId": "tenants_retrieve",
+                "operationId": "api_tenants_retrieve",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -7001,7 +7473,7 @@
                     }
                 ],
                 "tags": [
-                    "tenants"
+                    "api"
                 ],
                 "security": [
                     {
@@ -7022,7 +7494,7 @@
                 }
             },
             "put": {
-                "operationId": "tenants_update",
+                "operationId": "api_tenants_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -7037,7 +7509,7 @@
                     }
                 ],
                 "tags": [
-                    "tenants"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -7078,7 +7550,7 @@
                 }
             },
             "patch": {
-                "operationId": "tenants_partial_update",
+                "operationId": "api_tenants_partial_update",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -7093,7 +7565,7 @@
                     }
                 ],
                 "tags": [
-                    "tenants"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -7133,7 +7605,7 @@
                 }
             },
             "delete": {
-                "operationId": "tenants_destroy",
+                "operationId": "api_tenants_destroy",
                 "description": "Para los ViewSets de la cartera: lista, detalle, edición y borrado solo ven lo que el usuario ve\n(un id ajeno da 404) y lo que se crea queda en su corredora, registrado a su nombre. Las acciones\npropias (summary, dashboard) usan self.scope(queryset) con el mismo criterio. El detalle se busca\npor el identificador público (core/public_ids.py), nunca por el id entero.",
                 "parameters": [
                     {
@@ -7148,7 +7620,7 @@
                     }
                 ],
                 "tags": [
-                    "tenants"
+                    "api"
                 ],
                 "security": [
                     {
@@ -7164,7 +7636,7 @@
         },
         "/api/towns/": {
             "get": {
-                "operationId": "towns_list",
+                "operationId": "api_towns_list",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -7176,7 +7648,7 @@
                     }
                 ],
                 "tags": [
-                    "towns"
+                    "api"
                 ],
                 "security": [
                     {
@@ -7200,10 +7672,10 @@
                 }
             },
             "post": {
-                "operationId": "towns_create",
+                "operationId": "api_towns_create",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "tags": [
-                    "towns"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -7246,7 +7718,7 @@
         },
         "/api/towns/{id}/": {
             "get": {
-                "operationId": "towns_retrieve",
+                "operationId": "api_towns_retrieve",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -7260,7 +7732,7 @@
                     }
                 ],
                 "tags": [
-                    "towns"
+                    "api"
                 ],
                 "security": [
                     {
@@ -7281,7 +7753,7 @@
                 }
             },
             "put": {
-                "operationId": "towns_update",
+                "operationId": "api_towns_update",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -7295,7 +7767,7 @@
                     }
                 ],
                 "tags": [
-                    "towns"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -7336,7 +7808,7 @@
                 }
             },
             "patch": {
-                "operationId": "towns_partial_update",
+                "operationId": "api_towns_partial_update",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -7350,7 +7822,7 @@
                     }
                 ],
                 "tags": [
-                    "towns"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -7390,7 +7862,7 @@
                 }
             },
             "delete": {
-                "operationId": "towns_destroy",
+                "operationId": "api_towns_destroy",
                 "description": "Catálogos globales de Nua (países, regiones, comunas, bancos y tipos de cuenta), iguales para\ntodas las corredoras: desde la API de la corredora solo se leen. Los edita el staff de Nua\n(por ahora en el admin de Django; después, desde la consola de plataforma).",
                 "parameters": [
                     {
@@ -7404,7 +7876,7 @@
                     }
                 ],
                 "tags": [
-                    "towns"
+                    "api"
                 ],
                 "security": [
                     {
@@ -7420,10 +7892,10 @@
         },
         "/api/uf/": {
             "get": {
-                "operationId": "uf_retrieve",
-                "description": "Valor de la UF de hoy (en la zona del usuario), de las fuentes públicas con caché diaria y guardado\nen la base de datos. Si ninguna fuente responde, entrega el último valor guardado con `stale` en\ntrue y `value_date` = el día de ese valor. `value` es null solo si nunca se obtuvo una UF.\nLo usa la cabecera del frontend.",
+                "operationId": "api_uf_retrieve",
+                "description": "Valor de la UF de hoy (en la zona del usuario), de las fuentes públicas con caché diaria y guardado\nen la base de datos. Si ninguna fuente responde, entrega el último valor guardado con `stale` en\ntrue y `value_date` = el día de ese valor. `value` es null solo si nunca se obtuvo una UF.\nLo usa la cabecera del frontend.\n\nCon ?date=AAAA-MM-DD (hoy o antes) entrega la UF exacta de ese día, o null si no se pudo obtener: el\nmonto de una cuota en UF que se pagó antes de vencer.",
                 "tags": [
-                    "uf"
+                    "api"
                 ],
                 "security": [
                     {
@@ -7439,7 +7911,7 @@
         },
         "/api/users/": {
             "get": {
-                "operationId": "users_list",
+                "operationId": "api_users_list",
                 "description": "Gestión de usuarios con control de acceso por rol (ver accounts/permissions.py), solo dentro de la\ncorredora de quien pide. Quien no administra usuarios solo ve y edita su propia cuenta.",
                 "parameters": [
                     {
@@ -7462,7 +7934,7 @@
                     }
                 ],
                 "tags": [
-                    "users"
+                    "api"
                 ],
                 "security": [
                     {
@@ -7483,10 +7955,10 @@
                 }
             },
             "post": {
-                "operationId": "users_create",
+                "operationId": "api_users_create",
                 "description": "Gestión de usuarios con control de acceso por rol (ver accounts/permissions.py), solo dentro de la\ncorredora de quien pide. Quien no administra usuarios solo ve y edita su propia cuenta.",
                 "tags": [
-                    "users"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -7529,7 +8001,7 @@
         },
         "/api/users/{public_id}/": {
             "get": {
-                "operationId": "users_retrieve",
+                "operationId": "api_users_retrieve",
                 "description": "Gestión de usuarios con control de acceso por rol (ver accounts/permissions.py), solo dentro de la\ncorredora de quien pide. Quien no administra usuarios solo ve y edita su propia cuenta.",
                 "parameters": [
                     {
@@ -7542,7 +8014,7 @@
                     }
                 ],
                 "tags": [
-                    "users"
+                    "api"
                 ],
                 "security": [
                     {
@@ -7563,7 +8035,7 @@
                 }
             },
             "put": {
-                "operationId": "users_update",
+                "operationId": "api_users_update",
                 "description": "Gestión de usuarios con control de acceso por rol (ver accounts/permissions.py), solo dentro de la\ncorredora de quien pide. Quien no administra usuarios solo ve y edita su propia cuenta.",
                 "parameters": [
                     {
@@ -7576,7 +8048,7 @@
                     }
                 ],
                 "tags": [
-                    "users"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -7617,7 +8089,7 @@
                 }
             },
             "patch": {
-                "operationId": "users_partial_update",
+                "operationId": "api_users_partial_update",
                 "description": "Gestión de usuarios con control de acceso por rol (ver accounts/permissions.py), solo dentro de la\ncorredora de quien pide. Quien no administra usuarios solo ve y edita su propia cuenta.",
                 "parameters": [
                     {
@@ -7630,7 +8102,7 @@
                     }
                 ],
                 "tags": [
-                    "users"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -7670,7 +8142,7 @@
                 }
             },
             "delete": {
-                "operationId": "users_destroy",
+                "operationId": "api_users_destroy",
                 "description": "Gestión de usuarios con control de acceso por rol (ver accounts/permissions.py), solo dentro de la\ncorredora de quien pide. Quien no administra usuarios solo ve y edita su propia cuenta.",
                 "parameters": [
                     {
@@ -7683,7 +8155,7 @@
                     }
                 ],
                 "tags": [
-                    "users"
+                    "api"
                 ],
                 "security": [
                     {
@@ -7699,10 +8171,10 @@
         },
         "/api/users/agents/": {
             "get": {
-                "operationId": "users_agents_retrieve",
+                "operationId": "api_users_agents_retrieve",
                 "description": "Quiénes pueden tener propiedades a cargo (plan, 4.5): las cuentas activas de la corredora que no\nson invitados, con lo mínimo para los selectores de \"corredor a cargo\" y el filtro del Resumen.\nLo ve todo el equipo, aunque no administre usuarios.",
                 "tags": [
-                    "users"
+                    "api"
                 ],
                 "security": [
                     {
@@ -7725,10 +8197,10 @@
         },
         "/api/users/change-password/": {
             "post": {
-                "operationId": "users_change_password_create",
+                "operationId": "api_users_change_password_create",
                 "description": "Gestión de usuarios con control de acceso por rol (ver accounts/permissions.py), solo dentro de la\ncorredora de quien pide. Quien no administra usuarios solo ve y edita su propia cuenta.",
                 "tags": [
-                    "users"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -7771,10 +8243,10 @@
         },
         "/api/users/me/": {
             "get": {
-                "operationId": "users_me_retrieve",
+                "operationId": "api_users_me_retrieve",
                 "description": "Gestión de usuarios con control de acceso por rol (ver accounts/permissions.py), solo dentro de la\ncorredora de quien pide. Quien no administra usuarios solo ve y edita su propia cuenta.",
                 "tags": [
-                    "users"
+                    "api"
                 ],
                 "security": [
                     {
@@ -7795,10 +8267,10 @@
                 }
             },
             "patch": {
-                "operationId": "users_me_partial_update",
+                "operationId": "api_users_me_partial_update",
                 "description": "Gestión de usuarios con control de acceso por rol (ver accounts/permissions.py), solo dentro de la\ncorredora de quien pide. Quien no administra usuarios solo ve y edita su propia cuenta.",
                 "tags": [
-                    "users"
+                    "api"
                 ],
                 "requestBody": {
                     "content": {
@@ -7857,6 +8329,23 @@
                 "required": [
                     "token",
                     "uid"
+                ]
+            },
+            "AppTokenRefresh": {
+                "type": "object",
+                "description": "Renovar la sesión. Un refresh de una cuenta que ya no existe es un 401, como cualquier token malo.",
+                "properties": {
+                    "refresh": {
+                        "type": "string"
+                    },
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "access",
+                    "refresh"
                 ]
             },
             "AuditEntry": {
@@ -8397,6 +8886,54 @@
                     "updated_at"
                 ]
             },
+            "HistoryEvent": {
+                "type": "object",
+                "description": "Un hecho de la historia de un contrato (properties/history.py).",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "date": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/HistoryEventTypeEnum"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "detail": {
+                        "type": "string"
+                    },
+                    "user": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "date",
+                    "detail",
+                    "id",
+                    "title",
+                    "type",
+                    "user"
+                ]
+            },
+            "HistoryEventTypeEnum": {
+                "enum": [
+                    "created",
+                    "installments",
+                    "ended",
+                    "reactivated",
+                    "updated",
+                    "paid",
+                    "annulled",
+                    "priced",
+                    "notice"
+                ],
+                "type": "string",
+                "description": "* `created` - created\n* `installments` - installments\n* `ended` - ended\n* `reactivated` - reactivated\n* `updated` - updated\n* `paid` - paid\n* `annulled` - annulled\n* `priced` - priced\n* `notice` - notice"
+            },
             "InstallmentRef": {
                 "type": "object",
                 "properties": {
@@ -8410,6 +8947,10 @@
                     },
                     "amount": {
                         "type": "integer"
+                    },
+                    "late_fee": {
+                        "type": "integer",
+                        "description": "Multa por atraso que incluye el abono."
                     },
                     "payment_date": {
                         "type": "string",
@@ -8430,19 +8971,125 @@
                     "amount",
                     "due_date",
                     "id",
+                    "late_fee",
                     "payment_date",
                     "property",
                     "rental",
                     "tenant"
                 ]
             },
-            "KindEnum": {
+            "IssuedDocument": {
+                "type": "object",
+                "description": "ModelSerializer que deja `organization` de solo lectura y limita los querysets de sus campos FK\n(simples o múltiples) a lo que ve quien hace la petición. Sin request no acepta ninguno. Como\nPublicIdModelSerializer, nombra cada registro por su identificador público.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "kind": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/IssuedDocumentKindEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "number": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "code": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "payment": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "landlord": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "month": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "total": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "issued_by_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "void": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Void"
+                            }
+                        ],
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "content_hash": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "intact": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "code",
+                    "content_hash",
+                    "created_at",
+                    "id",
+                    "intact",
+                    "issued_by_name",
+                    "kind",
+                    "landlord",
+                    "month",
+                    "number",
+                    "payment",
+                    "total",
+                    "void"
+                ]
+            },
+            "IssuedDocumentKindEnum": {
+                "enum": [
+                    "receipt",
+                    "settlement"
+                ],
+                "type": "string",
+                "description": "* `receipt` - Comprobante de pago\n* `settlement` - Liquidación al propietario"
+            },
+            "KindAb3Enum": {
                 "enum": [
                     "natural",
                     "legal"
                 ],
                 "type": "string",
                 "description": "* `natural` - Persona natural\n* `legal` - Persona jurídica"
+            },
+            "LateFeeTypeEnum": {
+                "enum": [
+                    "daily",
+                    "fixed"
+                ],
+                "type": "string",
+                "description": "* `daily` - Porcentaje por día de atraso\n* `fixed` - Monto fijo por cuota atrasada"
             },
             "Login": {
                 "type": "object",
@@ -8539,11 +9186,12 @@
             "NotificationTypeEnum": {
                 "enum": [
                     "payment_due",
+                    "payment_overdue",
                     "rental_expiring",
                     "system"
                 ],
                 "type": "string",
-                "description": "* `payment_due` - Próximo Vencimiento de Pago\n* `rental_expiring` - Arriendo por Vencer\n* `system` - Sistema"
+                "description": "* `payment_due` - Próximo Vencimiento de Pago\n* `payment_overdue` - Cuota atrasada\n* `rental_expiring` - Arriendo por Vencer\n* `system` - Sistema"
             },
             "NullEnum": {
                 "enum": [
@@ -8562,7 +9210,7 @@
                     "kind": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/KindEnum"
+                                "$ref": "#/components/schemas/KindAb3Enum"
                             }
                         ],
                         "readOnly": true
@@ -8664,6 +9312,12 @@
                     "property_access": {
                         "$ref": "#/components/schemas/PropertyAccessEnum"
                     },
+                    "remind_tenants": {
+                        "type": "boolean"
+                    },
+                    "notify_overdue": {
+                        "type": "boolean"
+                    },
                     "unassigned_properties": {
                         "type": "integer",
                         "readOnly": true
@@ -8697,7 +9351,7 @@
                 "description": "Alta atómica (plan, 3.1): corredora, suscripción y titular, con su enlace de activación.",
                 "properties": {
                     "kind": {
-                        "$ref": "#/components/schemas/KindEnum"
+                        "$ref": "#/components/schemas/KindAb3Enum"
                     },
                     "rut": {
                         "type": "string"
@@ -8787,7 +9441,7 @@
                         "readOnly": true
                     },
                     "kind": {
-                        "$ref": "#/components/schemas/KindEnum"
+                        "$ref": "#/components/schemas/KindAb3Enum"
                     },
                     "rut": {
                         "type": "string",
@@ -8928,7 +9582,7 @@
                         "readOnly": true
                     },
                     "kind": {
-                        "$ref": "#/components/schemas/KindEnum"
+                        "$ref": "#/components/schemas/KindAb3Enum"
                     },
                     "rut": {
                         "type": "string",
@@ -9092,6 +9746,37 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Expense"
+                        }
+                    }
+                }
+            },
+            "PaginatedIssuedDocumentList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/IssuedDocument"
                         }
                     }
                 }
@@ -9567,7 +10252,7 @@
                     "kind": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/KindEnum"
+                                "$ref": "#/components/schemas/KindAb3Enum"
                             }
                         ],
                         "readOnly": true
@@ -9669,6 +10354,12 @@
                     "property_access": {
                         "$ref": "#/components/schemas/PropertyAccessEnum"
                     },
+                    "remind_tenants": {
+                        "type": "boolean"
+                    },
+                    "notify_overdue": {
+                        "type": "boolean"
+                    },
                     "unassigned_properties": {
                         "type": "integer",
                         "readOnly": true
@@ -9764,9 +10455,21 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "estimated": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "rental_detail": {
                         "type": "string",
                         "readOnly": true
+                    },
+                    "late_fee_due": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "charge_late_fee": {
+                        "type": "boolean",
+                        "writeOnly": true
                     },
                     "created_at": {
                         "type": "string",
@@ -9798,6 +10501,26 @@
                         "maximum": 2147483647,
                         "minimum": -2147483648
                     },
+                    "amount_uf": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "uf_value": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "uf_date": {
+                        "type": "string",
+                        "format": "date",
+                        "readOnly": true,
+                        "nullable": true
+                    },
                     "payment_method": {
                         "nullable": true,
                         "oneOf": [
@@ -9812,11 +10535,13 @@
                             }
                         ]
                     },
-                    "receipt_pdf": {
-                        "type": "string",
-                        "format": "uri",
-                        "readOnly": true,
-                        "nullable": true
+                    "late_fee": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "late_fee_waived": {
+                        "type": "integer",
+                        "readOnly": true
                     },
                     "organization": {
                         "type": "string",
@@ -10210,6 +10935,12 @@
                     "active": {
                         "type": "boolean"
                     },
+                    "management_fee_percent": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
                     "archived_at": {
                         "type": "string",
                         "format": "date-time",
@@ -10419,6 +11150,15 @@
                         "maximum": 2147483647,
                         "minimum": -2147483648
                     },
+                    "is_uf": {
+                        "type": "boolean"
+                    },
+                    "price_uf": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
                     "duration_months": {
                         "type": "integer",
                         "maximum": 2147483647,
@@ -10436,6 +11176,33 @@
                         "maximum": 2147483647,
                         "minimum": -2147483648,
                         "nullable": true
+                    },
+                    "prorated_uf": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "late_fee_type": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/LateFeeTypeEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/BlankEnum"
+                            }
+                        ]
+                    },
+                    "late_fee_value": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "late_fee_grace_days": {
+                        "type": "integer",
+                        "maximum": 32767,
+                        "minimum": 0
                     },
                     "payment_method": {
                         "$ref": "#/components/schemas/PaymentMethodEnum"
@@ -10653,9 +11420,21 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "estimated": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "rental_detail": {
                         "type": "string",
                         "readOnly": true
+                    },
+                    "late_fee_due": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "charge_late_fee": {
+                        "type": "boolean",
+                        "writeOnly": true
                     },
                     "created_at": {
                         "type": "string",
@@ -10687,6 +11466,26 @@
                         "maximum": 2147483647,
                         "minimum": -2147483648
                     },
+                    "amount_uf": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "uf_value": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "uf_date": {
+                        "type": "string",
+                        "format": "date",
+                        "readOnly": true,
+                        "nullable": true
+                    },
                     "payment_method": {
                         "nullable": true,
                         "oneOf": [
@@ -10701,11 +11500,13 @@
                             }
                         ]
                     },
-                    "receipt_pdf": {
-                        "type": "string",
-                        "format": "uri",
-                        "readOnly": true,
-                        "nullable": true
+                    "late_fee": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "late_fee_waived": {
+                        "type": "integer",
+                        "readOnly": true
                     },
                     "organization": {
                         "type": "string",
@@ -10719,15 +11520,21 @@
                 },
                 "required": [
                     "amount",
+                    "amount_uf",
                     "created_at",
                     "due_date",
+                    "estimated",
                     "id",
+                    "late_fee",
+                    "late_fee_due",
+                    "late_fee_waived",
                     "number",
                     "organization",
                     "public_id",
-                    "receipt_pdf",
                     "rental",
                     "rental_detail",
+                    "uf_date",
+                    "uf_value",
                     "updated_at",
                     "voided"
                 ]
@@ -11177,6 +11984,12 @@
                     "active": {
                         "type": "boolean"
                     },
+                    "management_fee_percent": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
                     "archived_at": {
                         "type": "string",
                         "format": "date-time",
@@ -11482,6 +12295,15 @@
                         "maximum": 2147483647,
                         "minimum": -2147483648
                     },
+                    "is_uf": {
+                        "type": "boolean"
+                    },
+                    "price_uf": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
                     "duration_months": {
                         "type": "integer",
                         "maximum": 2147483647,
@@ -11499,6 +12321,33 @@
                         "maximum": 2147483647,
                         "minimum": -2147483648,
                         "nullable": true
+                    },
+                    "prorated_uf": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "late_fee_type": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/LateFeeTypeEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/BlankEnum"
+                            }
+                        ]
+                    },
+                    "late_fee_value": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "late_fee_grace_days": {
+                        "type": "integer",
+                        "maximum": 32767,
+                        "minimum": 0
                     },
                     "payment_method": {
                         "$ref": "#/components/schemas/PaymentMethodEnum"
@@ -11558,7 +12407,6 @@
                     "next_installment",
                     "organization",
                     "payment_code",
-                    "price_clp",
                     "property",
                     "property_detail",
                     "public_id",
@@ -11698,6 +12546,7 @@
             },
             "ScoringInput": {
                 "type": "object",
+                "description": "Entradas del modelo. El modelo entrega un resultado con cualquier número, así que aquí se rechaza lo que no\npuede ser cierto (DEF-17). Mismas reglas que scoringInputError (frontend/src/utils/scoring.ts), con la tabla\ncompartida testdata/riesgo.json.",
                 "properties": {
                     "comuna": {
                         "type": "string",
@@ -11725,7 +12574,7 @@
                     "sueldo_liquido_clp": {
                         "type": "integer",
                         "maximum": 100000000,
-                        "minimum": 1,
+                        "minimum": 100000,
                         "default": 1500000
                     },
                     "duracion_meses": {
@@ -11825,6 +12674,25 @@
                     "risk_factors",
                     "risk_level",
                     "risk_score"
+                ]
+            },
+            "SettlementRequest": {
+                "type": "object",
+                "description": "A quién y de qué mes. La persona se busca entre los propietarios de la corredora.",
+                "properties": {
+                    "landlord": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "month": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "AAAA-MM"
+                    }
+                },
+                "required": [
+                    "landlord",
+                    "month"
                 ]
             },
             "Staff": {
@@ -12031,20 +12899,15 @@
                     "email"
                 ]
             },
-            "TokenRefresh": {
+            "TokenBlacklist": {
                 "type": "object",
                 "properties": {
-                    "access": {
-                        "type": "string",
-                        "readOnly": true
-                    },
                     "refresh": {
                         "type": "string",
                         "writeOnly": true
                     }
                 },
                 "required": [
-                    "access",
                     "refresh"
                 ]
             },
@@ -12181,6 +13044,39 @@
                     "last_login",
                     "manageable",
                     "username"
+                ]
+            },
+            "Void": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "by": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "by",
+                    "created_at",
+                    "reason"
+                ]
+            },
+            "VoidRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string",
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "reason"
                 ]
             },
             "_PropertyDoc": {

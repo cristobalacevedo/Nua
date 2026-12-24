@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatPropertyValue, formatUfValue, propertyAddress, propertyBrief, propertyValue } from "./property";
+import { formatPercent, formatPropertyValue, formatUfValue, propertyAddress, propertyBrief, propertyValue } from "./property";
 import { formToPayload, propertyToForm } from "../components/property/PropertyFormPanel";
 import type { Property } from "../types/api";
 import { uid } from "../test/fixtures";
@@ -93,5 +93,23 @@ describe("RF04 RF06 formulario de propiedad y API", () => {
     const edited = formToPayload({ ...initial, streetName: "Av. Matta Oriente" }, 40000, initial);
     expect(edited.street_name).toBe("Av. Matta Oriente");
     expect("price_uf" in edited || "price_clp" in edited || "is_uf" in edited).toBe(false);
+  });
+});
+
+describe("RF04 RF08 valor sin datos, piezas y comisión", () => {
+  it("sin ningún valor va una raya", () => {
+    expect(formatPropertyValue({ price_uf: null, price_clp: null, is_uf: false }, 40_000)).toBe("—");
+  });
+
+  it("el resumen omite las piezas que no se ingresaron", () => {
+    const base = { property_type_name: "Casa", size: 52, room_qty: 2, bath_qty: null };
+    expect(propertyBrief(base)).toBe("Casa · 52 m² · 2D 0B");
+    expect(propertyBrief({ ...base, property_type_name: "Bodega", room_qty: null })).toBe("Bodega · 52 m²");
+  });
+
+  it("la comisión en porcentaje, o nada si no hay", () => {
+    expect(formatPercent("8.00")).toBe("8 %");
+    expect(formatPercent("7.50")).toBe("7,5 %");
+    expect([formatPercent("0.00"), formatPercent(null)]).toEqual([null, null]);
   });
 });

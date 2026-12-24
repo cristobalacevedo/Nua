@@ -5,6 +5,7 @@ propiedades generadas por hypothesis; el estado, en sus bordes y contra el filtr
 """
 import json
 from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from dateutil.relativedelta import relativedelta
@@ -13,10 +14,14 @@ from hypothesis import given, settings, strategies as st
 from hypothesis.extra.django import TestCase as HypothesisTestCase
 
 from properties.installments import build_installments
+from properties.late_fees import clause_text, late_fee
+from properties.uf_canon import pricing_day, to_clp
 from properties.models import ENDING_WINDOW_DAYS, Rental, RentalStatus
 
 TESTDATA = Path(__file__).resolve().parent.parent / 'testdata'
 CUOTAS = json.loads((TESTDATA / 'cuotas.json').read_text(encoding='utf-8'))
+UF = json.loads((TESTDATA / 'uf.json').read_text(encoding='utf-8'))
+MULTAS = json.loads((TESTDATA / 'multas.json').read_text(encoding='utf-8'))
 
 starts = st.dates(min_value=date(2000, 1, 1), max_value=date(2090, 12, 31))
 months = st.integers(min_value=1, max_value=120)
@@ -37,6 +42,33 @@ class InstallmentTableTests(SimpleTestCase):
     def test_without_saying_otherwise_the_first_installment_is_not_prorated(self):
         rows = build_installments(date(2026, 3, 15), 3, 500000, prorated_amount=123000)
         self.assertEqual([amount for _, amount in rows], [500000, 500000, 500000])
+
+
+@tag('unit', 'RF05', 'RF06')
+class UFAmountTests(SimpleTestCase):
+    """Canon en UF: los pesos de una cuota y qué UF le corresponde."""
+
+    def test_shared_cases(self):
+        for case in UF['cases']:
+            with self.subTest(case['case']):
+                self.assertEqual(to_clp(case['uf'], case['value']), case['clp'])
+
+    @given(st.decimals('0.01', '9999.99', places=2), st.decimals('20000', '90000', places=2))
+    def test_the_rounding_never_moves_more_than_half_a_peso(self, amount, value):
+        self.assertLessEqual(abs(to_clp(amount, value) - amount * value), Decimal('0.5'))
+
+    def test_the_due_date_sets_the_uf_unless_it_is_paid_before(self):
+        due, today = date(2026, 12, 5), date(2026, 12, 20)
+        self.assertEqual(pricing_day(due, None, today), due)                       # vencida sin pagar
+        self.assertEqual(pricing_day(due, date(2026, 12, 18), today), due)         # pagada con atraso
+        self.assertEqual(pricing_day(due, due, today), due)                        # el mismo día
+        self.assertEqual(pricing_day(due, date(2026, 12, 2), today), date(2026, 12, 2))  # adelantada
+        self.assertEqual(pricing_day(date(2027, 1, 5), None, today), today)        # por vencer: estimación
+
+    def test_the_schedule_is_the_same_in_uf(self):
+        rows = build_installments(date(2026, 1, 31), 3, Decimal('20.00'), True, Decimal('0.65'))
+        self.assertEqual(rows, [(date(2026, 1, 31), Decimal('0.65')), (date(2026, 2, 28), Decimal('20.00')),
+                                (date(2026, 3, 31), Decimal('20.00'))])
 
 
 @tag('unit', 'RF05')
@@ -141,3 +173,30 @@ class RentalStatusMatchesTheQueryTests(HypothesisTestCase):
         for status in RentalStatus:
             self.assertEqual(Rental.objects.with_status(status, today).filter(pk=r.pk).exists(), status == expected,
                              f'{status} con inicio {start}, {n} meses, activo={active}, hoy {today}')
+
+
+@tag('unit', 'RF08')
+class LateFeeTests(SimpleTestCase):
+    """La multa por atraso (properties/late_fees.py), con los mismos casos que lateFees.test.ts."""
+
+    def test_shared_cases(self):
+        for case in MULTAS['cases']:
+            with self.subTest(case['case']):
+                self.assertEqual(late_fee(case['type'], case['value'], case['grace'], date.fromisoformat(case['due']),
+                                          date.fromisoformat(case['paid']), case['amount']), case['fee'])
+
+    @given(kind=st.sampled_from(['daily', 'fixed']), value=st.decimals('0.01', '5', places=2), grace=st.integers(0, 30),
+           due=starts, late=st.integers(-40, 800), amount=prices)
+    def test_never_negative_above_the_installment_nor_smaller_with_more_days(self, kind, value, grace, due, late, amount):
+        fee, next_day = (late_fee(kind, value, grace, due, due + timedelta(days=late + n), amount) for n in (0, 1))
+        self.assertTrue(0 <= fee <= next_day <= amount)
+        self.assertEqual(late_fee(kind, value, grace, due, due + timedelta(days=grace), amount), 0)
+
+    def test_the_clause_in_words(self):
+        for kind, value, grace, text in (
+                ('', None, 0, ''), ('daily', Decimal('0.50'), 0, '0,5 % del arriendo por día de atraso'),
+                ('daily', Decimal('1.00'), 1, '1 % del arriendo por día de atraso, con 1 día de gracia'),
+                ('fixed', Decimal('20000.00'), 5, '$20.000 por cuota atrasada, con 5 días de gracia')):
+            with self.subTest(text):
+                self.assertEqual(clause_text(Rental(late_fee_type=kind, late_fee_value=value, late_fee_grace_days=grace)),
+                                 text)

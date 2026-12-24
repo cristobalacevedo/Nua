@@ -11,13 +11,15 @@ from .models import BankMovement, BankStatement, MatchRule
 STATUSES = ('suggested', 'unmatched', 'reconciled', 'discarded')
 
 
-def installment_ref(payment):
-    """Una cuota con lo necesario para reconocerla: vencimiento, monto, arrendatario, propiedad y código."""
+def installment_ref(payment, amount=None, late_fee=None):
+    """Una cuota con lo necesario para reconocerla: vencimiento, monto (o lo que se espera de ella en el día
+    del abono), arrendatario, propiedad y código."""
     rental = payment.rental
     return {
         'id': public_id(payment),
         'due_date': payment.due_date.isoformat(),
-        'amount': payment.amount,
+        'amount': payment.amount if amount is None else amount,
+        'late_fee': payment.late_fee if late_fee is None else late_fee,
         'payment_date': payment.payment_date.isoformat() if payment.payment_date else None,
         'rental': {'id': public_id(rental), 'payment_code': payment_code(rental)},
         'tenant': person_ref(rental.tenant),
@@ -56,6 +58,7 @@ class InstallmentRefSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     due_date = serializers.DateField()
     amount = serializers.IntegerField()
+    late_fee = serializers.IntegerField(help_text='Multa por atraso que incluye el abono.')
     payment_date = serializers.DateField(allow_null=True)
     rental = _RentalDoc()
     tenant = _RefDoc()
@@ -130,7 +133,9 @@ class BankMovementSerializer(OrganizationScopedSerializer):
         if matches is None:
             return []
         return [{'rule': option.rule, 'total': option.total,
-                 'installments': [installment_ref(matches.payments[key]) for key in option.installments]}
+                 'installments': [installment_ref(p, matches.expected(p, obj.date),
+                                                  matches.fee(p, obj.date) if option.with_fees else 0)
+                                  for p in (matches.payments[key] for key in option.installments)]}
                 for option in matches.options_for(obj)]
 
     @extend_schema_field(InstallmentRefSerializer(many=True))

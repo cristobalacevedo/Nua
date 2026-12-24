@@ -124,8 +124,7 @@ const LoginForm: React.FC = () => {
         role: payload?.role as string | undefined,
         timezone: payload?.timezone as string | undefined,
       };
-      setSession(access, userProfile, data.rememberMe);
-      api.defaults.headers.common["Authorization"] = `Bearer ${access}`;
+      setSession(access, userProfile, data.rememberMe, res.data.refresh);
       navigate(destination, { replace: true });
     } catch (err: unknown) {
       const error = err as { response?: { status?: number; data?: { detail?: string } } };

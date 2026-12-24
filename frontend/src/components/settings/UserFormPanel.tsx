@@ -12,7 +12,7 @@ import { accessLabel, DEFAULT_TIMEZONE } from "../../utils/dates";
 import { accountRoleLabel, ROLES } from "../../utils/roles";
 import { countWords } from "../../utils/text";
 import { teamUserSchema, type TeamUserFormData } from "../../utils/schemas";
-import type { Profile, PublicId, Role, User } from "../../types/api";
+import type { Profile, Role, User } from "../../types/api";
 
 interface UserFormPanelProps {
   open: boolean;

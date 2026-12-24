@@ -20,6 +20,7 @@ npm install
 npx vitest run          # unitarios, componentes y páginas (app y consola)
 npx tsc --noEmit        # tipos (vite build no los revisa)
 npx playwright test     # e2e: requiere el stack levantado
+npm run lint            # ESLint (la primera vez: npm ci --prefix lint)
 npm run dev:consola     # la consola fuera de Docker (puerto 5175)
 npm run build && npm run build:consola   # dist/ y dist-consola/
 ```
@@ -45,6 +46,11 @@ Variables (`.env`, ver `.env.example`):
 | `theme/` | Tema `system` / `light` / `dark` (clase `dark` en `<html>`). Antes del primer render lo aplica `public/tema.js`, en ambos orígenes. El botón de la cabecera y del ingreso es `ThemeToggle` del kit: luna para pasar a oscuro y sol para pasar a claro (antes eran los textos "Oscuro" y "Claro"; cambiado el 2026-11-25). |
 
 Rutas de la app bajo `/dashboard/*` en español (`arriendos`, `pagos`, `propiedades`, `personas`, `gastos`, `riesgo`, `configuracion/:seccion`). Rutas de la consola en su origen: `/` (Resumen), `/corredoras`, `/planes`, `/auditoria`, `/staff`, `/cuenta`, `/login` y `/activar`. En las dos, los filtros y la ficha abierta viven en la URL (`?filtro=`, `?arriendo=ID`, `?corredora=ID`, `?nuevo=1`…), así un enlace abre la página igual y "atrás" cierra el panel.
+
+### Sesión y archivos de la app
+
+- **Sesión**: el token de acceso dura 15 minutos y `utils/api.ts` lo renueva solo ante un 401, una vez para todas las peticiones que fallen a la vez. La sesión termina a los 7 días sin uso o con "Cerrar sesión".
+- **Archivos**: fotos, boletas y documentos piden la sesión. Una imagen se muestra con `PrivateImage` o `PrivateImageLink` (`components/PrivateFile.tsx`) y un PDF se baja con `DownloadLink`; un `<img src>` directo no funciona.
 
 ### La consola
 
@@ -75,14 +81,14 @@ Rutas de la app bajo `/dashboard/*` en español (`arriendos`, `pagos`, `propieda
 ## Tests
 
 - **Vitest + Testing Library**: utilidades, componentes del kit y cada página con la API simulada, también en la consola (`src/backoffice/`: sesión, renovación del token, ingreso con MFA, filtros, ficha, acciones con motivo, alta, auditoría y staff).
-- **Playwright** (`e2e/`): login y navegación; contrato → pago → Resumen; propiedades y personas; gastos y riesgo; Configuración (equipo, roles, catálogos, tema y zona horaria); accesibilidad con axe (WCAG 2.1 A/AA en claro y oscuro, teclado y movimiento reducido); móvil a 375 px; y la consola (`consola.spec.ts`: Lectura ingresa con su código y ve el RUT enmascarado, axe en claro y oscuro y 375 px). Los que escriben datos crean los suyos y los borran.
+- **Playwright** (`e2e/`): login y navegación; contrato → pago → Resumen; cobranza (multa, comprobante, liquidación e historial); propiedades y personas; gastos y riesgo; Configuración (equipo, roles, catálogos, tema y zona horaria); accesibilidad con axe (WCAG 2.1 A/AA en claro y oscuro, teclado y movimiento reducido); móvil a 375 px; y la consola (`consola.spec.ts`: Lectura ingresa con su código y ve el RUT enmascarado, axe en claro y oscuro y 375 px). Los que escriben datos crean los suyos y los borran.
 - Para probar otro entorno: `E2E_BASE_URL` (la app), `E2E_API_URL` (la API), `E2E_EMAIL` y `E2E_PASSWORD`; para la consola, `E2E_CONSOLE_URL` y las cuentas y secretos TOTP de `E2E_OWNER_*` y `E2E_VIEWER_*`.
 
 ## Producción
 
 `Dockerfile.prod` construye las dos entradas con Node 24 (`VITE_API_URL=/`, sin copiar los `.env` locales) y las sirve con nginx desde el template `nginx/default.conf.template`:
 
-- **La app** en `APP_HOST` (por defecto `localhost`): reenvía `/api/` y `/admin/` al backend y sirve `/media/` y `/static/` desde los volúmenes. `/api/backoffice/` responde 404.
+- **La app** en `APP_HOST` (por defecto `localhost`): reenvía `/api/`, `/admin/` y `/media/` al backend y sirve `/static/` desde su volumen. Las fotos y boletas las autoriza Django con la sesión y las entrega nginx desde una ubicación interna (`/_media/`). `/api/backoffice/` responde 404.
 - **La consola** en `CONSOLE_HOST` (por defecto `consola.localhost`): solo reenvía `/api/backoffice/`; el resto de la API y los archivos no existen ahí. `CONSOLE_ALLOWED_IPS` la restringe por IP.
 - **Cabeceras** (`nginx/snippets/`): CSP sin código en línea, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP, COEP, CORP y HSTS. El escaneo base de OWASP ZAP no deja alertas altas, medias ni bajas.
 

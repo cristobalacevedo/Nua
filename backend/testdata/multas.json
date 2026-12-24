@@ -1,0 +1,17 @@
+{
+  "_doc": "Multa por atraso de una cuota: late_fee (properties/late_fees.py) y lateFee (frontend/src/utils/lateFees.ts).",
+  "cases": [
+    { "case": "sin cláusula", "type": "", "value": "0", "grace": 0, "due": "2026-11-05", "paid": "2026-11-30", "amount": 500000, "fee": 0 },
+    { "case": "pagada a tiempo", "type": "daily", "value": "0.50", "grace": 0, "due": "2026-11-05", "paid": "2026-11-05", "amount": 500000, "fee": 0 },
+    { "case": "pagada antes", "type": "fixed", "value": "20000", "grace": 0, "due": "2026-11-05", "paid": "2026-11-01", "amount": 500000, "fee": 0 },
+    { "case": "un día de atraso", "type": "daily", "value": "0.50", "grace": 0, "due": "2026-11-05", "paid": "2026-11-06", "amount": 500000, "fee": 2500 },
+    { "case": "el último día de gracia", "type": "daily", "value": "0.50", "grace": 5, "due": "2026-11-05", "paid": "2026-11-10", "amount": 500000, "fee": 0 },
+    { "case": "la gracia no se cobra después", "type": "daily", "value": "0.50", "grace": 5, "due": "2026-11-05", "paid": "2026-11-13", "amount": 500000, "fee": 7500 },
+    { "case": "cruza el año", "type": "daily", "value": "0.33", "grace": 0, "due": "2026-12-28", "paid": "2027-01-07", "amount": 457300, "fee": 15091 },
+    { "case": "la mitad exacta sube", "type": "daily", "value": "0.50", "grace": 0, "due": "2026-11-05", "paid": "2026-11-06", "amount": 100100, "fee": 501 },
+    { "case": "monto fijo, un día", "type": "fixed", "value": "20000", "grace": 0, "due": "2026-11-05", "paid": "2026-11-06", "amount": 500000, "fee": 20000 },
+    { "case": "monto fijo, no crece con los días", "type": "fixed", "value": "20000", "grace": 3, "due": "2026-11-05", "paid": "2026-12-30", "amount": 500000, "fee": 20000 },
+    { "case": "tope: el monto de la cuota (diaria)", "type": "daily", "value": "5.00", "grace": 0, "due": "2026-01-01", "paid": "2026-12-31", "amount": 500000, "fee": 500000 },
+    { "case": "tope: el monto de la cuota (fija)", "type": "fixed", "value": "90000", "grace": 0, "due": "2026-11-05", "paid": "2026-11-06", "amount": 50000, "fee": 50000 }
+  ]
+}

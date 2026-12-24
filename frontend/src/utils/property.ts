@@ -1,5 +1,5 @@
 import { formatAddress, formatMoney } from "./formatters";
-import type { Property } from "../types/api";
+import type { DecimalString, Property } from "../types/api";
 
 /** Características de la propiedad y del edificio, con el campo del modelo Property que guarda cada una. */
 export const PROPERTY_EXTRAS = [
@@ -70,3 +70,7 @@ export function propertyBrief(p: Pick<Property, "property_type_name" | "size" | 
   const rooms = p.room_qty || p.bath_qty ? ` · ${p.room_qty ?? 0}D ${p.bath_qty ?? 0}B` : "";
   return `${type} · ${p.size} m²${rooms}`;
 }
+
+/** "8 %" o "7,5 %"; null si no hay porcentaje. */
+export const formatPercent = (value: DecimalString | number | null | undefined): string | null =>
+  Number(value) ? `${Number(value).toLocaleString("es-CL", { maximumFractionDigits: 2 })} %` : null;

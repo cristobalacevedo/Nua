@@ -110,3 +110,78 @@ class UploadedFileTests(TestCase):
         }, format='multipart')
         self.assertEqual(good.status_code, 201, good.data)
         self.assertTrue(Expense.objects.get(public_id=good.data['id']).invoice_image.name.startswith('expenses/'))
+
+
+@tag('integration', 'regression', 'DEF-19', 'RF11', 'RNF01')
+@override_settings(MEDIA_ROOT=MEDIA, MEDIA_ACCEL_PREFIX='')
+class ServedFileTests(TestCase):
+    """DEF-19: `/media/` entregaba cualquier foto o boleta a quien tuviera la URL (organizations/files.py)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.org = make_organization('Corredora fotos', property_access='assigned')
+        cls.titular = make_member(cls.org, 'fotos-titular', role='MASTER')
+        cls.agent = make_member(cls.org, 'fotos-corredor', role='USER')
+        cls.other_agent = make_member(cls.org, 'fotos-otro', role='USER')
+        cls.portfolio = build_portfolio(cls.org, 'm', agent=cls.agent)
+        other = make_organization('Corredora ajena')
+        cls.stranger = make_member(other, 'fotos-ajeno', role='MASTER')
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(MEDIA, ignore_errors=True)
+
+    def setUp(self):
+        prop, expense = self.portfolio['property'], self.portfolio['expense']
+        self.photo = PropertyImage.objects.create(property=prop, image=SimpleUploadedFile('f.png', png(), 'image/png'))
+        expense.invoice_image = SimpleUploadedFile('b.png', png(), 'image/png')
+        expense.save()
+        self.org.logo = SimpleUploadedFile('l.png', png(), 'image/png')
+        self.org.save()
+        self.expense = expense
+
+    def get(self, url, user=None, **extra):
+        client = APIClient()
+        if user:
+            client.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return client.get(url, **extra)
+
+    def test_without_a_session_nothing_is_served(self):
+        for stored in (self.photo.image, self.expense.invoice_image, self.org.logo):
+            with self.subTest(file=stored.name):
+                self.assertEqual(self.get(stored.url).status_code, 401)
+
+    def test_each_person_gets_only_what_they_can_see(self):
+        cases = {
+            self.titular: (200, 200, 200),
+            self.agent: (200, 200, 200),
+            self.other_agent: (404, 404, 200),  # "solo las propias": ve el logo, no lo de otro corredor
+            self.stranger: (404, 404, 404),
+        }
+        for user, expected in cases.items():
+            files = (self.photo.image, self.expense.invoice_image, self.org.logo)
+            with self.subTest(user=user.username):
+                self.assertEqual(tuple(self.get(stored.url, user).status_code for stored in files), expected)
+
+    def test_the_file_arrives_whole_and_private(self):
+        response = self.get(self.photo.image.url, self.titular, HTTP_ACCEPT='image/avif,image/*,*/*;q=0.8')
+        self.assertEqual(b''.join(response.streaming_content), png())
+        self.assertEqual(response['Content-Type'], 'image/png')
+        self.assertTrue(response['Cache-Control'].startswith('private'))
+
+    def test_what_belongs_to_no_record_is_not_found(self):
+        loose = Path(MEDIA) / 'suelto.png'
+        loose.write_bytes(png())
+        for path in ('suelto.png', 'no-existe.png', '../nua_backend/settings.py', '%2e%2e/manage.py'):
+            with self.subTest(path=path):
+                self.assertEqual(self.get(f'/media/{path}', self.titular).status_code, 404)
+        url = self.expense.invoice_image.url
+        self.expense.delete()  # eliminado: la boleta queda guardada, pero ya no se ve
+        self.assertEqual(self.get(url, self.titular).status_code, 404)
+
+    @override_settings(MEDIA_ACCEL_PREFIX='/_media/')
+    def test_in_production_nginx_delivers_it(self):
+        response = self.get(self.photo.image.url, self.titular)
+        self.assertEqual((response.status_code, response.content), (200, b''))
+        self.assertEqual(response['X-Accel-Redirect'], f'/_media/{self.photo.image.name}')

@@ -60,7 +60,6 @@ export default async function globalSetup(config) {
   process.env.E2E_AUTH_DIR = authDir;
   // Todo lo demás (corredoras de cada situación, ids de la cartera, enlace de activación): e2e/support/data.ts.
   process.env.E2E_DATA = JSON.stringify(data);
-  if (reuse) return;
 
   // Una sesión guardada por rol: los specs que la usan no pasan por el formulario de ingreso.
   // Con «Recordar» la sesión va a localStorage, que es lo que guarda storageState.

@@ -1,6 +1,5 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
-from rest_framework.filters import SearchFilter
 from rest_framework.response import Response
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Prefetch, ProtectedError, Subquery, Sum
@@ -9,14 +8,14 @@ from django.utils import timezone
 from core.viewsets import ProtectedDestroyMixin
 from organizations.scoping import OrganizationFilterBackend, OrganizationScopedMixin
 from properties.models import Payment, Property, Rental
-from .filters import PersonFilter
+from .filters import PersonFilter, PersonSearchFilter
 from .models import Person, PersonType
 from .serializers import PersonSerializer
 
 # Orden alfabético de directorio, con id como desempate: la paginación necesita un orden
 # total para que una persona no aparezca en dos páginas ni se pierda entre ellas.
 PERSON_ORDERING = ('surname', 'name', 'id')
-PERSON_SEARCH_FIELDS = ['name', 'surname', 'rut', 'email']
+PERSON_SEARCH_FIELDS = ['name', 'surname', 'rut']  # y el correo completo (PersonSearchFilter)
 
 
 def _count(queryset, field='landlord'):
@@ -85,7 +84,7 @@ class LandlordViewSet(OrganizationScopedMixin, TypedPersonMixin, viewsets.ModelV
                 .annotate(**LANDLORD_SUMMARY).order_by(*PERSON_ORDERING))
     serializer_class = PersonSerializer
     filterset_class = PersonFilter
-    filter_backends = [OrganizationFilterBackend, SearchFilter]
+    filter_backends = [OrganizationFilterBackend, PersonSearchFilter]
     search_fields = PERSON_SEARCH_FIELDS
 
     def destroy(self, request, *args, **kwargs):
@@ -116,7 +115,7 @@ class TenantViewSet(OrganizationScopedMixin, TypedPersonMixin, viewsets.ModelVie
                 .order_by(*PERSON_ORDERING))
     serializer_class = PersonSerializer
     filterset_class = PersonFilter
-    filter_backends = [OrganizationFilterBackend, SearchFilter]
+    filter_backends = [OrganizationFilterBackend, PersonSearchFilter]
     search_fields = PERSON_SEARCH_FIELDS
 
     def destroy(self, request, *args, **kwargs):

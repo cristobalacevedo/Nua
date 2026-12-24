@@ -49,7 +49,18 @@ async function openFirstRow(page: Page) {
   await expect(page.getByRole("dialog")).toBeVisible();
 }
 
+// Peticiones a la API que siguen sin respuesta en cada página. "networkidle" no sirve al abrir una ficha: ya se
+// cumplió al cargar la lista, y las secciones de la ficha piden lo suyo después.
+const pending = new WeakMap<Page, Set<unknown>>();
+
 async function prepare(page: Page, name: string) {
+  const open = new Set<unknown>();
+  pending.set(page, open);
+  page.on("request", (request) => {
+    if (request.url().includes("/api/")) open.add(request);
+  });
+  page.on("requestfinished", (request) => open.delete(request));
+  page.on("requestfailed", (request) => open.delete(request));
   if (RECORD) {
     await page.routeFromHAR(har(name), { url: /\/api\//, update: true, updateContent: "embed" });
   } else {
@@ -63,6 +74,10 @@ async function settle(page: Page) {
   await page.evaluate(() => document.fonts.ready);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await expect(page.getByText("Cargando…")).toHaveCount(0);
+  await expect(page.getByRole("status", { name: /^Cargando/ })).toHaveCount(0);
+  // Dos revisiones seguidas sin peticiones: una respuesta puede gatillar otra.
+  let calm = 0;
+  await expect.poll(() => (calm = pending.get(page)?.size ? 0 : calm + 1), { intervals: [150] }).toBeGreaterThan(2);
 }
 
 async function capture(page: Page, name: string) {

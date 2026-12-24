@@ -14,7 +14,9 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from core.fields import EncryptedCharField
 from core.models_base import PublicIdModel, TimeStampedModel
+from core.storage import encrypted_storage
 from organizations.models import _file_size, inherit_organization
 
 
@@ -30,7 +32,8 @@ def organization_fk(related_name):
 
 class BankStatement(PublicIdModel, TimeStampedModel):
     organization = organization_fk('bank_statements')
-    file = models.FileField(upload_to=statement_path)
+    # La cartola del banco, cifrada en el disco (RNF01, core/storage.py).
+    file = models.FileField(upload_to=statement_path, storage=encrypted_storage)
     original_name = models.CharField(max_length=255)
     # Tamaño del archivo en bytes: cuenta para el límite de almacenamiento del plan.
     file_size = models.PositiveBigIntegerField(default=0, editable=False)
@@ -75,9 +78,10 @@ class BankMovement(PublicIdModel, TimeStampedModel):
     row = models.PositiveIntegerField()
     date = models.DateField(db_index=True)
     amount = models.PositiveIntegerField()
-    description = models.CharField(max_length=500, blank=True)
-    rut = models.CharField(max_length=12, blank=True)
-    reference = models.CharField(max_length=100, blank=True)
+    # Datos bancarios del abono, cifrados en reposo (RNF01, core/fields.py).
+    description = EncryptedCharField(max_length=500, blank=True)
+    rut = EncryptedCharField(max_length=12, blank=True)
+    reference = EncryptedCharField(max_length=100, blank=True)
     # Huella del abono (fecha, monto, RUT, referencia, glosa y cuántas veces se repite en su cartola): el mismo
     # abono en otra cartola, o la misma cartola subida dos veces, no se importa de nuevo.
     fingerprint = models.CharField(max_length=64)

@@ -5,7 +5,6 @@ de antes, el refresh usado como access y el de una cuenta del staff. Ninguno ent
 """
 import base64
 import json
-import unittest
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -92,8 +91,8 @@ class BadTokenTests(TestCase):
 @tag('regression', 'DEF-20', 'RF01', 'RNF02')
 class AccessTokenLifetimeTests(TestCase):
     """
-    DEF-20: el access token de la app dura 7 días. Uno robado sirve una semana y no hay cómo revocarlo
-    (solo el refresh va a la lista negra). Debe durar 30 minutos o menos y renovarse con el refresh.
+    DEF-20: el access token de la app duraba 7 días. Uno robado servía una semana y no había cómo revocarlo.
+    Dura 30 minutos o menos y se renueva con el refresh, que sirve una vez.
     """
 
     def login_token(self):
@@ -103,7 +102,6 @@ class AccessTokenLifetimeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return AccessToken(response.json()['access'])
 
-    @unittest.expectedFailure  # DEF-20: hoy dura 7 días
     def test_the_access_token_lasts_thirty_minutes_at_most(self):
         token = self.login_token()
         self.assertLessEqual(token['exp'] - token['iat'], 30 * 60)
@@ -112,3 +110,64 @@ class AccessTokenLifetimeTests(TestCase):
         token = self.login_token()
         refresh = RefreshToken.for_user(get_user_model().objects.get(email='duracion@ejemplo.cl'))
         self.assertGreater(refresh['exp'] - refresh['iat'], token['exp'] - token['iat'])
+
+
+@tag('integration', 'regression', 'DEF-20', 'RF01', 'RNF02')
+class SessionRenewalTests(TestCase):
+    """La sesión de la app: renovarla cambia el refresh, y salir o cambiar la contraseña la terminan."""
+
+    PASSWORD = 'Cl4ve!segura'
+
+    def setUp(self):
+        self.user = make_member(make_organization('Corredora sesión'), 'sesion', role='MASTER', password=self.PASSWORD)
+
+    def post(self, path, data, access=None):
+        client = APIClient()
+        if access:
+            client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+        return client.post(f'/api/{path}', data, format='json')
+
+    def sign_in(self):
+        return self.post('auth/login/', {'email': self.user.email, 'password': self.PASSWORD}).data
+
+    def renew(self, refresh):
+        return self.post('auth/refresh/', {'refresh': refresh})
+
+    def test_renewing_changes_the_refresh_and_the_old_one_stops_working(self):
+        first = self.sign_in()
+        renewed = self.renew(first['refresh'])
+        self.assertEqual(renewed.status_code, 200)
+        self.assertNotEqual(renewed.data['refresh'], first['refresh'])
+        self.assertEqual(self.post('users/change-password/', {}, renewed.data['access']).status_code, 400)
+        self.assertEqual(self.renew(first['refresh']).status_code, 401)
+        self.assertEqual(self.renew(renewed.data['refresh']).status_code, 200)
+
+    def test_signing_out_ends_the_session(self):
+        session = self.sign_in()
+        self.assertEqual(self.post('auth/logout/', {'refresh': session['refresh']}).status_code, 200)
+        self.assertEqual(self.renew(session['refresh']).status_code, 401)
+
+    def test_changing_the_password_closes_the_other_sessions(self):
+        here, elsewhere = self.sign_in(), self.sign_in()
+        changed = self.post('users/change-password/',
+                            {'current_password': self.PASSWORD, 'new_password': 'Otra-clave-2026'}, here['access'])
+        self.assertEqual(changed.status_code, 200, changed.data)
+        self.assertEqual(self.renew(elsewhere['refresh']).status_code, 401)
+        self.assertEqual(self.renew(here['refresh']).status_code, 401)
+        self.assertEqual(self.renew(changed.data['refresh']).status_code, 200)
+
+    def test_a_removed_deactivated_or_unknown_account_cannot_renew(self):
+        session = self.sign_in()
+        type(self.user).objects.filter(pk=self.user.pk).update(is_active=False)
+        self.assertEqual(self.renew(session['refresh']).status_code, 401)
+        for user_id in ('00000000-0000-4000-8000-000000000000', 7):
+            token = RefreshToken.for_user(self.user)
+            token['user_id'] = user_id
+            with self.subTest(user_id=user_id):
+                self.assertEqual(self.renew(str(token)).status_code, 401)
+
+    def test_neither_an_access_nor_a_console_token_renews(self):
+        self.assertEqual(self.renew(self.sign_in()['access']).status_code, 401)
+        staff = get_user_model().objects.create_user(username='s@nua.cl', email='s@nua.cl', password=self.PASSWORD,
+                                                     platform_role=PlatformRole.OWNER)
+        self.assertEqual(self.renew(issue_tokens(staff)['refresh']).status_code, 401)

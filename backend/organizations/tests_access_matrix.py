@@ -15,7 +15,6 @@ endpoint nuevo sin fila en ENDPOINTS hace fallar el guardia.
 from datetime import timedelta
 from unittest import mock
 
-from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.test import TestCase, tag
 from django.urls import reverse
@@ -100,6 +99,14 @@ def endpoints():
         ('abono confirmar', 'post', ('bank-movement', 'confirm', 'bank-movement'), 'conciliar'),
         ('abono descartar', 'post', ('bank-movement', 'discard', 'bank-movement'), 'conciliar'),
         ('abono restaurar', 'post', ('bank-movement', 'restore', 'bank-movement'), 'conciliar'),
+        ('contrato historia', 'get', ('rental', 'history', 'rental'), 'leer'),
+        ('pago comprobante', 'get', ('payment', 'receipt', 'payment'), 'leer'),
+        ('documento listar', 'get', ('document', 'list', None), 'conciliar-leer'),
+        ('liquidación emitir', 'post', ('document', 'list', None), 'conciliar'),
+        ('liquidación previa', 'get', ('document', 'preview', None), 'conciliar-leer'),
+        ('documento ver', 'get', ('document', 'detail', 'document'), 'conciliar-leer'),
+        ('documento PDF', 'get', ('document', 'pdf', 'document'), 'conciliar-leer'),
+        ('liquidación anular', 'post', ('document', 'void', 'document'), 'conciliar'),
         ('abono deshacer', 'post', ('bank-movement', 'undo', 'bank-movement'), 'conciliar'),
     ]
     for basename in CATALOGS:

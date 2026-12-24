@@ -58,6 +58,7 @@ describe("RF03 RF04 RF05 propertySchema", () => {
     storageQty: 0,
     extras: { has_balcony: true },
     landlordId: uid(7),
+    managementFee: null,
   };
 
   it("lee el valor en UF con decimales y en pesos con puntos", () => {
@@ -97,12 +98,16 @@ describe("RF03 RF04 RF05 rentalSchema Validation", () => {
   const validRental = {
     propertyId: uid(1),
     tenantId: uid(2),
-    priceClp: 450000,
+    currency: "CLP" as const,
+    price: 450000,
     durationMonths: 12,
     startDate: "2026-11-01",
     paymentMethod: "Transferencia" as const,
     isProrated: false,
     proratedAmount: null,
+    lateFeeType: "" as const,
+    lateFeeValue: null,
+    lateFeeGraceDays: null,
   };
 
   it("validates successfully for standard non-prorated rental", () => {
@@ -134,10 +139,10 @@ describe("RF03 RF04 RF05 rentalSchema Validation", () => {
     }
   });
 
-  it("fails validation when priceClp is zero or negative", () => {
+  it("fails validation when price is zero or negative", () => {
     const invalidPrice = {
       ...validRental,
-      priceClp: 0,
+      price: 0,
     };
     const result = rentalSchema.safeParse(invalidPrice);
     expect(result.success).toBe(false);
@@ -158,5 +163,19 @@ describe("RF03 RF04 RF05 rentalSchema Validation", () => {
       expect(fieldErrors.tenantId).toContain("Elige el arrendatario.");
       expect(fieldErrors.proratedAmount).toContain("La primera cuota no puede ser mayor que el arriendo mensual.");
     }
+  });
+
+  it("RF08: la multa pactada necesita su valor, dentro de los topes", () => {
+    const base = { ...validRental, lateFeeType: "daily" as const };
+    const fields = (data: object) => {
+      const result = rentalSchema.safeParse({ ...base, ...data });
+      return result.success ? [] : result.error.issues.map((i) => i.path[0]);
+    };
+    expect(fields({})).toEqual(["lateFeeValue"]);
+    expect(fields({ lateFeeValue: 5 })).toEqual([]);
+    expect(fields({ lateFeeValue: 5.01 })).toEqual(["lateFeeValue"]);
+    expect(fields({ lateFeeType: "fixed", lateFeeValue: 20000, lateFeeGraceDays: 30 })).toEqual([]);
+    expect(fields({ lateFeeValue: 1, lateFeeGraceDays: 31 })).toEqual(["lateFeeGraceDays"]);
+    expect(fields({ lateFeeValue: 1, lateFeeGraceDays: 1.5 })).toEqual(["lateFeeGraceDays"]);
   });
 });

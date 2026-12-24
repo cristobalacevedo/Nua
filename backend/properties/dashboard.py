@@ -12,6 +12,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from core.public_ids import public_id
+from .late_fees import accrued
 from .models import Expense, Payment, Property, Rental, RentalStatus, RiskAssessment
 from .refs import person_ref, property_ref
 
@@ -36,6 +37,8 @@ def month_receivables(scope, today, month_start, next_month_start):
         'rental_id': public_id(payment.rental),
         'due_date': payment.due_date.isoformat(),
         'amount': payment.amount,
+        'late_fee_due': accrued(payment, today),
+        'estimated': payment.estimated,
         'overdue': payment.due_date < today,
         'property': property_ref(payment.rental.property),
         'tenant': person_ref(payment.rental.tenant),
@@ -119,7 +122,7 @@ def month_movements(scope, month_start, next_month_start):
     items = [(p.payment_date, p.updated_at, {
         'type': 'payment',
         'date': p.payment_date.isoformat(),
-        'amount': p.amount,
+        'amount': p.amount + p.late_fee,  # lo que entró, con la multa
         'rental_id': public_id(p.rental),
         'payment_method': p.payment_method or '',
         'property': property_ref(p.rental.property),

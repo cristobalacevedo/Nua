@@ -3,6 +3,7 @@ import { Alert, Button, SidePanel, useToast } from "../ui";
 import { EMPTY_SCORING_INPUT, RiskResult, ScoringFields } from "./ScoringForm";
 import { usePredict, useSaveAssessment, useScoringOptions } from "../../hooks/useRisk";
 import { apiErrorMessage } from "../../utils/apiErrors";
+import { scoringInputError } from "../../utils/scoring";
 import { scrollToSection } from "../../utils/motion";
 import type { Person, Property, PublicId, ScoringInput, ScoringResult } from "../../types/api";
 import type { RegionItem } from "../../services/scoringService";
@@ -73,8 +74,9 @@ export function RiskPanel({ open, onClose, tenant, property, rent, durationMonth
   const evaluate = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (!input.monto_arriendo_clp || !input.sueldo_liquido_clp) {
-      setError("Falta el arriendo o el sueldo.");
+    const invalid = scoringInputError(input);
+    if (invalid) {
+      setError(invalid.message);
       return;
     }
     try {

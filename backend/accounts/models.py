@@ -2,6 +2,7 @@ from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
 from django.contrib.auth.models import AbstractUser
+from django.utils import timezone
 from simple_history.models import HistoricalRecords
 
 from core.models_base import PublicIdModel
@@ -38,6 +39,8 @@ class User(PublicIdModel, AbstractUser):
     # RUT de la persona, único dentro de su corredora (formato canónico).
     rut = models.CharField(max_length=20, blank=True, default='', validators=[rut_validator])
     updated_at = models.DateTimeField(auto_now=True)
+    # Cuenta eliminada (remove): queda para saber quién hizo cada cambio (RF11), pero ya no existe para la app.
+    deleted_at = models.DateTimeField(null=True, blank=True, editable=False)
     history = HistoricalRecords()
 
     class Meta(AbstractUser.Meta):
@@ -66,6 +69,19 @@ class User(PublicIdModel, AbstractUser):
                 and type(self).objects.filter(organization_id=self.organization_id).exists():
             raise ValueError("Una corredora persona natural tiene un solo usuario.")
         super().save(*args, **kwargs)
+
+    def remove(self):
+        """
+        Elimina la cuenta sin borrar la fila: el historial y los registros que creó siguen diciendo quién fue.
+        Conserva el nombre, deja libres el correo y el RUT (la persona puede volver a tener una cuenta) y no se
+        puede ingresar con ella.
+        """
+        self.deleted_at = timezone.now()
+        self.email = self.username = f'eliminada-{self.public_id}@nua.invalid'
+        self.rut = ''
+        self.is_active = False
+        self.set_unusable_password()
+        self.save()
 
     def __str__(self):
         return self.username

@@ -128,7 +128,7 @@ def seed_all():
                 reg = Region.objects.get(id=int(reg_id))
                 Town.objects.get_or_create(name=town_name.strip(), region=reg)
                 count += 1
-            except Exception as e:
+            except Exception:
                 pass
         print(f"{count} comunas cargadas desde Town.sql.")
 

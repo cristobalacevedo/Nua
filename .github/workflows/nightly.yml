@@ -41,6 +41,9 @@ jobs:
             *) npx playwright install --with-deps chromium ;;
           esac
       - name: Levantar el stack
+        # Una corrida dura más que el token de acceso (15 min) y cada prueba parte de la misma sesión guardada.
+        env:
+          ACCESS_TOKEN_MINUTES: "120"
         run: docker compose up -d --build db backend frontend consola
       - name: Esperar al backend y sembrar los datos
         run: |

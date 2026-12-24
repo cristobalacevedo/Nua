@@ -4,11 +4,14 @@ from dateutil.relativedelta import relativedelta
 from django.db import models
 from django.db.models import F, Q
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.utils import timezone
+from core.fields import EncryptedCharField, EncryptedFloatField, EncryptedJSONField, EncryptedTextField
 from core.models import Town
 from organizations.models import _file_size, inherit_organization
 from people.models import Person
 from core.models_base import PublicIdModel, TimeStampedModel
+from core.soft_delete import SoftDeleteManager, SoftDeleteModel, SoftDeleteQuerySet
 
 
 def organization_fk(related_name, null=False):
@@ -18,7 +21,7 @@ def organization_fk(related_name, null=False):
                              null=null, blank=null)
 
 
-class PropertyType(PublicIdModel, TimeStampedModel):
+class PropertyType(SoftDeleteModel, PublicIdModel, TimeStampedModel):
     # Sin corredora: tipo global de Nua (lo edita el staff). Con corredora: propio de esa corredora.
     organization = organization_fk('property_types', null=True)
     name = models.CharField(max_length=255)
@@ -26,7 +29,7 @@ class PropertyType(PublicIdModel, TimeStampedModel):
     def __str__(self):
         return self.name
 
-class Property(PublicIdModel, TimeStampedModel):
+class Property(SoftDeleteModel, PublicIdModel, TimeStampedModel):
     organization = organization_fk('properties')
     # Address Embeddable Equivalent
     street_name = models.CharField(max_length=255)
@@ -77,6 +80,11 @@ class Property(PublicIdModel, TimeStampedModel):
 
     active = models.BooleanField(default=True)
 
+    # Comisión de administración sobre el arriendo cobrado, IVA incluido: se descuenta en la liquidación del
+    # propietario (RF08, documents/services.py). Nulo o 0: sin comisión.
+    management_fee_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, validators=[
+        MinValueValidator(0), MaxValueValidator(100)])
+
     # Corredor a cargo (plan, sección 4.5): con "solo las propias", el Corredor ve solo las suyas.
     # Nulo en las propiedades anteriores a este campo; PROTECT: antes de eliminar una cuenta se reasigna.
     agent = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='assigned_properties', on_delete=models.PROTECT,
@@ -92,7 +100,8 @@ class Property(PublicIdModel, TimeStampedModel):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=['organization', 'rol_sii'], condition=Q(rol_sii__isnull=False) & ~Q(rol_sii=''),
+            models.UniqueConstraint(fields=['organization', 'rol_sii'],
+                                    condition=Q(rol_sii__isnull=False) & ~Q(rol_sii='') & Q(deleted_at__isnull=True),
                                     name='unique_property_rol_sii_per_organization'),
         ]
         indexes = [models.Index(fields=['organization', 'available'], name='property_org_available_idx'),
@@ -134,7 +143,7 @@ class RentalStatus(models.TextChoices):
     ENDED = 'ended', 'Finalizado'
 
 
-class RentalQuerySet(models.QuerySet):
+class RentalQuerySet(SoftDeleteQuerySet):
     def with_status(self, status, today):
         """
         Contratos en un estado, con `today` en la zona del usuario. "Por terminar" incluye los
@@ -152,16 +161,31 @@ class RentalQuerySet(models.QuerySet):
         return self.none()
 
 
-class Rental(PublicIdModel, TimeStampedModel):
+class Rental(SoftDeleteModel, PublicIdModel, TimeStampedModel):
     organization = organization_fk('rentals')
     property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name='rentals')
     tenant = models.ForeignKey(Person, on_delete=models.PROTECT, related_name='rentals')
+    # Canon mensual en pesos. En un contrato en UF (is_uf) se pacta price_uf y price_clp es su valor a la
+    # última UF conocida, que uf_canon.refresh_uf_amounts actualiza cada día.
     price_clp = models.IntegerField()
+    is_uf = models.BooleanField(default=False)
+    price_uf = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     duration_months = models.IntegerField()
     start_date = models.DateField()
     is_prorated = models.BooleanField(default=False)
+    # Primera cuota prorrateada: en pesos o, en un contrato en UF, en UF.
     prorated_amount = models.IntegerField(null=True, blank=True)
+    prorated_uf = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     
+    # Cláusula de multa por atraso (RF08, properties/late_fees.py): sin tipo, el contrato no la tiene. El valor es
+    # el porcentaje del canon por día de atraso o los pesos por cuota.
+    late_fee_type = models.CharField(max_length=10, blank=True, default='', choices=[
+        ('daily', 'Porcentaje por día de atraso'),
+        ('fixed', 'Monto fijo por cuota atrasada'),
+    ])
+    late_fee_value = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    late_fee_grace_days = models.PositiveSmallIntegerField(default=0)
+
     payment_method = models.CharField(max_length=50, choices=[
         ('Transferencia', 'Transferencia Bancaria'),
         ('Efectivo', 'Efectivo'),
@@ -181,10 +205,19 @@ class Rental(PublicIdModel, TimeStampedModel):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='rentals_created', on_delete=models.SET_NULL, null=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='rentals_updated', on_delete=models.SET_NULL, null=True)
 
-    objects = RentalQuerySet.as_manager()
+    objects = SoftDeleteManager.from_queryset(RentalQuerySet)()
 
     class Meta:
         indexes = [models.Index(fields=['organization', 'active'], name='rental_org_active_idx')]
+        constraints = [models.CheckConstraint(
+            name='rental_canon_uf',
+            condition=(Q(is_uf=True, price_uf__isnull=False, price_uf__gt=0, prorated_amount__isnull=True)
+                       | Q(is_uf=False, price_uf__isnull=True, prorated_uf__isnull=True)),
+        ), models.CheckConstraint(
+            name='rental_multa_completa',
+            condition=(Q(late_fee_type='', late_fee_value__isnull=True, late_fee_grace_days=0)
+                       | Q(late_fee_type__in=('daily', 'fixed'), late_fee_value__isnull=False, late_fee_value__gt=0)),
+        )]
 
     def save(self, *args, **kwargs):
         inherit_organization(self, 'property', 'tenant')
@@ -206,7 +239,7 @@ class Rental(PublicIdModel, TimeStampedModel):
         return f"Rental of {self.property} by {self.tenant}"
 
 
-class PaymentQuerySet(models.QuerySet):
+class PaymentQuerySet(SoftDeleteQuerySet):
     def in_force(self):
         """
         Cuotas que siguen vigentes: excluye las que no se pagaron y vencen desde el día en que se
@@ -221,7 +254,7 @@ def voided_q(prefix=''):
             & Q(**{f'{prefix}rental__ended_on__isnull': False})
             & Q(**{f'{prefix}due_date__gte': F(f'{prefix}rental__ended_on')}))
 
-class Payment(PublicIdModel, TimeStampedModel):
+class Payment(SoftDeleteModel, PublicIdModel, TimeStampedModel):
     PAYMENT_METHODS = [
         ('Transferencia', 'Transferencia Bancaria'),
         ('Efectivo', 'Efectivo'),
@@ -232,14 +265,28 @@ class Payment(PublicIdModel, TimeStampedModel):
     rental = models.ForeignKey(Rental, on_delete=models.CASCADE, related_name='payments')
     due_date = models.DateField(db_index=True)
     payment_date = models.DateField(null=True, blank=True, db_index=True)
+    # Siempre en pesos. En un contrato en UF es amount_uf por uf_value, la UF del día uf_date
+    # (properties/uf_canon.py tiene la regla); en uno en pesos, los tres campos van en null.
     amount = models.IntegerField()
+    amount_uf = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    uf_value = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    uf_date = models.DateField(null=True, blank=True)
     payment_method = models.CharField(max_length=50, choices=PAYMENT_METHODS, null=True, blank=True)
-    receipt_pdf = models.FileField(upload_to='receipts/', null=True, blank=True)
+    # Multa por atraso (properties/late_fees.py), en pesos y aparte del canon: la cobrada con el pago y la que el
+    # corredor decidió no cobrar. Las dos quedan en 0 mientras no se registra el pago.
+    late_fee = models.PositiveIntegerField(default=0)
+    late_fee_waived = models.PositiveIntegerField(default=0)
 
-    objects = PaymentQuerySet.as_manager()
+    objects = SoftDeleteManager.from_queryset(PaymentQuerySet)()
 
     class Meta:
         indexes = [models.Index(fields=['organization', 'due_date'], name='payment_org_due_idx')]
+        constraints = [models.CheckConstraint(
+            name='payment_uf_completa',
+            condition=(Q(amount_uf__isnull=True, uf_value__isnull=True, uf_date__isnull=True)
+                       | Q(amount_uf__isnull=False, amount_uf__gt=0, uf_value__isnull=False, uf_value__gt=0,
+                           uf_date__isnull=False)),
+        )]
 
     def save(self, *args, **kwargs):
         # bulk_create no pasa por aquí: quien lo use debe fijar la corredora (RentalViewSet lo hace).
@@ -252,10 +299,15 @@ class Payment(PublicIdModel, TimeStampedModel):
         ended_on = self.rental.ended_on
         return self.payment_date is None and ended_on is not None and self.due_date >= ended_on
 
+    @property
+    def estimated(self):
+        """En UF, sin pagar y sin la UF de su vencimiento: el monto en pesos todavía puede cambiar."""
+        return self.amount_uf is not None and self.payment_date is None and self.uf_date != self.due_date
+
     def __str__(self):
         return f"Payment for {self.rental} - Due: {self.due_date}"
 
-class Expense(PublicIdModel, TimeStampedModel):
+class Expense(SoftDeleteModel, PublicIdModel, TimeStampedModel):
     organization = organization_fk('expenses')
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='expenses')
     description = models.CharField(max_length=255)
@@ -307,13 +359,15 @@ class RiskAssessment(PublicIdModel, TimeStampedModel):
     organization = organization_fk('risk_assessments')
     person = models.ForeignKey(Person, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_assessments')
     rental = models.ForeignKey(Rental, on_delete=models.SET_NULL, null=True, blank=True, related_name='risk_assessments')
-    inputs = models.JSONField()
-    score = models.FloatField()
-    probability = models.FloatField()
-    level = models.CharField(max_length=10)
-    rent_to_income = models.FloatField()
-    factors = models.JSONField(default=list)
-    recommendation = models.TextField()
+    # Antecedentes crediticios (ingresos, morosidad previa) y lo que se concluyó de ellos: cifrados en reposo
+    # (RNF01, core/fields.py). La base no los puede filtrar ni ordenar.
+    inputs = EncryptedJSONField()
+    score = EncryptedFloatField()
+    probability = EncryptedFloatField()
+    level = EncryptedCharField(max_length=10)
+    rent_to_income = EncryptedFloatField()
+    factors = EncryptedJSONField(default=list)
+    recommendation = EncryptedTextField()
     model_version = models.CharField(max_length=100)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='risk_assessments_created',
                                    on_delete=models.SET_NULL, null=True, blank=True)

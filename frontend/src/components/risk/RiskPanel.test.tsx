@@ -78,7 +78,7 @@ describe("RF09 Riesgo desde el contrato nuevo (DEF-07)", () => {
   it("sin sueldo no evalúa con un valor inventado (DEF-07)", async () => {
     render(<RiskPanel open onClose={() => {}} tenant={null} property={property} rent={540000} durationMonths={24} />);
     await userEvent.click(screen.getByRole("button", { name: "Evaluar" }));
-    expect(screen.getByText("Falta el arriendo o el sueldo.")).toBeInTheDocument();
+    expect(screen.getByText("Falta el sueldo líquido.")).toBeInTheDocument();
     expect(predict.mutateAsync).not.toHaveBeenCalled();
   });
 });

@@ -15,6 +15,7 @@ const installment = (n: number, due: string, amount = 450000): ReconciliationIns
   id: uid(n),
   due_date: due,
   amount,
+  late_fee: 0,
   payment_date: null,
   rental: { id: uid(31), payment_code: "NUA-0000001F" },
   tenant: personRef(1, "Camila Rojas"),
@@ -162,9 +163,9 @@ describe("RF07 Conciliación por cartola contra la API simulada", () => {
   it("asigna a mano: elige el contrato y cuotas que sumen el abono", async () => {
     const rental = makeRental({
       schedule: [
-        { id: uid(21), due_date: "2026-11-03", payment_date: null, amount: 61728, voided: false },
-        { id: uid(22), due_date: "2026-12-03", payment_date: null, amount: 61728, voided: false },
-        { id: uid(23), due_date: "2027-01-03", payment_date: null, amount: 61728, voided: true },
+        { id: uid(21), due_date: "2026-11-03", payment_date: null, amount: 61728, amount_uf: null, estimated: false, voided: false, late_fee: 0, late_fee_due: 0 },
+        { id: uid(22), due_date: "2026-12-03", payment_date: null, amount: 61728, amount_uf: null, estimated: false, voided: false, late_fee: 0, late_fee_due: 0 },
+        { id: uid(23), due_date: "2027-01-03", payment_date: null, amount: 61728, amount_uf: null, estimated: false, voided: true, late_fee: 0, late_fee_due: 0 },
       ],
     });
     api.use({
@@ -187,6 +188,61 @@ describe("RF07 Conciliación por cartola contra la API simulada", () => {
     await userEvent.click(register);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(api.requests.find((r) => r.method === "POST")?.body).toEqual({ payments: [uid(21), uid(22)] });
+  });
+
+  it("RF08: una sugerencia dice si trae la multa, y al asignar el abono puede ser con ella o sin ella", async () => {
+    const withFee = { ...unmatched, date: "2026-11-13", amount: 520000 };
+    movements = [withFee];
+    const rental = makeRental({
+      late_fee_type: "fixed",
+      late_fee_value: "20000.00",
+      late_fee_grace_days: 5,
+      schedule: [
+        { id: uid(21), due_date: "2026-11-03", payment_date: null, amount: 500000, amount_uf: null, estimated: false, voided: false, late_fee: 0, late_fee_due: 20000 },
+      ],
+    });
+    api.use({
+      "GET api/rentals/": paginated([rental]),
+      [`POST api/bank-movements/${uid(72)}/confirm/`]: {
+        ...withFee,
+        status: "reconciled",
+      },
+    });
+    renderPage(<ReconciliationPage />, `/dashboard/pagos/conciliacion?estado=sin-coincidencia`);
+    await screen.findByText("Intereses");
+    await userEvent.click(screen.getByRole("button", { name: "Asignar a mano" }));
+    const panel = await screen.findByRole("dialog");
+    await userEvent.click(within(panel).getByLabelText("Contrato"));
+    await userEvent.click(await screen.findByRole("option", { name: /Camila Rojas/ }));
+    await userEvent.click(within(panel).getByLabelText(/Cuota de noviembre 2026/));
+    expect(panel).toHaveTextContent("más $20.000 de multa");
+    expect(within(panel).getByText("Con la multa por atraso").parentElement).toHaveTextContent("$520.000");
+    await userEvent.click(within(panel).getByRole("button", { name: "Registrar el pago" }));
+    await waitFor(() => expect(api.count("POST", `api/bank-movements/${uid(72)}/confirm/`)).toBe(1));
+  });
+
+  it("RF05: al asignar, una cuota en UF que se paga antes de vencer vale la UF del día del abono", async () => {
+    const early = { ...unmatched, date: "2026-12-01", amount: 798000 };
+    movements = [early];
+    const rental = makeRental({
+      schedule: [
+        { id: uid(21), due_date: "2026-12-05", payment_date: null, amount: 800000, amount_uf: "20.00", estimated: true, voided: false, late_fee: 0, late_fee_due: 0 },
+      ],
+    });
+    api.use({
+      "GET api/rentals/": paginated([rental]),
+      "GET api/uf/": { date: "2026-12-01", value: 39900, value_date: "2026-12-01", stale: false },
+    });
+    renderPage(<ReconciliationPage />, `/dashboard/pagos/conciliacion?estado=sin-coincidencia`);
+    await screen.findByText("Intereses");
+    await userEvent.click(screen.getByRole("button", { name: "Asignar a mano" }));
+    const panel = await screen.findByRole("dialog");
+    await userEvent.click(within(panel).getByLabelText("Contrato"));
+    await userEvent.click(await screen.findByRole("option", { name: /Camila Rojas/ }));
+    expect(await within(panel).findByText("UF 20")).toBeInTheDocument();
+    await userEvent.click(within(panel).getByLabelText(/Cuota de diciembre 2026/));
+    await waitFor(() => expect(within(panel).getByRole("button", { name: "Registrar el pago" })).toBeEnabled());
+    expect(api.requests.find((r) => r.path === "api/uf/")?.search).toContain("date=2026-12-01");
   });
 
   it("sube una cartola, la abre y muestra el error del backend si no la puede leer", async () => {

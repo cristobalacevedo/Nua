@@ -1,0 +1,84 @@
+{
+  "_doc": "Coherencia de los datos del postulante (DEF-17): ScoringInputSerializer (ml/serializers.py) y scoringInputError (frontend/src/utils/scoring.ts). `field` es el campo que se rechaza; null, datos válidos.",
+  "base": {
+    "monto_arriendo_clp": 450000,
+    "sueldo_liquido_clp": 1500000,
+    "edad_arrendatario": 35,
+    "antiguedad_laboral_meses": 24,
+    "atrasos_ultimos_6m": 0,
+    "dias_atraso_promedio": 0
+  },
+  "cases": [
+    {
+      "case": "sin atrasos",
+      "changes": {},
+      "field": null
+    },
+    {
+      "case": "con atrasos y sus días",
+      "changes": {
+        "atrasos_ultimos_6m": 2,
+        "dias_atraso_promedio": 7.5
+      },
+      "field": null
+    },
+    {
+      "case": "sueldo de $1",
+      "changes": {
+        "sueldo_liquido_clp": 1
+      },
+      "field": "sueldo_liquido_clp"
+    },
+    {
+      "case": "sueldo escrito en miles",
+      "changes": {
+        "sueldo_liquido_clp": 1500
+      },
+      "field": "sueldo_liquido_clp"
+    },
+    {
+      "case": "justo bajo el mínimo",
+      "changes": {
+        "sueldo_liquido_clp": 99999
+      },
+      "field": "sueldo_liquido_clp"
+    },
+    {
+      "case": "el sueldo mínimo aceptado",
+      "changes": {
+        "sueldo_liquido_clp": 100000
+      },
+      "field": null
+    },
+    {
+      "case": "días de atraso sin cuotas atrasadas",
+      "changes": {
+        "dias_atraso_promedio": 10
+      },
+      "field": "dias_atraso_promedio"
+    },
+    {
+      "case": "cuotas atrasadas sin días de atraso",
+      "changes": {
+        "atrasos_ultimos_6m": 1
+      },
+      "field": "dias_atraso_promedio"
+    },
+    {
+      "case": "trabajando desde los 15 años",
+      "changes": {
+        "edad_arrendatario": 20,
+        "antiguedad_laboral_meses": 60
+      },
+      "field": null
+    },
+    {
+      "case": "más antigüedad que vida laboral",
+      "changes": {
+        "edad_arrendatario": 20,
+        "antiguedad_laboral_meses": 61
+      },
+      "field": "antiguedad_laboral_meses"
+    }
+  ]
+}

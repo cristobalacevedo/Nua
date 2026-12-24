@@ -89,7 +89,7 @@ const rented: Property = {
   current_rental: {
     id: uid(31),
     tenant: { id: uid(1), full_name: "Camila Rojas" },
-    price_clp: 450000,
+    price_clp: 450000, price_uf: null,
     start_date: "2026-03-01",
     end_date: "2027-03-01",
     status: "current",

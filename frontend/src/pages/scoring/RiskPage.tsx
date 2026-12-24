@@ -19,6 +19,7 @@ import { useCanWrite, useMe } from "../../hooks/useMe";
 import { useUrlState } from "../../hooks/useUrlState";
 import { api } from "../../utils/api";
 import { apiErrorMessage } from "../../utils/apiErrors";
+import { scoringInputError } from "../../utils/scoring";
 import { formatAddress } from "../../utils/formatters";
 import type { Paginated, Person, PublicId, ScoringInput, ScoringResult, TenantSummary } from "../../types/api";
 import { parsePublicId } from "../../utils/publicId";
@@ -79,8 +80,9 @@ function RiskEvaluator(): React.ReactElement {
   const evaluate = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (!input.monto_arriendo_clp || !input.sueldo_liquido_clp) {
-      setError("Falta el arriendo o el sueldo.");
+    const invalid = scoringInputError(input);
+    if (invalid) {
+      setError(invalid.message);
       return;
     }
     try {

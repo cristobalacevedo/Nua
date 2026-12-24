@@ -2,7 +2,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status, viewsets
@@ -12,7 +13,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from core.public_ids import PublicIdLookupMixin, parse_public_id, public_id
 from organizations.models import Organization
@@ -22,6 +24,7 @@ from . import activation
 from .models import RoleChoices
 from .permissions import UserAccessPolicy, can_manage_users
 from .serializers import (
+    AppTokenRefreshSerializer,
     ChangePasswordSerializer,
     CustomTokenObtainPairSerializer,
     ProfileSerializer,
@@ -29,6 +32,13 @@ from .serializers import (
 )
 
 User = get_user_model()
+
+
+def revoke_sessions(user):
+    """Anula los refresh vigentes de la cuenta: sus sesiones terminan cuando venza su access (15 minutos)."""
+    open_tokens = OutstandingToken.objects.filter(user=user, expires_at__gt=timezone.now(), blacklistedtoken__isnull=True)
+    BlacklistedToken.objects.bulk_create([BlacklistedToken(token=token) for token in open_tokens],
+                                         ignore_conflicts=True)
 
 
 class UserViewSet(PublicIdLookupMixin, viewsets.ModelViewSet):
@@ -44,8 +54,10 @@ class UserViewSet(PublicIdLookupMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        queryset = (User.objects.filter(organization_id=user.organization_id)
-                    .annotate(assigned_properties_count=Count('assigned_properties', distinct=True)).order_by('-id'))
+        queryset = (User.objects.filter(organization_id=user.organization_id, deleted_at__isnull=True)
+                    .annotate(assigned_properties_count=Count(
+                        'assigned_properties', filter=Q(assigned_properties__deleted_at__isnull=True), distinct=True))
+                    .order_by('-id'))
         if can_manage_users(user):
             return queryset
         return queryset.filter(pk=user.pk)
@@ -64,7 +76,8 @@ class UserViewSet(PublicIdLookupMixin, viewsets.ModelViewSet):
         if assigned:
             noun = "propiedad" if assigned == 1 else "propiedades"
             raise ValidationError({'detail': f"Reasigna sus {assigned} {noun} antes de eliminar la cuenta."})
-        instance.delete()
+        instance.remove()  # la fila queda: el historial dice quién hizo cada cambio (RF11)
+        revoke_sessions(instance)
 
     def _is_self_lookup(self):
         lookup = parse_public_id(self.kwargs.get(self.lookup_url_kwarg or self.lookup_field))
@@ -106,12 +119,20 @@ class UserViewSet(PublicIdLookupMixin, viewsets.ModelViewSet):
     def change_password(self, request):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response({'detail': 'Contraseña actualizada correctamente.'})
+        user = serializer.save()
+        # Las demás sesiones se cierran (DEF-20); esta sigue, con tokens nuevos.
+        revoke_sessions(user)
+        refresh = CustomTokenObtainPairSerializer.get_token(user)
+        return Response({'detail': 'Contraseña actualizada correctamente.',
+                         'access': str(refresh.access_token), 'refresh': str(refresh)})
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
+
+
+class AppTokenRefreshView(TokenRefreshView):
+    serializer_class = AppTokenRefreshSerializer
 
 
 class ActivationSerializer(serializers.Serializer):

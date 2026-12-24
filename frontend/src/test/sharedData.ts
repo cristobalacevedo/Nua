@@ -5,8 +5,12 @@
  */
 import rutData from "@backend/testdata/rut.json";
 import cuotasData from "@backend/testdata/cuotas.json";
+import ufData from "@backend/testdata/uf.json";
+import multasData from "@backend/testdata/multas.json";
 import mesesData from "@backend/testdata/meses.json";
 import clavesData from "@backend/testdata/claves.json";
+import riesgoData from "@backend/testdata/riesgo.json";
+import type { ScoringApplicant } from "../utils/scoring";
 
 export interface RutCases {
   valid: { input: string; canonical: string; case: string }[];
@@ -23,6 +27,29 @@ export interface CuotaCase {
   expected: [string, number][];
 }
 
+export interface UfCase {
+  case: string;
+  uf: string;
+  value: string;
+  clp: number;
+}
+
+export interface MultaCase {
+  case: string;
+  type: "" | "daily" | "fixed";
+  value: string;
+  grace: number;
+  due: string;
+  paid: string;
+  amount: number;
+  fee: number;
+}
+
+export interface RiesgoCases {
+  base: ScoringApplicant;
+  cases: { case: string; changes: Partial<ScoringApplicant>; field: keyof ScoringApplicant | null }[];
+}
+
 export interface MesCase {
   date: string;
   months: number;
@@ -36,5 +63,8 @@ export interface ClaveCases {
 
 export const RUT_CASES = rutData as RutCases;
 export const CUOTA_CASES = cuotasData.cases as CuotaCase[];
+export const UF_CASES = ufData.cases as UfCase[];
+export const MULTA_CASES = multasData.cases as MultaCase[];
 export const MES_CASES = mesesData.cases as MesCase[];
+export const RIESGO_CASES = riesgoData as RiesgoCases;
 export const CLAVE_CASES = clavesData as ClaveCases;

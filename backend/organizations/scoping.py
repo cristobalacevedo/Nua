@@ -18,7 +18,6 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q
 from django_filters import rest_framework as filters
-from rest_framework import serializers
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from core.public_ids import (
@@ -105,6 +104,15 @@ class IsOrganizationMember(BasePermission):
         return organization_id_of(request) is not None
 
 
+class SeesWholePortfolio(BasePermission):
+    """Lo que abarca toda la cartera (conciliación, liquidaciones): no es para el Corredor de "solo las propias"."""
+
+    message = "Esto abarca toda la cartera de la corredora y tu cuenta ve solo las propiedades a tu cargo."
+
+    def has_permission(self, request, view):
+        return sees_all_properties(request.user)
+
+
 class OrganizationRolePolicy(BasePermission):
     """En la cartera, el Invitado (GUEST) solo lee: pensado para un contador (plan, sección 4.2)."""
 
@@ -126,6 +134,12 @@ class OrganizationScopedMixin(PublicIdLookupMixin):
 
     def get_permissions(self):
         return [*super().get_permissions(), OrganizationRolePolicy()]
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        # Montos en pesos de los contratos en UF: la primera petición del día los pone al día.
+        from properties.uf_canon import refresh_uf_amounts
+        refresh_uf_amounts(organization_id_of(request))
 
     def scope(self, queryset):
         return scope_for_user(queryset, self.request.user)
@@ -173,6 +187,7 @@ class OrganizationScopedSerializer(PublicIdModelSerializer):
         fields = super().get_fields()
         request = self.context.get('request')
         user = getattr(request, 'user', None)
+        fields.pop('deleted_at', None)  # lo eliminado no se ve: no hay nada que informar (core/soft_delete.py)
         for name, field in fields.items():
             if name == 'organization':
                 fields[name] = PublicIdRelatedField(read_only=True)

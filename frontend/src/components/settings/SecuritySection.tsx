@@ -8,6 +8,7 @@ import { apiErrorMessage, apiFieldErrors } from "../../utils/apiErrors";
 import { accessLabel } from "../../utils/dates";
 import { sessionLifetimeDays } from "../../utils/jwt";
 import { passwordReady, passwordRules } from "../../utils/passwordRules";
+import { signOut } from "../../utils/session";
 import type { Profile } from "../../types/api";
 
 type Errors = Partial<Record<"current" | "next", string>>;
@@ -20,8 +21,7 @@ export function SecuritySection({ me }: { me: Profile }) {
   const today = useToday();
   const toast = useToast();
   const navigate = useNavigate();
-  const token = useAuthStore((s) => s.token);
-  const logout = useAuthStore((s) => s.logout);
+  const refresh = useAuthStore((s) => s.refresh);
   const { changePassword } = useProfileActions();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -29,7 +29,7 @@ export function SecuritySection({ me }: { me: Profile }) {
   const [errors, setErrors] = useState<Errors>({});
 
   const rules = passwordRules(next, repeat, me);
-  const days = sessionLifetimeDays(token);
+  const days = sessionLifetimeDays(refresh);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +43,7 @@ export function SecuritySection({ me }: { me: Profile }) {
       setCurrent("");
       setNext("");
       setRepeat("");
-      toast.show("Contraseña actualizada.");
+      toast.show("Contraseña actualizada. Las sesiones abiertas en otros equipos se cerraron.");
     } catch (error) {
       const fields = apiFieldErrors(error);
       if (fields.current_password || fields.new_password) {
@@ -54,8 +54,8 @@ export function SecuritySection({ me }: { me: Profile }) {
     }
   };
 
-  const signOut = () => {
-    logout();
+  const leave = () => {
+    signOut();
     navigate("/login", { replace: true });
   };
 
@@ -120,13 +120,13 @@ export function SecuritySection({ me }: { me: Profile }) {
         <h3 className="text-lg font-medium text-tinta">Sesión</h3>
         <Leaders className="mt-3">
           {days ? (
-            <LeaderRow label="Duración de la sesión">
-              <span className="cifra">{days}</span> {days === 1 ? "día" : "días"}
+            <LeaderRow label="Se cierra sola tras">
+              <span className="cifra">{days}</span> {days === 1 ? "día" : "días"} sin uso
             </LeaderRow>
           ) : null}
           <LeaderRow label="Último acceso">{accessLabel(me.last_login, today)}</LeaderRow>
         </Leaders>
-        <Button variant="outline" color="neutral" className="mt-5" onClick={signOut}>
+        <Button variant="outline" color="neutral" className="mt-5" onClick={leave}>
           Cerrar sesión
         </Button>
       </div>

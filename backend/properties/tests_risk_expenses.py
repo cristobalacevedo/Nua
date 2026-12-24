@@ -1,11 +1,11 @@
 """Fase 6 del Libro: gastos por rango de fechas (B6) y evaluaciones de riesgo guardadas (B7)."""
-from datetime import date, datetime, timedelta, timezone as dt_timezone
+from datetime import date, datetime, timezone as dt_timezone
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, tag
-from organizations.testing import create_member, create_superuser_member, default_organization
+from organizations.testing import create_member, default_organization
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -59,7 +59,7 @@ class ExpenseFilterTests(Base):
             'landlord': {'id': str(self.landlord.public_id), 'full_name': 'Dueña A'},
         })
 
-    def test_receipt_is_uploaded_and_deleted_with_the_expense(self):
+    def test_receipt_is_uploaded_and_kept_when_the_expense_is_deleted(self):
         import io
         import os
         import shutil
@@ -81,7 +81,9 @@ class ExpenseFilterTests(Base):
             path = Expense.objects.get(public_id=response.data['id']).invoice_image.path
             self.assertTrue(os.path.exists(path))
             self.client.delete(reverse('expense-detail', args=[response.data['id']]))
-            self.assertFalse(os.path.exists(path))  # sin archivos huérfanos en media/
+            # Eliminación lógica (RF11): la boleta queda con el gasto, que ya no se ve, hasta la retención.
+            self.assertTrue(os.path.exists(path))
+            self.assertFalse(Expense.objects.filter(public_id=response.data['id']).exists())
 
     @tag('regression', 'DEF-05')
     def test_future_date_is_rejected(self):

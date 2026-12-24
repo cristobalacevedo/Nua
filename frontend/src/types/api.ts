@@ -83,7 +83,7 @@ export interface PropertyType extends Timestamped {
   is_global: boolean;
 }
 
-export type NotificationType = "payment_due" | "rental_expiring" | "system";
+export type NotificationType = "payment_due" | "payment_overdue" | "rental_expiring" | "system";
 
 export interface Notification extends Timestamped {
   id: PublicId;
@@ -137,6 +137,8 @@ export interface TenantSummary {
     id: PublicId;
     property: PropertyRef;
     price_clp: number;
+    /** Canon en UF; null si el contrato es en pesos. */
+    price_uf: DecimalString | null;
     start_date: ISODate;
     end_date: ISODate | null;
     next_installment: { id: PublicId; due_date: ISODate; amount: number } | null;
@@ -232,6 +234,8 @@ export interface Property extends Timestamped, Audited {
     id: PublicId;
     tenant: PersonRef;
     price_clp: number;
+    /** Canon en UF; null si el contrato es en pesos. */
+    price_uf: DecimalString | null;
     start_date: ISODate;
     end_date: ISODate | null;
     status: RentalStatus;
@@ -241,6 +245,8 @@ export interface Property extends Timestamped, Audited {
   /** Corredor a cargo (plan de la consola, 4.5); null en las anteriores a ese campo. */
   agent: PublicId | null;
   agent_detail: AgentRef | null;
+  /** Comisión de administración, en % del arriendo e IVA incluido (liquidaciones, RF08); null si no se cobra. */
+  management_fee_percent: DecimalString | null;
   /** Archivada (plan de la consola, 4.6): fuera de las listas y del límite, sin contratos ni ediciones. */
   archived_at: string | null;
   archive_reason: string;
@@ -256,6 +262,25 @@ export interface AgentRef {
 /** Métodos de pago de Rental y Payment (mismas opciones en el backend). */
 export type PaymentMethod = "Transferencia" | "Efectivo" | "Cheque" | "Otro";
 
+/** Multa por atraso pactada en el contrato (RF08): % del arriendo por día o monto fijo por cuota. */
+export interface LateFeeClause {
+  type: "daily" | "fixed";
+  value: DecimalString;
+  /** Días después del vencimiento en que no se cobra. */
+  grace_days: number;
+}
+
+/** Un hecho de la historia del contrato (GET api/rentals/:id/history/). */
+export interface RentalEvent {
+  id: string;
+  date: ISODateTime;
+  type: "created" | "installments" | "ended" | "reactivated" | "updated" | "paid" | "annulled" | "priced" | "notice";
+  title: string;
+  detail: string;
+  /** Quién lo hizo; "" si fue el sistema. */
+  user: string;
+}
+
 export interface Rental extends Timestamped, Audited {
   id: PublicId;
   property: PublicId;
@@ -270,15 +295,23 @@ export interface Rental extends Timestamped, Audited {
   } | null;
   tenant: PublicId;
   tenant_detail: { id: PublicId; full_name: string; rut: string } | null;
-  /** Arriendo mensual. Inmutable después de crear el contrato. */
+  /** Arriendo mensual en pesos. En un contrato en UF es price_uf a la última UF conocida: cambia cada día. */
   price_clp: number;
+  /** El canon se pactó en UF (price_uf). La moneda y el canon son inmutables después de crear el contrato. */
+  is_uf: boolean;
+  price_uf: DecimalString | null;
   duration_months: number;
   /** Las cuotas vencen este mismo día de cada mes (relativedelta). */
   start_date: ISODate;
   is_prorated: boolean;
-  /** Monto de la primera cuota si es prorrateada. */
+  /** Monto de la primera cuota si es prorrateada: en pesos o, en un contrato en UF, en UF. */
   prorated_amount: number | null;
+  prorated_uf: DecimalString | null;
   payment_method: PaymentMethod;
+  /** Multa por atraso: "" si no se pactó. Es una condición: no cambia después de crear el contrato. */
+  late_fee_type: LateFeeClause["type"] | "";
+  late_fee_value: DecimalString | null;
+  late_fee_grace_days: number;
   active: boolean;
   expiration_notified: boolean;
   /** Término del plazo: inicio + duración en meses (igual que las cuotas). */
@@ -289,7 +322,7 @@ export interface Rental extends Timestamped, Audited {
   status: RentalStatus;
   installments: InstallmentSummary;
   /** Primera cuota vigente sin pagar (puede estar atrasada). */
-  next_installment: { id: PublicId; due_date: ISODate; amount: number } | null;
+  next_installment: { id: PublicId; due_date: ISODate; amount: number; estimated: boolean; late_fee_due: number } | null;
   /** Todas las cuotas, de la primera a la última. */
   schedule: ScheduleItem[];
   /** Código que el arrendatario escribe en su transferencia ("NUA-3F9A1C2B"): lo usa la conciliación (RF07). */
@@ -315,7 +348,15 @@ export interface ScheduleItem {
   due_date: ISODate;
   payment_date: ISODate | null;
   amount: number;
+  /** Monto en UF; null en los contratos en pesos. */
+  amount_uf: DecimalString | null;
+  /** En UF y sin vencer: los pesos son una estimación con la última UF. */
+  estimated: boolean;
   voided: boolean;
+  /** Multa cobrada con el pago. */
+  late_fee: number;
+  /** Multa que lleva hoy si está atrasada y sin pagar. */
+  late_fee_due: number;
 }
 
 /** GET api/rentals/summary/?search= : cantidad y suma mensual por estado. */
@@ -333,9 +374,19 @@ export interface Payment extends Timestamped {
   due_date: ISODate;
   /** null mientras no se registra el pago; con valor, el pago ya no se puede borrar. */
   payment_date: ISODate | null;
+  /** Siempre en pesos: en un contrato en UF, amount_uf por uf_value (la UF del día uf_date). */
   amount: number;
+  amount_uf: DecimalString | null;
+  uf_value: DecimalString | null;
+  uf_date: ISODate | null;
+  /** En UF y sin vencer: el monto se fija con la UF del vencimiento o, si se paga antes, con la de ese día. */
+  estimated: boolean;
   payment_method: PaymentMethod | null;
-  receipt_pdf: string | null;
+  /** Multa por atraso cobrada con el pago (aparte de amount) y la que correspondía y no se cobró. */
+  late_fee: number;
+  late_fee_waived: number;
+  /** Multa que lleva hoy si está atrasada y sin pagar. */
+  late_fee_due: number;
   /** Sin pagar y con vencimiento desde la finalización del contrato: no se cobra. */
   voided: boolean;
   /** Número de la cuota en su contrato (1, 2, …). */
@@ -346,6 +397,7 @@ export interface Payment extends Timestamped {
     ended_on: ISODate | null;
     duration_months: number;
     payment_method: PaymentMethod;
+    late_fee: LateFeeClause | null;
     property: PropertyRef;
     tenant: PersonRef;
   };
@@ -368,6 +420,49 @@ export interface Expense extends Timestamped {
   property_detail: PropertyRef & { landlord: PersonRef | null };
 }
 
+// ── Documentos emitidos (RF08, api/documents/) ───────────────────────────────────────────────
+
+/** Comprobante de pago o liquidación: una vez emitido no cambia; solo se anula. */
+export interface IssuedDocument {
+  id: PublicId;
+  kind: "receipt" | "settlement";
+  number: number;
+  /** "C-000001" o "L-000001": correlativo por corredora y tipo. */
+  code: string;
+  payment: PublicId | null;
+  landlord: PublicId | null;
+  /** Mes liquidado (AAAA-MM); null en un comprobante. */
+  month: string | null;
+  total: number;
+  created_at: ISODateTime;
+  issued_by_name: string;
+  void: { reason: string; created_at: ISODateTime; by: string } | null;
+  /** SHA-256 del contenido, y si el guardado sigue siendo el que se emitió. */
+  content_hash: string;
+  intact: boolean;
+}
+
+/** GET api/documents/preview/?landlord=&month= */
+export interface SettlementPreview {
+  month: string;
+  payments: {
+    property: string;
+    tenant: string;
+    installment: string;
+    date: ISODate;
+    rent: number;
+    late_fee: number;
+    commission: number;
+    commission_percent: DecimalString;
+  }[];
+  expenses: { property: string; date: ISODate; category: string; description: string; amount: number }[];
+  totals: { rent: number; late_fees: number; commission: number; expenses: number };
+  total: number;
+  account: { bank: string; type: string; last_digits: string };
+  /** Por qué no se puede emitir (ya está liquidado, el mes no empieza), o null. */
+  blocked: string | null;
+}
+
 // ── Conciliación por cartola (RF07, api/bank-statements/ y api/bank-movements/) ───────────────
 
 /** Regla con que se sugirió (o concilió) un abono; `manual` es una asignación a mano. */
@@ -381,6 +476,8 @@ export interface ReconciliationInstallment {
   id: PublicId;
   due_date: ISODate;
   amount: number;
+  /** Multa por atraso que incluye el abono. */
+  late_fee: number;
   payment_date: ISODate | null;
   rental: { id: PublicId; payment_code: string };
   tenant: PersonRef;
@@ -464,8 +561,12 @@ export interface Receivable {
   rental_id: PublicId;
   due_date: ISODate;
   amount: number;
+  /** Cuota en UF sin vencer: el monto todavía puede cambiar. */
+  estimated: boolean;
   /** Venció antes de hoy. */
   overdue: boolean;
+  /** Multa que lleva hoy según el contrato. */
+  late_fee_due: number;
   property: PropertyRef;
   tenant: PersonRef;
   /** B7: nivel de la evaluación del contrato o, si no hay, la última del arrendatario. */
@@ -710,6 +811,9 @@ export interface Organization {
   bank_account_type: number | null;
   bank_account_number: string;
   property_access: PropertyAccess;
+  /** Avisos de pago por correo (RF12): a los arrendatarios antes de vencer y al corredor por las atrasadas. */
+  remind_tenants: boolean;
+  notify_overdue: boolean;
   /** Propiedades sin corredor a cargo: con "solo las propias", solo las ven quienes ven todo. */
   unassigned_properties: number;
   created_at: ISODateTime;

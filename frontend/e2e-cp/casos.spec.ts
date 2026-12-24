@@ -1,6 +1,6 @@
 import { test, expect, request, type APIRequestContext, type Page } from "@playwright/test";
 
-// Ejecución de los casos de prueba funcionales CP-01..CP-17 en la interfaz, con una captura por caso
+// Ejecución de los casos de prueba funcionales CP-01..CP-21 en la interfaz, con una captura por caso
 // (evidencia de la Sumativa 3). Crea sus datos por la API y los borra al final. Corre con la misma
 // corredora de e2e_setup que los e2e (playwright.cp.config.ts) y cada noche (etiqueta @cp).
 //
@@ -8,6 +8,8 @@ import { test, expect, request, type APIRequestContext, type Page } from "@playw
 // organizations/tests_rls.py, RLSTests.test_without_variable_no_row_is_visible, en la suite del backend.
 // CP-13 no tiene captura: el formulario de Riesgo solo ofrece las comunas del modelo, así que se prueba la API.
 // CP-16 (la UF de respaldo cuando ninguna fuente responde) tampoco tiene una vista: es core/tests_uf.py.
+// CP-21 (recordatorio al arrendatario y aviso de cuotas atrasadas por correo) se prueba en notices/tests.py; aquí se
+// captura dónde se activan los avisos.
 declare const process: { env: Record<string, string | undefined> };
 declare const Buffer: { from(data: string): any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 const EMAIL = process.env.E2E_EMAIL ?? "admin@nua.cl";
@@ -24,6 +26,7 @@ const tenantName = `ArrendatariaCP${stamp}`;
 const guestEmail = `invitado.cp${stamp}@ejemplo.cl`;
 const guestPassword = `Invitado!${stamp}x`;
 const adminEmail = `admin.cp${stamp}@ejemplo.cl`;
+const feeLandlordName = `PropietarioCP${stamp}`;
 const statementName = `cp17-${stamp}.csv`;
 
 function rut(body: number, dotted = false): string {
@@ -107,15 +110,24 @@ test.afterAll(async () => {
   for (const statement of statements.filter((s: { original_name: string }) => s.original_name === statementName)) {
     await api.delete(`/api/bank-statements/${statement.id}/`);
   }
-  if (created.rental) {
-    const payments = await (await api.get(`/api/payments/?rental=${created.rental}&page_size=100`)).json();
+  // CP-20: anulada la liquidación, sus pagos vuelven a ser editables.
+  if (created.feeLandlord) {
+    const documents = (await (await api.get(`/api/documents/?landlord=${created.feeLandlord}`)).json()).results ?? [];
+    for (const document of documents) await api.post(`/api/documents/${document.id}/void/`, { data: { reason: "Fin de la prueba" } });
+  }
+  for (const rental of [created.rental, created.feeRental].filter(Boolean)) {
+    const payments = await (await api.get(`/api/payments/?rental=${rental}&page_size=100`)).json();
     for (const payment of payments.results) {
       if (payment.payment_date) await api.patch(`/api/payments/${payment.id}/`, { data: { payment_date: null } });
     }
-    await api.delete(`/api/rentals/${created.rental}/`);
+    await api.delete(`/api/rentals/${rental}/`);
   }
+  if (created.rentalUf) await api.delete(`/api/rentals/${created.rentalUf}/`);
   if (created.assessment) await api.delete(`/api/risk-assessments/${created.assessment}/`);
   if (created.property) await api.delete(`/api/properties/${created.property}/`);
+  if (created.feeProperty) await api.delete(`/api/properties/${created.feeProperty}/`);
+  if (created.feeTenant) await api.delete(`/api/tenants/${created.feeTenant}/`);
+  if (created.feeLandlord) await api.delete(`/api/landlords/${created.feeLandlord}/`);
   if (created.tenant) await api.delete(`/api/tenants/${created.tenant}/`);
   if (created.landlord) await api.delete(`/api/landlords/${created.landlord}/`);
   if (created.guest) await api.delete(`/api/users/${created.guest}/`);
@@ -320,6 +332,111 @@ test("CP-10 finalizar un contrato con cuotas pendientes", { tag: ["@cp", "@RF05"
   await expect(sheet.getByRole("button", { name: "Reactivar" })).toBeVisible();
   await page.waitForTimeout(800);
   await shot(page, "CP-10b_contrato_finalizado");
+});
+
+// Usa la propiedad que CP-10 dejó disponible.
+test("CP-18 contrato pactado en UF con sus cuotas en pesos", { tag: ["@cp", "@RF05", "@RF06"] }, async ({ page }) => {
+  const uf = (await (await api.get("/api/uf/")).json()).value as number | null;
+  test.skip(!uf, "Ninguna fuente pública entrega la UF ahora.");
+  const canon = `$${Math.round(15.5 * uf!).toLocaleString("es-CL").replace(/,/g, ".")}`;
+  await signIn(page);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/dashboard/arriendos?nuevo=1");
+  const form = page.getByRole("dialog", { name: "Nuevo contrato" });
+  await form.getByRole("combobox", { name: "Propiedad disponible" }).fill(street);
+  await page.getByRole("option", { name: new RegExp(street) }).click();
+  await form.getByRole("combobox", { name: "Arrendatario" }).fill(tenantName);
+  await page.getByRole("option", { name: new RegExp(tenantName) }).click();
+  await form.getByLabel("Moneda").selectOption("UF");
+  await form.getByLabel("Arriendo mensual").fill("15,5");
+  await expect(form.getByText(`${canon} con la UF de hoy`).first()).toBeVisible();
+  await shot(page, "CP-18a_canon_en_uf");
+  await form.getByRole("button", { name: "Crear contrato" }).click();
+  await expect(page).toHaveURL(/arriendo=[0-9a-f-]{36}/);
+  created.rentalUf = new URL(page.url()).searchParams.get("arriendo") ?? undefined;
+  const sheet = page.getByRole("dialog", { name: `${street} 100` });
+  await expect(sheet).toContainText("UF 15,50");
+  await expect(sheet).toContainText(canon);
+  await page.waitForTimeout(800); // la ficha termina de entrar
+  await shot(page, "CP-18b_contrato_en_uf");
+  // La última cuota todavía no vence: su monto es un estimado con la UF de hoy.
+  await page.goto(`/dashboard/arriendos/${created.rentalUf}/pagos`);
+  await expect(page.locator("tbody tr").last()).toContainText("estimado");
+  await shot(page, "CP-18c_cuotas_estimadas");
+});
+
+// Con su propio propietario y contrato: una cuota de hace dos meses, con la multa ya corriendo.
+test("CP-19 pago atrasado con la multa del contrato y su comprobante", { tag: ["@cp", "@RF08"] }, async ({ page }) => {
+  const base = await (await api.get(`/api/landlords/${created.landlord}/`)).json();
+  const place = await (await api.get(`/api/properties/${created.property}/`)).json();
+  const post = async (path: string, data: object) => {
+    const response = await api.post(path, { data });
+    expect(response.ok(), `${path}: ${await response.text()}`).toBeTruthy();
+    return (await response.json()).id as string;
+  };
+  const person = (name: string, body: number) => ({
+    rut: rut(body), name, surname: "Prueba", email: `cobro${stamp}@ejemplo.cl`, phone: "+56911111111",
+    bank: base.bank, bank_account_type: base.bank_account_type, account_num: "123450077",
+  });
+  created.feeLandlord = await post("/api/landlords/", person(feeLandlordName, 23000000 + Number(stamp)));
+  created.feeTenant = await post("/api/tenants/", person(`MorosoCP${stamp}`, 24000000 + Number(stamp)));
+  created.feeProperty = await post("/api/properties/", {
+    street_name: `CP Cobranza ${stamp}`, num1: "200", town: place.town, landlord: created.feeLandlord,
+    property_type: place.property_type, size: 50, price_clp: 90_000_000, management_fee_percent: "8",
+  });
+  const now = new Date();
+  created.feeRental = await post("/api/rentals/", {
+    property: created.feeProperty, tenant: created.feeTenant, is_uf: false, price_clp: 500_000, duration_months: 12,
+    start_date: new Date(Date.UTC(now.getFullYear(), now.getMonth() - 2, 1)).toISOString().slice(0, 10),
+    payment_method: "Transferencia", late_fee_type: "fixed", late_fee_value: "20000", late_fee_grace_days: 5,
+  });
+  await signIn(page);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto(`/dashboard/arriendos/${created.feeRental}/pagos`);
+  const row = page.locator("tbody tr").first();
+  await expect(row).toContainText("+ $20.000 de multa");
+  await row.getByRole("button", { name: /Registrar/ }).click();
+  const payment = page.getByRole("dialog", { name: `CP Cobranza ${stamp} 200` });
+  await expect(payment.getByRole("button", { name: "Registrar $520.000" })).toBeEnabled();
+  await page.waitForTimeout(800); // el panel termina de entrar
+  await shot(page, "CP-19a_multa_por_atraso");
+  await payment.getByRole("button", { name: "Registrar $520.000" }).click();
+  await expect(row).toContainText("Pagada el");
+  const [download] = await Promise.all([page.waitForEvent("download"), row.getByRole("button", { name: "Comprobante" }).click()]);
+  await download.saveAs(`${SHOTS}/CP-19_comprobante.pdf`);
+  await shot(page, "CP-19b_pago_con_comprobante");
+});
+
+test("CP-20 liquidación mensual del propietario", { tag: ["@cp", "@RF08"] }, async ({ page }) => {
+  await signIn(page);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto(`/dashboard/personas?tipo=propietarios&persona=${created.feeLandlord}`);
+  const sheet = page.getByRole("dialog", { name: new RegExp(feeLandlordName) });
+  await sheet.getByRole("button", { name: "Liquidar un mes" }).click();
+  const panel = page.getByRole("dialog").last();
+  await expect(panel.getByText("Total a transferir").locator("..")).toContainText("$480.000");
+  await page.waitForTimeout(800);
+  await shot(page, "CP-20a_liquidacion_antes_de_emitir");
+  await panel.getByRole("button", { name: "Emitir liquidación" }).click();
+  await expect(page.getByText(/^Liquidación L-\d+ emitida/)).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent("download"), sheet.getByRole("button", { name: /^Descargar la liquidación/ }).click()]);
+  await download.saveAs(`${SHOTS}/CP-20_liquidacion.pdf`);
+  await sheet.getByRole("heading", { name: "Liquidaciones" }).scrollIntoViewIfNeeded();
+  await shot(page, "CP-20b_liquidacion_emitida");
+  // Lo liquidado queda fijo.
+  const [paid] = (await (await api.get(`/api/payments/?rental=${created.feeRental}`)).json()).results;
+  const undo = await api.patch(`/api/payments/${paid.id}/`, { data: { payment_date: null } });
+  expect(undo.status()).toBe(400);
+});
+
+test("CP-21 dónde se activan los avisos de pago", { tag: ["@cp", "@RF12"] }, async ({ page }) => {
+  await signIn(page);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/dashboard/configuracion/corredora");
+  const tenants = page.getByRole("switch", { name: /Recordar el vencimiento a los arrendatarios/ });
+  await tenants.scrollIntoViewIfNeeded();
+  await expect(page.getByRole("switch", { name: /Avisar las cuotas atrasadas/ })).toBeChecked();
+  await shot(page, "CP-21_avisos_de_pago");
 });
 
 test("CP-13 evaluación con una comuna desconocida", { tag: ["@cp", "@RF09"] }, async () => {

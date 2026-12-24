@@ -45,6 +45,8 @@ INSTALLED_APPS = [
     'properties',
     'ml.apps.MlConfig',
     'reconciliation',
+    'documents',
+    'notices',
     'backoffice',
 ]
 
@@ -114,6 +116,9 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+# Los archivos se entregan solo con sesión (organizations/files.py). Con nginx delante, la ubicación interna
+# desde donde los sirve (X-Accel-Redirect); vacía, los entrega Django.
+MEDIA_ACCEL_PREFIX = os.getenv('MEDIA_ACCEL_PREFIX', '')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'accounts.User'
@@ -132,6 +137,20 @@ CORS_ALLOWED_ORIGINS = [origin.strip() for origin in
 
 # Enlaces de activación y restablecimiento (/activar#uid.token en la app): vencen a las 72 horas.
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')
+
+# Correo de salida (RF12, notices/services.py). Sin EMAIL_HOST no se envía nada: en desarrollo los correos se
+# escriben en la consola del servidor y en producción solo quedan los avisos dentro de Nua.
+EMAIL_HOST = os.getenv('EMAIL_HOST', '')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT') or 587)
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_SSL = EMAIL_PORT == 465
+EMAIL_USE_TLS = not EMAIL_USE_SSL and os.getenv('EMAIL_USE_TLS', 'True') == 'True'
+EMAIL_TIMEOUT = 15
+EMAIL_BACKEND = f"django.core.mail.backends.{'smtp' if EMAIL_HOST else 'console'}.EmailBackend"
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL') or EMAIL_HOST_USER or 'no-responder@localhost'
+# Hora de Chile en que corre la tarea diaria (manage.py daily --loop).
+DAILY_HOUR = int(os.getenv('DAILY_HOUR') or 8)
 # Los del staff van a la consola (otro origen, plan 4.12).
 CONSOLE_URL = os.getenv('CONSOLE_URL', 'http://localhost:5175')
 PASSWORD_RESET_TIMEOUT = 72 * 60 * 60
@@ -150,6 +169,11 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 # Clave Fernet para cifrar el secreto de MFA del staff (backoffice/mfa.py). Sin ella se deriva de
 # SECRET_KEY, lo que sirve en desarrollo; en producción, backoffice.W001 avisa que falta.
 BACKOFFICE_MFA_KEY = os.getenv('BACKOFFICE_MFA_KEY', '')
+
+# Claves AES-256 del cifrado en reposo de los datos bancarios, de contacto y crediticios (RNF01,
+# core/encryption.py), en base64 y separadas por coma: la primera cifra y todas descifran. Sin ellas se
+# deriva una de SECRET_KEY (desarrollo); en producción, core.W001 avisa que faltan.
+FIELD_ENCRYPTION_KEYS = os.getenv('FIELD_ENCRYPTION_KEYS', '')
 
 LOGGING = {
     'version': 1,
@@ -220,12 +244,15 @@ SPECTACULAR_SETTINGS = {
 }
 
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(days=7),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
+    # Sesión corta con renovación (DEF-20): el access dura 15 minutos y el navegador lo renueva con el refresh,
+    # que se cambia en cada uso (el anterior queda en la lista negra) y vence a los 7 días sin usarse. Cerrar
+    # sesión y cambiar la contraseña lo anulan.
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=int(os.getenv('ACCESS_TOKEN_MINUTES', '15'))),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     # Fija User.last_login en cada ingreso: lo muestran Mi cuenta y Equipo (B8).
     'UPDATE_LAST_LOGIN': True,
-    'ROTATE_REFRESH_TOKENS': False,
-    'BLACKLIST_AFTER_ROTATION': False,
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
     # El token nombra al usuario por su identificador público (core/public_ids.py): el payload de un
     # JWT se lee sin la clave, y el id entero diría cuántas cuentas hay en Nua.

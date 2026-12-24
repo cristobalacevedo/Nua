@@ -1,5 +1,5 @@
 from django.test import TestCase, tag
-from organizations.testing import create_member, create_superuser_member, default_organization
+from organizations.testing import create_member, default_organization
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -7,7 +7,7 @@ from django.urls import reverse
 from datetime import date
 from core.models import Bank, BankAccountType, Country, Region, Town
 from people.models import Person
-from .models import PropertyType, Property, Rental, Payment, Expense, PropertyImage
+from .models import PropertyType, Property, Rental, Payment, Expense
 
 User = get_user_model()
 
@@ -750,38 +750,3 @@ class CollectionAlertAndValidationTests(DashboardFixture, TestCase):
         response = self.client.get('/api/properties/summary/?property_type=12')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('property_type', response.data)
-
-
-@tag('RF12')
-class NotificationScanTests(DashboardFixture, TestCase):
-    """
-    scan_for_notifications: desactivado hasta tener Celery (brechas conocidas), pero su regla se prueba para
-    cuando vuelva: una vez por cuota que vence en 3 días y una vez por contrato que termina en 30.
-    """
-
-    def scan(self, user):
-        from types import SimpleNamespace
-        from .views import DashboardViewSet
-
-        view = DashboardViewSet()
-        view.request, view.agent = SimpleNamespace(user=user), None
-        view.scan_for_notifications(user)
-
-    def test_notifies_due_installments_and_ending_rentals_once(self):
-        from datetime import timedelta
-        from dateutil.relativedelta import relativedelta
-        from django.utils import timezone
-        from core.models import Notification
-
-        today = timezone.localdate()
-        user = get_user_model().objects.get(username='broker')
-        prop = self.make_property('Final', '9', available=False)
-        ending = self.make_rental(prop, today - relativedelta(months=12) + timedelta(days=10), 12)
-        Payment.objects.create(rental=ending, due_date=today + timedelta(days=2), amount=200000)
-
-        self.scan(user)
-        self.scan(user)  # la segunda vez no repite avisos
-        kinds = sorted(Notification.objects.filter(user=user).values_list('type', flat=True))
-        self.assertEqual(kinds, ['payment_due', 'rental_expiring'])
-        ending.refresh_from_db()
-        self.assertTrue(ending.expiration_notified)

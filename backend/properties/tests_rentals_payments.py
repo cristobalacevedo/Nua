@@ -5,7 +5,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase, tag
-from organizations.testing import create_member, create_superuser_member, default_organization
+from organizations.testing import create_member, default_organization
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
@@ -201,7 +201,8 @@ class PaymentFilterTests(TestCase):
         payment = response.data['results'][0]
         self.assertEqual((payment['id'], payment['number'], payment['voided']), (str(self.payments[2].public_id), 3, False))
         self.assertEqual(payment['rental_detail'], {
-            'id': str(self.rental.public_id), 'active': True, 'ended_on': None, 'duration_months': 4, 'payment_method': 'Efectivo',
+            'id': str(self.rental.public_id), 'late_fee': None, 'active': True, 'ended_on': None,
+            'duration_months': 4, 'payment_method': 'Efectivo',
             'property': {'id': str(self.rental.property.public_id), 'address': 'Av. Italia 1420', 'unit': 'depto 52', 'town': 'Ñuñoa'},
             'tenant': {'id': str(self.rental.tenant.public_id), 'full_name': 'Camila Rojas'},
         })

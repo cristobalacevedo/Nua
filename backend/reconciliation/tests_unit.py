@@ -1,6 +1,7 @@
 """Pruebas unitarias de la conciliación (RF07): lectura de cartolas, código de pago y reglas de coincidencia."""
 import io
 import uuid
+from dataclasses import replace
 from datetime import date, datetime
 from types import SimpleNamespace
 
@@ -275,3 +276,33 @@ class MatchingRulesTests(SimpleTestCase):
         installments = [inst(1, 'r1', date(2026, 12, 1)), inst(2, 'r2', date(2026, 12, 1), code='BBBBBBBB')]
         result = match_all([Movement('m', date(2026, 12, 1), 500_000, '', '12.345.678-5')], installments)
         self.assertEqual([o.installments for o in result['m']], [(1,), (2,)])
+
+
+@tag('unit', 'RF07', 'RF08')
+class LateFeeMatchingTests(SimpleTestCase):
+    """Una cuota atrasada con multa pactada se puede pagar con o sin ella."""
+
+    PAID = date(2026, 11, 20)
+
+    def late(self, key, due, fee, rental='r1'):
+        return replace(inst(key, rental, due), fees={self.PAID: fee})
+
+    def options(self, amount, installments, **movement):
+        return match_all([Movement('m', self.PAID, amount, **movement)], installments)['m']
+
+    def test_the_transfer_matches_with_or_without_the_fee(self):
+        installments = [self.late('c1', date(2026, 11, 5), 20_000)]
+        for amount, with_fees in ((500_000, False), (520_000, True)):
+            with self.subTest(amount):
+                option, = self.options(amount, installments, rut='12.345.678-5')
+                self.assertEqual((option.installments, option.with_fees, option.total), (('c1',), with_fees, amount))
+        self.assertEqual(self.options(510_000, installments, rut='12.345.678-5'), [])
+
+    def test_several_installments_with_their_fees(self):
+        installments = [self.late('c1', date(2026, 10, 5), 50_000), self.late('c2', date(2026, 11, 5), 20_000)]
+        option, = self.options(1_070_000, installments, rut='12.345.678-5')
+        self.assertEqual((option.installments, option.with_fees), (('c1', 'c2'), True))
+
+    def test_the_amount_heuristic_also_reads_the_fee(self):
+        option, = self.options(502_500, [self.late('c1', date(2026, 11, 19), 2_500)])
+        self.assertEqual((option.rule, option.with_fees), ('amount', True))

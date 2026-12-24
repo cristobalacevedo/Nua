@@ -24,7 +24,9 @@ export default defineConfig({
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: "playwright-report-visual" }]] : "list",
   outputDir: "test-results-visual",
-  expect: { timeout: 10_000, toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled", caret: "hide" } },
+  // Las capturas salen siempre de la misma imagen de Docker, así que son iguales pixel a pixel: con un 1 % de
+  // tolerancia, un campo nuevo en un formulario pasaba sin aviso.
+  expect: { timeout: 10_000, toHaveScreenshot: { maxDiffPixelRatio: 0.0005, animations: "disabled", caret: "hide" } },
   use: {
     // Al grabar, el stack de desarrollo; al comparar, el build estático de e2e-visual/serve.mjs en el mismo origen
     // (las respuestas grabadas traen el CORS de http://localhost:5173).

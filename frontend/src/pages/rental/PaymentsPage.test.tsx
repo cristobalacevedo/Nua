@@ -7,6 +7,7 @@ import { useMonthPayments, useRegisterPayment, useRentalPayments } from "../../h
 import { useRental } from "../../hooks/useRental";
 import { makePayment, makeRental, personRef, placeRef, uid } from "../../test/fixtures";
 
+vi.mock("../../hooks/useUfOn", () => ({ useUfOn: () => ({ data: undefined, isFetching: false }) }));
 vi.mock("../../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
 vi.mock("../../hooks/useMe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks/useMe")>()),
@@ -31,6 +32,7 @@ const detail = (id: number, address: string, tenant: string) => ({
   ended_on: null,
   duration_months: 12,
   payment_method: "Transferencia" as const,
+  late_fee: null,
   property: placeRef(id, address),
   tenant: personRef(id, tenant),
 });

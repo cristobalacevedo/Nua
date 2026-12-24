@@ -56,6 +56,9 @@ jobs:
             backend/requirements.txt
             backend/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
+      # Errores que se ven sin correr el código (backend/.flake8).
+      - name: Flake8
+        run: python -m flake8
       - name: Migraciones al día
         run: python manage.py makemigrations --check --dry-run
       # Incluye la RLS (organizations/tests_rls.py): el usuario del servicio es superusuario y crea nua_app.
@@ -72,10 +75,14 @@ jobs:
       # Cada RF implementado con pruebas en al menos dos niveles (lee las etiquetas; anexos/matriz-trazabilidad.md).
       - name: Matriz de trazabilidad
         run: python quality/traceability.py
+      # Dos excepciones (2026-12-24): sin versión corregida y sin uso en Nua. Se quitan cuando salga el arreglo; la de
+      # LightGBM se revisa sin falta antes de agregar SHAP (RF10).
+      #   CVE-2026-137940 (Pillow 13.0.0): división entera en ImageMath, que Nua no usa.
+      #   CVE-2026-92786 (LightGBM 4.7.0): SHAP sobre un modelo malicioso; Nua solo abre el suyo y no calcula SHAP.
       - name: Dependencias con vulnerabilidades conocidas (pip-audit)
         run: |
           pip install pip-audit
-          pip-audit -r requirements.txt
+          pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940 --ignore-vuln CVE-2026-92786
 
   frontend:
     name: Frontend (tipos, Vitest y builds)
@@ -89,9 +96,14 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: |
+            frontend/package-lock.json
+            frontend/lint/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit
+      # ESLint vive en frontend/lint con su propio TypeScript (typescript-eslint aún no admite el 7).
+      - name: ESLint
+        run: npm ci --prefix lint && npm run lint
       # Los umbrales de cobertura están en vite.config.js (test.coverage.thresholds).
       - run: npx vitest run --coverage
       - name: Builds de la app y de la consola
@@ -211,6 +223,9 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
       - name: Levantar el stack
+        # Una corrida dura más que el token de acceso (15 min) y cada prueba parte de la misma sesión guardada.
+        env:
+          ACCESS_TOKEN_MINUTES: "120"
         run: docker compose up -d --build db backend frontend consola
       - name: Esperar al backend y sembrar los datos
         run: |

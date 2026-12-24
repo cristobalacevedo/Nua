@@ -19,10 +19,14 @@ Los movimientos se recorren por fecha. Una cuota que es la única sugerencia de 
 identificado (por código o RUT) queda reservada para él: no se le ofrece a los siguientes. Así, dos
 transferencias del mismo arrendatario sugieren dos cuotas distintas.
 
-El monto esperado de cada cuota lo calcula quien arma las cuotas (services.expected_amount): hoy es su
-monto en pesos; con el canon en UF será su valor en UF por la UF del día del abono.
+El monto esperado de cada cuota es su monto en pesos. En un contrato en UF, una cuota pagada antes de vencer
+vale la UF del día del abono (properties/uf_canon.py): `Installment.early_amounts` trae ese monto por día.
+
+Una cuota atrasada con multa pactada (RF08, properties/late_fees.py) se puede pagar con o sin ella: el abono
+calza si es por el arriendo o por el arriendo más la multa a su fecha (`Installment.fees`, por día). La
+sugerencia dice cuál de las dos es (`Option.with_fees`).
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from .codes import find_codes
@@ -51,6 +55,11 @@ class Installment:
     amount: int          # monto esperado en pesos
     tenant_rut: str = ''
     code: str = ''       # clave del código de pago de su contrato (codes.code_key)
+    early_amounts: dict = field(default_factory=dict, compare=False)  # {día del abono: monto}, en UF
+    fees: dict = field(default_factory=dict, compare=False)  # {día del abono: multa por atraso}
+
+    def amount_on(self, day, with_fees=False):
+        return self.early_amounts.get(day, self.amount) + (self.fees.get(day, 0) if with_fees else 0)
 
 
 @dataclass(frozen=True)
@@ -58,6 +67,7 @@ class Option:
     installments: tuple  # claves de las cuotas, de la más antigua a la más nueva
     rule: str
     total: int
+    with_fees: bool = False  # el abono incluye la multa por atraso
 
     @property
     def identifying(self):
@@ -95,24 +105,37 @@ def rental_options(movement: Movement, pending: list, rule: str) -> list:
     limit = movement.date + timedelta(days=PREPAYMENT_DAYS)
     pending = [i for i in pending if i.due_date <= limit]
     options = []
-    single = next((i for i in pending if i.amount == movement.amount), None)
-    if single is not None:
-        options.append(Option((single.key,), rule, single.amount))
-    total = 0
-    for count, installment in enumerate(pending, start=1):
-        total += installment.amount
-        if total > movement.amount:
-            break
-        if count >= 2 and total == movement.amount:
-            options.append(Option(tuple(i.key for i in pending[:count]), rule, total))
-            break
+    for with_fees in fee_modes(movement, pending):
+        single = next((i for i in pending if matches_amount(i, movement, with_fees)), None)
+        if single is not None:
+            options.append(Option((single.key,), rule, movement.amount, with_fees))
+        total = 0
+        for count, installment in enumerate(pending, start=1):
+            total += installment.amount_on(movement.date, with_fees)
+            if total > movement.amount:
+                break
+            if count >= 2 and total == movement.amount:
+                options.append(Option(tuple(i.key for i in pending[:count]), rule, total, with_fees))
+                break
     return options
+
+
+def fee_modes(movement: Movement, pending: list):
+    """Solo el arriendo y, si alguna cuota tiene multa ese día, también el arriendo con multa."""
+    return (False, True) if any(i.fees.get(movement.date) for i in pending) else (False,)
+
+
+def matches_amount(installment: Installment, movement: Movement, with_fees: bool) -> bool:
+    if with_fees and not installment.fees.get(movement.date):
+        return False  # sin multa es la misma opción que la de solo el arriendo
+    return installment.amount_on(movement.date, with_fees) == movement.amount
 
 
 def amount_options(movement: Movement, pending: list) -> list:
     start, end = business_window(movement.date)
-    return [Option((i.key,), AMOUNT, i.amount) for i in pending
-            if i.amount == movement.amount and start <= i.due_date <= end]
+    return [Option((i.key,), AMOUNT, movement.amount, with_fees)
+            for with_fees in fee_modes(movement, pending) for i in pending
+            if matches_amount(i, movement, with_fees) and start <= i.due_date <= end]
 
 
 @dataclass(frozen=True)

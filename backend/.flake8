@@ -1,0 +1,6 @@
+# Flake8 del backend (docker compose exec backend python -m flake8). Solo reglas que encuentran errores:
+# nombres sin definir o sin usar, comparaciones y sentencias peligrosas (F, E7, E9, W6). El formato no se revisa.
+[flake8]
+select = F,E7,E9,W6
+max-line-length = 140
+exclude = .git,__pycache__,*/migrations/*,media,staticfiles

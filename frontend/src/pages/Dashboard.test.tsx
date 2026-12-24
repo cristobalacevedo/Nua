@@ -20,6 +20,7 @@ vi.mock("../hooks/useMe", async (importOriginal) => ({
 vi.mock("../hooks/useUsers", () => ({ useAgents: vi.fn(() => ({ data: [], isLoading: false })) }));
 vi.mock("../hooks/useRisk", () => ({ useRiskAssessments: () => ({ data: [], isLoading: false, isSuccess: true }) }));
 vi.mock("../hooks/useRental", () => ({
+  useRentalHistory: () => ({ data: [], isLoading: false, isError: false }),
   useRental: vi.fn(),
   useRentalActions: () => ({ setActive: { isPending: false }, remove: { isPending: false } }),
 }));
@@ -62,7 +63,9 @@ const stats: DashboardStats = {
       rental_id: uid(31),
       due_date: "2026-11-03",
       amount: 450000,
+      estimated: false,
       overdue: true,
+      late_fee_due: 0,
       property: place(1, "Av. Italia 1420", "depto 52"),
       tenant: person(1, "Camila Rojas"),
       risk_level: "Alto",
@@ -72,7 +75,9 @@ const stats: DashboardStats = {
       rental_id: uid(32),
       due_date: "2026-11-05",
       amount: 620000,
+      estimated: false,
       overdue: true,
+      late_fee_due: 0,
       property: place(2, "Los Leones 2270"),
       tenant: person(2, "Matías Soto"),
       risk_level: "Medio",
@@ -82,7 +87,9 @@ const stats: DashboardStats = {
       rental_id: uid(33),
       due_date: "2026-11-10",
       amount: 380000,
+      estimated: false,
       overdue: false,
+      late_fee_due: 0,
       property: place(3, "Santa Isabel 0185"),
       tenant: person(3, "Valentina Muñoz"),
       risk_level: null,
@@ -92,7 +99,9 @@ const stats: DashboardStats = {
       rental_id: uid(34),
       due_date: "2026-11-27",
       amount: 1080000,
+      estimated: false,
       overdue: false,
+      late_fee_due: 0,
       property: place(4, "Manuel Montt 960"),
       tenant: person(4, "Diego Herrera"),
       risk_level: "Bajo",

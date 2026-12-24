@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { NEEDS_DATA, apiAs, e2eData, hasData, rut, todayInChile, uniqueStamp } from "./support/data";
+import { NEEDS_DATA, apiAs, e2eData, hasData, money, rut, todayInChile, uniqueStamp } from "./support/data";
 import { emailOf, sessionOf } from "./support/session";
 
 // El contrato más allá del alta (sección 8.2): crear el arrendatario y evaluar su riesgo desde el panel sin
@@ -112,6 +112,48 @@ test.describe("como corredor", () => {
     const section = sheet.getByRole("region", { name: "Riesgo de atraso" });
     await expect(section).toContainText("con el modelo LightGBM");
     await expect(section).toContainText(/Bajo|Medio|Alto/);
+  });
+
+  test("contrato en UF: cada cuota se cobra con la UF de su vencimiento y, si se paga antes, con la del día del pago", { tag: ["@RF05", "@RF06", "@RF07"] }, async ({ page }) => {
+    const ctx = await context(emailOf("corredor"));
+    const uf = (await (await ctx.api.get("/api/uf/")).json()).value as number | null;
+    test.skip(!uf, "Ninguna fuente pública entrega la UF ahora.");
+    const street = `E2E UF ${stamp}`;
+    await newProperty(ctx, street);
+    const tenantName = `Ulises${stamp}`;
+    await newTenant(ctx, tenantName);
+    const canon = money(Math.round(15.5 * uf!));
+
+    await page.goto("/dashboard/arriendos?nuevo=1");
+    const form = page.getByRole("dialog", { name: "Nuevo contrato" });
+    await form.getByRole("combobox", { name: "Propiedad disponible" }).fill(street);
+    await page.getByRole("option", { name: new RegExp(street) }).click();
+    await form.getByRole("combobox", { name: "Arrendatario" }).fill(tenantName);
+    await page.getByRole("option", { name: new RegExp(tenantName) }).click();
+    await form.getByLabel("Moneda").selectOption("UF");
+    await form.getByLabel("Arriendo mensual").fill("15,5");
+    await expect(form.getByText(`${canon} con la UF de hoy`).first()).toBeVisible();
+    await form.getByRole("button", { name: "Crear contrato" }).click();
+    await expect(page).toHaveURL(/arriendo=[0-9a-f-]{36}/);
+
+    // La ficha muestra el canon en UF y lo que vale hoy.
+    const sheet = page.getByRole("dialog", { name: `${street} 9` });
+    await expect(sheet).toContainText("UF 15,50");
+    await expect(sheet).toContainText(canon);
+
+    // La última cuota todavía no vence: es un estimado y, si se paga hoy, vale la UF de hoy.
+    const rental = new URL(page.url()).searchParams.get("arriendo");
+    await page.goto(`/dashboard/arriendos/${rental}/pagos`);
+    const last = page.locator("tbody tr").last();
+    await expect(last).toContainText("estimado");
+    await last.getByRole("button", { name: /Registrar/ }).click();
+    const payment = page.getByRole("dialog", { name: `${street} 9` }); // "Registrar pago" va sobre el título
+    await expect(payment).toContainText("UF 15,50");
+    await expect(payment).toContainText(canon);
+    await payment.getByRole("button", { name: /Registrar/ }).click();
+    await expect(last).toContainText("Pagada el");
+    await expect(last).toContainText(canon);
+    await expect(last).not.toContainText("estimado");
   });
 
   test("Pagos: cambia de mes, filtra por estado y muestra las cuotas de un contrato", { tag: ["@RF05", "@RF07", "@RF09"] }, async ({ page }) => {

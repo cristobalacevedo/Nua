@@ -21,7 +21,7 @@ class PersonSerializer(OrganizationScopedSerializer):
 
     class Meta:
         model = Person
-        fields = '__all__'
+        exclude = ('email_index',)  # interno: con qué se busca el correo cifrado
         read_only_fields = ('created_at', 'updated_at', 'created_by', 'updated_by')
         # La unicidad (rut, tipo) se valida en validate() con un mensaje en español;
         # la restricción unique_person_rut_per_type de la BD queda como respaldo.
@@ -83,6 +83,7 @@ class PersonSerializer(OrganizationScopedSerializer):
                     'id': public_id(rental),
                     'property': property_ref(rental.property),
                     'price_clp': rental.price_clp,
+                    'price_uf': str(rental.price_uf) if rental.is_uf else None,
                     'start_date': rental.start_date.isoformat(),
                     'end_date': rental.end_date.isoformat() if rental.end_date else None,
                     'next_installment': {

@@ -15,6 +15,8 @@ from rest_framework.test import APIClient
 
 from core.models import Bank, BankAccountType
 from core.viewsets import GlobalCatalogViewSet
+from documents.content import content_hash
+from documents.models import IssuedDocument
 from nua_backend.urls import router
 from people.models import Person
 from properties.models import Expense, Payment, Property, PropertyImage, PropertyType, Rental, RiskAssessment
@@ -29,6 +31,14 @@ User = get_user_model()
 NOT_ORGANIZATION_DATA = {
     'user': 'Cuentas: UserViewSet filtra por la corredora a mano (ver UserIsolationTests).',
     'notification': 'Avisos: cada usuario ve solo los suyos (filtra por request.user).',
+}
+
+# Una liquidación sin movimientos, con lo justo para armar su PDF.
+EMPTY_SETTLEMENT = {
+    'organization': {'name': 'X', 'rut': '1-9', 'address': 'Y', 'email': '', 'phone': ''}, 'issued_by': '',
+    'landlord': {'name': 'D', 'rut': '1-9'}, 'account': {'bank': 'B', 'type': 'C', 'last_digits': '1'},
+    'month_label': 'diciembre de 2025', 'issued_at': '2026-01-01T10:00-03:00', 'payments': [], 'expenses': [],
+    'totals': {'rent': 0, 'late_fees': 0, 'commission': 0, 'expenses': 0}, 'total': 0,
 }
 
 
@@ -63,10 +73,15 @@ def build_portfolio(org, tag, agent=None, ruts=('11.111.111-1', '12.345.678-5'),
     movement = BankMovement.objects.create(statement=statement, row=2, date=date(2026, 1, 2), amount=500_000,
                                            description=f'Transferencia de {tag}', rut=tenant.rut,
                                            fingerprint=f'{tag}-1')
+    document = IssuedDocument.objects.create(organization=org, kind='settlement', landlord=landlord,
+                                             number=IssuedDocument.objects.filter(organization=org).count() + 1,
+                                             month=date(2025, 12, 1), total=0, content=EMPTY_SETTLEMENT,
+                                             content_hash=content_hash(EMPTY_SETTLEMENT))
     return {
         'person': landlord, 'landlord': landlord, 'tenant': tenant, 'propertytype': own_type, 'property': prop,
         'rental': rental, 'payment': payment, 'expense': expense, 'propertyimage': image,
         'risk-assessment': assessment, 'bank-statement': statement, 'bank-movement': movement,
+        'document': document,
     }
 
 
@@ -216,7 +231,7 @@ class AggregatesIsolationTests(IsolationTestCase):
         people = self.client.get(reverse('person-summary')).data
         self.assertEqual((people['landlords'], people['tenants']), (1, 1))
         landlords = self.client.get(reverse('property-filters')).data['landlords']
-        self.assertEqual([l['id'] for l in landlords], [str(self.a['landlord'].public_id)])
+        self.assertEqual([p['id'] for p in landlords], [str(self.a['landlord'].public_id)])
 
     def test_property_type_usage_counts_only_the_users_properties(self):
         shared = PropertyType.objects.create(name='Global')

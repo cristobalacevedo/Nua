@@ -21,7 +21,7 @@ export function useRentalPayments(rentalId: PublicId | null) {
   });
 }
 
-/** Registra el pago de una cuota: fecha y método. El monto no se edita. */
+/** Registra el pago de una cuota: fecha, método y si se cobra la multa por atraso. El monto no se edita. */
 export function useRegisterPayment() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -29,11 +29,14 @@ export function useRegisterPayment() {
       id,
       payment_date,
       payment_method,
+      charge_late_fee,
     }: {
       id: PublicId;
       payment_date: string;
       payment_method: PaymentMethod;
-    }) => (await api.patch<Payment>(`api/payments/${id}/`, { payment_date, payment_method })).data,
+      /** Solo si la cuota tiene multa. */
+      charge_late_fee?: boolean;
+    }) => (await api.patch<Payment>(`api/payments/${id}/`, { payment_date, payment_method, charge_late_fee })).data,
     onSuccess: () =>
       Promise.all([["payments"], ["rentals"], ["dashboard"]].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
   });

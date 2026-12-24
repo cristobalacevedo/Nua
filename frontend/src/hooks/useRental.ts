@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../utils/api";
-import type { Paginated, PaymentMethod, PublicId, Rental, RentalSummary } from "../types/api";
+import type { LateFeeClause, Paginated, PaymentMethod, PublicId, Rental, RentalEvent, RentalSummary } from "../types/api";
 
 /** Filtros de la página Arriendos y su traducción a la API. */
 export type RentalFilter = "vigentes" | "terminar" | "finalizados" | "todos";
@@ -46,15 +46,31 @@ export function useRental(id: PublicId | null) {
   });
 }
 
+/** Lo que ha pasado con un contrato y sus cuotas, del más reciente al más antiguo (RF11). */
+export function useRentalHistory(id: PublicId) {
+  return useQuery({
+    queryKey: ["rentals", "history", id],
+    queryFn: async () => (await api.get<RentalEvent[]>(`api/rentals/${id}/history/`)).data,
+  });
+}
+
 export interface NewRental {
   property: PublicId;
   tenant: PublicId;
-  price_clp: number;
+  is_uf: boolean;
+  /** Canon en la moneda del contrato: price_clp o price_uf. */
+  price_clp?: number;
+  price_uf?: string;
   duration_months: number;
   start_date: string;
   payment_method: PaymentMethod;
   is_prorated: boolean;
-  prorated_amount: number | null;
+  prorated_amount?: number | null;
+  prorated_uf?: string | null;
+  /** Multa por atraso; sin estos campos, el contrato no la tiene. */
+  late_fee_type?: LateFeeClause["type"];
+  late_fee_value?: string;
+  late_fee_grace_days?: number;
 }
 
 /**

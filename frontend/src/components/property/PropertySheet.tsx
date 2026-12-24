@@ -21,11 +21,13 @@ import { useRegions } from "../../hooks/useCoreData";
 import { useMe, writeAccess } from "../../hooks/useMe";
 import { useProperty, usePropertyActions, usePropertyHistory } from "../../hooks/useProperties";
 import { useAgents } from "../../hooks/useUsers";
+import { PrivateImage } from "../PrivateFile";
+import { RentAmount } from "../rental/RentAmount";
 import { roleLabel } from "../../utils/roles";
 import { apiErrorMessage, sheetLoadError } from "../../utils/apiErrors";
 import { daysAgoLabel, formatDayMonth, formatLongDate, formatMediumDate } from "../../utils/dates";
 import { RENTAL_STATUS_LABEL } from "../../utils/installments";
-import { BUILDING_EXTRAS, PROPERTY_EXTRAS, formatUfValue, propertyAddress, propertyValue } from "../../utils/property";
+import { BUILDING_EXTRAS, PROPERTY_EXTRAS, formatPercent, formatUfValue, propertyAddress, propertyValue } from "../../utils/property";
 import { plural } from "../../utils/text";
 import { categoryLabel } from "../../utils/expenses";
 import type { Profile, Property, PublicId } from "../../types/api";
@@ -345,6 +347,9 @@ function PropertyDetails({
         <Link to={personLink("propietarios", property.landlord)} className={linkClasses}>
           {property.landlord_name}
         </Link>
+        <span className="mt-0.5 block text-xs text-tinta-3">
+          Comisión de administración: {formatPercent(property.management_fee_percent) ?? "sin comisión"}
+        </span>
       </p>
 
       {me?.organization?.kind === "legal" ? <AgentSection property={property} me={me} canWrite={canWrite} /> : null}
@@ -369,7 +374,7 @@ function PropertyDetails({
                   {RENTAL_STATUS_LABEL[r.status].toLowerCase()}
                 </span>
               </span>
-              <Money amount={r.price_clp} />
+              <RentAmount amount={r.price_clp} uf={r.price_uf} />
             </li>
           ))}
         </ul>
@@ -532,7 +537,7 @@ function Photos({ property, canWrite }: { property: Property; canWrite: boolean 
         <ul className="mt-3 grid grid-cols-3 gap-2">
           {property.images.map((image) => (
             <li key={image.id} className="group relative">
-              <img
+              <PrivateImage
                 src={image.image}
                 alt={`Foto de ${propertyAddress(property)}`}
                 className="aspect-[4/3] w-full rounded-sm border border-linea object-cover"

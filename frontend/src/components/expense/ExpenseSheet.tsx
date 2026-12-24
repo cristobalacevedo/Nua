@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Button, LeaderRow, Leaders, LoadingBlock, Money, SidePanel, linkClasses, useToast } from "../ui";
+import { PrivateImage, PrivateImageLink } from "../PrivateFile";
 import { useExpense, useExpenseActions } from "../../hooks/useExpenses";
 import { useCanWrite } from "../../hooks/useMe";
 import { apiErrorMessage, sheetLoadError } from "../../utils/apiErrors";
@@ -88,14 +89,14 @@ export function ExpenseSheet({ expenseId, onClose }: { expenseId: PublicId | nul
           </Leaders>
           <h3 className="mt-10 text-lg font-medium">Boleta o factura</h3>
           {data.invoice_image ? (
-            <a href={data.invoice_image} target="_blank" rel="noreferrer" className="mt-3 block">
-              <img
+            <PrivateImageLink src={data.invoice_image} className="mt-3 block">
+              <PrivateImage
                 src={data.invoice_image}
                 alt={`Boleta de ${data.description}`}
                 className="max-h-96 w-full rounded-sm border border-linea object-contain"
               />
               <span className={`${linkClasses} mt-2 inline-block text-xs text-tinta-2`}>Abrir en otra pestaña</span>
-            </a>
+            </PrivateImageLink>
           ) : (
             <p className="mt-3 text-sm text-tinta-3">No se adjuntó boleta.</p>
           )}

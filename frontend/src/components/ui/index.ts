@@ -59,7 +59,7 @@ export { GuardedActions } from "./GuardedActions";
 export type { SidePanelProps } from "./SidePanel";
 export { ToastProvider, useToast } from "./Toast";
 export { RutField } from "./RutField";
-export { MoneyField } from "./MoneyField";
+export { MoneyField, UfField } from "./MoneyField";
 export { DateField } from "./DateField";
 export { ThemeToggle } from "./ThemeToggle";
 export type { DateFieldProps } from "./DateField";

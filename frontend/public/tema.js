@@ -6,4 +6,6 @@ try {
   if (tema === "dark" || (tema !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
     document.documentElement.classList.add("dark");
   }
-} catch (e) {}
+} catch {
+  // Sin acceso a localStorage: queda el tema claro.
+}

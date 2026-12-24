@@ -332,17 +332,19 @@ class AppSmoke:
         expect_status(self.get('/api/backoffice/auth/login/', auth=False), 404)
 
     def media_requires_session(self):
-        """DEF-19: las fotos y boletas se sirven a quien tenga la URL. Debe dar 403 sin sesión."""
+        """DEF-19: las fotos y boletas se servían a quien tuviera la URL. Solo con sesión."""
         images = self.api('/api/property-images/').json()
         images = images['results'] if isinstance(images, dict) else images
         if not images:
             raise Skip('la cuenta no tiene fotos (seed_smoke deja una)')
         url = images[0]['image']
         path = urlsplit(url).path
-        response = self.get(path, auth=False)
-        if response.status == 200:
-            raise KnownDefect(f'{path} responde 200 sin sesión')
-        expect_status(response, 401, 403)
+        expect_status(self.get(path, auth=False), 401, 403)
+        response = self.get(path)
+        expect_status(response, 200)
+        expect((response.header('content-type') or '').startswith('image/'), 'la foto con sesión no es una imagen')
+        # La ubicación interna de nginx no se puede pedir desde afuera.
+        expect_status(self.get(path.replace('/media/', '/_media/', 1), auth=False), 404)
 
 
 # --- Chequeos de la consola (fuera del alcance académico) ------------------------------------------
@@ -421,7 +423,7 @@ def main():
 
     for name, check in app.checks():
         report.run(name, check)
-    report.run('DEF-19: /media/ sin sesión da 403', app.media_requires_session, known_defect='DEF-19')
+    report.run('DEF-19: /media/ solo con sesión', app.media_requires_session)
 
     if env.get('SMOKE_CONSOLE_URL'):
         for name, check in ConsoleSmoke(env['SMOKE_CONSOLE_URL']).checks():
