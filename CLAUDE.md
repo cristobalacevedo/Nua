@@ -14,7 +14,7 @@ docker compose exec backend python seed_core_data.py        # catálogos, admin,
 docker compose exec backend python seed_api.py              # datos de prueba vía API (opcional; después de seed_core_data)
 docker compose exec backend python manage.py makemigrations
 docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py test --noinput # 714 tests, deben pasar (incluye la RLS y la regresión del modelo)
+docker compose exec backend python manage.py test --noinput # 715 tests, deben pasar (incluye la RLS y la regresión del modelo)
 docker compose exec backend python manage.py subscription <id o RUT> show|suspend|reactivate|…  # suscripción de una corredora
 docker compose exec backend python manage.py refresh_organization_usage  # uso de cada corredora (OrganizationUsage)
 docker compose exec backend python manage.py sync_uf        # guarda la UF de hoy y pone al día los contratos en UF (para un cron diario; sin él la obtiene la primera petición del día)

@@ -12,7 +12,7 @@ H humo, R regresión (etiquetada con un defecto) y E E2E. Sin la consola de plat
 | RF04 Propiedades y gastos | 45 | 50 | 2 | 6 | 17 | 5 |
 | RF05 Contratos | 65 | 73 | 3 | 23 | 10 | 5 |
 | RF06 UF | 25 | 45 | 2 | 12 | 2 | 5 |
-| RF07 Registro de pagos y conciliación por cartola | 69 | 67 | 2 | 9 | 12 | 5 |
+| RF07 Registro de pagos y conciliación por cartola | 70 | 67 | 2 | 10 | 12 | 5 |
 | RF08 Multas, comprobantes y liquidaciones | 27 | 31 | — | 2 | 3 | 4 |
 | RF09 Scoring de morosidad | 43 | 23 | 2 | 32 | 10 | 5 |
 | RF11 Auditoría (historial y protección) | 2 | 39 | — | 16 | 2 | 4 |

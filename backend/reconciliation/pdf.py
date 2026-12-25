@@ -12,7 +12,8 @@ mismas filas que una planilla (encabezados y celdas), así que las reglas de par
   monto queda ilegible (la fila se informa): nunca se adivina.
 - **Fechas sin año** ("02/12"): el año sale del período de la cartola ("HASTA : 31/12/2026") o, si no lo trae,
   es el último en que esa fecha ya pasó.
-- La glosa que sigue en la línea de abajo se une a su movimiento (ahí puede venir el RUT o el código de pago).
+- La glosa de varias líneas se une a su movimiento (ahí puede venir el RUT o el código de pago): cada línea sin fecha
+  es del movimiento que tiene más cerca, el de arriba o, si la celda está centrada, el de abajo (DEF-34).
 """
 import io
 import re
@@ -39,6 +40,7 @@ TITLES = {'date': 'Fecha', 'description': 'Descripción', 'rut': 'RUT', 'referen
 TEXT_KEYS = ('description', 'rut', 'reference', 'kind')
 MONEY_KEYS = ('credit', 'debit', 'amount')
 _MONEY_RE = re.compile(r'^[-+(]?\$?-?(\d{1,3}(\.\d{3})+(,\d{1,2})?|\d{1,3}(,\d{3})+(\.\d{1,2})?)\)?-?$|^-?\$-?\d+$')
+_CUT_RUT_RE = re.compile(r'^\d{1,2}\.\d{3}\.\d{3}-$')  # al final de un texto es un RUT cortado, no un monto negativo
 _DIGITS_RE = re.compile(r'^[-+(]?\d+\)?-?$')
 _SHORT_DATE_RE = re.compile(r'^(\d{1,2})[/-](\d{1,2})$')
 _DATE_WORD_RE = re.compile(r'^\d{1,2}[/-]\d{1,2}$|^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$|^\d{4}-\d{1,2}-\d{1,2}$')
@@ -241,7 +243,7 @@ def _tokens(line):
                 merged.pop()
             merged.append(word)
         tail = []
-        while merged and _MONEY_RE.match(merged[-1].text):
+        while merged and _MONEY_RE.match(merged[-1].text) and not (merged[1:] and _CUT_RUT_RE.match(merged[-1].text)):
             tail.insert(0, merged.pop())
         if len(merged) > 1 and _DATE_WORD_RE.match(merged[0].text):
             tokens.append(merged.pop(0))
@@ -374,16 +376,25 @@ def _cells(line, columns, until):
     return cells
 
 
+def _is_movement(line, columns):
+    return any(_DATE_WORD_RE.match(t.text) and min(columns, key=t.distance).key == 'date' for t in _tokens(line))
+
+
 def _continuation(line, columns):
     """El texto de la segunda línea de una glosa, si está dentro de su columna; si no, ''."""
-    words = [w for w in line.words if not _MONEY_RE.match(w.text)]
     index = next((i for i, c in enumerate(columns) if c.key == 'description'), None)
-    if index is None or not words:
+    if index is None:
         return ''
-    left = columns[index - 1].x1 if index else 0
-    right = columns[index + 1].x0 if index + 1 < len(columns) else float('inf')
-    inside = words[0].x0 >= left - 3 and words[-1].x1 <= right + 3
-    return ' '.join(w.text for w in words) if inside else ''
+    left = columns[index - 1].x1 - 3 if index else 0
+    right = columns[index + 1].x0 + 3 if index + 1 < len(columns) else float('inf')
+    inside = [w for w in line.words if w.x0 >= left and w.x1 <= right]
+    others = [w for w in line.words if w not in inside and not _MONEY_RE.match(w.text)]
+    return '' if others else ' '.join(w.text for w in inside)
+
+
+def _sentence(*parts):
+    """Las partes de una glosa, sin separar un RUT que quedó cortado en su guion ("8.507.949-" / "2")."""
+    return re.sub(r'(\d-) (?=[\dkK]\b)', r'\1', ' '.join(filter(None, parts)))
 
 
 def table_rows(pages, today) -> list:
@@ -393,7 +404,7 @@ def table_rows(pages, today) -> list:
         start, found = find_columns(lines)
         if found and columns is None:
             until = _until(lines[:start], today)
-        previous, extra = None, 0
+        previous, extra, above = None, 0, []
         # Lo que está antes del encabezado de esta página sigue en las columnas de la anterior.
         for index, line in enumerate(lines):
             if found and index >= start:
@@ -402,20 +413,25 @@ def table_rows(pages, today) -> list:
                 continue
             cells = _cells(line, columns, until)
             gap = previous.y - line.y if previous is not None else float('inf')
+            below = next((n for n in lines[index + 1:index + 1 + CONTINUATION_LINES] if _is_movement(n, columns)), None)
+            text = _continuation(line, columns)
             readable = any(_MONEY_RE.match(w.text) for w in line.words) and not cells['doubt']
             summary = _SUMMARY_RE.search(normalize_header(line.text))
             if 'date' in cells:
                 if not readable and not any(key in cells for key in MONEY_KEYS):
                     cells[next(c.key for c in columns if c.key in MONEY_KEYS)] = 'sin monto'
+                cells['description'] = _sentence(*above, cells.get('description'))
                 movements.append(cells)
-                previous, extra = line, 0
+                previous, extra, above = line, 0, []
+            elif (text and not summary and below is not None and line.y - below.y < min(gap, line.size * 2.5)
+                  and not any(key in cells for key in MONEY_KEYS)):
+                above.append(text)  # la celda está centrada: es el comienzo de la glosa del movimiento de abajo
             elif gap <= line.size * 5 and not summary and any(key in cells for key in MONEY_KEYS):
                 movements.append({**cells, 'date': 'sin fecha'})  # se informa: no se sabe de qué día es
                 previous, extra = line, 0
-            elif (gap <= line.size * 2.5 and not summary and extra < CONTINUATION_LINES
-                  and _continuation(line, columns)):
+            elif gap <= line.size * 2.5 and not summary and extra < CONTINUATION_LINES and text:
                 last = movements[-1]
-                last['description'] = f"{last.get('description', '')} {_continuation(line, columns)}".strip()
+                last['description'] = _sentence(last.get('description'), text)
                 if 'balance' in cells:
                     last.setdefault('balance', cells['balance'])
                 previous, extra = line, extra + 1
@@ -428,7 +444,7 @@ def table_rows(pages, today) -> list:
         return []
 
     for cells in movements:
-        cells['description'] = ' '.join(filter(None, [cells.get('description'), cells.get('other')]))
+        cells['description'] = _sentence(cells.get('description'), cells.get('other'))
     keys = [key for key in TITLES if key == 'description' or any(c.key == key for c in columns)]
     if 'credit' in keys and 'debit' in keys:
         if movements:

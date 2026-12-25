@@ -89,6 +89,19 @@ class BankLayoutTests(SimpleTestCase):
         self.assertEqual(movements[2][4], 'TRASPASO DE:DIEGO SOTO 12.345.678-5 NUA-3F9A1C2B OFICINA CENTRO INTERNET')
         self.assertEqual(movements[3][4], 'TRASPASO DE:ANA VIDAL INTERNET')
 
+    @tag('regression', 'DEF-34')
+    def test_a_long_text_centered_in_its_cell_stays_with_its_own_movement(self):
+        # La fecha y el monto van en el medio de la celda: la glosa empieza media línea más arriba.
+        page = [cell for cell in bank_page([]) if cell[2] != 'SUCURSAL']
+        for row, day, first, second, credit in ((10, '02/12', 'TRASPASO DE:ANA VIDAL', 'NUA-3F9A1C2B', '300.000'),
+                                                (12, '03/12', 'TRASPASO DE:LUIS 12.345.678-', '5', '400.000'),
+                                                (14, '04/12', 'TRASPASO DE:EVA PAZ', '9.876.543-3 ABRIL', '500.000')):
+            page += [(30, row, day, 'l'), (505, row, credit, 'r'), (76, row - 0.5, first, 'l'), (76, row + 0.5, second, 'l')]
+        movements, _ = read(draw([page]))
+        self.assertEqual([(m[1], m[2], m[4]) for m in movements], [
+            (300_000, '', 'TRASPASO DE:ANA VIDAL NUA-3F9A1C2B'), (400_000, '12.345.678-5', 'TRASPASO DE:LUIS 12.345.678-5'),
+            (500_000, '9.876.543-3', 'TRASPASO DE:EVA PAZ 9.876.543-3 ABRIL')])
+
     def test_the_year_comes_from_the_period_even_across_new_year(self):
         rows = [('31/12', 'TRASPASO DE:ANA', '', '', '', '300.000', ''), ('02/01', 'TRASPASO DE:EVA', '', '', '', '400.000', '')]
         period = [(40, 3, 'Período del 01/12/2025 al 05/01/2026', 'l'), (300, 3, 'Emitida el 20/12/2026', 'l')]
