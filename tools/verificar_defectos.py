@@ -105,6 +105,8 @@ MUTATIONS = [
      'if (state.paidCount) parts.push(countWords(state.paidCount, "pagada", "pagadas", { feminine: true }));',
      'parts.push(state.paidCount ? countWords(state.paidCount, "pagada", "pagadas", { feminine: true }) : "ninguna pagada");',
      'src/pages/rental/PaymentsPage.test.tsx'),
+    ('DEF-34', 'la primera línea de una glosa centrada se pega al movimiento anterior', 'backend', 'reconciliation/pdf.py',
+     '                above.append(text)', '                movements and movements[-1].update(description=text)', None),
 ]
 
 
