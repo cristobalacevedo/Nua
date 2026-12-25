@@ -11,8 +11,8 @@ H humo, R regresión (etiquetada con un defecto) y E E2E. Sin la consola de plat
 | RF03 Personas | 47 | 26 | — | 11 | 4 | 4 |
 | RF04 Propiedades y gastos | 45 | 50 | 2 | 6 | 17 | 5 |
 | RF05 Contratos | 65 | 73 | 3 | 23 | 10 | 5 |
-| RF06 UF | 25 | 45 | 2 | 11 | 2 | 5 |
-| RF07 Registro de pagos y conciliación por cartola | 53 | 65 | 2 | 8 | 11 | 5 |
+| RF06 UF | 25 | 45 | 2 | 12 | 2 | 5 |
+| RF07 Registro de pagos y conciliación por cartola | 69 | 67 | 2 | 9 | 12 | 5 |
 | RF08 Multas, comprobantes y liquidaciones | 27 | 31 | — | 2 | 3 | 4 |
 | RF09 Scoring de morosidad | 43 | 23 | 2 | 32 | 10 | 5 |
 | RF11 Auditoría (historial y protección) | 2 | 39 | — | 16 | 2 | 4 |
@@ -23,8 +23,8 @@ H humo, R regresión (etiquetada con un defecto) y E E2E. Sin la consola de plat
 | RNF03 Rendimiento (carga) | 4 | 1 | 2 | — | — | 3 |
 | RNF04 Latencia del modelo | 9 | — | — | 5 | — | 2 |
 | RNF05 Métricas del modelo | 5 | — | — | 5 | — | 2 |
-| RNF06 UF de respaldo | — | 9 | — | 9 | — | 2 |
-| RNF07 Accesibilidad y móvil | 48 | — | — | 3 | 9 | 3 |
+| RNF06 UF de respaldo | — | 10 | — | 10 | — | 2 |
+| RNF07 Accesibilidad y móvil | 48 | — | — | 4 | 9 | 3 |
 
 Otras etiquetas (no son requerimientos implementados del anexo B): RF10.
 

@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest import mock
 
 from dateutil.relativedelta import relativedelta
@@ -32,8 +33,10 @@ from organizations.testing import default_town, make_member, make_organization, 
 from people.models import Person
 from properties.models import Payment, Property, PropertyType, Rental
 
+from . import services
 from .codes import payment_code
 from .models import BankMovement, BankStatement, MovementStatus, ReconciledPayment
+from .tests_pdf import bank_page, draw
 
 MEDIA = tempfile.mkdtemp(prefix='nua-cartolas-')
 
@@ -144,10 +147,59 @@ class UploadTests(ReconciliationCase):
         pdf = self.client.post(reverse('bank-statement-list'), {
             'file': SimpleUploadedFile('cartola.pdf', b'%PDF-1.4', content_type='application/pdf')}, format='multipart')
         self.assertEqual(pdf.status_code, 400)
-        self.assertIn('.csv o .xlsx', str(pdf.data['file']))
+        self.assertIn('puede estar dañado', str(pdf.data['file']))
+        image = self.client.post(reverse('bank-statement-list'), {
+            'file': SimpleUploadedFile('comprobante.jpg', b'\xff\xd8', content_type='image/jpeg')}, format='multipart')
+        self.assertIn('.pdf, .xlsx o .csv', str(image.data['file']))
         future = self.upload([(self.today + timedelta(days=3), 'TEF', TENANT_RUT, '500.000')])
         self.assertEqual(future.status_code, 400)
         self.assertFalse(BankStatement.objects.exists())
+
+    def upload_pdf(self, rows):
+        """rows: (día, glosa, documento, cargo, abono, saldo), como la cartola en PDF del banco."""
+        page = bank_page([(f'{day:%d/%m}', text, 'INTERNET', number, debit, credit, balance)
+                          for day, text, number, debit, credit, balance in rows],
+                         preamble=[(40, 0, f'Período al {self.today:%d/%m/%Y}', 'l')])
+        return self.client.post(reverse('bank-statement-list'), {
+            'file': SimpleUploadedFile('cartola.pdf', draw([page]), content_type='application/pdf')}, format='multipart')
+
+    def test_a_pdf_statement_follows_the_same_steps(self):
+        code = payment_code(self.rental2)
+        response = self.upload_pdf([(self.start, f'TRASPASO DE:JUAN {TENANT_RUT}', '991', '', '500.000', '1.500.000'),
+                                    (self.start, 'TRASPASO A:LUZ', '992', '30.000', '', '1.470.000'),
+                                    (self.start, f'TRASPASO DE:ANA {code}', '993', '', '450.000', '1.920.000')])
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual((response.data['movements_count'], response.data['debits_skipped']), (2, 1))
+        self.assertEqual(response.data['counts']['exact'], 2)
+        statement = BankStatement.objects.get(public_id=response.data['id'])
+        self.assertTrue(statement.file.name.endswith('.pdf'))
+        with open(statement.file.path, 'rb') as stored:
+            self.assertNotIn(b'%PDF', stored.read(20))  # queda cifrada en el disco (RNF01)
+        self.assertEqual([m['suggestions'][0]['rule'] for m in self.movements(ordering='date')], ['rut', 'code'])
+        self.assertEqual(self.action(1, 'confirm').status_code, 200)
+        self.payments[0].refresh_from_db()
+        self.assertEqual((self.payments[0].payment_date, self.payments[0].payment_method), (self.start, 'Transferencia'))
+
+    def test_the_pdf_and_the_spreadsheet_of_the_same_month_are_not_added_twice(self):
+        # Las glosas cambian de un formato a otro: los une el RUT, el nombre, el código de pago o el número de operación.
+        code = payment_code(self.rental)
+        day = self.start + timedelta(days=1)
+        self.uploaded([(self.start, 'Transferencia Juan', TENANT_RUT, '500.000'), (day, 'Ana', OTHER_RUT, '450.000'),
+                       (day, 'Transf. Camila Rojas Pérez', '', '320.000'), (day, f'Arriendo {code}', '', '330.000'),
+                       (day, 'Transferencia recibida', '', '340.000')])
+        same = [(self.start, f'TRASPASO DE:JUAN {TENANT_RUT}', '991', '', '500.000', ''),
+                (day, f'TRASPASO DE:ANA {OTHER_RUT}', '992', '', '450.000', ''),
+                (day, 'TRASPASO DE:CAMILA ROJAS', '993', '', '320.000', ''), (day, f'TEF {code}', '996', '', '330.000', '')]
+        again = self.upload_pdf(same)
+        self.assertEqual(again.status_code, 400)
+        self.assertIn('ya se habían importado', str(again.data['file']))
+        # Otro RUT, un segundo abono igual y uno sin nada en común (puede ser de otra cuenta) sí se agregan.
+        more = self.upload_pdf([*same, (day, f'TRASPASO DE:JUAN {TENANT_RUT}', '994', '', '450.000', ''),
+                                (self.start, f'TRASPASO DE:JUAN {TENANT_RUT}', '995', '', '500.000', ''),
+                                (day, 'TRASPASO DE:EVA SOTO', '997', '', '340.000', '')])
+        self.assertEqual((more.data['movements_count'], more.data['duplicates_skipped']), (3, 4))
+        by_reference = SimpleNamespace(rut='', reference='0000991', description='x')
+        self.assertTrue(services._same_credit(by_reference, SimpleNamespace(rut='', reference='991', description='y')))
 
     def test_row_errors_are_reported(self):
         data = self.uploaded([(self.start, 'TEF Juan', TENANT_RUT, '500.000'), (self.start, 'Roto', '', 'abc')])

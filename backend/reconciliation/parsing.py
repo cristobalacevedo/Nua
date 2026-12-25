@@ -1,5 +1,6 @@
 """
-Lectura de cartolas y transferencias recibidas (RF07): `.csv` o `.xlsx` (primera hoja).
+Lectura de cartolas y transferencias recibidas (RF07): `.csv`, `.xlsx` (primera hoja) o `.pdf` con texto (pdf.py lo
+vuelve a armar como filas).
 
 - La fila de encabezados se busca en las primeras HEADER_SCAN_ROWS filas: las cartolas de los bancos
   traen antes el nombre del titular, la cuenta y el período.
@@ -12,7 +13,7 @@ Lectura de cartolas y transferencias recibidas (RF07): `.csv` o `.xlsx` (primera
 - Montos en pesos, enteros: "$ 1.234.567", "1234567", "1.234.567,00", "-50.000" o "(50.000)".
 - Si no hay columna de RUT, se toma el primer RUT válido de la glosa ("12.345.678-5" o "12345678-5").
 
-Todo es Python puro: las pruebas no necesitan la base de datos (tests_unit.py).
+Todo es Python puro: las pruebas no necesitan la base de datos (tests_unit.py y tests_pdf.py).
 """
 import csv
 import io
@@ -29,7 +30,7 @@ MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_MOVEMENTS = 5000
 HEADER_SCAN_ROWS = 20
 MAX_REPORTED_ERRORS = 20
-EXTENSIONS = ('.csv', '.xlsx')
+EXTENSIONS = ('.csv', '.xlsx', '.pdf')
 
 # Encabezados reconocidos, ya normalizados (normalize_header).
 COLUMNS = {
@@ -45,8 +46,12 @@ COLUMNS = {
     'rut': ('rut', 'rut origen', 'rut ordenante', 'rut remitente', 'rut emisor', 'rut cliente', 'rut titular'),
     'reference': ('referencia', 'codigo', 'codigo transferencia', 'n operacion', 'n de operacion', 'nro operacion',
                   'numero operacion', 'numero de operacion', 'operacion', 'n documento', 'nro documento',
-                  'numero documento', 'documento', 'id transaccion'),
+                  'numero documento', 'documento', 'id transaccion', 'n docto', 'nro docto', 'n doc', 'docto'),
 }
+# "Monto cheques o cargos", "Depósitos y abonos": encabezados que solo combinan estas palabras.
+CREDIT_WORDS = {'abono', 'abonos', 'deposito', 'depositos'}
+DEBIT_WORDS = {'cargo', 'cargos', 'giro', 'giros'}
+MONEY_WORDS = {'monto', 'montos', 'o', 'y', 'e', 'otro', 'otros', 'otras', 'cheque', 'cheques', 'clp', 'en', 'pesos'}
 # Varias columnas pueden aportar a la descripción (glosa y nombre de quien transfiere).
 MULTI = {'description'}
 DEBIT_KINDS = ('cargo', 'debito', 'giro', 'egreso')
@@ -92,6 +97,9 @@ def _column_for(header: str):
     for key, names in COLUMNS.items():
         if header in names:
             return key
+    words = set(header.split())
+    if words <= CREDIT_WORDS | DEBIT_WORDS | MONEY_WORDS and bool(words & CREDIT_WORDS) != bool(words & DEBIT_WORDS):
+        return 'credit' if words & CREDIT_WORDS else 'debit'
     for key, names in COLUMNS.items():
         if any(header.startswith(f'{name} ') for name in names):
             return key
@@ -245,23 +253,27 @@ def check_upload(name: str, size: int):
     """Tipo (por la extensión) y tamaño, antes de leer el contenido."""
     lowered = (name or '').lower()
     if lowered.endswith('.xls'):
-        raise StatementError('El formato .xls antiguo no se acepta: guarda la cartola como .xlsx o .csv.')
+        raise StatementError('El formato .xls antiguo no se acepta: guarda la cartola como .xlsx o .csv, o súbela en .pdf.')
     if not lowered.endswith(EXTENSIONS):
-        raise StatementError('La cartola debe ser un archivo .csv o .xlsx.')
+        raise StatementError('La cartola debe ser un archivo .pdf, .xlsx o .csv.')
     if size <= 0:
         raise StatementError('El archivo está vacío.')
     if size > MAX_FILE_BYTES:
         raise StatementError(f'La cartola pesa más de {MAX_FILE_BYTES // (1024 * 1024)} MB.')
 
 
-def read_rows(name: str, data: bytes):
+def read_rows(name: str, data: bytes, today: date):
     """Las filas del archivo, como listas de celdas."""
     check_upload(name, len(data))
+    if name.lower().endswith('.pdf'):
+        from .pdf import read_pdf
+        return read_pdf(data, today)
     return _read_xlsx(data) if name.lower().endswith('.xlsx') else _read_csv(data)
 
 
-def parse_rows(rows, today: date) -> ParsedStatement:
-    """Los abonos de una cartola ya leída. StatementError si no encuentra los encabezados."""
+def parse_rows(rows, today: date, first_row=None) -> ParsedStatement:
+    """Los abonos de una cartola ya leída. StatementError si no encuentra los encabezados. `first_row` es el número del
+    primer movimiento (por defecto, su fila en el archivo)."""
     header_index = mapping = None
     for index, cells in enumerate(rows[:HEADER_SCAN_ROWS]):
         candidate = map_columns(cells)
@@ -278,7 +290,7 @@ def parse_rows(rows, today: date) -> ParsedStatement:
         return values[0] if values else None
 
     result = ParsedStatement()
-    for offset, cells in enumerate(rows[header_index + 1:], start=header_index + 2):
+    for offset, cells in enumerate(rows[header_index + 1:], start=first_row or header_index + 2):
         cells = list(cells or [])
         if not any(_text(c) for c in cells):
             continue
@@ -322,7 +334,8 @@ def parse_rows(rows, today: date) -> ParsedStatement:
 
 
 def parse_statement(name: str, data: bytes, today: date) -> ParsedStatement:
-    statement = parse_rows(read_rows(name, data), today)
+    # Un PDF no tiene filas numeradas: se cuentan sus movimientos.
+    statement = parse_rows(read_rows(name, data, today), today, 1 if name.lower().endswith('.pdf') else None)
     if not statement.movements:
         if statement.debits:
             raise StatementError('La cartola no trae abonos: solo cargos.')

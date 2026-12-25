@@ -37,14 +37,14 @@ export const installmentsLabel = (installments: Pick<ReconciliationInstallment, 
 };
 
 /** Extensiones aceptadas (el backend revisa también el contenido). */
-export const STATEMENT_ACCEPT = ".csv,.xlsx";
+export const STATEMENT_ACCEPT = ".pdf,.xlsx,.csv";
 export const STATEMENT_MAX_MB = 5;
 
 export function statementFileProblem(file: File | null): string | null {
   if (!file) return "Elige el archivo de la cartola.";
   const name = file.name.toLowerCase();
-  if (name.endsWith(".xls")) return "El formato .xls antiguo no se acepta: guarda la cartola como .xlsx o .csv.";
-  if (!name.endsWith(".csv") && !name.endsWith(".xlsx")) return "La cartola debe ser un archivo .csv o .xlsx.";
+  if (name.endsWith(".xls")) return "El formato .xls antiguo no se acepta: guarda la cartola como .xlsx o .csv, o súbela en .pdf.";
+  if (!STATEMENT_ACCEPT.split(",").some((extension) => name.endsWith(extension))) return "La cartola debe ser un archivo .pdf, .xlsx o .csv.";
   if (file.size > STATEMENT_MAX_MB * 1024 * 1024) return `La cartola pesa más de ${STATEMENT_MAX_MB} MB.`;
   if (file.size === 0) return "El archivo está vacío.";
   return null;

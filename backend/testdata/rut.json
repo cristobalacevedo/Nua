@@ -44,7 +44,7 @@
     {
       "input": "01234567-4",
       "canonical": "1.234.567-4",
-      "case": "cero a la izquierda: se quita"
+      "case": "DEF-28 cero a la izquierda: se quita"
     },
     {
       "input": "99.999.999-9",

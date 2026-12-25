@@ -1,9 +1,11 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { NEEDS_DATA, apiAs, e2eData, hasData, pageAs, rut, uniqueStamp } from "./support/data";
+import { textPdf } from "./support/pdf";
 import { emailOf, sessionOf } from "./support/session";
 
 // Conciliación por cartola (RF07): se sube una cartola .csv, se confirman las sugerencias (por RUT, con un clic, y
 // por código de pago, todas de una vez), se descarta un abono que no es un arriendo y se deshace una conciliación.
+// Después, la misma pantalla con una cartola en PDF.
 // Crea su propio contrato por la API con un sufijo único y lo deja como estaba al final.
 
 test.skip(!hasData(), NEEDS_DATA);
@@ -14,6 +16,7 @@ const tenantName = `Conciliada${stamp}`;
 const tenantRut = rut(26_000_000 + Number(stamp.slice(-6)));
 const price = 400_000 + Number(stamp.slice(-4));
 const csvName = `cartola-${stamp}.csv`;
+const pdfName = `cartola-${stamp}.pdf`;
 
 let api: APIRequestContext;
 const created: { landlord?: string; tenant?: string; property?: string; rental?: string; code?: string; due: string[] } = { due: [] };
@@ -61,7 +64,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   if (!api) return;
   const statements = (await (await api.get("/api/bank-statements/?page_size=100")).json()).results as { id: string; original_name: string }[];
-  for (const statement of statements.filter((s) => s.original_name === csvName)) {
+  for (const statement of statements.filter((s) => [csvName, pdfName].includes(s.original_name))) {
     const movements = (await (await api.get(`/api/bank-movements/?statement=${statement.id}&status=reconciled&page_size=100`)).json()).results;
     for (const movement of movements) await api.post(`/api/bank-movements/${movement.id}/undo/`);
     await api.delete(`/api/bank-statements/${statement.id}/`);
@@ -138,6 +141,33 @@ test.describe("titular", () => {
     await expect(page.getByText(/Conciliación deshecha/)).toBeVisible();
     const after = (await (await api.get(`/api/payments/?rental=${created.rental}&page_size=100`)).json()).results;
     expect(after[0].payment_date).toBeNull();
+  });
+
+  test("sube la cartola en PDF del banco y confirma el pago", { tag: ["@RF07"] }, async ({ page }) => {
+    const day = created.due[2]; // la cuota de este mes
+    const money = (amount: number) => amount.toLocaleString("es-CL");
+    const statement = textPdf([
+      [40, 0, "ESTADO DE CUENTA"], [40, 1, `Período al ${ddmmyyyy(day)}`],
+      [40, 4, "FECHA"], [330, 3, "MONTO CHEQUES"], [430, 3, "MONTO DEPOSITOS"],
+      [100, 4, "DETALLE DE TRANSACCION"], [330, 4, "O CARGOS"], [430, 4, "O ABONOS"], [530, 4, "SALDO"],
+      [40, 6, ddmmyyyy(day).slice(0, 5)], [100, 6, "TRASPASO DE:CONCILIADA PRUEBA"], [430, 6, money(price)], [530, 6, money(1_000_000 + price)],
+      [100, 7, tenantRut], // la glosa sigue en la línea de abajo
+      [40, 8, ddmmyyyy(day).slice(0, 5)], [100, 8, "TRASPASO A:FERRETERIA"], [330, 8, "45.000"], [530, 8, money(955_000 + price)],
+    ]);
+    await page.goto("/dashboard/pagos/conciliacion?subir=1");
+    const panel = page.getByRole("dialog", { name: "Subir cartola" });
+    await panel.getByLabel("Archivo de la cartola").setInputFiles({ name: pdfName, mimeType: "application/pdf", buffer: statement });
+    await panel.getByRole("button", { name: "Subir y revisar" }).click();
+    await expect(panel).toBeHidden();
+    await expect(page.getByText(/trae un abono/)).toBeVisible();
+    await expect(page.getByText(/un cargo omitido/)).toBeVisible();
+
+    const credit = page.getByRole("listitem").filter({ hasText: `TRASPASO DE:CONCILIADA PRUEBA ${tenantRut}` });
+    await expect(credit).toContainText("Sugerida por RUT del arrendatario");
+    await credit.getByRole("button", { name: "Confirmar" }).click();
+    await expect(page.getByText(new RegExp(`Pago registrado: .*${tenantName}`))).toBeVisible();
+    const payments = (await (await api.get(`/api/payments/?rental=${created.rental}&page_size=100`)).json()).results;
+    expect(payments[2].payment_date).toBe(day);
   });
 });
 

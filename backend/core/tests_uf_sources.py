@@ -27,6 +27,7 @@ class UFSourceTests(SimpleTestCase):
         self.assertEqual(get_uf_value(), 39643.29)
         self.assertEqual(len(responses.calls), 1)
 
+    @tag('regression', 'DEF-30', 'RNF06')
     @responses.activate
     def test_each_kind_of_failure_moves_to_the_next_source(self):
         failures = {

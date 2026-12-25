@@ -63,7 +63,7 @@ class BankStatementViewSet(ReconciliationMixin, mixins.ListModelMixin, mixins.Re
     def create(self, request, *args, **kwargs):
         upload = request.FILES.get('file')
         if upload is None:
-            raise ValidationError({'file': ['Adjunta la cartola (.csv o .xlsx).']})
+            raise ValidationError({'file': ['Adjunta la cartola (.pdf, .xlsx o .csv).']})
         try:
             statement = services.import_statement(request.user.organization, request.user, upload,
                                                   timezone.localdate())

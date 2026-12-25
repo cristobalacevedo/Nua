@@ -143,7 +143,7 @@ class ParseStatementTests(SimpleTestCase):
 
     def test_whole_file_problems(self):
         cases = [
-            ('cartola.pdf', b'%PDF', 'debe ser un archivo .csv o .xlsx'),
+            ('cartola.jpg', b'\xff\xd8', 'debe ser un archivo .pdf, .xlsx o .csv'),
             ('cartola.xls', b'\xd0\xcf', '.xls antiguo'),
             ('vacia.csv', b'', 'vacío'),
             ('binario.csv', b'\x00\x01\x02', 'no es un .csv de texto'),

@@ -256,16 +256,18 @@ describe("RF07 Conciliación por cartola contra la API simulada", () => {
 
     await userEvent.click(within(panel).getByRole("button", { name: "Subir y revisar" }));
     expect(within(panel).getByText("Elige el archivo de la cartola.")).toBeInTheDocument();
-    await userEvent.upload(input, new File(["%PDF"], "cartola.pdf", { type: "application/pdf" }), { applyAccept: false });
+    await userEvent.upload(input, new File(["foto"], "comprobante.jpg", { type: "image/jpeg" }), { applyAccept: false });
     await userEvent.click(within(panel).getByRole("button", { name: "Subir y revisar" }));
-    expect(within(panel).getByText("La cartola debe ser un archivo .csv o .xlsx.")).toBeInTheDocument();
+    expect(within(panel).getByText("La cartola debe ser un archivo .pdf, .xlsx o .csv.")).toBeInTheDocument();
     expect(api.count("POST", "api/bank-statements/")).toBe(0);
 
     await userEvent.upload(input, new File(["Fecha;Monto"], "cartola.csv", { type: "text/csv" }));
     await userEvent.click(within(panel).getByRole("button", { name: "Subir y revisar" }));
     expect(await within(panel).findByText("No se encontraron los encabezados de la cartola.")).toBeInTheDocument();
 
+    // En PDF también: el backend dice si trae texto.
     api.use({ "POST api/bank-statements/": statement({ id: uid(91) }), [`GET api/bank-statements/${uid(91)}/`]: statement({ id: uid(91) }) });
+    await userEvent.upload(input, new File(["%PDF"], "cartola.pdf", { type: "application/pdf" }));
     await userEvent.click(within(panel).getByRole("button", { name: "Subir y revisar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(currentLocation()).toContain(`cartola=${uid(91)}`));
