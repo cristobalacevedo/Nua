@@ -95,6 +95,16 @@ MUTATIONS = [
     ('DEF-27', 'dos filtros seguidos se pisan', 'frontend', 'src/hooks/useUrlState.ts',
      'new URLSearchParams(pendingWrite?.before === now ? pendingWrite.after : now)', 'new URLSearchParams(now)',
      'src/hooks/useUrlState.test.tsx'),
+    ('DEF-28', 'el RUT conserva el cero a la izquierda', 'frontend', 'src/utils/RUTValidator.ts',
+     '.slice(0, -1).replace(/^0+(?=\\d)/, "");', '.slice(0, -1);', 'src/utils/RUTValidator.shared.test.ts'),
+    ('DEF-29', 'Escape cierra los dos diálogos', 'frontend', 'src/components/ui/Dialog.tsx',
+     '      if (openDialogs[openDialogs.length - 1] !== id) return;\n', '', 'src/components/ui/__tests__/Kit.test.tsx'),
+    ('DEF-30', 'se acepta una UF infinita o NaN', 'backend', 'core/uf_utils.py',
+     'if not math.isfinite(value) or value <= 0:', 'if value <= 0:', None),
+    ('DEF-31', 'la frase de Pagos dice «hay ninguna pagada»', 'frontend', 'src/pages/rental/PaymentsPage.tsx',
+     'if (state.paidCount) parts.push(countWords(state.paidCount, "pagada", "pagadas", { feminine: true }));',
+     'parts.push(state.paidCount ? countWords(state.paidCount, "pagada", "pagadas", { feminine: true }) : "ninguna pagada");',
+     'src/pages/rental/PaymentsPage.test.tsx'),
 ]
 
 

@@ -12,7 +12,7 @@ interface UploadStatementPanelProps {
   onUploaded: (statement: BankStatement) => void;
 }
 
-/** Subir una cartola o el detalle de transferencias recibidas (.csv o .xlsx). */
+/** Subir una cartola o el detalle de transferencias recibidas (.pdf, .xlsx o .csv). */
 export function UploadStatementPanel({ open, onClose, onUploaded }: UploadStatementPanelProps) {
   const upload = useUploadStatement();
   const [file, setFile] = useState<File | null>(null);
@@ -63,7 +63,7 @@ export function UploadStatementPanel({ open, onClose, onUploaded }: UploadStatem
       <form id="form-cartola" className="mt-8 space-y-6" noValidate onSubmit={submit}>
         {error ? <Alert severity="error">{error}</Alert> : null}
         <label className="block text-sm">
-          <span className="mb-1.5 block text-xs text-tinta-3">Archivo .csv o .xlsx, hasta 5 MB</span>
+          <span className="mb-1.5 block text-xs text-tinta-3">Archivo .pdf, .xlsx o .csv, hasta 5 MB</span>
           <input
             type="file"
             accept={STATEMENT_ACCEPT}
@@ -80,6 +80,9 @@ export function UploadStatementPanel({ open, onClose, onUploaded }: UploadStatem
             Nua busca la fila de encabezados y lee <strong className="font-medium text-tinta">Fecha</strong> y{" "}
             <strong className="font-medium text-tinta">Monto</strong> (o <strong className="font-medium text-tinta">Abono</strong>{" "}
             y Cargo). Si están, usa también la glosa o descripción, el RUT y el número de operación.
+          </p>
+          <p>
+            El PDF debe ser el que descargas del banco: una cartola escaneada, una foto o un PDF con clave no se pueden leer.
           </p>
           <p>
             Solo los abonos se revisan. Para cada uno se sugiere la cuota que paga: por el código de pago del contrato en el

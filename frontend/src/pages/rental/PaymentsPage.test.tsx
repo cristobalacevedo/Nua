@@ -176,6 +176,21 @@ describe("RF07 Pagos de un contrato", () => {
     } as never);
   });
 
+  it("DEF-31 sin ninguna pagada, la frase nombra solo las partes que tienen cuotas", () => {
+    vi.mocked(useRentalPayments).mockReturnValue({
+      data: [
+        makePayment({ id: uid(1), due_date: "2026-09-03", number: 1, rental_detail: detail(31, "Av. Italia 1420, depto 52", "Camila Rojas") }),
+        makePayment({ id: uid(2), due_date: "2026-10-03", number: 2, rental_detail: detail(31, "Av. Italia 1420, depto 52", "Camila Rojas") }),
+      ],
+      isLoading: false,
+      isError: false,
+    } as never);
+    renderAt(`/dashboard/arriendos/${uid(31)}/pagos`);
+    const sentence = screen.getByText(/arrendado a/).closest("p");
+    expect(sentence).toHaveTextContent("De 2 cuotas hay dos atrasadas.");
+    expect(sentence).not.toHaveTextContent("ninguna pagada");
+  });
+
   it("muestra todas las cuotas, también las que quedaron sin efecto", () => {
     renderAt(`/dashboard/arriendos/${uid(31)}/pagos`);
     expect(useRentalPayments).toHaveBeenCalledWith(uid(31));

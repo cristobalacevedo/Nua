@@ -208,6 +208,8 @@ LOGGING = {
             'level': 'INFO',
             'propagate': False,
         },
+        # El lector de PDF (reconciliation/pdf.py) avisa de cada rareza del archivo: es una cartola, no va al registro.
+        'pdfminer': {'level': 'CRITICAL'},
     },
 }
 

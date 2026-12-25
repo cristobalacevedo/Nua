@@ -228,7 +228,7 @@ describe("RNF07 Dialog", () => {
     expect(document.body.style.overflow).toBe("");
   });
 
-  it("con uno abierto dentro de otro, Escape cierra solo el de arriba", async () => {
+  it("DEF-29 con uno abierto dentro de otro, Escape cierra solo el de arriba", async () => {
     const onCloseOuter = vi.fn();
     const onCloseInner = vi.fn();
     render(<DialogDemo nested onCloseOuter={onCloseOuter} onCloseInner={onCloseInner} />);

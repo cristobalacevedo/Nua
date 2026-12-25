@@ -10,7 +10,8 @@ conciliar y confirmar, asignar, descartar o deshacer.
   "por conciliar" (signals.py).
 """
 import hashlib
-from collections import Counter
+import os
+from collections import Counter, defaultdict
 from contextvars import ContextVar
 
 from django.db import transaction
@@ -26,7 +27,7 @@ from properties.models import Payment, Rental
 from properties.uf_canon import UF_FIELDS, UFUnavailable, reprice, to_clp
 
 from . import matching
-from .codes import code_key
+from .codes import code_key, find_codes
 from .models import BankMovement, BankStatement, MatchRule, MovementStatus, ReconciledPayment
 from .parsing import MAX_REPORTED_ERRORS, StatementError, normalize_header, parse_statement
 
@@ -68,6 +69,52 @@ def fingerprint(movement, occurrence):
     return hashlib.sha256(key.encode()).hexdigest()
 
 
+def _extension(name):
+    return os.path.splitext(name or '')[1].lower()
+
+
+# Lo que dicen las glosas de cualquier transferencia: no identifica a nadie.
+GENERIC_WORDS = {'transferencia', 'transf', 'traspaso', 'tef', 'abono', 'pago', 'arriendo', 'deposito', 'recibida', 'recibido',
+                 'electronica', 'internet', 'central', 'cuenta', 'corriente', 'banco', 'desde', 'para', 'otro', 'otros', 'bancos',
+                 'por', 'del', 'los', 'las', 'nua', 'rut'}
+
+
+def _same_credit(one, other):
+    """¿Son el mismo abono, con la misma fecha y monto, en dos cartolas de distinto formato? Lo dicen el RUT, el código
+    de pago, el número de operación o dos palabras del nombre. Sin nada en común pueden ser dos cuentas distintas."""
+    if one.rut and other.rut:
+        return one.rut == other.rut
+    codes = find_codes(f'{one.description} {one.reference}'), find_codes(f'{other.description} {other.reference}')
+    if all(codes):
+        return codes[0] == codes[1]
+    references = [normalize_header(m.reference).lstrip('0') for m in (one, other)]
+    if references[0] and references[0] == references[1]:
+        return True
+    names = [{w for w in normalize_header(m.description).split() if len(w) > 2 and w.isalpha()} for m in (one, other)]
+    return len((names[0] & names[1]) - GENERIC_WORDS) >= 2
+
+
+def imported_in_another_format(organization, movements, extension):
+    """Los abonos que ya venían en una cartola de otro formato: el PDF y la planilla del mismo mes traen glosas
+    distintas, así que la huella no basta (`_same_credit`). Cada abono guardado cuenta una vez."""
+    if not movements:
+        return []
+    saved = defaultdict(list)
+    dates = [m.date for m in movements]
+    for movement in (BankMovement.objects.filter(organization=organization, date__range=(min(dates), max(dates)))
+                     .select_related('statement').order_by('id')):
+        if _extension(movement.statement.file.name) != extension:
+            saved[movement.date, movement.amount].append(movement)
+    repeated = []
+    for movement in movements:
+        candidates = saved[movement.date, movement.amount]
+        same = next((c for c in candidates if _same_credit(c, movement)), None)
+        if same is not None:
+            candidates.remove(same)
+            repeated.append(movement)
+    return repeated
+
+
 def import_statement(organization, user, upload, today):
     """Lee la cartola y guarda sus abonos nuevos. StatementError si no se puede; PlanLimitExceeded sin espacio."""
     data = upload.read()
@@ -83,6 +130,8 @@ def import_statement(organization, user, upload, today):
     existing = set(BankMovement.objects.filter(organization=organization, fingerprint__in=prints)
                    .values_list('fingerprint', flat=True))
     new = [(m, fp) for m, fp in zip(parsed.movements, prints) if fp not in existing]
+    repeated = {id(m) for m in imported_in_another_format(organization, [m for m, _ in new], _extension(upload.name))}
+    new = [(m, fp) for m, fp in new if id(m) not in repeated]
     if not new:
         raise StatementError(f'Los {len(prints)} abonos de esta cartola ya se habían importado.'
                              if len(prints) > 1 else 'El abono de esta cartola ya se había importado.')

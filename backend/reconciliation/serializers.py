@@ -102,7 +102,7 @@ class BankStatementSerializer(OrganizationScopedSerializer):
 
 
 class StatementUploadSerializer(serializers.Serializer):
-    file = serializers.FileField(help_text='Cartola o transferencias recibidas, .csv o .xlsx.')
+    file = serializers.FileField(help_text='Cartola o transferencias recibidas, .csv, .xlsx o .pdf con texto.')
 
 
 class BankMovementSerializer(OrganizationScopedSerializer):

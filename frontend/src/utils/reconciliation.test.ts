@@ -18,7 +18,8 @@ describe("RF07 textos y validación de la conciliación", () => {
     expect(statementFileProblem(file("cartola.csv"))).toBeNull();
     expect(statementFileProblem(file("CARTOLA.XLSX"))).toBeNull();
     expect(statementFileProblem(file("cartola.xls"))).toMatch(/\.xls antiguo/);
-    expect(statementFileProblem(file("cartola.pdf"))).toMatch(/\.csv o \.xlsx/);
+    expect(statementFileProblem(file("cartola.pdf"))).toBeNull();
+    expect(statementFileProblem(file("comprobante.jpg"))).toMatch(/\.pdf, \.xlsx o \.csv/);
     expect(statementFileProblem(file("vacia.csv", 0))).toMatch(/vacío/);
     const big = file("grande.csv");
     Object.defineProperty(big, "size", { value: 5 * 1024 * 1024 + 1 });
